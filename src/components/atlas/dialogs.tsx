@@ -89,11 +89,11 @@ export function ConnectDialog({
     });
   }, []);
 
-  const token = fresh ?? demoKey ?? "fn_live_paste_your_key";
+  const token = fresh ?? demoKey ?? "vmx_live_paste_your_key";
   const snippet = JSON.stringify(
     {
       mcpServers: {
-        fieldnote: {
+        "via-mx": {
           type: "http",
           url: endpoint,
           headers: { Authorization: `Bearer ${token}` },
@@ -107,7 +107,7 @@ export function ConnectDialog({
   return (
     <Modal title="Connect your AI" onClose={onClose}>
       <div className="space-y-4 text-sm">
-        <p>Point Cursor, Claude, Grok, or any MCP client at your maps. Fieldnote does not include its own model.</p>
+        <p>Point Cursor, Claude, Grok, or any MCP client at your maps. Via-MX does not include its own model.</p>
         <Field label="Endpoint">
           <input className={controlClass} readOnly value={endpoint} />
         </Field>
@@ -136,7 +136,7 @@ export function ConnectDialog({
         {error ? <p className="text-danger">{error}</p> : null}
         {fresh ? (
           <p className="rounded-xl bg-[#f8efe4] px-3 py-2">
-            Copy this key now. Fieldnote stores only a hash.
+            Copy this key now. Via-MX stores only a hash.
             <span className="mt-1 block break-all font-mono text-xs">{fresh}</span>
           </p>
         ) : null}

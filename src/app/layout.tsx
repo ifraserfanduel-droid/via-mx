@@ -14,8 +14,8 @@ const fraunces = Fraunces({
 });
 
 export const metadata: Metadata = {
-  title: "Fieldnote",
-  description: "Trip maps and hometown guides your own AI can keep, search, and share.",
+  title: "Via-MX",
+  description: "Via-MX — trip maps and hometown guides your own AI can keep, search, and share.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

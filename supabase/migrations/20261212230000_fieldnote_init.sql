@@ -1,4 +1,4 @@
--- Fieldnote: maps, lists, places, trip days, and hashed MCP API keys.
+-- Via-MX: maps, lists, places, trip days, and hashed MCP API keys.
 -- Row level security keeps private maps private. Public /m/[slug] reads use
 -- the anon key and the policies below.
 

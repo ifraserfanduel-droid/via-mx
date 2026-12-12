@@ -51,7 +51,7 @@ async function run(work: () => Promise<unknown>) {
   }
 }
 
-export function registerFieldnoteTools(server: McpServer, actor: ToolActor) {
+export function registerViaMxTools(server: McpServer, actor: ToolActor) {
   const { repo, userId } = actor;
 
   server.registerTool(
@@ -70,7 +70,7 @@ export function registerFieldnoteTools(server: McpServer, actor: ToolActor) {
     {
       title: "Get map",
       description: "Load one map with its lists, saved places, trip days, and itinerary stops.",
-      inputSchema: { map_id: z.string().describe("Fieldnote map id.") },
+      inputSchema: { map_id: z.string().describe("Via-MX map id.") },
       annotations: { readOnlyHint: true },
     },
     async ({ map_id }) => run(() => loadSnapshot(repo, userId, map_id)),
@@ -246,7 +246,7 @@ export function registerFieldnoteTools(server: McpServer, actor: ToolActor) {
     {
       title: "Search places",
       description:
-        "Search Google Places API (New) by text, with optional location bias, minimum rating, place type, and open-now filter. Returns ratings, review counts, hours, address, coordinates, and place id. Without a Google key, returns Fieldnote's demo catalog and labels source as demo. Use the returned googlePlaceId with add_place.",
+        "Search Google Places API (New) by text, with optional location bias, minimum rating, place type, and open-now filter. Returns ratings, review counts, hours, address, coordinates, and place id. Without a Google key, returns Via-MX's demo catalog and labels source as demo. Use the returned googlePlaceId with add_place.",
       inputSchema: {
         query: z.string().describe("What to look for, in the traveler's words."),
         lat: z.number().optional(),
@@ -279,9 +279,9 @@ export function registerFieldnoteTools(server: McpServer, actor: ToolActor) {
     {
       title: "Get place details",
       description:
-        "Load a saved Fieldnote place by place_id, or fetch Google / demo details by google_place_id. Provide one of the two ids.",
+        "Load a saved Via-MX place by place_id, or fetch Google / demo details by google_place_id. Provide one of the two ids.",
       inputSchema: {
-        place_id: z.string().optional().describe("Saved Fieldnote place id."),
+        place_id: z.string().optional().describe("Saved Via-MX place id."),
         google_place_id: z.string().optional().describe("Google place id, or a demo: id from search_places."),
       },
       annotations: { readOnlyHint: true },

@@ -61,7 +61,7 @@ export async function searchPlaces(input: PlaceSearchInput): Promise<{
       results: searchDemoCatalog(input),
       source: "demo",
       notice:
-        "Google Places is not configured. These results are from the built-in Fieldnote demo catalog.",
+        "Google Places is not configured. These results are from the built-in Via-MX demo catalog.",
     };
   }
   const results = await searchGoogle(key, input);

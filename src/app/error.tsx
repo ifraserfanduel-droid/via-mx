@@ -6,7 +6,7 @@ export default function Error({ reset }: { error: Error & { digest?: string }; r
   return (
     <div className="grid min-h-dvh place-items-center bg-paper px-6 text-center">
       <div className="space-y-4">
-        <h1 className="font-serif text-4xl">Fieldnote hit a snag.</h1>
+        <h1 className="font-serif text-4xl">Via-MX hit a snag.</h1>
         <Button onClick={reset}>Try again</Button>
       </div>
     </div>

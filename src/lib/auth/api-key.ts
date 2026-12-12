@@ -12,10 +12,10 @@ export function hashesMatch(left: string, right: string): boolean {
 }
 
 export function generateApiKey(): { token: string; prefix: string; hash: string } {
-  const token = `fn_live_${randomBytes(32).toString("base64url")}`;
+  const token = `vmx_live_${randomBytes(32).toString("base64url")}`;
   return { token, prefix: token.slice(0, 15), hash: hashApiKey(token) };
 }
 
 export function generateDemoToken(): string {
-  return `fn_demo_${randomBytes(24).toString("base64url")}`;
+  return `vmx_demo_${randomBytes(24).toString("base64url")}`;
 }

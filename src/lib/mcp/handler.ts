@@ -5,7 +5,7 @@ import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/
 
 import { actorFromApiKey } from "@/lib/auth/context";
 import { isServiceRoleConfigured, isSupabaseConfigured } from "@/lib/env";
-import { registerFieldnoteTools } from "@/lib/mcp/tools";
+import { registerViaMxTools } from "@/lib/mcp/tools";
 
 const corsHeaders: Record<string, string> = {
   "Access-Control-Allow-Origin": "*",
@@ -43,8 +43,8 @@ export async function handleMcp(request: Request): Promise<Response> {
   const actor = await actorFromApiKey(match[1]);
   if (!actor) return jsonError(401, "Invalid or revoked API key.");
 
-  const server = new McpServer({ name: "fieldnote", version: "0.1.0" });
-  registerFieldnoteTools(server, actor);
+  const server = new McpServer({ name: "via-mx", version: "0.1.0" });
+  registerViaMxTools(server, actor);
   const transport = new WebStandardStreamableHTTPServerTransport({
     sessionIdGenerator: undefined,
     enableJsonResponse: true,

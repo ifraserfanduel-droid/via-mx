@@ -10,8 +10,8 @@ import { buildSeed, type DemoDb } from "@/lib/demo/seed";
 import type { AtlasRepository } from "@/lib/domain/repository";
 
 const dataDir = path.join(process.cwd(), ".data");
-const dbPath = path.join(dataDir, "fieldnote-demo.json");
-const keyPath = path.join(dataDir, "fieldnote-demo-key.txt");
+const dbPath = path.join(dataDir, "via-mx-demo.json");
+const keyPath = path.join(dataDir, "via-mx-demo-key.txt");
 
 interface DemoCache {
   db: DemoDb;
@@ -19,7 +19,7 @@ interface DemoCache {
   repo: AtlasRepository;
 }
 
-const globalStore = globalThis as typeof globalThis & { __fieldnoteDemo?: DemoCache };
+const globalStore = globalThis as typeof globalThis & { __viaMxDemo?: DemoCache };
 let queue: Promise<unknown> = Promise.resolve();
 
 function enqueue<T>(task: () => Promise<T>): Promise<T> {
@@ -35,7 +35,7 @@ async function ensureToken(): Promise<string> {
   await mkdir(dataDir, { recursive: true });
   try {
     const existing = (await readFile(keyPath, "utf8")).trim();
-    if (existing.startsWith("fn_demo_")) return existing;
+    if (existing.startsWith("vmx_demo_")) return existing;
   } catch {
     // Create a machine-local key below.
   }
@@ -61,7 +61,7 @@ function ensureKey(db: DemoDb, token: string): void {
 }
 
 async function readCache(): Promise<DemoCache> {
-  if (globalStore.__fieldnoteDemo) return globalStore.__fieldnoteDemo;
+  if (globalStore.__viaMxDemo) return globalStore.__viaMxDemo;
   const token = await ensureToken();
   let db: DemoDb;
   try {
@@ -73,7 +73,7 @@ async function readCache(): Promise<DemoCache> {
   ensureKey(db, token);
   const repo = createMemoryRepository(db);
   const cache = { db, token, repo };
-  globalStore.__fieldnoteDemo = cache;
+  globalStore.__viaMxDemo = cache;
   await writeFile(dbPath, JSON.stringify(db, null, 2), "utf8");
   return cache;
 }

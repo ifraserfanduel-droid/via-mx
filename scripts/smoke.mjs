@@ -29,7 +29,7 @@ async function main() {
   const home = await fetch(`${base}/`);
   const html = await home.text();
   assert(home.ok, `home status ${home.status}`);
-  assert(html.includes("Fieldnote"), "home missing Fieldnote");
+  assert(html.includes("Via-MX"), "home missing Via-MX");
   assert(html.includes("Tulum"), "home missing Tulum demo");
   const key = html.match(/data-demo-key="([^"]+)"/)?.[1];
   assert(key, "home missing demo API key");
@@ -70,7 +70,7 @@ async function main() {
     capabilities: {},
     clientInfo: { name: "smoke", version: "0.0.0" },
   });
-  assert(init.serverInfo?.name === "fieldnote", "initialize did not identify fieldnote");
+  assert(init.serverInfo?.name === "via-mx", "initialize did not identify via-mx");
 
   const listed = await rpc(key, 2, "tools/list", {});
   const names = listed.tools.map((tool) => tool.name);

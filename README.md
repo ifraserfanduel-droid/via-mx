@@ -1,6 +1,6 @@
-# Fieldnote
+# Via-MX
 
-Fieldnote is a mobile-first map for trips and hometown guides. Lists use custom emoji pins. Trip days become ordered stops with a Google Maps route link. Visited places keep a date, a favorite mark, and your notes. Any map can be shared at `/m/[slug]`.
+Via-MX is a mobile-first map for trips and hometown guides. Lists use custom emoji pins. Trip days become ordered stops with a Google Maps route link. Visited places keep a date, a favorite mark, and your notes. Any map can be shared at `/m/[slug]`.
 
 The product is MCP-first. There is no built-in chat model. Connect your own assistant — Cursor, Claude, Grok, or another MCP client — to `POST /api/mcp` and it can research places, file them onto lists, build days, and mark what you have already done. The same domain service sits under both the MCP tools and the web UI, so a built-in assistant can be added later without a second implementation.
 
@@ -44,7 +44,7 @@ Enable **Maps JavaScript API** and **Places API (New)** on the same Google Cloud
 ## Connect an AI client
 
 1. Sign in (or use the demo) and open **Connect AI**.
-2. Create a labeled key. The full token is shown once. Fieldnote stores a SHA-256 hash.
+2. Create a labeled key. The full token is shown once. Via-MX stores a SHA-256 hash.
 3. Point the client at `https://your-host/api/mcp` with `Authorization: Bearer <token>`.
 
 Cursor-style config:
@@ -52,11 +52,11 @@ Cursor-style config:
 ```json
 {
   "mcpServers": {
-    "fieldnote": {
+    "via-mx": {
       "type": "http",
       "url": "http://localhost:3000/api/mcp",
       "headers": {
-        "Authorization": "Bearer fn_live_..."
+        "Authorization": "Bearer vmx_live_..."
       }
     }
   }

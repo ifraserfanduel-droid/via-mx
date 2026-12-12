@@ -12,10 +12,10 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   await connection();
   const { slug } = await params;
   const atlas = await loadPublicMap(slug);
-  if (!atlas) return { title: "Map not found · Fieldnote" };
+  if (!atlas) return { title: "Map not found · Via-MX" };
   return {
-    title: `${atlas.map.title} · Fieldnote`,
-    description: atlas.map.description ?? `A shared map on Fieldnote.`,
+    title: `${atlas.map.title} · Via-MX`,
+    description: atlas.map.description ?? `A shared map on Via-MX.`,
   };
 }
 

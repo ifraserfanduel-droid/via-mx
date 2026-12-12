@@ -84,7 +84,7 @@ export function Wordmark() {
           <path d="M16 12.2 18.2 17.4 13 19.5 16 12.2z" fill="currentColor" />
         </svg>
       </span>
-      <span className="font-serif text-xl tracking-tight">Fieldnote</span>
+      <span className="font-serif text-xl tracking-tight">Via-MX</span>
     </Link>
   );
 }
