@@ -1,0 +1,551 @@
+import "server-only";
+
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import * as z from "zod/v4";
+
+import {
+  addItineraryStop,
+  addPlace,
+  createList,
+  createMap,
+  deleteOwnedList,
+  deleteOwnedPlace,
+  getDayRouteUrl,
+  getItinerary,
+  getOwnedPlace,
+  listOwnedMaps,
+  listVisitedPlaces,
+  loadSnapshot,
+  markVisited,
+  removeItineraryStop,
+  reorderItineraryStops,
+  setMapSharing,
+  updateList,
+  updateMap,
+  updatePlace,
+  upsertTripDay,
+} from "@/lib/domain/service";
+import type { AtlasRepository } from "@/lib/domain/repository";
+import type { TravelMode } from "@/lib/domain/types";
+import { lookupExternalPlace, searchPlaces } from "@/lib/google/places";
+
+interface ToolActor {
+  userId: string;
+  repo: AtlasRepository;
+}
+
+function ok(data: unknown) {
+  return { content: [{ type: "text" as const, text: JSON.stringify(data, null, 2) }] };
+}
+
+function fail(error: unknown) {
+  const message = error instanceof Error ? error.message : "Something went wrong.";
+  return { isError: true as const, content: [{ type: "text" as const, text: message }] };
+}
+
+async function run(work: () => Promise<unknown>) {
+  try {
+    return ok(await work());
+  } catch (error) {
+    return fail(error);
+  }
+}
+
+export function registerFieldnoteTools(server: McpServer, actor: ToolActor) {
+  const { repo, userId } = actor;
+
+  server.registerTool(
+    "list_maps",
+    {
+      title: "List maps",
+      description: "List the signed-in traveler's maps. Each map is either a trip or a hometown city guide.",
+      inputSchema: {},
+      annotations: { readOnlyHint: true },
+    },
+    async () => run(() => listOwnedMaps(repo, userId)),
+  );
+
+  server.registerTool(
+    "get_map",
+    {
+      title: "Get map",
+      description: "Load one map with its lists, saved places, trip days, and itinerary stops.",
+      inputSchema: { map_id: z.string().describe("Fieldnote map id.") },
+      annotations: { readOnlyHint: true },
+    },
+    async ({ map_id }) => run(() => loadSnapshot(repo, userId, map_id)),
+  );
+
+  server.registerTool(
+    "create_map",
+    {
+      title: "Create map",
+      description:
+        "Create a trip (destination plus optional dates) or a hometown city guide. New maps are private until set_map_sharing is called.",
+      inputSchema: {
+        title: z.string().describe("Short map title."),
+        kind: z.enum(["trip", "hometown"]).describe("trip for a dated visit, hometown for an ongoing city guide."),
+        destination: z.string().optional().describe("City or region the map is about."),
+        description: z.string().optional(),
+        start_date: z.string().optional().describe("YYYY-MM-DD."),
+        end_date: z.string().optional().describe("YYYY-MM-DD."),
+        center_lat: z.number().optional(),
+        center_lng: z.number().optional(),
+        cover_emoji: z.string().optional(),
+      },
+    },
+    async (input) =>
+      run(async () => {
+        const map = await createMap(repo, userId, {
+          title: input.title,
+          kind: input.kind,
+          destination: input.destination,
+          description: input.description,
+          startDate: input.start_date,
+          endDate: input.end_date,
+          centerLat: input.center_lat,
+          centerLng: input.center_lng,
+          coverEmoji: input.cover_emoji,
+        });
+        return loadSnapshot(repo, userId, map.id);
+      }),
+  );
+
+  server.registerTool(
+    "update_map",
+    {
+      title: "Update map",
+      description: "Change a map's title, kind, destination, dates, description, center, or cover emoji. The share slug stays the same.",
+      inputSchema: {
+        map_id: z.string(),
+        title: z.string().optional(),
+        kind: z.enum(["trip", "hometown"]).optional(),
+        destination: z.string().nullable().optional(),
+        description: z.string().nullable().optional(),
+        start_date: z.string().nullable().optional(),
+        end_date: z.string().nullable().optional(),
+        center_lat: z.number().optional(),
+        center_lng: z.number().optional(),
+        cover_emoji: z.string().optional(),
+      },
+    },
+    async (input) =>
+      run(() =>
+        updateMap(repo, userId, input.map_id, {
+          title: input.title,
+          kind: input.kind,
+          destination: input.destination,
+          description: input.description,
+          startDate: input.start_date,
+          endDate: input.end_date,
+          centerLat: input.center_lat,
+          centerLng: input.center_lng,
+          coverEmoji: input.cover_emoji,
+        }),
+      ),
+  );
+
+  server.registerTool(
+    "set_map_sharing",
+    {
+      title: "Set map sharing",
+      description:
+        "Publish or unpublish a map. share_scope all shows every place. share_scope visited shows only places marked visited. Research notes and personal notes on visible places are included on the public page.",
+      inputSchema: {
+        map_id: z.string(),
+        is_public: z.boolean(),
+        share_scope: z.enum(["all", "visited"]).optional(),
+      },
+    },
+    async (input) =>
+      run(() =>
+        setMapSharing(repo, userId, input.map_id, {
+          isPublic: input.is_public,
+          shareScope: input.share_scope,
+        }),
+      ),
+  );
+
+  server.registerTool(
+    "list_lists",
+    {
+      title: "List lists",
+      description: "List the emoji-pin lists on a map, such as Food, Coffee, or Sights.",
+      inputSchema: { map_id: z.string() },
+      annotations: { readOnlyHint: true },
+    },
+    async ({ map_id }) => run(async () => (await loadSnapshot(repo, userId, map_id)).lists),
+  );
+
+  server.registerTool(
+    "create_list",
+    {
+      title: "Create list",
+      description: "Create a colored emoji-pin list on a map. Places added to the list use this emoji and color on the map.",
+      inputSchema: {
+        map_id: z.string(),
+        name: z.string(),
+        emoji: z.string().describe("A single emoji used as the map pin."),
+        color: z.string().describe("Hex color like #c24d2c."),
+        description: z.string().optional(),
+      },
+    },
+    async (input) =>
+      run(() =>
+        createList(repo, userId, {
+          mapId: input.map_id,
+          name: input.name,
+          emoji: input.emoji,
+          color: input.color,
+          description: input.description,
+        }),
+      ),
+  );
+
+  server.registerTool(
+    "update_list",
+    {
+      title: "Update list",
+      description: "Rename a list or change its emoji, color, or description.",
+      inputSchema: {
+        list_id: z.string(),
+        name: z.string().optional(),
+        emoji: z.string().optional(),
+        color: z.string().optional(),
+        description: z.string().nullable().optional(),
+      },
+    },
+    async (input) =>
+      run(() =>
+        updateList(repo, userId, input.list_id, {
+          name: input.name,
+          emoji: input.emoji,
+          color: input.color,
+          description: input.description,
+        }),
+      ),
+  );
+
+  server.registerTool(
+    "delete_list",
+    {
+      title: "Delete list",
+      description: "Delete a list and the places on it, including any itinerary stops that used those places.",
+      inputSchema: { list_id: z.string() },
+      annotations: { destructiveHint: true },
+    },
+    async ({ list_id }) =>
+      run(async () => {
+        await deleteOwnedList(repo, userId, list_id);
+        return { deleted: true, list_id };
+      }),
+  );
+
+  server.registerTool(
+    "search_places",
+    {
+      title: "Search places",
+      description:
+        "Search Google Places API (New) by text, with optional location bias, minimum rating, place type, and open-now filter. Returns ratings, review counts, hours, address, coordinates, and place id. Without a Google key, returns Fieldnote's demo catalog and labels source as demo. Use the returned googlePlaceId with add_place.",
+      inputSchema: {
+        query: z.string().describe("What to look for, in the traveler's words."),
+        lat: z.number().optional(),
+        lng: z.number().optional(),
+        radius_meters: z.number().optional(),
+        min_rating: z.number().min(0).max(5).optional(),
+        included_type: z.string().optional().describe("Google place type such as restaurant, cafe, bar, museum, or park."),
+        open_now: z.boolean().optional(),
+        max_results: z.number().int().min(1).max(20).optional(),
+      },
+      annotations: { readOnlyHint: true },
+    },
+    async (input) =>
+      run(() =>
+        searchPlaces({
+          query: input.query,
+          lat: input.lat,
+          lng: input.lng,
+          radiusMeters: input.radius_meters,
+          minRating: input.min_rating,
+          includedType: input.included_type,
+          openNow: input.open_now,
+          maxResults: input.max_results,
+        }),
+      ),
+  );
+
+  server.registerTool(
+    "get_place_details",
+    {
+      title: "Get place details",
+      description:
+        "Load a saved Fieldnote place by place_id, or fetch Google / demo details by google_place_id. Provide one of the two ids.",
+      inputSchema: {
+        place_id: z.string().optional().describe("Saved Fieldnote place id."),
+        google_place_id: z.string().optional().describe("Google place id, or a demo: id from search_places."),
+      },
+      annotations: { readOnlyHint: true },
+    },
+    async (input) =>
+      run(async () => {
+        if (!input.place_id && !input.google_place_id) {
+          throw new Error("Provide place_id or google_place_id.");
+        }
+        if (input.place_id) return getOwnedPlace(repo, userId, input.place_id);
+        const details = await lookupExternalPlace(input.google_place_id!);
+        if (!details) throw new Error("That place could not be found.");
+        return details;
+      }),
+  );
+
+  server.registerTool(
+    "add_place",
+    {
+      title: "Add place",
+      description:
+        "Save a place onto a list. Pass google_place_id from search_places to copy rating, hours, and coordinates, and add research notes and tags that explain why it fits. You can also pass name, lat, and lng directly.",
+      inputSchema: {
+        list_id: z.string(),
+        google_place_id: z.string().optional(),
+        name: z.string().optional(),
+        address: z.string().optional(),
+        lat: z.number().optional(),
+        lng: z.number().optional(),
+        rating: z.number().optional(),
+        user_ratings_total: z.number().int().optional(),
+        price_level: z.string().optional(),
+        weekday_hours: z.array(z.string()).optional(),
+        open_now: z.boolean().optional(),
+        website: z.string().optional(),
+        phone: z.string().optional(),
+        google_maps_url: z.string().optional(),
+        research_notes: z.string().optional().describe("Why this place fits the trip or guide."),
+        personal_notes: z.string().optional(),
+        tags: z.array(z.string()).optional(),
+      },
+    },
+    async (input) =>
+      run(() =>
+        addPlace(repo, userId, {
+          listId: input.list_id,
+          googlePlaceId: input.google_place_id,
+          name: input.name,
+          address: input.address,
+          lat: input.lat,
+          lng: input.lng,
+          rating: input.rating,
+          userRatingsTotal: input.user_ratings_total,
+          priceLevel: input.price_level,
+          weekdayHours: input.weekday_hours,
+          openNow: input.open_now,
+          website: input.website,
+          phone: input.phone,
+          googleMapsUrl: input.google_maps_url,
+          researchNotes: input.research_notes,
+          personalNotes: input.personal_notes,
+          tags: input.tags,
+        }),
+      ),
+  );
+
+  server.registerTool(
+    "update_place",
+    {
+      title: "Update place",
+      description: "Edit a saved place's list, name, notes, tags, or contact details.",
+      inputSchema: {
+        place_id: z.string(),
+        list_id: z.string().optional(),
+        name: z.string().optional(),
+        address: z.string().nullable().optional(),
+        research_notes: z.string().nullable().optional(),
+        personal_notes: z.string().nullable().optional(),
+        tags: z.array(z.string()).optional(),
+        rating: z.number().nullable().optional(),
+        user_ratings_total: z.number().int().nullable().optional(),
+        price_level: z.string().nullable().optional(),
+        weekday_hours: z.array(z.string()).optional(),
+        website: z.string().nullable().optional(),
+        phone: z.string().nullable().optional(),
+      },
+    },
+    async (input) =>
+      run(() =>
+        updatePlace(repo, userId, input.place_id, {
+          listId: input.list_id,
+          name: input.name,
+          address: input.address,
+          researchNotes: input.research_notes,
+          personalNotes: input.personal_notes,
+          tags: input.tags,
+          rating: input.rating,
+          userRatingsTotal: input.user_ratings_total,
+          priceLevel: input.price_level,
+          weekdayHours: input.weekday_hours,
+          website: input.website,
+          phone: input.phone,
+        }),
+      ),
+  );
+
+  server.registerTool(
+    "delete_place",
+    {
+      title: "Delete place",
+      description: "Remove a saved place and any itinerary stops that reference it.",
+      inputSchema: { place_id: z.string() },
+      annotations: { destructiveHint: true },
+    },
+    async ({ place_id }) =>
+      run(async () => {
+        await deleteOwnedPlace(repo, userId, place_id);
+        return { deleted: true, place_id };
+      }),
+  );
+
+  server.registerTool(
+    "mark_visited",
+    {
+      title: "Mark visited",
+      description:
+        "Toggle whether a saved place has been visited. Optionally set the visit date (YYYY-MM-DD), personal notes, and favorite flag. Omitting a field leaves it unchanged. Marking visited without a date uses today.",
+      inputSchema: {
+        place_id: z.string(),
+        visited: z.boolean(),
+        visited_on: z.string().nullable().optional(),
+        personal_notes: z.string().nullable().optional(),
+        is_favorite: z.boolean().optional(),
+      },
+    },
+    async (input) =>
+      run(() =>
+        markVisited(repo, userId, {
+          placeId: input.place_id,
+          visited: input.visited,
+          visitedOn: input.visited_on,
+          personalNotes: input.personal_notes,
+          isFavorite: input.is_favorite,
+        }),
+      ),
+  );
+
+  server.registerTool(
+    "list_visited_places",
+    {
+      title: "List visited places",
+      description: "List places marked visited, optionally limited to one map. Includes the list, map, visit date, favorite flag, and notes.",
+      inputSchema: { map_id: z.string().optional() },
+      annotations: { readOnlyHint: true },
+    },
+    async ({ map_id }) => run(() => listVisitedPlaces(repo, userId, map_id)),
+  );
+
+  server.registerTool(
+    "get_itinerary",
+    {
+      title: "Get itinerary",
+      description: "Return the ordered days and stops for a trip map.",
+      inputSchema: { map_id: z.string() },
+      annotations: { readOnlyHint: true },
+    },
+    async ({ map_id }) => run(() => getItinerary(repo, userId, map_id)),
+  );
+
+  server.registerTool(
+    "upsert_trip_day",
+    {
+      title: "Upsert trip day",
+      description: "Create or update Day N on a trip map. Matching day_number updates the existing day.",
+      inputSchema: {
+        map_id: z.string(),
+        day_number: z.number().int().min(1).max(60),
+        date: z.string().nullable().optional().describe("YYYY-MM-DD."),
+        title: z.string().nullable().optional(),
+        notes: z.string().nullable().optional(),
+      },
+    },
+    async (input) =>
+      run(() =>
+        upsertTripDay(repo, userId, {
+          mapId: input.map_id,
+          dayNumber: input.day_number,
+          date: input.date,
+          title: input.title,
+          notes: input.notes,
+        }),
+      ),
+  );
+
+  server.registerTool(
+    "add_itinerary_stop",
+    {
+      title: "Add itinerary stop",
+      description: "Add a saved place to a trip day. Optional time_label is free text such as 09:30 or Morning. position is the zero-based index; omit it to append.",
+      inputSchema: {
+        day_id: z.string(),
+        place_id: z.string(),
+        time_label: z.string().optional(),
+        notes: z.string().optional(),
+        position: z.number().int().optional(),
+      },
+    },
+    async (input) =>
+      run(() =>
+        addItineraryStop(repo, userId, {
+          dayId: input.day_id,
+          placeId: input.place_id,
+          timeLabel: input.time_label,
+          notes: input.notes,
+          position: input.position,
+        }),
+      ),
+  );
+
+  server.registerTool(
+    "reorder_itinerary_stops",
+    {
+      title: "Reorder itinerary stops",
+      description: "Set the order of every stop on a day. Pass each stop id once, in the new order.",
+      inputSchema: {
+        day_id: z.string(),
+        ordered_stop_ids: z.array(z.string()),
+      },
+    },
+    async (input) =>
+      run(async () => {
+        await reorderItineraryStops(repo, userId, input.day_id, input.ordered_stop_ids);
+        return { day_id: input.day_id, ordered_stop_ids: input.ordered_stop_ids };
+      }),
+  );
+
+  server.registerTool(
+    "remove_itinerary_stop",
+    {
+      title: "Remove itinerary stop",
+      description: "Remove one stop from a trip day. The saved place stays on its list.",
+      inputSchema: { stop_id: z.string() },
+      annotations: { destructiveHint: true },
+    },
+    async ({ stop_id }) =>
+      run(async () => {
+        await removeItineraryStop(repo, userId, stop_id);
+        return { deleted: true, stop_id };
+      }),
+  );
+
+  server.registerTool(
+    "get_day_route_url",
+    {
+      title: "Get day route URL",
+      description:
+        "Build a Google Maps directions URL for a day's stops in order. Uses the first stop as origin, the last as destination, and up to nine waypoints in between.",
+      inputSchema: {
+        day_id: z.string(),
+        travel_mode: z.enum(["walking", "driving", "transit"]).optional(),
+      },
+      annotations: { readOnlyHint: true },
+    },
+    async (input) =>
+      run(() => getDayRouteUrl(repo, userId, input.day_id, (input.travel_mode ?? "walking") as TravelMode)),
+  );
+}

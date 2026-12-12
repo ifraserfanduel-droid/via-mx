@@ -1,0 +1,155 @@
+"use client";
+
+import { useState } from "react";
+
+import { Button, controlClass } from "@/components/ui";
+import { deletePlaceAction, markVisitedAction, updatePlaceAction, type ActionResult } from "@/lib/actions/atlas";
+import { formatReviewCount, googlePlaceUrl, hoursForToday, priceLabel, todayIso } from "@/lib/domain/text";
+import type { AtlasBundle, ListRecord, PlaceRecord } from "@/lib/domain/types";
+
+export function PlaceCard({
+  place,
+  list,
+  readOnly,
+  pending,
+  onBack,
+  onCommit,
+}: {
+  place: PlaceRecord;
+  list: ListRecord | undefined;
+  readOnly?: boolean;
+  pending?: boolean;
+  onBack: () => void;
+  onCommit?: (result: Promise<ActionResult<AtlasBundle>>) => void;
+}) {
+  const [notes, setNotes] = useState(place.personalNotes ?? "");
+  const [visitedOn, setVisitedOn] = useState(place.visitedOn ?? todayIso());
+  const hours = hoursForToday(place.weekdayHours);
+  const reviews = formatReviewCount(place.userRatingsTotal);
+  const price = priceLabel(place.priceLevel);
+
+  return (
+    <article className="flex flex-col gap-4 p-4">
+      <button type="button" className="self-start text-sm font-medium text-sea" onClick={onBack}>
+        Back to list
+      </button>
+      <div className="flex items-start gap-3">
+        <span className="grid h-12 w-12 place-items-center rounded-full text-xl" style={{ background: list?.color ?? "#e6dfd0" }}>
+          {list?.emoji ?? "📍"}
+        </span>
+        <div>
+          <p className="text-xs font-medium uppercase tracking-wide text-muted">{list?.name ?? "Place"}</p>
+          <h2 className="font-serif text-3xl leading-tight tracking-tight">{place.name}</h2>
+        </div>
+      </div>
+      <p className="text-sm text-ink">
+        {place.rating != null ? <span className="font-semibold">{place.rating.toFixed(1)}</span> : "No rating yet"}
+        {reviews ? <span className="text-muted"> · {reviews}</span> : null}
+        {price ? <span className="text-muted"> · {price}</span> : null}
+      </p>
+      {readOnly ? null : (
+        <div className="flex flex-wrap gap-2">
+          <Button
+            variant={place.visited ? "primary" : "clay"}
+            disabled={pending}
+            onClick={() =>
+              onCommit?.(
+                markVisitedAction(place.mapId, {
+                  placeId: place.id,
+                  visited: !place.visited,
+                  visitedOn: place.visited ? place.visitedOn : visitedOn,
+                  personalNotes: notes,
+                  isFavorite: place.isFavorite,
+                }),
+              )
+            }
+          >
+            {place.visited ? "Visited" : "Mark as visited"}
+          </Button>
+          <Button
+            variant="line"
+            disabled={pending}
+            onClick={() =>
+              onCommit?.(
+                markVisitedAction(place.mapId, {
+                  placeId: place.id,
+                  visited: place.visited,
+                  isFavorite: !place.isFavorite,
+                  personalNotes: notes,
+                }),
+              )
+            }
+          >
+            {place.isFavorite ? "Favorited" : "Favorite"}
+          </Button>
+        </div>
+      )}
+      {place.address ? <p className="text-sm text-muted">{place.address}</p> : null}
+      {hours ? <p className="text-sm">{hours}</p> : null}
+      {place.weekdayHours.length > 1 ? (
+        <details className="text-sm text-muted">
+          <summary className="cursor-pointer text-ink">Weekly hours</summary>
+          <ul className="mt-2 space-y-1">
+            {place.weekdayHours.map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+        </details>
+      ) : null}
+      <a className="text-sm font-medium text-sea underline-offset-2 hover:underline" href={googlePlaceUrl(place)} target="_blank" rel="noreferrer">
+        Open in Google Maps
+      </a>
+      {place.tags.length > 0 ? (
+        <ul className="flex flex-wrap gap-2">
+          {place.tags.map((tag) => (
+            <li key={tag} className="rounded-full bg-paper-2 px-2.5 py-1 text-xs text-muted">
+              {tag}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {place.researchNotes ? (
+        <section className="rounded-2xl bg-paper px-4 py-3">
+          <h3 className="text-xs font-semibold uppercase tracking-wide text-gold">Research</h3>
+          <p className="mt-1 text-sm leading-6">{place.researchNotes}</p>
+        </section>
+      ) : null}
+      {readOnly ? (
+        place.personalNotes ? (
+          <section>
+            <h3 className="text-xs font-semibold uppercase tracking-wide text-muted">Notes</h3>
+            <p className="mt-1 text-sm leading-6">{place.personalNotes}</p>
+          </section>
+        ) : null
+      ) : (
+        <div className="space-y-3">
+          <label className="block text-sm">
+            <span className="mb-1.5 block font-medium">Your notes</span>
+            <textarea className={`${controlClass} h-24 py-2`} value={notes} onChange={(event) => setNotes(event.target.value)} />
+          </label>
+          <label className="block text-sm">
+            <span className="mb-1.5 block font-medium">Visit date</span>
+            <input className={controlClass} type="date" value={visitedOn} onChange={(event) => setVisitedOn(event.target.value)} />
+          </label>
+          <Button
+            variant="line"
+            disabled={pending}
+            onClick={() => onCommit?.(updatePlaceAction(place.mapId, place.id, { personalNotes: notes }))}
+          >
+            Save notes
+          </Button>
+          <Button
+            variant="danger"
+            disabled={pending}
+            onClick={() => {
+              if (!window.confirm(`Remove ${place.name} from this map?`)) return;
+              onCommit?.(deletePlaceAction(place.mapId, place.id));
+            }}
+          >
+            Remove place
+          </Button>
+        </div>
+      )}
+    </article>
+  );
+}

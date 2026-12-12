@@ -1,0 +1,501 @@
+import "server-only";
+
+import type { SupabaseClient } from "@supabase/supabase-js";
+
+import { DomainError } from "@/lib/domain/errors";
+import type {
+  AtlasRepository,
+  DayPatch,
+  ListPatch,
+  MapPatch,
+  PlacePatch,
+  StopPatch,
+} from "@/lib/domain/repository";
+import type {
+  ApiKeyPublic,
+  ItineraryStopRecord,
+  ListRecord,
+  MapRecord,
+  PlaceRecord,
+  StoredApiKey,
+  TripDayRecord,
+} from "@/lib/domain/types";
+
+type Row = Record<string, unknown>;
+
+function fail(error: { message: string } | null): void {
+  if (error) throw new DomainError("DATABASE", error.message);
+}
+
+function text(value: unknown): string | null {
+  return typeof value === "string" ? value : null;
+}
+
+function num(value: unknown): number | null {
+  return typeof value === "number" ? value : null;
+}
+
+function bool(value: unknown): boolean {
+  return value === true;
+}
+
+function strings(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
+}
+
+function mapFromRow(row: Row): MapRecord {
+  return {
+    id: String(row.id),
+    ownerId: String(row.owner_id),
+    title: String(row.title),
+    slug: String(row.slug),
+    kind: row.kind === "hometown" ? "hometown" : "trip",
+    destination: text(row.destination),
+    description: text(row.description),
+    startDate: text(row.start_date),
+    endDate: text(row.end_date),
+    coverEmoji: String(row.cover_emoji ?? "🗺️"),
+    isPublic: bool(row.is_public),
+    shareScope: row.share_scope === "visited" ? "visited" : "all",
+    centerLat: num(row.center_lat) ?? 0,
+    centerLng: num(row.center_lng) ?? 0,
+    createdAt: String(row.created_at),
+    updatedAt: String(row.updated_at),
+  };
+}
+
+function listFromRow(row: Row): ListRecord {
+  return {
+    id: String(row.id),
+    mapId: String(row.map_id),
+    name: String(row.name),
+    emoji: String(row.emoji),
+    color: String(row.color),
+    description: text(row.description),
+    sortOrder: num(row.sort_order) ?? 0,
+    createdAt: String(row.created_at),
+  };
+}
+
+function placeFromRow(row: Row): PlaceRecord {
+  return {
+    id: String(row.id),
+    mapId: String(row.map_id),
+    listId: String(row.list_id),
+    googlePlaceId: text(row.google_place_id),
+    name: String(row.name),
+    address: text(row.address),
+    lat: num(row.lat) ?? 0,
+    lng: num(row.lng) ?? 0,
+    rating: num(row.rating),
+    userRatingsTotal: num(row.user_ratings_total),
+    priceLevel: text(row.price_level),
+    weekdayHours: strings(row.weekday_hours),
+    openNow: row.open_now == null ? null : bool(row.open_now),
+    website: text(row.website),
+    phone: text(row.phone),
+    googleMapsUrl: text(row.google_maps_url),
+    researchNotes: text(row.research_notes),
+    personalNotes: text(row.personal_notes),
+    tags: strings(row.tags),
+    visited: bool(row.visited),
+    visitedOn: text(row.visited_on),
+    isFavorite: bool(row.is_favorite),
+    createdAt: String(row.created_at),
+    updatedAt: String(row.updated_at),
+  };
+}
+
+function dayFromRow(row: Row): TripDayRecord {
+  return {
+    id: String(row.id),
+    mapId: String(row.map_id),
+    dayNumber: num(row.day_number) ?? 1,
+    date: text(row.day_date),
+    title: text(row.title),
+    notes: text(row.notes),
+  };
+}
+
+function stopFromRow(row: Row): ItineraryStopRecord {
+  return {
+    id: String(row.id),
+    dayId: String(row.day_id),
+    placeId: String(row.place_id),
+    sortOrder: num(row.sort_order) ?? 0,
+    timeLabel: text(row.time_label),
+    notes: text(row.notes),
+  };
+}
+
+function keyFromRow(row: Row): ApiKeyPublic {
+  return {
+    id: String(row.id),
+    label: String(row.label),
+    keyPrefix: String(row.key_prefix),
+    createdAt: String(row.created_at),
+    lastUsedAt: text(row.last_used_at),
+    revokedAt: text(row.revoked_at),
+  };
+}
+
+function mapToRow(map: MapRecord): Row {
+  return {
+    id: map.id,
+    owner_id: map.ownerId,
+    title: map.title,
+    slug: map.slug,
+    kind: map.kind,
+    destination: map.destination,
+    description: map.description,
+    start_date: map.startDate,
+    end_date: map.endDate,
+    cover_emoji: map.coverEmoji,
+    is_public: map.isPublic,
+    share_scope: map.shareScope,
+    center_lat: map.centerLat,
+    center_lng: map.centerLng,
+    created_at: map.createdAt,
+    updated_at: map.updatedAt,
+  };
+}
+
+function assign(row: Row, key: string, value: unknown, present: boolean) {
+  if (present) row[key] = value;
+}
+
+export function createSupabaseRepository(client: SupabaseClient): AtlasRepository {
+  return {
+    async listMaps(ownerId) {
+      const { data, error } = await client.from("maps").select("*").eq("owner_id", ownerId);
+      fail(error);
+      return ((data ?? []) as Row[]).map(mapFromRow);
+    },
+    async getMapForOwner(ownerId, mapId) {
+      const { data, error } = await client
+        .from("maps")
+        .select("*")
+        .eq("id", mapId)
+        .eq("owner_id", ownerId)
+        .maybeSingle();
+      fail(error);
+      return data ? mapFromRow(data as Row) : null;
+    },
+    async getMapBySlug(slug) {
+      const { data, error } = await client.from("maps").select("*").eq("slug", slug).maybeSingle();
+      fail(error);
+      return data ? mapFromRow(data as Row) : null;
+    },
+    async slugTaken(slug) {
+      const { data, error } = await client.from("maps").select("id").eq("slug", slug).maybeSingle();
+      fail(error);
+      return Boolean(data);
+    },
+    async insertMap(map) {
+      const { error } = await client.from("maps").insert(mapToRow(map));
+      fail(error);
+    },
+    async patchMap(ownerId, mapId, patch: MapPatch) {
+      const row: Row = {};
+      assign(row, "title", patch.title, "title" in patch);
+      assign(row, "slug", patch.slug, "slug" in patch);
+      assign(row, "kind", patch.kind, "kind" in patch);
+      assign(row, "destination", patch.destination, "destination" in patch);
+      assign(row, "description", patch.description, "description" in patch);
+      assign(row, "start_date", patch.startDate, "startDate" in patch);
+      assign(row, "end_date", patch.endDate, "endDate" in patch);
+      assign(row, "cover_emoji", patch.coverEmoji, "coverEmoji" in patch);
+      assign(row, "is_public", patch.isPublic, "isPublic" in patch);
+      assign(row, "share_scope", patch.shareScope, "shareScope" in patch);
+      assign(row, "center_lat", patch.centerLat, "centerLat" in patch);
+      assign(row, "center_lng", patch.centerLng, "centerLng" in patch);
+      assign(row, "updated_at", patch.updatedAt, "updatedAt" in patch);
+      const { data, error } = await client
+        .from("maps")
+        .update(row)
+        .eq("id", mapId)
+        .eq("owner_id", ownerId)
+        .select("*")
+        .maybeSingle();
+      fail(error);
+      return data ? mapFromRow(data as Row) : null;
+    },
+    async deleteMap(ownerId, mapId) {
+      const { data, error } = await client
+        .from("maps")
+        .delete()
+        .eq("id", mapId)
+        .eq("owner_id", ownerId)
+        .select("id");
+      fail(error);
+      return Array.isArray(data) && data.length > 0;
+    },
+    async listsForMap(mapId) {
+      const { data, error } = await client.from("lists").select("*").eq("map_id", mapId);
+      fail(error);
+      return ((data ?? []) as Row[]).map(listFromRow);
+    },
+    async getList(listId) {
+      const { data, error } = await client.from("lists").select("*").eq("id", listId).maybeSingle();
+      fail(error);
+      return data ? listFromRow(data as Row) : null;
+    },
+    async insertList(list) {
+      const { error } = await client.from("lists").insert({
+        id: list.id,
+        map_id: list.mapId,
+        name: list.name,
+        emoji: list.emoji,
+        color: list.color,
+        description: list.description,
+        sort_order: list.sortOrder,
+        created_at: list.createdAt,
+      });
+      fail(error);
+    },
+    async patchList(listId, patch: ListPatch) {
+      const row: Row = {};
+      assign(row, "name", patch.name, "name" in patch);
+      assign(row, "emoji", patch.emoji, "emoji" in patch);
+      assign(row, "color", patch.color, "color" in patch);
+      assign(row, "description", patch.description, "description" in patch);
+      assign(row, "sort_order", patch.sortOrder, "sortOrder" in patch);
+      const { data, error } = await client.from("lists").update(row).eq("id", listId).select("*").maybeSingle();
+      fail(error);
+      return data ? listFromRow(data as Row) : null;
+    },
+    async deleteList(listId) {
+      const { data, error } = await client.from("lists").delete().eq("id", listId).select("id");
+      fail(error);
+      return Array.isArray(data) && data.length > 0;
+    },
+    async placesForMap(mapId) {
+      const { data, error } = await client.from("places").select("*").eq("map_id", mapId);
+      fail(error);
+      return ((data ?? []) as Row[]).map(placeFromRow);
+    },
+    async placesForOwner(ownerId, filter) {
+      const maps = await this.listMaps(ownerId);
+      const ids = maps.map((map) => map.id).filter((id) => !filter?.mapId || id === filter.mapId);
+      if (ids.length === 0) return [];
+      let query = client.from("places").select("*").in("map_id", ids);
+      if (filter?.visitedOnly) query = query.eq("visited", true);
+      const { data, error } = await query;
+      fail(error);
+      return ((data ?? []) as Row[]).map(placeFromRow);
+    },
+    async getPlace(placeId) {
+      const { data, error } = await client.from("places").select("*").eq("id", placeId).maybeSingle();
+      fail(error);
+      return data ? placeFromRow(data as Row) : null;
+    },
+    async insertPlace(place: PlaceRecord) {
+      const { error } = await client.from("places").insert(placeToRow(place));
+      fail(error);
+    },
+    async patchPlace(placeId, patch: PlacePatch) {
+      const row = placePatchToRow(patch);
+      const { data, error } = await client.from("places").update(row).eq("id", placeId).select("*").maybeSingle();
+      fail(error);
+      return data ? placeFromRow(data as Row) : null;
+    },
+    async deletePlace(placeId) {
+      const { data, error } = await client.from("places").delete().eq("id", placeId).select("id");
+      fail(error);
+      return Array.isArray(data) && data.length > 0;
+    },
+    async daysForMap(mapId) {
+      const { data, error } = await client.from("trip_days").select("*").eq("map_id", mapId);
+      fail(error);
+      return ((data ?? []) as Row[]).map(dayFromRow);
+    },
+    async getDay(dayId) {
+      const { data, error } = await client.from("trip_days").select("*").eq("id", dayId).maybeSingle();
+      fail(error);
+      return data ? dayFromRow(data as Row) : null;
+    },
+    async insertDay(day) {
+      const { error } = await client.from("trip_days").insert({
+        id: day.id,
+        map_id: day.mapId,
+        day_number: day.dayNumber,
+        day_date: day.date,
+        title: day.title,
+        notes: day.notes,
+      });
+      fail(error);
+    },
+    async patchDay(dayId, patch: DayPatch) {
+      const row: Row = {};
+      assign(row, "day_number", patch.dayNumber, "dayNumber" in patch);
+      assign(row, "day_date", patch.date, "date" in patch);
+      assign(row, "title", patch.title, "title" in patch);
+      assign(row, "notes", patch.notes, "notes" in patch);
+      const { data, error } = await client.from("trip_days").update(row).eq("id", dayId).select("*").maybeSingle();
+      fail(error);
+      return data ? dayFromRow(data as Row) : null;
+    },
+    async deleteDay(dayId) {
+      const { data, error } = await client.from("trip_days").delete().eq("id", dayId).select("id");
+      fail(error);
+      return Array.isArray(data) && data.length > 0;
+    },
+    async stopsForMap(mapId) {
+      const days = await this.daysForMap(mapId);
+      const ids = days.map((day) => day.id);
+      if (ids.length === 0) return [];
+      const { data, error } = await client.from("itinerary_stops").select("*").in("day_id", ids);
+      fail(error);
+      return ((data ?? []) as Row[]).map(stopFromRow);
+    },
+    async getStop(stopId) {
+      const { data, error } = await client.from("itinerary_stops").select("*").eq("id", stopId).maybeSingle();
+      fail(error);
+      return data ? stopFromRow(data as Row) : null;
+    },
+    async insertStop(stop) {
+      const { error } = await client.from("itinerary_stops").insert({
+        id: stop.id,
+        day_id: stop.dayId,
+        place_id: stop.placeId,
+        sort_order: stop.sortOrder,
+        time_label: stop.timeLabel,
+        notes: stop.notes,
+      });
+      fail(error);
+    },
+    async patchStop(stopId, patch: StopPatch) {
+      const row: Row = {};
+      assign(row, "sort_order", patch.sortOrder, "sortOrder" in patch);
+      assign(row, "time_label", patch.timeLabel, "timeLabel" in patch);
+      assign(row, "notes", patch.notes, "notes" in patch);
+      const { data, error } = await client
+        .from("itinerary_stops")
+        .update(row)
+        .eq("id", stopId)
+        .select("*")
+        .maybeSingle();
+      fail(error);
+      return data ? stopFromRow(data as Row) : null;
+    },
+    async deleteStop(stopId) {
+      const { data, error } = await client.from("itinerary_stops").delete().eq("id", stopId).select("id");
+      fail(error);
+      return Array.isArray(data) && data.length > 0;
+    },
+    async setStopOrder(dayId, orderedIds) {
+      for (const [index, id] of orderedIds.entries()) {
+        const { error } = await client
+          .from("itinerary_stops")
+          .update({ sort_order: index })
+          .eq("id", id)
+          .eq("day_id", dayId);
+        fail(error);
+      }
+    },
+    async listApiKeys(ownerId) {
+      const { data, error } = await client
+        .from("api_keys")
+        .select("id, label, key_prefix, created_at, last_used_at, revoked_at")
+        .eq("owner_id", ownerId)
+        .order("created_at", { ascending: false });
+      fail(error);
+      return ((data ?? []) as Row[]).map(keyFromRow);
+    },
+    async insertApiKey(key: StoredApiKey) {
+      const { error } = await client.from("api_keys").insert({
+        id: key.id,
+        owner_id: key.ownerId,
+        label: key.label,
+        key_prefix: key.keyPrefix,
+        key_hash: key.keyHash,
+        created_at: key.createdAt,
+        last_used_at: key.lastUsedAt,
+        revoked_at: key.revokedAt,
+      });
+      fail(error);
+    },
+    async revokeApiKey(ownerId, keyId, revokedAt) {
+      const { data, error } = await client
+        .from("api_keys")
+        .update({ revoked_at: revokedAt })
+        .eq("id", keyId)
+        .eq("owner_id", ownerId)
+        .is("revoked_at", null)
+        .select("id");
+      fail(error);
+      return Array.isArray(data) && data.length > 0;
+    },
+    async findActiveKeyByHash(hash) {
+      const { data, error } = await client
+        .from("api_keys")
+        .select("id, owner_id")
+        .eq("key_hash", hash)
+        .is("revoked_at", null)
+        .maybeSingle();
+      fail(error);
+      if (!data) return null;
+      const row = data as Row;
+      return { id: String(row.id), ownerId: String(row.owner_id) };
+    },
+    async touchApiKey(id, lastUsedAt) {
+      const { error } = await client.from("api_keys").update({ last_used_at: lastUsedAt }).eq("id", id);
+      fail(error);
+    },
+  };
+}
+
+function placeToRow(place: PlaceRecord): Row {
+  return {
+    id: place.id,
+    map_id: place.mapId,
+    list_id: place.listId,
+    google_place_id: place.googlePlaceId,
+    name: place.name,
+    address: place.address,
+    lat: place.lat,
+    lng: place.lng,
+    rating: place.rating,
+    user_ratings_total: place.userRatingsTotal,
+    price_level: place.priceLevel,
+    weekday_hours: place.weekdayHours,
+    open_now: place.openNow,
+    website: place.website,
+    phone: place.phone,
+    google_maps_url: place.googleMapsUrl,
+    research_notes: place.researchNotes,
+    personal_notes: place.personalNotes,
+    tags: place.tags,
+    visited: place.visited,
+    visited_on: place.visitedOn,
+    is_favorite: place.isFavorite,
+    created_at: place.createdAt,
+    updated_at: place.updatedAt,
+  };
+}
+
+function placePatchToRow(patch: PlacePatch): Row {
+  const row: Row = {};
+  assign(row, "list_id", patch.listId, "listId" in patch);
+  assign(row, "google_place_id", patch.googlePlaceId, "googlePlaceId" in patch);
+  assign(row, "name", patch.name, "name" in patch);
+  assign(row, "address", patch.address, "address" in patch);
+  assign(row, "lat", patch.lat, "lat" in patch);
+  assign(row, "lng", patch.lng, "lng" in patch);
+  assign(row, "rating", patch.rating, "rating" in patch);
+  assign(row, "user_ratings_total", patch.userRatingsTotal, "userRatingsTotal" in patch);
+  assign(row, "price_level", patch.priceLevel, "priceLevel" in patch);
+  assign(row, "weekday_hours", patch.weekdayHours, "weekdayHours" in patch);
+  assign(row, "open_now", patch.openNow, "openNow" in patch);
+  assign(row, "website", patch.website, "website" in patch);
+  assign(row, "phone", patch.phone, "phone" in patch);
+  assign(row, "google_maps_url", patch.googleMapsUrl, "googleMapsUrl" in patch);
+  assign(row, "research_notes", patch.researchNotes, "researchNotes" in patch);
+  assign(row, "personal_notes", patch.personalNotes, "personalNotes" in patch);
+  assign(row, "tags", patch.tags, "tags" in patch);
+  assign(row, "visited", patch.visited, "visited" in patch);
+  assign(row, "visited_on", patch.visitedOn, "visitedOn" in patch);
+  assign(row, "is_favorite", patch.isFavorite, "isFavorite" in patch);
+  assign(row, "updated_at", patch.updatedAt, "updatedAt" in patch);
+  return row;
+}

@@ -1,0 +1,68 @@
+import "server-only";
+
+import { connection } from "next/server";
+
+import { hashApiKey } from "@/lib/auth/api-key";
+import { DEMO_USER_ID } from "@/lib/demo/constants";
+import { getDemoRepository, getDemoToken } from "@/lib/demo/file-repo";
+import type { AtlasRepository } from "@/lib/domain/repository";
+import { isServiceRoleConfigured, isSupabaseConfigured } from "@/lib/env";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { createSupabaseRepository } from "@/lib/supabase/repository";
+import { createClient } from "@/lib/supabase/server";
+
+export interface Actor {
+  userId: string;
+  mode: "demo" | "supabase";
+  email: string | null;
+  displayName: string | null;
+  repo: AtlasRepository;
+  demoKey: string | null;
+}
+
+export async function getActor(): Promise<Actor | null> {
+  await connection();
+  if (!isSupabaseConfigured()) {
+    const repo = getDemoRepository();
+    const demoKey = await getDemoToken();
+    return {
+      userId: DEMO_USER_ID,
+      mode: "demo",
+      email: null,
+      displayName: "Demo traveler",
+      repo,
+      demoKey,
+    };
+  }
+  const supabase = await createClient();
+  const { data, error } = await supabase.auth.getUser();
+  if (error || !data.user) return null;
+  const profile = await supabase.from("profiles").select("display_name").eq("id", data.user.id).maybeSingle();
+  const displayName =
+    profile.data && typeof profile.data.display_name === "string" ? profile.data.display_name : null;
+  return {
+    userId: data.user.id,
+    mode: "supabase",
+    email: data.user.email ?? null,
+    displayName,
+    repo: createSupabaseRepository(supabase),
+    demoKey: null,
+  };
+}
+
+export async function actorFromApiKey(token: string): Promise<{ userId: string; repo: AtlasRepository } | null> {
+  const hash = hashApiKey(token);
+  if (!isSupabaseConfigured()) {
+    const repo = getDemoRepository();
+    const found = await repo.findActiveKeyByHash(hash);
+    if (!found) return null;
+    await repo.touchApiKey(found.id, new Date().toISOString());
+    return { userId: found.ownerId, repo };
+  }
+  if (!isServiceRoleConfigured()) return null;
+  const repo = createSupabaseRepository(createAdminClient());
+  const found = await repo.findActiveKeyByHash(hash);
+  if (!found) return null;
+  await repo.touchApiKey(found.id, new Date().toISOString());
+  return { userId: found.ownerId, repo };
+}

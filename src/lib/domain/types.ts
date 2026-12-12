@@ -1,0 +1,193 @@
+export type MapKind = "trip" | "hometown";
+export type ShareScope = "all" | "visited";
+export type TravelMode = "walking" | "driving" | "transit";
+export type PlaceSource = "google" | "demo";
+
+export interface MapRecord {
+  id: string;
+  ownerId: string;
+  title: string;
+  slug: string;
+  kind: MapKind;
+  destination: string | null;
+  description: string | null;
+  startDate: string | null;
+  endDate: string | null;
+  coverEmoji: string;
+  isPublic: boolean;
+  shareScope: ShareScope;
+  centerLat: number;
+  centerLng: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type ClientMap = Omit<MapRecord, "ownerId">;
+
+export interface ListRecord {
+  id: string;
+  mapId: string;
+  name: string;
+  emoji: string;
+  color: string;
+  description: string | null;
+  sortOrder: number;
+  createdAt: string;
+}
+
+export interface PlaceRecord {
+  id: string;
+  mapId: string;
+  listId: string;
+  googlePlaceId: string | null;
+  name: string;
+  address: string | null;
+  lat: number;
+  lng: number;
+  rating: number | null;
+  userRatingsTotal: number | null;
+  priceLevel: string | null;
+  weekdayHours: string[];
+  openNow: boolean | null;
+  website: string | null;
+  phone: string | null;
+  googleMapsUrl: string | null;
+  researchNotes: string | null;
+  personalNotes: string | null;
+  tags: string[];
+  visited: boolean;
+  visitedOn: string | null;
+  isFavorite: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface TripDayRecord {
+  id: string;
+  mapId: string;
+  dayNumber: number;
+  date: string | null;
+  title: string | null;
+  notes: string | null;
+}
+
+export interface ItineraryStopRecord {
+  id: string;
+  dayId: string;
+  placeId: string;
+  sortOrder: number;
+  timeLabel: string | null;
+  notes: string | null;
+}
+
+export interface ApiKeyPublic {
+  id: string;
+  label: string;
+  keyPrefix: string;
+  createdAt: string;
+  lastUsedAt: string | null;
+  revokedAt: string | null;
+}
+
+export interface StoredApiKey extends ApiKeyPublic {
+  ownerId: string;
+  keyHash: string;
+}
+
+export interface AtlasSnapshot {
+  map: ClientMap;
+  lists: ListRecord[];
+  places: PlaceRecord[];
+  days: TripDayRecord[];
+  stops: ItineraryStopRecord[];
+}
+
+export interface OwnerStats {
+  maps: number;
+  cities: number;
+  places: number;
+  visited: number;
+  favorites: number;
+}
+
+export interface AtlasBundle {
+  snapshot: AtlasSnapshot;
+  maps: ClientMap[];
+  stats: OwnerStats;
+}
+
+export interface PublicAtlas {
+  map: ClientMap;
+  lists: ListRecord[];
+  places: PlaceRecord[];
+  days: TripDayRecord[];
+  stops: ItineraryStopRecord[];
+}
+
+export interface PlaceSearchResult {
+  googlePlaceId: string;
+  name: string;
+  address: string | null;
+  lat: number;
+  lng: number;
+  rating: number | null;
+  userRatingsTotal: number | null;
+  priceLevel: string | null;
+  weekdayHours: string[];
+  openNow: boolean | null;
+  website: string | null;
+  phone: string | null;
+  googleMapsUrl: string | null;
+  types: string[];
+  source: PlaceSource;
+}
+
+export interface ItineraryStopView {
+  id: string;
+  sortOrder: number;
+  timeLabel: string | null;
+  notes: string | null;
+  place: {
+    id: string;
+    name: string;
+    lat: number;
+    lng: number;
+    address: string | null;
+    visited: boolean;
+    listId: string;
+  };
+}
+
+export interface ItineraryDayView {
+  id: string;
+  mapId: string;
+  dayNumber: number;
+  date: string | null;
+  title: string | null;
+  notes: string | null;
+  stops: ItineraryStopView[];
+}
+
+export interface VisitedPlaceView {
+  place: PlaceRecord;
+  map: ClientMap;
+  list: ListRecord | null;
+}
+
+export interface MissingEnv {
+  key: string;
+  purpose: string;
+}
+
+export interface BootPayload {
+  mode: "demo" | "supabase";
+  email: string | null;
+  displayName: string | null;
+  missing: MissingEnv[];
+  mapsKey: string | null;
+  googleMapId: string;
+  demoKey: string | null;
+  maps: ClientMap[];
+  snapshot: AtlasSnapshot | null;
+  stats: OwnerStats;
+}

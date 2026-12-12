@@ -1,3 +1,89 @@
-# New repo
+# Fieldnote
 
-This repo was created by a Cursor cloud agent.
+Fieldnote is a mobile-first map for trips and hometown guides. Lists use custom emoji pins. Trip days become ordered stops with a Google Maps route link. Visited places keep a date, a favorite mark, and your notes. Any map can be shared at `/m/[slug]`.
+
+The product is MCP-first. There is no built-in chat model. Connect your own assistant — Cursor, Claude, Grok, or another MCP client — to `POST /api/mcp` and it can research places, file them onto lists, build days, and mark what you have already done. The same domain service sits under both the MCP tools and the web UI, so a built-in assistant can be added later without a second implementation.
+
+Without Supabase or Google credentials, the app opens a local demo: a Tulum long weekend and an Edinburgh city guide, plus a chart preview in place of Google Maps.
+
+## Quick start
+
+```bash
+npm install
+npm run dev
+```
+
+Open [http://localhost:3000](http://localhost:3000). The demo atlas is editable on this machine and stored in `.data/` (gitignored). The Connect AI dialog shows a local demo API key for `/api/mcp`.
+
+## Environment
+
+Copy `.env.example` to `.env.local`. `NEXT_PUBLIC_*` values are read at build time, so rebuild after changing them.
+
+| Variable | Required for | Purpose |
+| --- | --- | --- |
+| `NEXT_PUBLIC_SUPABASE_URL` | Accounts and saved maps | Supabase project URL |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Accounts and saved maps | Supabase anon (publishable) key. Never put the service role key in a `NEXT_PUBLIC_` variable. |
+| `SUPABASE_SERVICE_ROLE_KEY` | MCP with real accounts | Server-only key used to resolve a Bearer token to a user. Bypasses RLS, so the domain layer always scopes queries by that user. |
+| `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` | Live map | Maps JavaScript API key, referrer-restricted. |
+| `NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID` | Advanced emoji markers | Map ID with vector map enabled. Defaults to `DEMO_MAP_ID` for local trials. |
+| `GOOGLE_PLACES_API_KEY` | Live place search | Places API (New). Optional when the Maps key already has Places enabled. |
+| `NEXT_PUBLIC_APP_URL` | Magic-link redirects | Public origin, such as `http://localhost:3000`. |
+
+## Supabase
+
+1. Create a project and run the SQL in `supabase/migrations/20261212230000_fieldnote_init.sql` (Supabase SQL editor or `supabase db push`).
+2. In Authentication, enable email/password. For magic links, set the site URL and add `/auth/callback` to the redirect allow list.
+3. Put the project URL, anon key, and service role key in `.env.local`.
+
+Row level security is on for every table. Owners can read and write their rows. Anonymous visitors can read a map only when it is public. If the map's share scope is `visited`, anonymous reads include only places marked visited, the lists that contain them, and itinerary stops for those places. API key hashes are owner-only. A trigger refuses changes to the hash, prefix, or owner.
+
+## Google Maps and Places
+
+Enable **Maps JavaScript API** and **Places API (New)** on the same Google Cloud project. The browser key needs the Maps JavaScript API. Place search calls `places.googleapis.com` from the server.
+
+## Connect an AI client
+
+1. Sign in (or use the demo) and open **Connect AI**.
+2. Create a labeled key. The full token is shown once. Fieldnote stores a SHA-256 hash.
+3. Point the client at `https://your-host/api/mcp` with `Authorization: Bearer <token>`.
+
+Cursor-style config:
+
+```json
+{
+  "mcpServers": {
+    "fieldnote": {
+      "type": "http",
+      "url": "http://localhost:3000/api/mcp",
+      "headers": {
+        "Authorization": "Bearer fn_live_..."
+      }
+    }
+  }
+}
+```
+
+The endpoint speaks MCP Streamable HTTP and answers tool calls with JSON. Revoking a key in the dialog blocks it immediately.
+
+### Tools
+
+Maps: `list_maps`, `get_map`, `create_map`, `update_map`, `set_map_sharing`.
+
+Lists: `list_lists`, `create_list`, `update_list`, `delete_list`.
+
+Places: `search_places`, `get_place_details`, `add_place`, `update_place`, `delete_place`.
+
+Visited: `mark_visited`, `list_visited_places`.
+
+Itinerary: `get_itinerary`, `upsert_trip_day`, `add_itinerary_stop`, `reorder_itinerary_stops`, `remove_itinerary_stop`, `get_day_route_url`.
+
+## Scripts
+
+```bash
+npm run dev
+npm run build
+npm run typecheck
+npm run lint
+npm run start
+BASE_URL=http://127.0.0.1:3000 npm run smoke
+```

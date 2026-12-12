@@ -1,0 +1,769 @@
+import "server-only";
+
+import { randomUUID } from "node:crypto";
+
+import { generateApiKey } from "@/lib/auth/api-key";
+import { DomainError } from "@/lib/domain/errors";
+import type { AtlasRepository } from "@/lib/domain/repository";
+import {
+  assertCoord,
+  assertDateOrder,
+  cleanColor,
+  cleanDate,
+  cleanEmoji,
+  cleanOptionalText,
+  cleanTags,
+  nowIso,
+  requireText,
+  slugify,
+  todayIso,
+} from "@/lib/domain/text";
+import type {
+  ApiKeyPublic,
+  AtlasBundle,
+  AtlasSnapshot,
+  ClientMap,
+  ItineraryDayView,
+  ListRecord,
+  MapKind,
+  MapRecord,
+  OwnerStats,
+  PlaceRecord,
+  PlaceSearchResult,
+  PublicAtlas,
+  ShareScope,
+  TravelMode,
+  VisitedPlaceView,
+} from "@/lib/domain/types";
+import { lookupExternalPlace } from "@/lib/google/places";
+import { googleDirectionsUrl } from "@/lib/maps/route";
+
+export interface CreateMapInput {
+  title: string;
+  kind: MapKind;
+  destination?: string | null;
+  description?: string | null;
+  startDate?: string | null;
+  endDate?: string | null;
+  centerLat?: number | null;
+  centerLng?: number | null;
+  coverEmoji?: string | null;
+}
+
+export interface UpdateMapInput {
+  title?: string;
+  kind?: MapKind;
+  destination?: string | null;
+  description?: string | null;
+  startDate?: string | null;
+  endDate?: string | null;
+  centerLat?: number | null;
+  centerLng?: number | null;
+  coverEmoji?: string | null;
+}
+
+export interface AddPlaceInput {
+  listId: string;
+  googlePlaceId?: string | null;
+  name?: string | null;
+  address?: string | null;
+  lat?: number | null;
+  lng?: number | null;
+  rating?: number | null;
+  userRatingsTotal?: number | null;
+  priceLevel?: string | null;
+  weekdayHours?: string[];
+  openNow?: boolean | null;
+  website?: string | null;
+  phone?: string | null;
+  googleMapsUrl?: string | null;
+  researchNotes?: string | null;
+  personalNotes?: string | null;
+  tags?: string[];
+}
+
+export interface UpdatePlaceInput {
+  listId?: string;
+  name?: string;
+  address?: string | null;
+  researchNotes?: string | null;
+  personalNotes?: string | null;
+  tags?: string[];
+  rating?: number | null;
+  userRatingsTotal?: number | null;
+  priceLevel?: string | null;
+  weekdayHours?: string[];
+  website?: string | null;
+  phone?: string | null;
+}
+
+function toClientMap(map: MapRecord): ClientMap {
+  return {
+    id: map.id,
+    title: map.title,
+    slug: map.slug,
+    kind: map.kind,
+    destination: map.destination,
+    description: map.description,
+    startDate: map.startDate,
+    endDate: map.endDate,
+    coverEmoji: map.coverEmoji,
+    isPublic: map.isPublic,
+    shareScope: map.shareScope,
+    centerLat: map.centerLat,
+    centerLng: map.centerLng,
+    createdAt: map.createdAt,
+    updatedAt: map.updatedAt,
+  };
+}
+
+async function requireMap(repo: AtlasRepository, ownerId: string, mapId: string): Promise<MapRecord> {
+  const map = await repo.getMapForOwner(ownerId, mapId);
+  if (!map) throw new DomainError("NOT_FOUND", "Map not found.");
+  return map;
+}
+
+async function requireList(repo: AtlasRepository, ownerId: string, listId: string) {
+  const list = await repo.getList(listId);
+  if (!list) throw new DomainError("NOT_FOUND", "List not found.");
+  const map = await requireMap(repo, ownerId, list.mapId);
+  return { list, map };
+}
+
+async function requirePlace(repo: AtlasRepository, ownerId: string, placeId: string) {
+  const place = await repo.getPlace(placeId);
+  if (!place) throw new DomainError("NOT_FOUND", "Place not found.");
+  const map = await requireMap(repo, ownerId, place.mapId);
+  return { place, map };
+}
+
+async function requireDay(repo: AtlasRepository, ownerId: string, dayId: string) {
+  const day = await repo.getDay(dayId);
+  if (!day) throw new DomainError("NOT_FOUND", "Trip day not found.");
+  const map = await requireMap(repo, ownerId, day.mapId);
+  return { day, map };
+}
+
+async function touchMap(repo: AtlasRepository, ownerId: string, mapId: string) {
+  await repo.patchMap(ownerId, mapId, { updatedAt: nowIso() });
+}
+
+function assertKind(kind: string): asserts kind is MapKind {
+  if (kind !== "trip" && kind !== "hometown") {
+    throw new DomainError("INVALID", "Map kind must be trip or hometown.");
+  }
+}
+
+async function uniqueSlug(repo: AtlasRepository, title: string): Promise<string> {
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const slug = slugify(title);
+    if (!(await repo.slugTaken(slug))) return slug;
+  }
+  return `${slugify(title)}-${randomUUID().slice(0, 8)}`;
+}
+
+export async function listOwnedMaps(repo: AtlasRepository, ownerId: string): Promise<ClientMap[]> {
+  const maps = await repo.listMaps(ownerId);
+  return maps
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+    .map(toClientMap);
+}
+
+export async function loadOwnerStats(repo: AtlasRepository, ownerId: string): Promise<OwnerStats> {
+  const maps = await repo.listMaps(ownerId);
+  const places = await repo.placesForOwner(ownerId);
+  const cities = new Set(
+    maps.map((map) => (map.destination?.trim() || map.title.trim()).toLowerCase()).filter(Boolean),
+  );
+  return {
+    maps: maps.length,
+    cities: cities.size,
+    places: places.length,
+    visited: places.filter((place) => place.visited).length,
+    favorites: places.filter((place) => place.isFavorite).length,
+  };
+}
+
+export async function loadSnapshot(
+  repo: AtlasRepository,
+  ownerId: string,
+  mapId: string,
+): Promise<AtlasSnapshot> {
+  const map = await requireMap(repo, ownerId, mapId);
+  return snapshotFor(repo, map);
+}
+
+export async function loadBundle(
+  repo: AtlasRepository,
+  ownerId: string,
+  mapId: string,
+): Promise<AtlasBundle> {
+  const [snapshot, maps, stats] = await Promise.all([
+    loadSnapshot(repo, ownerId, mapId),
+    listOwnedMaps(repo, ownerId),
+    loadOwnerStats(repo, ownerId),
+  ]);
+  return { snapshot, maps, stats };
+}
+
+async function snapshotFor(repo: AtlasRepository, map: MapRecord): Promise<AtlasSnapshot> {
+  const [lists, places, days, stops] = await Promise.all([
+    repo.listsForMap(map.id),
+    repo.placesForMap(map.id),
+    repo.daysForMap(map.id),
+    repo.stopsForMap(map.id),
+  ]);
+  return {
+    map: toClientMap(map),
+    lists: lists.sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name)),
+    places,
+    days: days.sort((a, b) => a.dayNumber - b.dayNumber),
+    stops: stops.sort((a, b) => a.sortOrder - b.sortOrder),
+  };
+}
+
+export async function loadPublicAtlas(repo: AtlasRepository, slug: string): Promise<PublicAtlas | null> {
+  const map = await repo.getMapBySlug(slug);
+  if (!map?.isPublic) return null;
+  const snapshot = await snapshotFor(repo, map);
+  const places =
+    map.shareScope === "visited" ? snapshot.places.filter((place) => place.visited) : snapshot.places;
+  const visibleIds = new Set(places.map((place) => place.id));
+  const listIds = new Set(places.map((place) => place.listId));
+  return {
+    map: snapshot.map,
+    lists: snapshot.lists.filter((list) => listIds.has(list.id)),
+    places,
+    days: snapshot.days,
+    stops: snapshot.stops.filter((stop) => visibleIds.has(stop.placeId)),
+  };
+}
+
+export async function createMap(
+  repo: AtlasRepository,
+  ownerId: string,
+  input: CreateMapInput,
+): Promise<MapRecord> {
+  assertKind(input.kind);
+  const title = requireText(input.title, 80, "Title");
+  const startDate = cleanDate(input.startDate, "Start date");
+  const endDate = cleanDate(input.endDate, "End date");
+  assertDateOrder(startDate, endDate);
+  const lat = input.centerLat ?? 0;
+  const lng = input.centerLng ?? 0;
+  if (input.centerLat != null || input.centerLng != null) assertCoord(lat, lng);
+  const stamp = nowIso();
+  const map: MapRecord = {
+    id: randomUUID(),
+    ownerId,
+    title,
+    slug: await uniqueSlug(repo, title),
+    kind: input.kind,
+    destination: cleanOptionalText(input.destination, 80, "Destination"),
+    description: cleanOptionalText(input.description, 500, "Description"),
+    startDate,
+    endDate,
+    coverEmoji: cleanEmoji(input.coverEmoji, input.kind === "trip" ? "🧳" : "🏘️"),
+    isPublic: false,
+    shareScope: "all",
+    centerLat: lat,
+    centerLng: lng,
+    createdAt: stamp,
+    updatedAt: stamp,
+  };
+  await repo.insertMap(map);
+  return map;
+}
+
+export async function updateMap(
+  repo: AtlasRepository,
+  ownerId: string,
+  mapId: string,
+  input: UpdateMapInput,
+): Promise<ClientMap> {
+  const current = await requireMap(repo, ownerId, mapId);
+  const kind = input.kind ?? current.kind;
+  assertKind(kind);
+  const title = input.title == null ? current.title : requireText(input.title, 80, "Title");
+  const startDate = input.startDate === undefined ? current.startDate : cleanDate(input.startDate, "Start date");
+  const endDate = input.endDate === undefined ? current.endDate : cleanDate(input.endDate, "End date");
+  assertDateOrder(startDate, endDate);
+  const centerLat = input.centerLat === undefined ? current.centerLat : input.centerLat ?? current.centerLat;
+  const centerLng = input.centerLng === undefined ? current.centerLng : input.centerLng ?? current.centerLng;
+  if (input.centerLat != null || input.centerLng != null) assertCoord(centerLat, centerLng);
+  const updated = await repo.patchMap(ownerId, mapId, {
+    title,
+    kind,
+    destination:
+      input.destination === undefined
+        ? current.destination
+        : cleanOptionalText(input.destination, 80, "Destination"),
+    description:
+      input.description === undefined
+        ? current.description
+        : cleanOptionalText(input.description, 500, "Description"),
+    startDate,
+    endDate,
+    coverEmoji: input.coverEmoji === undefined ? current.coverEmoji : cleanEmoji(input.coverEmoji, current.coverEmoji),
+    centerLat,
+    centerLng,
+    updatedAt: nowIso(),
+  });
+  if (!updated) throw new DomainError("NOT_FOUND", "Map not found.");
+  return toClientMap(updated);
+}
+
+export async function setMapSharing(
+  repo: AtlasRepository,
+  ownerId: string,
+  mapId: string,
+  input: { isPublic: boolean; shareScope?: ShareScope },
+): Promise<ClientMap> {
+  const current = await requireMap(repo, ownerId, mapId);
+  const shareScope = input.shareScope ?? current.shareScope;
+  if (shareScope !== "all" && shareScope !== "visited") {
+    throw new DomainError("INVALID", "Share scope must be all or visited.");
+  }
+  const updated = await repo.patchMap(ownerId, mapId, {
+    isPublic: input.isPublic,
+    shareScope,
+    updatedAt: nowIso(),
+  });
+  if (!updated) throw new DomainError("NOT_FOUND", "Map not found.");
+  return toClientMap(updated);
+}
+
+export async function deleteOwnedMap(repo: AtlasRepository, ownerId: string, mapId: string): Promise<void> {
+  const removed = await repo.deleteMap(ownerId, mapId);
+  if (!removed) throw new DomainError("NOT_FOUND", "Map not found.");
+}
+
+export async function createList(
+  repo: AtlasRepository,
+  ownerId: string,
+  input: { mapId: string; name: string; emoji: string; color: string; description?: string | null },
+): Promise<ListRecord> {
+  const map = await requireMap(repo, ownerId, input.mapId);
+  const lists = await repo.listsForMap(map.id);
+  const list: ListRecord = {
+    id: randomUUID(),
+    mapId: map.id,
+    name: requireText(input.name, 40, "List name"),
+    emoji: cleanEmoji(input.emoji, "📍"),
+    color: cleanColor(input.color),
+    description: cleanOptionalText(input.description, 240, "Description"),
+    sortOrder: lists.length,
+    createdAt: nowIso(),
+  };
+  await repo.insertList(list);
+  await touchMap(repo, ownerId, map.id);
+  return list;
+}
+
+export async function updateList(
+  repo: AtlasRepository,
+  ownerId: string,
+  listId: string,
+  input: { name?: string; emoji?: string; color?: string; description?: string | null },
+): Promise<ListRecord> {
+  const { list } = await requireList(repo, ownerId, listId);
+  const updated = await repo.patchList(listId, {
+    name: input.name == null ? list.name : requireText(input.name, 40, "List name"),
+    emoji: input.emoji == null ? list.emoji : cleanEmoji(input.emoji, list.emoji),
+    color: input.color == null ? list.color : cleanColor(input.color),
+    description:
+      input.description === undefined ? list.description : cleanOptionalText(input.description, 240, "Description"),
+  });
+  if (!updated) throw new DomainError("NOT_FOUND", "List not found.");
+  await touchMap(repo, ownerId, list.mapId);
+  return updated;
+}
+
+export async function deleteOwnedList(repo: AtlasRepository, ownerId: string, listId: string): Promise<void> {
+  const { list } = await requireList(repo, ownerId, listId);
+  const removed = await repo.deleteList(list.id);
+  if (!removed) throw new DomainError("NOT_FOUND", "List not found.");
+  await touchMap(repo, ownerId, list.mapId);
+}
+
+export async function addPlace(
+  repo: AtlasRepository,
+  ownerId: string,
+  input: AddPlaceInput,
+): Promise<PlaceRecord> {
+  const { list, map } = await requireList(repo, ownerId, input.listId);
+  let external: PlaceSearchResult | null = null;
+  const needsLookup = Boolean(input.googlePlaceId) && (input.name == null || input.lat == null || input.lng == null);
+  if (needsLookup && input.googlePlaceId) {
+    try {
+      external = await lookupExternalPlace(input.googlePlaceId);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Place lookup failed.";
+      throw new DomainError("PLACES", message);
+    }
+    if (!external) throw new DomainError("NOT_FOUND", "That place could not be found.");
+  }
+  const name = requireText(input.name ?? external?.name, 120, "Place name");
+  const lat = input.lat ?? external?.lat;
+  const lng = input.lng ?? external?.lng;
+  if (lat == null || lng == null) {
+    throw new DomainError("INVALID", "A place needs a latitude and longitude, or a Google place id to look up.");
+  }
+  assertCoord(lat, lng);
+  const stamp = nowIso();
+  const place: PlaceRecord = {
+    id: randomUUID(),
+    mapId: map.id,
+    listId: list.id,
+    googlePlaceId: input.googlePlaceId ?? external?.googlePlaceId ?? null,
+    name,
+    address: cleanOptionalText(input.address ?? external?.address, 200, "Address"),
+    lat,
+    lng,
+    rating: input.rating === undefined ? external?.rating ?? null : input.rating,
+    userRatingsTotal:
+      input.userRatingsTotal === undefined ? external?.userRatingsTotal ?? null : input.userRatingsTotal,
+    priceLevel: input.priceLevel === undefined ? external?.priceLevel ?? null : input.priceLevel,
+    weekdayHours: input.weekdayHours ?? external?.weekdayHours ?? [],
+    openNow: input.openNow === undefined ? external?.openNow ?? null : input.openNow,
+    website: cleanOptionalText(input.website ?? external?.website, 300, "Website"),
+    phone: cleanOptionalText(input.phone ?? external?.phone, 40, "Phone"),
+    googleMapsUrl: cleanOptionalText(input.googleMapsUrl ?? external?.googleMapsUrl, 400, "Maps URL"),
+    researchNotes: cleanOptionalText(input.researchNotes, 4000, "Research notes"),
+    personalNotes: cleanOptionalText(input.personalNotes, 4000, "Personal notes"),
+    tags: cleanTags(input.tags ?? external?.types ?? []),
+    visited: false,
+    visitedOn: null,
+    isFavorite: false,
+    createdAt: stamp,
+    updatedAt: stamp,
+  };
+  await repo.insertPlace(place);
+  if (map.centerLat === 0 && map.centerLng === 0) {
+    await repo.patchMap(ownerId, map.id, { centerLat: lat, centerLng: lng, updatedAt: stamp });
+  } else {
+    await touchMap(repo, ownerId, map.id);
+  }
+  return place;
+}
+
+export async function updatePlace(
+  repo: AtlasRepository,
+  ownerId: string,
+  placeId: string,
+  input: UpdatePlaceInput,
+): Promise<PlaceRecord> {
+  const { place } = await requirePlace(repo, ownerId, placeId);
+  let listId = place.listId;
+  if (input.listId && input.listId !== place.listId) {
+    const next = await requireList(repo, ownerId, input.listId);
+    if (next.map.id !== place.mapId) {
+      throw new DomainError("INVALID", "Move the place to a list on the same map.");
+    }
+    listId = next.list.id;
+  }
+  const updated = await repo.patchPlace(placeId, {
+    listId,
+    name: input.name == null ? place.name : requireText(input.name, 120, "Place name"),
+    address: input.address === undefined ? place.address : cleanOptionalText(input.address, 200, "Address"),
+    researchNotes:
+      input.researchNotes === undefined
+        ? place.researchNotes
+        : cleanOptionalText(input.researchNotes, 4000, "Research notes"),
+    personalNotes:
+      input.personalNotes === undefined
+        ? place.personalNotes
+        : cleanOptionalText(input.personalNotes, 4000, "Personal notes"),
+    tags: input.tags === undefined ? place.tags : cleanTags(input.tags),
+    rating: input.rating === undefined ? place.rating : input.rating,
+    userRatingsTotal: input.userRatingsTotal === undefined ? place.userRatingsTotal : input.userRatingsTotal,
+    priceLevel: input.priceLevel === undefined ? place.priceLevel : input.priceLevel,
+    weekdayHours: input.weekdayHours === undefined ? place.weekdayHours : input.weekdayHours,
+    website: input.website === undefined ? place.website : cleanOptionalText(input.website, 300, "Website"),
+    phone: input.phone === undefined ? place.phone : cleanOptionalText(input.phone, 40, "Phone"),
+    updatedAt: nowIso(),
+  });
+  if (!updated) throw new DomainError("NOT_FOUND", "Place not found.");
+  await touchMap(repo, ownerId, place.mapId);
+  return updated;
+}
+
+export async function deleteOwnedPlace(repo: AtlasRepository, ownerId: string, placeId: string): Promise<void> {
+  const { place } = await requirePlace(repo, ownerId, placeId);
+  const removed = await repo.deletePlace(place.id);
+  if (!removed) throw new DomainError("NOT_FOUND", "Place not found.");
+  await touchMap(repo, ownerId, place.mapId);
+}
+
+export async function getOwnedPlace(repo: AtlasRepository, ownerId: string, placeId: string): Promise<PlaceRecord> {
+  const { place } = await requirePlace(repo, ownerId, placeId);
+  return place;
+}
+
+export async function markVisited(
+  repo: AtlasRepository,
+  ownerId: string,
+  input: {
+    placeId: string;
+    visited: boolean;
+    visitedOn?: string | null;
+    personalNotes?: string | null;
+    isFavorite?: boolean;
+  },
+): Promise<PlaceRecord> {
+  const { place } = await requirePlace(repo, ownerId, input.placeId);
+  const visitedOn =
+    input.visitedOn === undefined
+      ? input.visited
+        ? place.visitedOn ?? todayIso()
+        : place.visitedOn
+      : cleanDate(input.visitedOn, "Visit date");
+  const updated = await repo.patchPlace(place.id, {
+    visited: input.visited,
+    visitedOn,
+    personalNotes:
+      input.personalNotes === undefined
+        ? place.personalNotes
+        : cleanOptionalText(input.personalNotes, 4000, "Personal notes"),
+    isFavorite: input.isFavorite === undefined ? place.isFavorite : input.isFavorite,
+    updatedAt: nowIso(),
+  });
+  if (!updated) throw new DomainError("NOT_FOUND", "Place not found.");
+  await touchMap(repo, ownerId, place.mapId);
+  return updated;
+}
+
+export async function listVisitedPlaces(
+  repo: AtlasRepository,
+  ownerId: string,
+  mapId?: string,
+): Promise<VisitedPlaceView[]> {
+  if (mapId) await requireMap(repo, ownerId, mapId);
+  const [places, maps] = await Promise.all([
+    repo.placesForOwner(ownerId, { mapId, visitedOnly: true }),
+    repo.listMaps(ownerId),
+  ]);
+  const mapById = new Map(maps.map((map) => [map.id, map]));
+  const lists = new Map<string, ListRecord[]>();
+  const views: VisitedPlaceView[] = [];
+  for (const place of places.sort((a, b) => (b.visitedOn ?? "").localeCompare(a.visitedOn ?? ""))) {
+    const map = mapById.get(place.mapId);
+    if (!map) continue;
+    if (!lists.has(map.id)) lists.set(map.id, await repo.listsForMap(map.id));
+    views.push({
+      place,
+      map: toClientMap(map),
+      list: lists.get(map.id)?.find((list) => list.id === place.listId) ?? null,
+    });
+  }
+  return views;
+}
+
+export async function getItinerary(
+  repo: AtlasRepository,
+  ownerId: string,
+  mapId: string,
+): Promise<ItineraryDayView[]> {
+  const snapshot = await loadSnapshot(repo, ownerId, mapId);
+  const places = new Map(snapshot.places.map((place) => [place.id, place]));
+  return snapshot.days.map((day) => ({
+    ...day,
+    stops: snapshot.stops
+      .filter((stop) => stop.dayId === day.id)
+      .sort((a, b) => a.sortOrder - b.sortOrder)
+      .flatMap((stop) => {
+        const place = places.get(stop.placeId);
+        if (!place) return [];
+        return [
+          {
+            id: stop.id,
+            sortOrder: stop.sortOrder,
+            timeLabel: stop.timeLabel,
+            notes: stop.notes,
+            place: {
+              id: place.id,
+              name: place.name,
+              lat: place.lat,
+              lng: place.lng,
+              address: place.address,
+              visited: place.visited,
+              listId: place.listId,
+            },
+          },
+        ];
+      }),
+  }));
+}
+
+export async function upsertTripDay(
+  repo: AtlasRepository,
+  ownerId: string,
+  input: { mapId: string; dayNumber: number; date?: string | null; title?: string | null; notes?: string | null },
+) {
+  const map = await requireMap(repo, ownerId, input.mapId);
+  if (map.kind !== "trip") {
+    throw new DomainError("INVALID", "Day itineraries belong to trip maps.");
+  }
+  if (!Number.isInteger(input.dayNumber) || input.dayNumber < 1 || input.dayNumber > 60) {
+    throw new DomainError("INVALID", "Day number must be a whole number from 1 to 60.");
+  }
+  const date = input.date === undefined ? undefined : cleanDate(input.date, "Date");
+  const title = input.title === undefined ? undefined : cleanOptionalText(input.title, 80, "Day title");
+  const notes = input.notes === undefined ? undefined : cleanOptionalText(input.notes, 1000, "Day notes");
+  const existing = (await repo.daysForMap(map.id)).find((day) => day.dayNumber === input.dayNumber);
+  if (existing) {
+    const updated = await repo.patchDay(existing.id, {
+      date: date === undefined ? existing.date : date,
+      title: title === undefined ? existing.title : title,
+      notes: notes === undefined ? existing.notes : notes,
+    });
+    if (!updated) throw new DomainError("NOT_FOUND", "Trip day not found.");
+    await touchMap(repo, ownerId, map.id);
+    return updated;
+  }
+  const created = {
+    id: randomUUID(),
+    mapId: map.id,
+    dayNumber: input.dayNumber,
+    date: date ?? null,
+    title: title ?? null,
+    notes: notes ?? null,
+  };
+  await repo.insertDay(created);
+  await touchMap(repo, ownerId, map.id);
+  return created;
+}
+
+export async function deleteTripDay(repo: AtlasRepository, ownerId: string, dayId: string): Promise<void> {
+  const { day, map } = await requireDay(repo, ownerId, dayId);
+  const removed = await repo.deleteDay(day.id);
+  if (!removed) throw new DomainError("NOT_FOUND", "Trip day not found.");
+  await touchMap(repo, ownerId, map.id);
+}
+
+export async function addItineraryStop(
+  repo: AtlasRepository,
+  ownerId: string,
+  input: { dayId: string; placeId: string; timeLabel?: string | null; notes?: string | null; position?: number },
+) {
+  const { day, map } = await requireDay(repo, ownerId, input.dayId);
+  const { place } = await requirePlace(repo, ownerId, input.placeId);
+  if (place.mapId !== map.id) throw new DomainError("INVALID", "That place is not on this map.");
+  const stops = (await repo.stopsForMap(map.id))
+    .filter((stop) => stop.dayId === day.id)
+    .sort((a, b) => a.sortOrder - b.sortOrder);
+  if (stops.some((stop) => stop.placeId === place.id)) {
+    throw new DomainError("INVALID", "That place is already on this day.");
+  }
+  const position =
+    input.position == null ? stops.length : Math.max(0, Math.min(stops.length, Math.trunc(input.position)));
+  const ordered = stops.map((stop) => stop.id);
+  const stop = {
+    id: randomUUID(),
+    dayId: day.id,
+    placeId: place.id,
+    sortOrder: position,
+    timeLabel: cleanOptionalText(input.timeLabel, 40, "Time"),
+    notes: cleanOptionalText(input.notes, 500, "Stop notes"),
+  };
+  await repo.insertStop(stop);
+  ordered.splice(position, 0, stop.id);
+  await repo.setStopOrder(day.id, ordered);
+  await touchMap(repo, ownerId, map.id);
+  return stop;
+}
+
+export async function reorderItineraryStops(
+  repo: AtlasRepository,
+  ownerId: string,
+  dayId: string,
+  orderedStopIds: string[],
+): Promise<void> {
+  const { day, map } = await requireDay(repo, ownerId, dayId);
+  const stops = (await repo.stopsForMap(map.id)).filter((stop) => stop.dayId === day.id);
+  const current = new Set(stops.map((stop) => stop.id));
+  const incoming = new Set(orderedStopIds);
+  if (current.size !== incoming.size || [...current].some((id) => !incoming.has(id))) {
+    throw new DomainError("INVALID", "Reorder must include every stop on that day, once.");
+  }
+  await repo.setStopOrder(day.id, orderedStopIds);
+  await touchMap(repo, ownerId, map.id);
+}
+
+export async function removeItineraryStop(repo: AtlasRepository, ownerId: string, stopId: string): Promise<void> {
+  const stop = await repo.getStop(stopId);
+  if (!stop) throw new DomainError("NOT_FOUND", "Stop not found.");
+  const { map } = await requireDay(repo, ownerId, stop.dayId);
+  const removed = await repo.deleteStop(stop.id);
+  if (!removed) throw new DomainError("NOT_FOUND", "Stop not found.");
+  const remaining = (await repo.stopsForMap(map.id))
+    .filter((item) => item.dayId === stop.dayId)
+    .sort((a, b) => a.sortOrder - b.sortOrder)
+    .map((item) => item.id);
+  await repo.setStopOrder(stop.dayId, remaining);
+  await touchMap(repo, ownerId, map.id);
+}
+
+export async function getDayRouteUrl(
+  repo: AtlasRepository,
+  ownerId: string,
+  dayId: string,
+  travelMode: TravelMode = "walking",
+) {
+  const days = await getItineraryForDay(repo, ownerId, dayId);
+  const points = days.stops.map((stop) => ({
+    lat: stop.place.lat,
+    lng: stop.place.lng,
+    name: stop.place.name,
+  }));
+  const route = googleDirectionsUrl(points, travelMode);
+  return { ...route, travelMode, dayNumber: days.dayNumber, mapId: days.mapId };
+}
+
+async function getItineraryForDay(repo: AtlasRepository, ownerId: string, dayId: string) {
+  const { day } = await requireDay(repo, ownerId, dayId);
+  const days = await getItinerary(repo, ownerId, day.mapId);
+  const match = days.find((item) => item.id === day.id);
+  if (!match) throw new DomainError("NOT_FOUND", "Trip day not found.");
+  return match;
+}
+
+export async function listApiKeys(repo: AtlasRepository, ownerId: string): Promise<ApiKeyPublic[]> {
+  return repo.listApiKeys(ownerId);
+}
+
+export async function createPersonalApiKey(
+  repo: AtlasRepository,
+  ownerId: string,
+  label: string,
+): Promise<{ token: string; key: ApiKeyPublic }> {
+  const cleaned = requireText(label, 60, "Label");
+  const generated = generateApiKey();
+  const key: ApiKeyPublic & { ownerId: string; keyHash: string } = {
+    id: randomUUID(),
+    ownerId,
+    label: cleaned,
+    keyPrefix: generated.prefix,
+    keyHash: generated.hash,
+    createdAt: nowIso(),
+    lastUsedAt: null,
+    revokedAt: null,
+  };
+  await repo.insertApiKey(key);
+  return {
+    token: generated.token,
+    key: {
+      id: key.id,
+      label: key.label,
+      keyPrefix: key.keyPrefix,
+      createdAt: key.createdAt,
+      lastUsedAt: key.lastUsedAt,
+      revokedAt: key.revokedAt,
+    },
+  };
+}
+
+export async function revokePersonalApiKey(repo: AtlasRepository, ownerId: string, keyId: string): Promise<void> {
+  const revoked = await repo.revokeApiKey(ownerId, keyId, nowIso());
+  if (!revoked) throw new DomainError("NOT_FOUND", "API key not found.");
+}
