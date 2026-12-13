@@ -3,6 +3,7 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
+import { safeNext } from "@/lib/auth/safe-next";
 import { isSupabaseConfigured } from "@/lib/env";
 import { createClient } from "@/lib/supabase/server";
 
@@ -11,34 +12,36 @@ async function origin() {
   return headerStore.get("origin") ?? process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
 }
 
-export async function signInWithPasswordAction(email: string, password: string) {
+export async function signInWithPasswordAction(email: string, password: string, nextPath?: string) {
   if (!isSupabaseConfigured()) return { ok: false as const, error: "Supabase is not configured." };
   const supabase = await createClient();
   const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
   if (error) return { ok: false as const, error: error.message };
-  redirect("/");
+  redirect(safeNext(nextPath));
 }
 
-export async function signUpWithPasswordAction(email: string, password: string) {
+export async function signUpWithPasswordAction(email: string, password: string, nextPath?: string) {
   if (!isSupabaseConfigured()) return { ok: false as const, error: "Supabase is not configured." };
   if (password.length < 8) return { ok: false as const, error: "Use at least 8 characters." };
+  const next = safeNext(nextPath);
   const supabase = await createClient();
   const { data, error } = await supabase.auth.signUp({
     email: email.trim(),
     password,
-    options: { emailRedirectTo: `${await origin()}/auth/callback` },
+    options: { emailRedirectTo: `${await origin()}/auth/callback?next=${encodeURIComponent(next)}` },
   });
   if (error) return { ok: false as const, error: error.message };
-  if (data.session) redirect("/");
+  if (data.session) redirect(next);
   return { ok: true as const, message: "Check your email to confirm the account, then sign in." };
 }
 
-export async function sendMagicLinkAction(email: string) {
+export async function sendMagicLinkAction(email: string, nextPath?: string) {
   if (!isSupabaseConfigured()) return { ok: false as const, error: "Supabase is not configured." };
+  const next = safeNext(nextPath);
   const supabase = await createClient();
   const { error } = await supabase.auth.signInWithOtp({
     email: email.trim(),
-    options: { emailRedirectTo: `${await origin()}/auth/callback` },
+    options: { emailRedirectTo: `${await origin()}/auth/callback?next=${encodeURIComponent(next)}` },
   });
   if (error) return { ok: false as const, error: error.message };
   return { ok: true as const, message: "Check your email for the sign-in link." };

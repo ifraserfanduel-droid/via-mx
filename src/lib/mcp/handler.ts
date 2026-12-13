@@ -3,8 +3,11 @@ import "server-only";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 
-import { actorFromApiKey } from "@/lib/auth/context";
+import { wwwAuthenticate } from "@/lib/auth/oauth";
+import { actorFromBearer } from "@/lib/auth/context";
 import { isServiceRoleConfigured, isSupabaseConfigured } from "@/lib/env";
+import { VIA_MX_INSTRUCTIONS } from "@/lib/mcp/instructions";
+import { registerViaMxPrompts } from "@/lib/mcp/prompts";
 import { registerViaMxTools } from "@/lib/mcp/tools";
 
 const corsHeaders: Record<string, string> = {
@@ -12,7 +15,7 @@ const corsHeaders: Record<string, string> = {
   "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
   "Access-Control-Allow-Headers":
     "Content-Type, Authorization, mcp-session-id, mcp-protocol-version, last-event-id, Mcp-Session-Id, Mcp-Protocol-Version",
-  "Access-Control-Expose-Headers": "mcp-session-id, mcp-protocol-version",
+  "Access-Control-Expose-Headers": "mcp-session-id, mcp-protocol-version, WWW-Authenticate",
 };
 
 function withCors(response: Response): Response {
@@ -25,7 +28,7 @@ function jsonError(status: number, message: string): Response {
   return withCors(
     Response.json(
       { jsonrpc: "2.0", error: { code: status === 401 ? -32001 : -32000, message }, id: null },
-      { status, headers: status === 401 ? { "WWW-Authenticate": "Bearer" } : undefined },
+      { status, headers: status === 401 ? { "WWW-Authenticate": wwwAuthenticate() } : undefined },
     ),
   );
 }
@@ -36,15 +39,16 @@ export async function handleMcp(request: Request): Promise<Response> {
   }
   const header = request.headers.get("authorization") ?? "";
   const match = /^Bearer\s+(\S+)\s*$/i.exec(header.trim());
-  if (!match) return jsonError(401, "Missing Bearer API key.");
+  if (!match) return jsonError(401, "Sign in with Via-MX, or send a Bearer token.");
   if (isSupabaseConfigured() && !isServiceRoleConfigured()) {
-    return jsonError(503, "SUPABASE_SERVICE_ROLE_KEY is required before MCP can verify API keys.");
+    return jsonError(503, "SUPABASE_SERVICE_ROLE_KEY is required before MCP can verify access.");
   }
-  const actor = await actorFromApiKey(match[1]);
-  if (!actor) return jsonError(401, "Invalid or revoked API key.");
+  const actor = await actorFromBearer(match[1]);
+  if (!actor) return jsonError(401, "Invalid or revoked access token.");
 
-  const server = new McpServer({ name: "via-mx", version: "0.1.0" });
+  const server = new McpServer({ name: "via-mx", version: "0.1.0" }, { instructions: VIA_MX_INSTRUCTIONS });
   registerViaMxTools(server, actor);
+  registerViaMxPrompts(server);
   const transport = new WebStandardStreamableHTTPServerTransport({
     sessionIdGenerator: undefined,
     enableJsonResponse: true,

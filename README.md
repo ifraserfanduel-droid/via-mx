@@ -43,9 +43,13 @@ Enable **Maps JavaScript API** and **Places API (New)** on the same Google Cloud
 
 ## Connect an AI client
 
-1. Sign in (or use the demo) and open **Connect AI**.
-2. Create a labeled key. The full token is shown once. Via-MX stores a SHA-256 hash.
-3. Point the client at `https://your-host/api/mcp` with `Authorization: Bearer <token>`.
+Open **Connect AI**. Claude, ChatGPT, Cursor, and Grok Bot use MCP OAuth: add `https://via-mx.vercel.app/api/mcp` and sign in with your Via-MX account. No API key is required. Cursor can use the install button in that dialog.
+
+The server answers `initialize` with instructions, and it publishes the prompts `plan_trip`, `build_city_guide`, `add_places_from_notes`, and `log_visited`.
+
+Apply `supabase/migrations/20261213100000_mcp_oauth.sql` before OAuth sign-in. A 401 from `/api/mcp` includes `WWW-Authenticate` so clients can discover `/.well-known/oauth-protected-resource` and `/.well-known/oauth-authorization-server`.
+
+Manual API keys remain under **Advanced** for a CLI or custom client. Create a labeled key there. The full token is shown once. Via-MX stores a SHA-256 hash. Point the client at `https://your-host/api/mcp` with `Authorization: Bearer <token>`.
 
 Cursor-style config:
 

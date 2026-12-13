@@ -3,6 +3,7 @@ import "server-only";
 import { connection } from "next/server";
 
 import { hashApiKey } from "@/lib/auth/api-key";
+import { findOauthAccessToken } from "@/lib/auth/oauth";
 import { DEMO_USER_ID } from "@/lib/demo/constants";
 import { getDemoRepository, getDemoToken } from "@/lib/demo/file-repo";
 import type { AtlasRepository } from "@/lib/domain/repository";
@@ -48,6 +49,20 @@ export async function getActor(): Promise<Actor | null> {
     repo: createSupabaseRepository(supabase),
     demoKey: null,
   };
+}
+
+export async function actorFromBearer(token: string): Promise<{ userId: string; repo: AtlasRepository } | null> {
+  if (isSupabaseConfigured() && isServiceRoleConfigured() && token.startsWith("vmx_oauth_")) {
+    try {
+      const oauth = await findOauthAccessToken(token);
+      if (!oauth) return null;
+      return { userId: oauth.userId, repo: createSupabaseRepository(createAdminClient()) };
+    } catch (error) {
+      console.error("OAuth token lookup failed", error);
+      return null;
+    }
+  }
+  return actorFromApiKey(token);
 }
 
 export async function actorFromApiKey(token: string): Promise<{ userId: string; repo: AtlasRepository } | null> {

@@ -240,7 +240,7 @@ export function AtlasApp({ boot }: { boot: BootPayload }) {
       {dialog === "share" && snapshot ? (
         <ShareDialog map={snapshot.map} pending={pending} onClose={() => setDialog(null)} onCommit={commit} />
       ) : null}
-      {dialog === "connect" ? <ConnectDialog demoKey={boot.demoKey} onClose={() => setDialog(null)} /> : null}
+      {dialog === "connect" ? <ConnectDialog demoKey={boot.demoKey} mode={boot.mode} onClose={() => setDialog(null)} /> : null}
       {dialog === "account" ? (
         <Modal title="Account" onClose={() => setDialog(null)}>
           <p className="text-sm text-muted">

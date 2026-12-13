@@ -5,20 +5,23 @@ import { redirect } from "next/navigation";
 import { Opening } from "@/components/shell/opening";
 import { LoginForm } from "@/components/auth/login-form";
 import { getActor } from "@/lib/auth/context";
+import { safeNext } from "@/lib/auth/safe-next";
 import { isSupabaseConfigured } from "@/lib/env";
 
-export default function Page() {
+export default function Page({ searchParams }: { searchParams: Promise<{ next?: string | string[] }> }) {
   return (
     <Suspense fallback={<Opening label="Preparing sign in" />}>
-      <LoginGate />
+      <LoginGate searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function LoginGate() {
+async function LoginGate({ searchParams }: { searchParams: Promise<{ next?: string | string[] }> }) {
   await connection();
-  if (!isSupabaseConfigured()) redirect("/");
+  const query = await searchParams;
+  const next = safeNext(Array.isArray(query.next) ? query.next[0] : query.next);
+  if (!isSupabaseConfigured()) redirect(next === "/" ? "/" : next);
   const actor = await getActor();
-  if (actor) redirect("/");
-  return <LoginForm />;
+  if (actor) redirect(next);
+  return <LoginForm nextPath={next} />;
 }

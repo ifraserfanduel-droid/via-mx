@@ -5,7 +5,17 @@ import { useEffect, useState } from "react";
 import { Button, Field, Modal, controlClass } from "@/components/ui";
 import { createKeyAction, listKeysAction, revokeKeyAction } from "@/lib/actions/atlas";
 import { shareMapAction, type ActionResult } from "@/lib/actions/atlas";
+import { disconnectAppAction, listConnectedAppsAction, type ConnectedApp } from "@/lib/actions/oauth-apps";
 import type { ApiKeyPublic, AtlasBundle, ClientMap, ShareScope } from "@/lib/domain/types";
+
+const MCP_URL = "https://via-mx.vercel.app/api/mcp";
+
+const STARTER_PROMPTS = [
+  "Plan a 4-day food and mezcal trip to Mexico City on a new Via-MX map",
+  "Build a hometown guide for Edinburgh with my favorite restaurants and bars",
+  "Add these notes to my Via-MX map and sort them into emoji lists",
+  "I visited Hartwood and Gitano. Mark them visited with my notes",
+];
 
 export function ShareDialog({
   map,
@@ -71,23 +81,32 @@ export function ShareDialog({
 
 export function ConnectDialog({
   demoKey,
+  mode,
   onClose,
 }: {
   demoKey: string | null;
+  mode: "demo" | "supabase";
   onClose: () => void;
 }) {
   const [label, setLabel] = useState("My assistant");
   const [keys, setKeys] = useState<ApiKeyPublic[]>([]);
+  const [apps, setApps] = useState<ConnectedApp[]>([]);
+  const [appError, setAppError] = useState<string | null>(null);
   const [fresh, setFresh] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
-  const endpoint = typeof window === "undefined" ? "/api/mcp" : `${window.location.origin}/api/mcp`;
+  const cursorHref = `cursor://anysphere.cursor-deeplink/mcp/install?name=via-mx&config=${encodeURIComponent(btoa(JSON.stringify({ url: MCP_URL })))}`;
 
   useEffect(() => {
     void listKeysAction().then((result) => {
       if (result.ok) setKeys(result.data.filter((key) => !key.revokedAt));
     });
-  }, []);
+    if (mode !== "supabase") return;
+    void listConnectedAppsAction().then((result) => {
+      if (result.ok) setApps(result.data);
+      else setAppError(result.error);
+    });
+  }, [mode]);
 
   const token = fresh ?? demoKey ?? "vmx_live_paste_your_key";
   const snippet = JSON.stringify(
@@ -95,7 +114,7 @@ export function ConnectDialog({
       mcpServers: {
         "via-mx": {
           type: "http",
-          url: endpoint,
+          url: MCP_URL,
           headers: { Authorization: `Bearer ${token}` },
         },
       },
@@ -106,72 +125,140 @@ export function ConnectDialog({
 
   return (
     <Modal title="Connect your AI" onClose={onClose}>
-      <div className="space-y-4 text-sm">
-        <p>Point Cursor, Claude, Grok, or any MCP client at your maps. Via-MX does not include its own model.</p>
-        <Field label="Endpoint">
-          <input className={controlClass} readOnly value={endpoint} />
-        </Field>
-        {demoKey ? (
-          <p className="rounded-xl bg-paper px-3 py-2">
-            Local demo key: <span className="font-mono">{demoKey}</span>
-          </p>
-        ) : null}
-        <form
-          className="flex gap-2"
-          onSubmit={async (event) => {
-            event.preventDefault();
-            const result = await createKeyAction(label);
-            if (!result.ok) {
-              setError(result.error);
-              return;
-            }
-            setFresh(result.data.token);
-            setKeys((current) => [result.data.key, ...current]);
-            setError(null);
-          }}
-        >
-          <input className={controlClass} value={label} onChange={(event) => setLabel(event.target.value)} aria-label="Key label" />
-          <Button type="submit">Create key</Button>
-        </form>
-        {error ? <p className="text-danger">{error}</p> : null}
-        {fresh ? (
-          <p className="rounded-xl bg-[#f8efe4] px-3 py-2">
-            Copy this key now. Via-MX stores only a hash.
-            <span className="mt-1 block break-all font-mono text-xs">{fresh}</span>
-          </p>
-        ) : null}
-        <ul className="space-y-2">
-          {keys.map((key) => (
-            <li key={key.id} className="flex items-center justify-between gap-3">
-              <span>
-                <span className="block font-medium">{key.label}</span>
-                <span className="font-mono text-xs text-muted">{key.keyPrefix}…</span>
-              </span>
-              <Button
-                variant="danger"
-                className="h-9"
-                onClick={async () => {
-                  const result = await revokeKeyAction(key.id);
-                  if (result.ok) setKeys(result.data.filter((item) => !item.revokedAt));
-                }}
-              >
-                Revoke
-              </Button>
-            </li>
-          ))}
-        </ul>
-        <Field label="Client config">
-          <textarea className={`${controlClass} h-40 py-2 font-mono text-xs`} readOnly value={snippet} />
-        </Field>
-        <Button
-          variant="line"
-          onClick={async () => {
-            await navigator.clipboard.writeText(snippet);
-            setCopied("config");
-          }}
-        >
-          {copied === "config" ? "Copied" : "Copy config"}
-        </Button>
+      <div className="space-y-5 text-sm">
+        <p>Claude, ChatGPT, Cursor, and Grok Bot can keep your maps. They sign in with your Via-MX account.</p>
+        <a href={cursorHref} className="inline-flex h-11 w-full items-center justify-center rounded-full bg-ink px-4 text-sm font-medium text-white">
+          Install in Cursor
+        </a>
+        <div className="space-y-2">
+          <p className="font-medium">Connect in Claude, ChatGPT, or Grok Bot</p>
+          <div className="flex gap-2">
+            <input className={controlClass} readOnly value={MCP_URL} />
+            <Button
+              variant="line"
+              onClick={async () => {
+                await navigator.clipboard.writeText(MCP_URL);
+                setCopied("url");
+              }}
+            >
+              {copied === "url" ? "Copied" : "Copy URL"}
+            </Button>
+          </div>
+          <p className="text-muted">Add this URL as an MCP connector and sign in with your Via-MX account — no API key needed.</p>
+        </div>
+        <div className="space-y-2">
+          <p className="font-medium">Try saying…</p>
+          <ul className="space-y-2">
+            {STARTER_PROMPTS.map((prompt) => (
+              <li key={prompt}>
+                <button
+                  type="button"
+                  className="w-full rounded-2xl bg-paper px-3 py-2 text-left leading-6 hover:bg-paper-2"
+                  onClick={async () => {
+                    await navigator.clipboard.writeText(prompt);
+                    setCopied(prompt);
+                  }}
+                >
+                  {copied === prompt ? "Copied" : prompt}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <div className="space-y-2">
+          <p className="font-medium">Connected AI apps</p>
+          {mode !== "supabase" ? <p className="text-muted">Sign in with a Via-MX account to see apps that connected with OAuth.</p> : null}
+          {appError ? <p className="text-danger">{appError}</p> : null}
+          {mode === "supabase" && apps.length === 0 && !appError ? <p className="text-muted">No AI apps are connected yet.</p> : null}
+          <ul className="space-y-2">
+            {apps.map((app) => (
+              <li key={app.id} className="flex items-center justify-between gap-3">
+                <span>
+                  <span className="block font-medium">{app.clientName}</span>
+                  <span className="text-xs text-muted">{app.scope ?? "maps"}</span>
+                </span>
+                <Button
+                  variant="danger"
+                  className="h-9"
+                  onClick={async () => {
+                    const result = await disconnectAppAction(app.id);
+                    if (result.ok) setApps((current) => current.filter((item) => item.id !== app.id));
+                    else setAppError(result.error);
+                  }}
+                >
+                  Disconnect
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <details className="rounded-2xl border border-line px-3 py-2">
+          <summary className="cursor-pointer font-medium">Advanced: Manual API keys</summary>
+          <div className="mt-3 space-y-3">
+            <p className="text-muted">For a CLI or custom client. Most people can skip this and sign in instead.</p>
+            {demoKey ? (
+              <p className="rounded-xl bg-paper px-3 py-2">
+                Local demo key: <span className="font-mono">{demoKey}</span>
+              </p>
+            ) : null}
+            <form
+              className="flex gap-2"
+              onSubmit={async (event) => {
+                event.preventDefault();
+                const result = await createKeyAction(label);
+                if (!result.ok) {
+                  setError(result.error);
+                  return;
+                }
+                setFresh(result.data.token);
+                setKeys((current) => [result.data.key, ...current]);
+                setError(null);
+              }}
+            >
+              <input className={controlClass} value={label} onChange={(event) => setLabel(event.target.value)} aria-label="Key label" />
+              <Button type="submit">Create key</Button>
+            </form>
+            {error ? <p className="text-danger">{error}</p> : null}
+            {fresh ? (
+              <p className="rounded-xl bg-[#f8efe4] px-3 py-2">
+                Copy this key now. Via-MX stores only a hash.
+                <span className="mt-1 block break-all font-mono text-xs">{fresh}</span>
+              </p>
+            ) : null}
+            <ul className="space-y-2">
+              {keys.map((key) => (
+                <li key={key.id} className="flex items-center justify-between gap-3">
+                  <span>
+                    <span className="block font-medium">{key.label}</span>
+                    <span className="font-mono text-xs text-muted">{key.keyPrefix}…</span>
+                  </span>
+                  <Button
+                    variant="danger"
+                    className="h-9"
+                    onClick={async () => {
+                      const result = await revokeKeyAction(key.id);
+                      if (result.ok) setKeys(result.data.filter((item) => !item.revokedAt));
+                    }}
+                  >
+                    Revoke
+                  </Button>
+                </li>
+              ))}
+            </ul>
+            <Field label="Client config">
+              <textarea className={`${controlClass} h-36 py-2 font-mono text-xs`} readOnly value={snippet} />
+            </Field>
+            <Button
+              variant="line"
+              onClick={async () => {
+                await navigator.clipboard.writeText(snippet);
+                setCopied("config");
+              }}
+            >
+              {copied === "config" ? "Copied" : "Copy config"}
+            </Button>
+          </div>
+        </details>
       </div>
     </Modal>
   );

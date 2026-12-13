@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+
 const base = process.env.BASE_URL ?? "http://127.0.0.1:3000";
 
 const expectedTools = [
@@ -64,6 +66,32 @@ async function main() {
     }),
   });
   assert(unauth.status === 401, `unauthenticated MCP status ${unauth.status}`);
+  const challengeHeader = unauth.headers.get("www-authenticate") ?? "";
+  assert(challengeHeader.includes("resource_metadata="), "401 is missing OAuth resource metadata");
+  assert(challengeHeader.includes("/.well-known/oauth-protected-resource"), "401 resource metadata URL is wrong");
+
+  const resource = await fetch(`${base}/.well-known/oauth-protected-resource`);
+  const resourceBody = await resource.json();
+  assert(resource.headers.get("access-control-allow-origin") === "*", "protected resource missing CORS");
+  assert(resourceBody.resource?.endsWith("/api/mcp"), "protected resource URL is wrong");
+  assert(Array.isArray(resourceBody.authorization_servers) && resourceBody.authorization_servers.length === 1, "authorization servers missing");
+  assert(resourceBody.bearer_methods_supported?.includes("header"), "bearer header method missing");
+  assert(resourceBody.scopes_supported?.includes("maps:read") && resourceBody.scopes_supported?.includes("maps:write"), "scopes missing");
+
+  const resourcePath = await (await fetch(`${base}/.well-known/oauth-protected-resource/api/mcp`)).json();
+  assert(resourcePath.resource === resourceBody.resource, "path resource metadata differs");
+
+  const authServer = await (await fetch(`${base}/.well-known/oauth-authorization-server`)).json();
+  assert(authServer.authorization_endpoint?.endsWith("/oauth/authorize"), "authorization endpoint missing");
+  assert(authServer.token_endpoint?.endsWith("/api/oauth/token"), "token endpoint missing");
+  assert(authServer.registration_endpoint?.endsWith("/api/oauth/register"), "registration endpoint missing");
+  assert(authServer.code_challenge_methods_supported?.includes("S256"), "S256 missing");
+  assert(authServer.grant_types_supported?.includes("authorization_code"), "authorization_code grant missing");
+  assert(authServer.grant_types_supported?.includes("refresh_token"), "refresh_token grant missing");
+
+  const verifier = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk";
+  const challenge = createHash("sha256").update(verifier).digest("base64url");
+  assert(challenge === "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM", "PKCE S256 test vector failed");
 
   const init = await rpc(key, 1, "initialize", {
     protocolVersion: "2025-11-25",
@@ -71,21 +99,32 @@ async function main() {
     clientInfo: { name: "smoke", version: "0.0.0" },
   });
   assert(init.serverInfo?.name === "via-mx", "initialize did not identify via-mx");
+  assert(typeof init.instructions === "string" && init.instructions.includes("list_maps"), "initialize missing list_maps instructions");
+  assert(init.instructions.includes("search_places"), "initialize missing search_places instructions");
+  assert(init.capabilities?.prompts, "initialize did not advertise prompts");
 
-  const listed = await rpc(key, 2, "tools/list", {});
+  const prompts = await rpc(key, 2, "prompts/list", {});
+  const promptNames = prompts.prompts.map((prompt) => prompt.name);
+  for (const name of ["plan_trip", "build_city_guide", "add_places_from_notes", "log_visited"]) {
+    assert(promptNames.includes(name), `missing prompt ${name}`);
+  }
+  const plan = await rpc(key, 3, "prompts/get", { name: "plan_trip", arguments: { destination: "Mexico City", days: "4" } });
+  assert(plan.messages?.[0]?.content?.text?.includes("Mexico City"), "plan_trip prompt ignored the destination");
+
+  const listed = await rpc(key, 4, "tools/list", {});
   const names = listed.tools.map((tool) => tool.name);
   for (const name of expectedTools) assert(names.includes(name), `missing tool ${name}`);
 
-  const mapsPayload = JSON.parse((await callTool(key, 3, "list_maps", {})).content[0].text);
+  const mapsPayload = JSON.parse((await callTool(key, 5, "list_maps", {})).content[0].text);
   const tulumMap = mapsPayload.find((map) => map.slug === "tulum-long-weekend");
   assert(tulumMap, "list_maps missing Tulum");
 
   const itinerary = JSON.parse(
-    (await callTool(key, 4, "get_itinerary", { map_id: tulumMap.id })).content[0].text,
+    (await callTool(key, 6, "get_itinerary", { map_id: tulumMap.id })).content[0].text,
   );
   const route = JSON.parse(
     (
-      await callTool(key, 5, "get_day_route_url", {
+      await callTool(key, 7, "get_day_route_url", {
         day_id: itinerary[0].id,
         travel_mode: "walking",
       })

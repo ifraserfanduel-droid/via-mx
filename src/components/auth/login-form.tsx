@@ -7,7 +7,7 @@ import { sendMagicLinkAction, signInWithPasswordAction, signUpWithPasswordAction
 
 type MailNotice = { email: string; kind: "signup" | "magic" };
 
-export function LoginForm() {
+export function LoginForm({ nextPath = "/" }: { nextPath?: string }) {
   const [mode, setMode] = useState<"signin" | "signup">("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -28,8 +28,8 @@ export function LoginForm() {
     setNotice(null);
     const result =
       mode === "signin"
-        ? await signInWithPasswordAction(email, password)
-        : await signUpWithPasswordAction(email, password);
+        ? await signInWithPasswordAction(email, password, nextPath)
+        : await signUpWithPasswordAction(email, password, nextPath);
     setPending(false);
     if ("message" in result && result.ok) setNotice({ email: email.trim(), kind: "signup" });
     if (!result.ok) setError(result.error);
@@ -80,7 +80,7 @@ export function LoginForm() {
             onClick={async () => {
               setPending(true);
               setError(null);
-              const result = await sendMagicLinkAction(email);
+              const result = await sendMagicLinkAction(email, nextPath);
               setPending(false);
               if (!result.ok) setError(result.error);
               else setNotice({ email: email.trim(), kind: "magic" });

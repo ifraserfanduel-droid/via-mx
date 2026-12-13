@@ -22,6 +22,11 @@ export function googleMapId(): string {
   return process.env.NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID || "DEMO_MAP_ID";
 }
 
+export function appUrl(): string {
+  const raw = (process.env.NEXT_PUBLIC_APP_URL || "https://via-mx.vercel.app").trim();
+  return raw.replace(/\/+$/, "");
+}
+
 export function missingEnv(): MissingEnv[] {
   const missing: MissingEnv[] = [];
   if (!process.env.NEXT_PUBLIC_SUPABASE_URL) {
