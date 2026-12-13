@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 
+import { ViaMxLogo } from "@/components/brand/ViaMxLogo";
 import { Button, Field, controlClass } from "@/components/ui";
 import { sendMagicLinkAction, signInWithPasswordAction, signUpWithPasswordAction } from "@/lib/actions/auth";
 
@@ -38,7 +39,7 @@ export function LoginForm({ nextPath = "/" }: { nextPath?: string }) {
   return (
     <div className="grid min-h-dvh lg:grid-cols-2">
       <section className="hidden flex-col justify-between bg-sea px-10 py-10 text-white lg:flex">
-        <p className="font-serif text-4xl tracking-tight">Via-MX</p>
+        <ViaMxLogo variant="stacked" tone="dark" markSize={84} />
         <div>
           <p className="max-w-md font-serif text-5xl leading-tight">Maps your own AI can keep.</p>
           <p className="mt-4 max-w-md text-white/80">
@@ -50,7 +51,7 @@ export function LoginForm({ nextPath = "/" }: { nextPath?: string }) {
       <section className="flex items-center justify-center px-5 py-10">
         <div className="w-full max-w-sm space-y-5">
           <div className="lg:hidden">
-            <p className="font-serif text-4xl">Via-MX</p>
+            <ViaMxLogo variant="stacked" markSize={72} />
             <p className="mt-2 text-sm text-muted">Maps your own AI can keep.</p>
           </div>
           <div className="flex rounded-full bg-paper-2 p-1">
@@ -104,7 +105,7 @@ function MailNoticeDialog({ notice, onClose }: { notice: MailNotice; onClose: ()
         aria-labelledby="mail-notice-title"
         className="w-full max-w-sm rounded-3xl bg-card p-6 text-center shadow-[var(--shadow)]"
       >
-        <p className="text-xs font-semibold uppercase tracking-wide text-gold">Via-MX</p>
+        <ViaMxLogo variant="stacked" markSize={56} className="mx-auto" />
         <h2 id="mail-notice-title" className="mt-2 font-serif text-4xl tracking-tight">
           Check your email
         </h2>

@@ -139,3 +139,21 @@ button {
   color: var(--ink);
   border-bottom: 2px dotted var(--lilac);
 }
+
+.via-mx-logo {
+  color: #26262b;
+}
+
+@media (prefers-color-scheme: dark) {
+  .via-mx-logo {
+    color: #f6f1e9;
+  }
+}
+
+.via-mx-logo[data-tone="light"] {
+  color: #26262b;
+}
+
+.via-mx-logo[data-tone="dark"] {
+  color: #f6f1e9;
+}

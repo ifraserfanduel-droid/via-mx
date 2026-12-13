@@ -2,6 +2,7 @@ import { Suspense, type ReactNode } from "react";
 import { connection } from "next/server";
 import { redirect } from "next/navigation";
 
+import { ViaMxLogo } from "@/components/brand/ViaMxLogo";
 import { Opening } from "@/components/shell/opening";
 import { Button } from "@/components/ui";
 import { getActor } from "@/lib/auth/context";
@@ -100,7 +101,7 @@ function ConsentShell({ title, children }: { title: string; children: ReactNode 
   return (
     <div className="grid min-h-dvh place-items-center bg-paper px-5 py-10">
       <div className="w-full max-w-md rounded-3xl bg-card p-6 shadow-[var(--shadow)]">
-        <p className="text-xs font-semibold uppercase tracking-wide text-gold">Via-MX</p>
+        <ViaMxLogo variant="stacked" markSize={56} />
         <h1 className="mt-2 font-serif text-3xl tracking-tight">{title}</h1>
         <div className="mt-3">{children}</div>
       </div>

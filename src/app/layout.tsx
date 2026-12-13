@@ -16,6 +16,9 @@ const lora = Lora({
 export const metadata: Metadata = {
   title: "Via-MX",
   description: "Via-MX — trip maps and hometown guides your own AI can keep, search, and share.",
+  icons: {
+    icon: [{ url: "/icon.svg", type: "image/svg+xml" }],
+  },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

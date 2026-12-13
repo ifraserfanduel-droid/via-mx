@@ -3,6 +3,8 @@
 import Link from "next/link";
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 
+import { ViaMxLogo } from "@/components/brand/ViaMxLogo";
+
 const variants = {
   primary: "link-btn text-rose font-semibold underline underline-offset-4 bg-transparent hover:opacity-80 px-0 h-auto min-h-[44px]",
   clay: "link-btn text-rose font-semibold underline underline-offset-4 bg-transparent",
@@ -79,8 +81,8 @@ export function Modal({
 
 export function Wordmark() {
   return (
-    <Link href="/" className="inline-flex items-center gap-2 font-serif text-lg tracking-tight text-ink">
-      Via-MX
+    <Link href="/" aria-label="Via-MX" className="inline-flex shrink-0 items-center">
+      <ViaMxLogo variant="horizontal" />
     </Link>
   );
 }
