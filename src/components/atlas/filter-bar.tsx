@@ -49,39 +49,34 @@ export function FilterBar({
   return (
     <>
       <div
-        className={`pointer-events-none absolute inset-x-3 z-20 flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-line pb-2 lg:inset-x-auto lg:left-4 lg:right-16 lg:max-w-2xl ${
+        className={`pointer-events-none absolute inset-x-3 z-20 flex flex-wrap items-center gap-1.5 lg:inset-x-auto lg:left-4 lg:right-16 lg:max-w-2xl ${
           ideas ? "top-[16.5rem] lg:top-56" : shifted ? "top-[8.25rem] lg:top-16" : "top-[4.75rem] lg:top-4"
         }`}
         data-filter-summary
       >
-        <button
-          type="button"
-          data-open-filters
-          className="link-btn pointer-events-auto text-rose"
-          onClick={() => setOpen(true)}
-        >
+        <button type="button" data-open-filters className="map-float pointer-events-auto" onClick={() => setOpen(true)}>
           Filter{count > 0 ? ` · ${count}` : ""}
         </button>
-        <span data-match-count className="pointer-events-none text-xs text-muted">
+        <span data-match-count className="map-float pointer-events-none text-xs">
           {shown.length} / {snapshot.places.length} shown
         </span>
         {filters.tags.map((tag) => (
-          <button key={tag} type="button" data-active-filter={tag} className="filter-chip pointer-events-auto" onClick={() => toggleTag(tag)}>
+          <button key={tag} type="button" data-active-filter={tag} className="map-float map-float-chip pointer-events-auto" onClick={() => toggleTag(tag)}>
             {tagLabel(tag)} ×
           </button>
         ))}
         {filters.price != null ? (
-          <button type="button" className="filter-chip pointer-events-auto" onClick={() => onChange({ ...filters, price: null })}>
+          <button type="button" className="map-float map-float-chip pointer-events-auto" onClick={() => onChange({ ...filters, price: null })}>
             {priceMarks(filters.price)} ×
           </button>
         ) : null}
         {filters.visit !== "all" ? (
-          <button type="button" className="filter-chip pointer-events-auto" onClick={() => onChange({ ...filters, visit: "all" })}>
+          <button type="button" className="map-float map-float-chip pointer-events-auto" onClick={() => onChange({ ...filters, visit: "all" })}>
             {filters.visit === "visited" ? "Visited" : "Unvisited"} ×
           </button>
         ) : null}
         {count > 0 ? (
-          <button type="button" data-clear-filters className="link-btn pointer-events-auto text-rose text-xs" onClick={() => onChange(emptyFilters)}>
+          <button type="button" data-clear-filters className="map-float map-float-chip pointer-events-auto" onClick={() => onChange(emptyFilters)}>
             Clear all
           </button>
         ) : null}

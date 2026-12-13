@@ -33,21 +33,16 @@ export function MapControlRail({
       data-map-control-rail
     >
       {onShareLocation ? (
-        <button type="button" className="link-btn pointer-events-auto text-muted text-xs font-medium" onClick={onShareLocation}>
+        <button type="button" className="map-float pointer-events-auto text-xs" onClick={onShareLocation}>
           Share location
         </button>
       ) : null}
-      <button
-        type="button"
-        className="link-btn pointer-events-auto inline-flex items-center gap-1.5 text-rose"
-        onClick={onAskAi}
-        data-ask-ai-rail
-      >
+      <button type="button" className="map-float map-float-dark pointer-events-auto" onClick={onAskAi} data-ask-ai-rail>
         <AiBrandLogos size={13} />
-        Link AI
+        Ask AI
       </button>
       {showPing && onPing ? (
-        <button type="button" className="link-btn pointer-events-auto text-rose text-xs" disabled={pingBusy} onClick={onPing}>
+        <button type="button" className="map-float pointer-events-auto text-xs" disabled={pingBusy} onClick={onPing}>
           Ping
         </button>
       ) : null}

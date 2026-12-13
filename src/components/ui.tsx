@@ -79,10 +79,10 @@ export function Modal({
   );
 }
 
-export function Wordmark() {
+export function Wordmark({ tone = "auto" }: { tone?: "light" | "dark" | "auto" | "map" }) {
   return (
     <Link href="/" aria-label="Via-MX" className="inline-flex shrink-0 items-center">
-      <ViaMxLogo variant="horizontal" />
+      <ViaMxLogo variant="horizontal" tone={tone} />
     </Link>
   );
 }

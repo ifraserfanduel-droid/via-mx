@@ -6,7 +6,7 @@ const star = "M44.15 13.35L45.15 17.55L49.35 18.55L45.15 19.55L44.15 23.75L43.15
 
 const rose = "#E54877";
 
-type Tone = "light" | "dark" | "auto";
+type Tone = "light" | "dark" | "auto" | "map";
 type Variant = "horizontal" | "stacked" | "icon";
 
 export function ViaMxMark({ size = 32, className }: { size?: number; className?: string }) {

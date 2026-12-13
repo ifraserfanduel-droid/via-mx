@@ -315,12 +315,12 @@ export function AtlasApp({
             )}
           </div>
           <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-center justify-between gap-2 p-3 lg:hidden">
-            <div className="pointer-events-auto border-b border-line bg-card/90 px-3 py-2">
-              <Wordmark />
+            <div className="pointer-events-auto">
+              <Wordmark tone="map" />
             </div>
-            <div className="pointer-events-auto flex items-center gap-3">
-              {snapshot ? <PeopleButton members={collab.members} onClick={() => setDialog("share")} /> : null}
-              <button type="button" className="link-btn inline-flex items-center gap-1.5 text-rose text-sm" onClick={() => setDialog("connect")}>
+            <div className="pointer-events-auto flex items-center gap-2">
+              {snapshot ? <PeopleButton floating members={collab.members} onClick={() => setDialog("share")} /> : null}
+              <button type="button" className="map-float" onClick={() => setDialog("connect")}>
                 <AiBrandLogos size={12} />
                 Link AI
               </button>

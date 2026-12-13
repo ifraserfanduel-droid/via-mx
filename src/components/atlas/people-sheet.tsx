@@ -18,12 +18,38 @@ export function PeopleButton({
   members,
   onClick,
   className = "",
+  floating = false,
 }: {
   members: CollabMember[];
   onClick: () => void;
   className?: string;
+  floating?: boolean;
 }) {
   const shared = members.length > 1;
+  const face = shared ? (
+    <span className="flex items-center">
+      <span className="flex -space-x-2">
+        {members.slice(0, 3).map((member) => (
+          <span
+            key={member.userId}
+            className="grid h-6 w-6 place-items-center rounded-full text-[10px] font-semibold text-white ring-2 ring-white"
+            style={{ background: member.avatarColor }}
+          >
+            {member.initials}
+          </span>
+        ))}
+      </span>
+    </span>
+  ) : (
+    "People"
+  );
+  if (floating) {
+    return (
+      <button type="button" className={`map-float ${className}`} onClick={onClick} data-people-button>
+        {face}
+      </button>
+    );
+  }
   return (
     <Button variant="ghost" className={`text-sm ${className}`} onClick={onClick} data-people-button>
       {shared ? (
