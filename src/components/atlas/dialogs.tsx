@@ -17,6 +17,38 @@ const STARTER_PROMPTS = [
   "I visited Hartwood and Gitano. Mark them visited with my notes",
 ];
 
+const AI_PLATFORMS = [
+  {
+    id: "chatgpt",
+    label: "ChatGPT",
+    steps: [
+      "In ChatGPT, go to Settings → Apps & Connectors → Add connector and paste the URL.",
+      "Sign in with your Via-MX account — no API key needed.",
+    ],
+  },
+  {
+    id: "claude",
+    label: "Claude",
+    steps: [
+      "In Claude, go to Settings → Connectors → Add custom connector and paste the URL.",
+      "Sign in with your Via-MX account — no API key needed.",
+    ],
+  },
+  {
+    id: "grok",
+    label: "Grok",
+    steps: [
+      "Add https://via-mx.vercel.app/api/mcp as a connector (or paste it in chat and ask Grok to connect it).",
+      "Tap Connect and sign in with your Via-MX account.",
+    ],
+  },
+  {
+    id: "other",
+    label: "Other AI",
+    note: "Works with any AI app that supports remote MCP servers with OAuth.",
+  },
+] as const;
+
 export function ShareDialog({
   map,
   pending,
@@ -95,7 +127,8 @@ export function ConnectDialog({
   const [fresh, setFresh] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
-  const cursorHref = `cursor://anysphere.cursor-deeplink/mcp/install?name=via-mx&config=${encodeURIComponent(btoa(JSON.stringify({ url: MCP_URL })))}`;
+  const [platformId, setPlatformId] = useState<(typeof AI_PLATFORMS)[number]["id"]>("chatgpt");
+  const platform = AI_PLATFORMS.find((item) => item.id === platformId) ?? AI_PLATFORMS[0];
 
   useEffect(() => {
     void listKeysAction().then((result) => {
@@ -126,25 +159,44 @@ export function ConnectDialog({
   return (
     <Modal title="Connect your AI" onClose={onClose}>
       <div className="space-y-5 text-sm">
-        <p>Claude, ChatGPT, Cursor, and Grok Bot can keep your maps. They sign in with your Via-MX account.</p>
-        <a href={cursorHref} className="inline-flex h-11 w-full items-center justify-center rounded-full bg-ink px-4 text-sm font-medium text-white">
-          Install in Cursor
-        </a>
-        <div className="space-y-2">
-          <p className="font-medium">Connect in Claude, ChatGPT, or Grok Bot</p>
-          <div className="flex gap-2">
-            <input className={controlClass} readOnly value={MCP_URL} />
-            <Button
-              variant="line"
-              onClick={async () => {
-                await navigator.clipboard.writeText(MCP_URL);
-                setCopied("url");
-              }}
-            >
-              {copied === "url" ? "Copied" : "Copy URL"}
-            </Button>
-          </div>
-          <p className="text-muted">Add this URL as an MCP connector and sign in with your Via-MX account — no API key needed.</p>
+        <p>ChatGPT, Claude, and Grok can keep your maps. Pick your app, copy the link, and sign in with your Via-MX account.</p>
+        <div className="flex flex-wrap gap-2" role="tablist" aria-label="AI app">
+          {AI_PLATFORMS.map((item) => {
+            const selected = item.id === platform.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                role="tab"
+                aria-selected={selected}
+                className={`h-11 rounded-full px-4 text-sm font-medium ${selected ? "bg-ink text-white" : "bg-paper text-ink"}`}
+                onClick={() => setPlatformId(item.id)}
+              >
+                {item.label}
+              </button>
+            );
+          })}
+        </div>
+        <div className="space-y-3" role="tabpanel">
+          <p className="break-all rounded-xl bg-paper px-3 py-2 font-mono text-xs leading-5">{MCP_URL}</p>
+          <Button
+            className="w-full"
+            onClick={async () => {
+              await navigator.clipboard.writeText(MCP_URL);
+              setCopied("url");
+            }}
+          >
+            {copied === "url" ? "Copied" : "Copy Via-MX URL"}
+          </Button>
+          {"steps" in platform ? (
+            <ol className="list-decimal space-y-2 pl-5 leading-6 text-muted">
+              {platform.steps.map((step) => (
+                <li key={step}>{step}</li>
+              ))}
+            </ol>
+          ) : (
+            <p className="leading-6 text-muted">{platform.note}</p>
+          )}
         </div>
         <div className="space-y-2">
           <p className="font-medium">Try saying…</p>

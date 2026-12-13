@@ -42,7 +42,7 @@ export function LoginForm({ nextPath = "/" }: { nextPath?: string }) {
         <div>
           <p className="max-w-md font-serif text-5xl leading-tight">Maps your own AI can keep.</p>
           <p className="mt-4 max-w-md text-white/80">
-            Trips, hometown guides, emoji pins, and day routes. Connect Cursor, Claude, or Grok over MCP.
+            Trips, hometown guides, emoji pins, and day routes. Connect ChatGPT, Claude, or Grok.
           </p>
         </div>
         <p className="text-sm text-white/70">🌮 Food · ☕ Coffee · 🏛️ Sights</p>

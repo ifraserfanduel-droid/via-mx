@@ -2,7 +2,7 @@
 
 Via-MX is a mobile-first map for trips and hometown guides. Lists use custom emoji pins. Trip days become ordered stops with a Google Maps route link. Visited places keep a date, a favorite mark, and your notes. Any map can be shared at `/m/[slug]`.
 
-The product is MCP-first. There is no built-in chat model. Connect your own assistant — Cursor, Claude, Grok, or another MCP client — to `POST /api/mcp` and it can research places, file them onto lists, build days, and mark what you have already done. The same domain service sits under both the MCP tools and the web UI, so a built-in assistant can be added later without a second implementation.
+The product is MCP-first. There is no built-in chat model. Connect ChatGPT, Claude, Grok, or another MCP client to `POST /api/mcp` and it can research places, file them onto lists, build days, and mark what you have already done. The same domain service sits under both the MCP tools and the web UI, so a built-in assistant can be added later without a second implementation.
 
 Without Supabase or Google credentials, the app opens a local demo: a Tulum long weekend and an Edinburgh city guide, plus a chart preview in place of Google Maps.
 
@@ -43,7 +43,7 @@ Enable **Maps JavaScript API** and **Places API (New)** on the same Google Cloud
 
 ## Connect an AI client
 
-Open **Connect AI**. Claude, ChatGPT, Cursor, and Grok Bot use MCP OAuth: add `https://via-mx.vercel.app/api/mcp` and sign in with your Via-MX account. No API key is required. Cursor can use the install button in that dialog.
+Open **Connect AI**, pick ChatGPT, Claude, Grok, or another AI, and copy `https://via-mx.vercel.app/api/mcp`. Paste that URL as a connector and sign in with your Via-MX account. No API key is required.
 
 The server answers `initialize` with instructions, and it publishes the prompts `plan_trip`, `build_city_guide`, `add_places_from_notes`, and `log_visited`.
 
@@ -51,7 +51,7 @@ Apply `supabase/migrations/20261213100000_mcp_oauth.sql` before OAuth sign-in. A
 
 Manual API keys remain under **Advanced** for a CLI or custom client. Create a labeled key there. The full token is shown once. Via-MX stores a SHA-256 hash. Point the client at `https://your-host/api/mcp` with `Authorization: Bearer <token>`.
 
-Cursor-style config:
+Manual client config:
 
 ```json
 {
