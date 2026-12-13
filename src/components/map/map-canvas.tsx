@@ -3,6 +3,7 @@
 import dynamic from "next/dynamic";
 
 import { FallbackMap } from "@/components/map/fallback-map";
+import { MapGoogleBoundary } from "@/components/map/map-google-boundary";
 import type { PersonPin } from "@/lib/collab/model";
 import type { ListRecord, PlaceRecord } from "@/lib/domain/types";
 
@@ -53,19 +54,35 @@ export function MapCanvas({
       />
     );
   }
-  return (
-    <GoogleAtlas
-      apiKey={apiKey}
-      mapId={mapId}
+  const fallback = (
+    <FallbackMap
       places={places}
       lists={lists}
       selectedId={selectedId}
       onSelect={onSelect}
       center={center}
-      placeQuery={placeQuery}
       people={people}
       selectedPersonId={selectedPersonId}
       onSelectPerson={onSelectPerson}
+      layout={layout}
     />
+  );
+
+  return (
+    <MapGoogleBoundary fallback={fallback}>
+      <GoogleAtlas
+        apiKey={apiKey}
+        mapId={mapId}
+        places={places}
+        lists={lists}
+        selectedId={selectedId}
+        onSelect={onSelect}
+        center={center}
+        placeQuery={placeQuery}
+        people={people}
+        selectedPersonId={selectedPersonId}
+        onSelectPerson={onSelectPerson}
+      />
+    </MapGoogleBoundary>
   );
 }

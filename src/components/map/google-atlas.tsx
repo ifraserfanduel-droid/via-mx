@@ -110,6 +110,7 @@ function FitAndFollow({
       map.setZoom(14);
       return;
     }
+    if (typeof google === "undefined" || !google.maps?.LatLngBounds) return;
     const bounds = new google.maps.LatLngBounds();
     for (const place of places) bounds.extend({ lat: place.lat, lng: place.lng });
     map.fitBounds(bounds, { top: 112, right: 48, bottom: 128, left: 48 });
@@ -128,6 +129,7 @@ function FitAndFollow({
     const query = placeQuery?.trim();
     if (!query) return;
     let cancelled = false;
+    if (typeof google === "undefined" || !google.maps?.Geocoder) return;
     const geocoder = new google.maps.Geocoder();
     void geocoder.geocode({ address: query }, (results, status) => {
       if (cancelled || status !== "OK" || !results?.[0]?.geometry.location) return;
