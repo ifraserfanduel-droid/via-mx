@@ -10,6 +10,7 @@ export function MapControlRail({
   pingBusy,
   tucked,
   raised,
+  covered = false,
 }: {
   onAskAi: () => void;
   onPing?: () => void;
@@ -18,6 +19,7 @@ export function MapControlRail({
   pingBusy?: boolean;
   tucked: boolean;
   raised: boolean;
+  covered?: boolean;
 }) {
   const bottomClass = tucked
     ? "max-lg:hidden"
@@ -27,7 +29,7 @@ export function MapControlRail({
 
   return (
     <div
-      className={`pointer-events-none absolute right-3 z-40 flex flex-col items-end gap-2 text-sm lg:right-4 ${bottomClass}`}
+      className={`pointer-events-none absolute right-3 z-40 flex flex-col items-end gap-2 text-sm lg:right-4 ${covered ? "max-lg:hidden" : ""} ${bottomClass}`}
       data-map-control-rail
     >
       {onShareLocation ? (

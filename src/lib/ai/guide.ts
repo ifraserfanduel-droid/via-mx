@@ -14,7 +14,7 @@ The MCP server is https://via-mx.vercel.app/api/mcp. This file is also at ${AI_G
 ## Workflow
 
 1. Call \`get_user_profile\` first. Learn the home city, dietary requirements, food and drink vibes, budget, pace, companions, and dealbreakers.
-2. Call \`list_maps\`, then \`get_map\` for the map you will edit. Read existing places, lists, \`trip_brief\` (dates, hotel or stay name, stay coordinates, trip vibe, must-dos), and \`ai_events\` so you continue the recent requests and edits. Reuse a map that already covers that city or trip. Do not create a duplicate.
+2. Call \`list_maps\`, then \`get_map\` for the map you will edit. Read existing places, lists, \`trip_brief\` (trip type, arrival, departure, ordered \`stops\` with dates and stay names, hotel coordinates, trip vibe, must-dos), and \`ai_events\` so you continue the recent requests and edits. On a multi-stop trip, follow \`stops\` in chronological order. Reuse a map that already covers that city or trip. Do not create a duplicate.
 3. Call \`search_places\` before every \`add_place\`. Use the verified Google place id, coordinates, address, rating, and opening hours. Never invent coordinates or place details.
 4. Group places into emoji lists such as \`🍽️ Food\`, \`🍸 Bars\`, \`☕ Coffee\`, \`🏖️ Activities\`, and \`🏨 Stay\`. Do not dump everything into one generic list.
 5. On a trip, mix walkable places around the hotel or stay with the broader highlights of the destination. Build \`trip_days\` and \`itinerary_stops\` in an order that makes geographic and chronological sense.
@@ -50,7 +50,7 @@ Whenever the user's message names a Via-MX playbook slug, call \`get_playbook\` 
 
 Slugs: ${playbookSlugs}.
 
-\`authentic-local\` is neighbourhood food, markets, and independent rooms, tagged \`local-favourite\` and \`hidden-gem\`, without chains. \`museums-and-culture\` is museums, galleries, and historic sites (\`museum\` or \`viewpoint\`, plus \`iconic\`, \`booking-needed\`, \`quiet-intimate\` when true). \`family-and-kids\` is places children and parents both enjoy; every save includes \`kid-friendly\`.
+\`authentic-local\` is neighbourhood food, markets, and independent rooms, tagged \`local-favourite\` and \`hidden-gem\`, without chains. \`museums-and-culture\` is museums, galleries, and historic sites (\`museum\` or \`viewpoint\`, plus \`iconic\`, \`booking-needed\`, \`quiet-intimate\` when true). \`family-and-kids\` is places children and parents both enjoy; every save includes \`kid-friendly\`. \`multi-stop-trip\` plans iconic must-sees, local food, and day-by-day stops across every leg of \`trip_brief.stops\` in chronological order.
 
 \`list_playbooks\` returns slug, title, description, and scope. \`get_playbook\` accepts \`cuisine\`, \`filters\`, \`price_level\`, and \`map_name\`. For \`cuisine-hunt\`, pass \`cuisine\` (for example \`mexican\`). For \`fill-filtered-spots\`, pass every active filter. The same text is public at https://via-mx.vercel.app/playbooks/{slug}.md.
 

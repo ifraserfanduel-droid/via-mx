@@ -1,4 +1,4 @@
-import type { PreferredAi, TasteProfile, TripBrief, UserProfile } from "../domain/types";
+import type { PreferredAi, TasteProfile, TripBrief, TripPoint, TripStop, TripType, UserProfile } from "../domain/types";
 
 export const DIETARY = [
   "None",
@@ -42,6 +42,7 @@ export const TRIP_VIBES = [
   "Wellness",
 ] as const;
 export const TRAVEL_PARTIES = ["Solo", "Couple", "Friends", "Family"] as const;
+export const TRIP_TYPES = ["city", "beach", "multi-stop", "food-wine", "family", "adventure", "weekend"] as const;
 
 export function emptyTaste(): TasteProfile {
   return {
@@ -139,7 +140,54 @@ export function normalizeTripBrief(value: unknown): TripBrief {
   if (mustDos) brief.mustDos = mustDos;
   if (dietaryOverride.length > 0) brief.dietaryOverride = dietaryOverride.includes("None") ? ["None"] : dietaryOverride;
   if (extraNotes) brief.extraNotes = extraNotes;
+  const tripType = pickOne(raw.tripType, TRIP_TYPES) as TripType | "";
+  if (tripType) brief.tripType = tripType;
+  const arrival = readPoint(raw.arrival);
+  const departure = readPoint(raw.departure);
+  if (arrival) brief.arrival = arrival;
+  if (departure) brief.departure = departure;
+  const stops = readStops(raw.stops);
+  if (stops.length > 0) brief.stops = stops;
   return brief;
+}
+
+function readPoint(value: unknown): TripPoint | null {
+  if (!value || typeof value !== "object") return null;
+  const raw = value as Record<string, unknown>;
+  const place = clip(raw.place, 120);
+  if (!place) return null;
+  const point: TripPoint = { place };
+  const date = clip(raw.date, 10);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(date)) point.date = date;
+  if (typeof raw.lat === "number" && Number.isFinite(raw.lat)) point.lat = raw.lat;
+  if (typeof raw.lng === "number" && Number.isFinite(raw.lng)) point.lng = raw.lng;
+  return point;
+}
+
+function readStops(value: unknown): TripStop[] {
+  if (!Array.isArray(value)) return [];
+  const stops: TripStop[] = [];
+  for (const item of value) {
+    if (!item || typeof item !== "object") continue;
+    const raw = item as Record<string, unknown>;
+    const name = clip(raw.name, 120);
+    if (!name) continue;
+    const stop: TripStop = {
+      id: clip(raw.id, 80) || `stop-${stops.length + 1}`,
+      name,
+    };
+    const startDate = clip(raw.startDate, 10);
+    const endDate = clip(raw.endDate, 10);
+    const stayName = clip(raw.stayName, 120);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(startDate)) stop.startDate = startDate;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(endDate)) stop.endDate = endDate;
+    if (stayName) stop.stayName = stayName;
+    if (typeof raw.lat === "number" && Number.isFinite(raw.lat)) stop.lat = raw.lat;
+    if (typeof raw.lng === "number" && Number.isFinite(raw.lng)) stop.lng = raw.lng;
+    stops.push(stop);
+    if (stops.length >= 8) break;
+  }
+  return stops;
 }
 
 export function splitVibes(selected: readonly string[]): { foodVibe: string[]; drinkVibe: string[] } {

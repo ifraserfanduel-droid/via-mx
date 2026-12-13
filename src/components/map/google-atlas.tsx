@@ -7,6 +7,7 @@ import { EmojiPin } from "@/components/map/emoji-pin";
 import { PersonAvatar } from "@/components/map/person-pin";
 import type { PersonPin } from "@/lib/collab/model";
 import { placePinEmoji } from "@/lib/places/taxonomy";
+import type { MapRoute } from "@/lib/trips/route";
 import type { ListRecord, PlaceRecord } from "@/lib/domain/types";
 
 export function GoogleAtlas({
@@ -21,6 +22,7 @@ export function GoogleAtlas({
   people = [],
   selectedPersonId = null,
   onSelectPerson,
+  route = null,
 }: {
   apiKey: string;
   mapId: string;
@@ -33,6 +35,7 @@ export function GoogleAtlas({
   people?: PersonPin[];
   selectedPersonId?: string | null;
   onSelectPerson?: (userId: string) => void;
+  route?: MapRoute | null;
 }) {
   const listById = useMemo(() => new globalThis.Map(lists.map((list) => [list.id, list])), [lists]);
   const unset = isUnsetCenter(center) && places.length === 0;
@@ -48,7 +51,8 @@ export function GoogleAtlas({
         clickableIcons={false}
         style={{ width: "100%", height: "100%" }}
       >
-        <FitAndFollow places={places} selectedId={selectedId} center={center} placeQuery={placeQuery} />
+        <FitAndFollow places={places} selectedId={selectedId} center={center} placeQuery={placeQuery} route={route} />
+        <RouteLine route={route} />
         {places.map((place) => {
           const list = listById.get(place.listId);
           return (
@@ -67,6 +71,13 @@ export function GoogleAtlas({
             </AdvancedMarker>
           );
         })}
+        {route?.markers.map((marker) => (
+          <AdvancedMarker key={marker.key} position={{ lat: marker.lat, lng: marker.lng }} title={marker.name}>
+            <span data-route-stop={marker.name} className="grid h-6 min-w-6 place-items-center rounded-full bg-ink px-1 text-[11px] font-semibold text-white shadow">
+              {marker.label}
+            </span>
+          </AdvancedMarker>
+        ))}
         {people.map((person) => (
           <AdvancedMarker
             key={person.userId}
@@ -93,31 +104,46 @@ function FitAndFollow({
   selectedId,
   center,
   placeQuery,
+  route,
 }: {
   places: PlaceRecord[];
   selectedId: string | null;
   center: { lat: number; lng: number };
   placeQuery?: string | null;
+  route: MapRoute | null;
 }) {
   const map = useMap();
   const placeKey = places.map((place) => place.id).join("|");
+  const routeKey = route?.line.map((point) => `${point.lat},${point.lng}`).join("|") ?? "";
+  const focusLat = route?.focus?.lat ?? null;
+  const focusLng = route?.focus?.lng ?? null;
   const centerLat = center.lat;
   const centerLng = center.lng;
   useEffect(() => {
-    if (!map || places.length === 0) return;
-    if (places.length === 1) {
-      map.setCenter({ lat: places[0].lat, lng: places[0].lng });
-      map.setZoom(14);
+    if (!map) return;
+    if (focusLat != null && focusLng != null) {
+      map.panTo({ lat: focusLat, lng: focusLng });
+      map.setZoom(12);
+      return;
+    }
+    const points = [
+      ...(route?.line ?? []),
+      ...places.map((place) => ({ lat: place.lat, lng: place.lng })),
+    ];
+    if (points.length === 0) return;
+    if (points.length === 1) {
+      map.setCenter(points[0]);
+      map.setZoom(13);
       return;
     }
     if (typeof google === "undefined" || !google.maps?.LatLngBounds) return;
     const bounds = new google.maps.LatLngBounds();
-    for (const place of places) bounds.extend({ lat: place.lat, lng: place.lng });
-    map.fitBounds(bounds, { top: 112, right: 48, bottom: 128, left: 48 });
-  }, [map, placeKey, places]);
+    for (const point of points) bounds.extend(point);
+    map.fitBounds(bounds, { top: 140, right: 48, bottom: 128, left: 48 });
+  }, [map, placeKey, places, route, routeKey, focusLat, focusLng]);
 
   useEffect(() => {
-    if (!map || places.length > 0) return;
+    if (!map || places.length > 0 || (route?.line.length ?? 0) > 0) return;
     const point = { lat: centerLat, lng: centerLng };
     if (!isUnsetCenter(point)) {
       map.setCenter(point);
@@ -140,7 +166,7 @@ function FitAndFollow({
     return () => {
       cancelled = true;
     };
-  }, [map, places.length, centerLat, centerLng, placeQuery]);
+  }, [map, places.length, centerLat, centerLng, placeQuery, route]);
 
   useEffect(() => {
     if (!map || !selectedId) return;
@@ -148,6 +174,28 @@ function FitAndFollow({
     if (place) map.panTo({ lat: place.lat, lng: place.lng });
   }, [map, places, selectedId]);
 
+  return null;
+}
+
+function RouteLine({ route }: { route: MapRoute | null }) {
+  const map = useMap();
+  const routeKey = route?.line.map((point) => `${point.lat},${point.lng}`).join("|") ?? "";
+  useEffect(() => {
+    if (!map || !route || route.line.length < 2) return;
+    const line = new google.maps.Polyline({
+      path: route.line,
+      strokeOpacity: 0,
+      icons: [
+        {
+          icon: { path: "M 0,-1 0,1", strokeOpacity: 1, strokeColor: "#0e6b63", scale: 3 },
+          offset: "0",
+          repeat: "14px",
+        },
+      ],
+      map,
+    });
+    return () => line.setMap(null);
+  }, [map, route, routeKey]);
   return null;
 }
 

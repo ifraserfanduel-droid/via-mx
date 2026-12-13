@@ -5,6 +5,7 @@ import dynamic from "next/dynamic";
 import { FallbackMap } from "@/components/map/fallback-map";
 import { MapGoogleBoundary } from "@/components/map/map-google-boundary";
 import type { PersonPin } from "@/lib/collab/model";
+import type { MapRoute } from "@/lib/trips/route";
 import type { ListRecord, PlaceRecord } from "@/lib/domain/types";
 
 const GoogleAtlas = dynamic(() => import("@/components/map/google-atlas").then((mod) => mod.GoogleAtlas), {
@@ -25,6 +26,7 @@ export function MapCanvas({
   selectedPersonId = null,
   onSelectPerson,
   layout = "app",
+  route = null,
 }: {
   apiKey: string | null;
   mapId: string;
@@ -38,10 +40,12 @@ export function MapCanvas({
   selectedPersonId?: string | null;
   onSelectPerson?: (userId: string) => void;
   layout?: "app" | "public";
+  route?: MapRoute | null;
 }) {
   if (!apiKey) {
     return (
       <FallbackMap
+        key={route?.focusKey ?? "map"}
         places={places}
         lists={lists}
         selectedId={selectedId}
@@ -51,6 +55,7 @@ export function MapCanvas({
         selectedPersonId={selectedPersonId}
         onSelectPerson={onSelectPerson}
         layout={layout}
+        route={route}
       />
     );
   }
@@ -65,6 +70,7 @@ export function MapCanvas({
       selectedPersonId={selectedPersonId}
       onSelectPerson={onSelectPerson}
       layout={layout}
+      route={route}
     />
   );
 
@@ -82,6 +88,7 @@ export function MapCanvas({
         people={people}
         selectedPersonId={selectedPersonId}
         onSelectPerson={onSelectPerson}
+        route={route}
       />
     </MapGoogleBoundary>
   );

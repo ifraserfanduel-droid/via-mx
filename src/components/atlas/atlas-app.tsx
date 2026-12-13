@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition, type PointerEvent } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition, type PointerEvent } from "react";
 
 import { AskAi } from "@/components/atlas/ask-ai";
 import { DaysPanel } from "@/components/atlas/days-panel";
@@ -13,7 +13,9 @@ import { PersonCard } from "@/components/map/person-pin";
 import { PlaceCard } from "@/components/atlas/place-card";
 import { PlacesPanel } from "@/components/atlas/places-panel";
 import { TasteSurvey } from "@/components/atlas/taste-survey";
-import { TripSurvey } from "@/components/atlas/trip-survey";
+import { EditRoute, TripSurvey } from "@/components/atlas/trip-survey";
+import { TripHandoff } from "@/components/atlas/trip-handoff";
+import { RouteBar } from "@/components/atlas/route-bar";
 import { VisitedPanel } from "@/components/atlas/visited-panel";
 import { MapCanvas } from "@/components/map/map-canvas";
 import { AiBrandLogos } from "@/components/ui/ai-brand-logos";
@@ -25,12 +27,14 @@ import {
   type ActionResult,
 } from "@/lib/actions/atlas";
 import { signOutAction } from "@/lib/actions/auth";
+import { EmptyFilterAsk } from "@/components/atlas/empty-filter-ask";
 import { FilterBar } from "@/components/atlas/filter-bar";
 import { activeFilterCount, emptyFilters, visiblePlaces, type MapFilters } from "@/lib/domain/filters";
 import { guessPlatform, type AiPlatformId } from "@/lib/ai/platforms";
 import { subscribeMapChanges } from "@/lib/collab/realtime";
 import type { CollabMember } from "@/lib/collab/model";
 import type { AtlasBundle, AtlasSnapshot, BootPayload, ClientMap, OwnerStats, UserProfile } from "@/lib/domain/types";
+import { hasTripRoute, routable, routePoints, type MapRoute } from "@/lib/trips/route";
 
 type Dialog = "share" | "connect" | "account" | "new" | null;
 type Tab = "places" | "days" | "visited";
@@ -58,6 +62,10 @@ export function AtlasApp({
   const [profile, setProfile] = useState<UserProfile>(boot.profile);
   const [tasteOpen, setTasteOpen] = useState(!boot.profile.onboardingCompleted && !startOnPaste);
   const [tripOpen, setTripOpen] = useState(false);
+  const [routeOpen, setRouteOpen] = useState(false);
+  const [ideasOpen, setIdeasOpen] = useState(false);
+  const [routeFocus, setRouteFocus] = useState("all");
+  const [handoffMapId, setHandoffMapId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [sheet, setSheet] = useState<0 | 1 | 2>(1);
   const [dragHeight, setDragHeight] = useState<number | null>(null);
@@ -139,6 +147,9 @@ export function AtlasApp({
   }
 
   function openMap(mapId: string) {
+    setRouteFocus("all");
+    setIdeasOpen(false);
+    setHandoffMapId(null);
     const chosen = maps.find((map) => map.id === mapId);
     if (chosen) setView(chosen.kind === "hometown" ? "local" : "trips");
     startTransition(async () => {
@@ -211,6 +222,30 @@ export function AtlasApp({
     setDragHeight(null);
   }
 
+  const tripRoute = useMemo<MapRoute | null>(() => {
+    if (!snapshot || !hasTripRoute(snapshot.map)) return null;
+    const points = routePoints(snapshot.map.tripBrief);
+    const focused = routeFocus === "all" ? null : points.find((item) => item.key === routeFocus);
+    return {
+      line: routable(points),
+      markers: points.flatMap((point) =>
+        point.lat == null || point.lng == null
+          ? []
+          : [
+              {
+                key: point.key,
+                name: point.name,
+                lat: point.lat,
+                lng: point.lng,
+                label: point.kind === "arrive" ? "✈" : point.kind === "depart" ? "⌂" : String(point.index ?? ""),
+              },
+            ],
+      ),
+      focus: focused?.lat != null && focused.lng != null ? { lat: focused.lat, lng: focused.lng } : null,
+      focusKey: routeFocus,
+    };
+  }, [snapshot, routeFocus]);
+
   return (
     <div className="flex h-dvh flex-col" data-demo-key={boot.demoKey ?? ""}>
       {boot.missing.length > 0 ? <SetupBanner missing={boot.missing} mode={boot.mode} /> : null}
@@ -246,6 +281,7 @@ export function AtlasApp({
             onOpenMap={openMap}
             onCommit={commit}
             onDialog={setDialog}
+            onEditRoute={() => setRouteOpen(true)}
           />
         </aside>
         <div className="relative min-h-0 flex-1">
@@ -270,6 +306,7 @@ export function AtlasApp({
                 }}
                 center={{ lat: snapshot.map.centerLat, lng: snapshot.map.centerLng }}
                 placeQuery={snapshot.map.destination || snapshot.map.title}
+                route={view === "discover" ? null : tripRoute}
               />
             ) : (
               <div className="grid h-full place-items-center chart-surface p-6 text-center">
@@ -289,7 +326,42 @@ export function AtlasApp({
               </button>
             </div>
           </div>
-          {snapshot && view !== "discover" ? <FilterBar snapshot={snapshot} filters={filters} onChange={setFilters} /> : null}
+          {snapshot && tripRoute && view !== "discover" ? (
+            <RouteBar
+              map={snapshot.map}
+              focus={routeFocus}
+              ideasOpen={ideasOpen}
+              onFocus={setRouteFocus}
+              onToggleIdeas={() => setIdeasOpen((open) => !open)}
+              onAdded={(bundle) => apply(bundle)}
+            />
+          ) : null}
+          {snapshot && handoffMapId === snapshot.map.id && view !== "discover" ? (
+            <TripHandoff
+              map={snapshot.map}
+              preferredAi={profile.preferredAi}
+              onPreferredAi={(preferredAi) => setProfile((current) => ({ ...current, preferredAi }))}
+              onBrowseIdeas={() => {
+                setIdeasOpen(true);
+                setHandoffMapId(null);
+              }}
+              onDismiss={() => setHandoffMapId(null)}
+            />
+          ) : null}
+          {snapshot && view !== "discover" && handoffMapId !== snapshot.map.id ? (
+            <FilterBar
+              snapshot={snapshot}
+              filters={filters}
+              onChange={setFilters}
+              shifted={Boolean(tripRoute)}
+              ideas={ideasOpen && Boolean(tripRoute)}
+            />
+          ) : null}
+          {snapshot && view !== "discover" && handoffMapId !== snapshot.map.id && visiblePlaces(snapshot, filters).length === 0 && activeFilterCount(filters) > 0 ? (
+            <div className="absolute left-3 right-3 top-40 z-20 lg:left-4 lg:max-w-sm">
+              <EmptyFilterAsk mapId={snapshot.map.id} mapName={snapshot.map.title} filters={filters} preferredAi={profile.preferredAi} />
+            </div>
+          ) : null}
           <section
             className="absolute inset-x-0 bottom-0 z-30 flex flex-col rounded-t-3xl border border-line bg-card/95 shadow-[var(--shadow)] backdrop-blur lg:hidden"
             style={{ height: dragHeight == null ? heights[sheet] : `${dragHeight}px` }}
@@ -336,6 +408,7 @@ export function AtlasApp({
                 onOpenMap={openMap}
                 onCommit={commit}
                 onDialog={setDialog}
+                onEditRoute={() => setRouteOpen(true)}
                 compact
               />
             </div>
@@ -345,6 +418,7 @@ export function AtlasApp({
             <MapControlRail
               tucked={sheet === 2}
               raised={sheet === 0}
+              covered={handoffMapId === snapshot.map.id}
               showPing={shared}
               pingBusy={collab.busy}
               onAskAi={() => setAskOpen(true)}
@@ -356,6 +430,7 @@ export function AtlasApp({
             <AskAi
               map={snapshot.map}
               preferredAi={profile.preferredAi}
+              covered={handoffMapId === snapshot.map.id}
               refreshKey={activityTick}
               open={askOpen}
               onOpenChange={setAskOpen}
@@ -420,6 +495,22 @@ export function AtlasApp({
           onCreated={(bundle) => {
             apply(bundle);
             setView("trips");
+            setRouteFocus("all");
+            setIdeasOpen(false);
+            setHandoffMapId(bundle.snapshot.map.id);
+            setTripOpen(false);
+          }}
+        />
+      ) : null}
+      {routeOpen && snapshot ? (
+        <EditRoute
+          map={snapshot.map}
+          onClose={() => setRouteOpen(false)}
+          onSaved={(bundle) => {
+            apply(bundle);
+            setRouteOpen(false);
+            setRouteFocus("all");
+            setIdeasOpen(true);
           }}
         />
       ) : null}
@@ -482,6 +573,7 @@ function Journal({
   onOpenMap,
   onCommit,
   onDialog,
+  onEditRoute,
   compact = false,
 }: {
   boot: BootPayload;
@@ -507,6 +599,7 @@ function Journal({
   onOpenMap: (id: string) => void;
   onCommit: (result: Promise<ActionResult<AtlasBundle | null>>) => void;
   onDialog: (dialog: Dialog) => void;
+  onEditRoute: () => void;
   compact?: boolean;
 }) {
   const selected = snapshot?.places.find((place) => place.id === selectedId);
@@ -579,16 +672,23 @@ function Journal({
               {snapshot.places.length} places · {snapshot.places.filter((place) => place.visited).length} visited
               {snapshot.map.kind === "trip" ? ` · ${snapshot.days.length} days` : ""}
             </p>
-            <button
-              type="button"
-              className="text-sm text-danger"
-              onClick={() => {
-                if (!window.confirm(`Delete ${snapshot.map.title}?`)) return;
-                onCommit(deleteMapAction(snapshot.map.id));
-              }}
-            >
-              Delete map
-            </button>
+            <div className="flex gap-3">
+              {snapshot.map.kind === "trip" ? (
+                <button type="button" className="text-sm text-sea" data-edit-route onClick={onEditRoute}>
+                  Edit route
+                </button>
+              ) : null}
+              <button
+                type="button"
+                className="text-sm text-danger"
+                onClick={() => {
+                  if (!window.confirm(`Delete ${snapshot.map.title}?`)) return;
+                  onCommit(deleteMapAction(snapshot.map.id));
+                }}
+              >
+                Delete map
+              </button>
+            </div>
           </div>
         ) : null}
       </header>

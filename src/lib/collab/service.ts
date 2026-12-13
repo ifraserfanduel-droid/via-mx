@@ -125,6 +125,41 @@ export async function collaboratorCounts(mapIds: string[]): Promise<Record<strin
   return counts;
 }
 
+export async function writeSharedMap(
+  mapId: string,
+  patch: Partial<Pick<MapRecord, "title" | "destination" | "startDate" | "endDate" | "coverEmoji" | "centerLat" | "centerLng" | "tripBrief">>,
+): Promise<void> {
+  const stamp = new Date().toISOString();
+  if (demoMode()) {
+    await withDemoDb((db) => {
+      const map = db.maps.find((item) => item.id === mapId);
+      if (!map) throw new DomainError("NOT_FOUND", "Map not found.");
+      if (patch.title != null) map.title = patch.title;
+      if ("destination" in patch) map.destination = patch.destination ?? null;
+      if ("startDate" in patch) map.startDate = patch.startDate ?? null;
+      if ("endDate" in patch) map.endDate = patch.endDate ?? null;
+      if (patch.coverEmoji != null) map.coverEmoji = patch.coverEmoji;
+      if (patch.centerLat != null) map.centerLat = patch.centerLat;
+      if (patch.centerLng != null) map.centerLng = patch.centerLng;
+      if (patch.tripBrief) map.tripBrief = patch.tripBrief;
+      map.updatedAt = stamp;
+    });
+    return;
+  }
+  if (!isServiceRoleConfigured()) throw new DomainError("FORBIDDEN", "Only the host can change this.");
+  const row: Record<string, unknown> = { updated_at: stamp };
+  if (patch.title != null) row.title = patch.title;
+  if ("destination" in patch) row.destination = patch.destination ?? null;
+  if ("startDate" in patch) row.start_date = patch.startDate ?? null;
+  if ("endDate" in patch) row.end_date = patch.endDate ?? null;
+  if (patch.coverEmoji != null) row.cover_emoji = patch.coverEmoji;
+  if (patch.centerLat != null) row.center_lat = patch.centerLat;
+  if (patch.centerLng != null) row.center_lng = patch.centerLng;
+  if (patch.tripBrief) row.trip_brief = patch.tripBrief;
+  const { error } = await admin().from("maps").update(row).eq("id", mapId);
+  if (error) throw new DomainError("CONFIG", error.message);
+}
+
 export async function touchSharedMap(mapId: string, extra?: { centerLat?: number; centerLng?: number }): Promise<void> {
   try {
     const stamp = new Date().toISOString();

@@ -14,7 +14,30 @@ export interface TasteProfile {
   notes: string;
 }
 
+export type TripType = "city" | "beach" | "multi-stop" | "food-wine" | "family" | "adventure" | "weekend";
+
+export interface TripPoint {
+  place: string;
+  date?: string;
+  lat?: number;
+  lng?: number;
+}
+
+export interface TripStop {
+  id: string;
+  name: string;
+  startDate?: string;
+  endDate?: string;
+  stayName?: string;
+  lat?: number;
+  lng?: number;
+}
+
 export interface TripBrief {
+  tripType?: TripType;
+  arrival?: TripPoint;
+  departure?: TripPoint;
+  stops?: TripStop[];
   stayName?: string;
   stayArea?: string;
   stayLat?: number;

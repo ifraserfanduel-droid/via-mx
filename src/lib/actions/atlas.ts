@@ -7,6 +7,8 @@ import { DomainError } from "@/lib/domain/errors";
 import {
   addItineraryStop,
   addPlace,
+  addSuggestedPlaces,
+  type SuggestedPlaceInput,
   createList,
   createMap,
   createPersonalApiKey,
@@ -160,6 +162,16 @@ export async function searchPlacesAction(input: PlaceSearchInput) {
 export async function addPlaceAction(mapId: string, input: AddPlaceInput): Promise<ActionResult<AtlasBundle>> {
   return act(async (actor) => {
     await addPlace(actor.repo, actor.userId, input);
+    return bundle(actor, mapId);
+  });
+}
+
+export async function addSuggestedPlacesAction(
+  mapId: string,
+  places: SuggestedPlaceInput[],
+): Promise<ActionResult<AtlasBundle>> {
+  return act(async (actor) => {
+    await addSuggestedPlaces(actor.repo, actor.userId, mapId, places);
     return bundle(actor, mapId);
   });
 }

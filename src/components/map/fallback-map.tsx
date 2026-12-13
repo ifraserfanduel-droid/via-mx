@@ -6,6 +6,7 @@ import { EmojiPin } from "@/components/map/emoji-pin";
 import { PersonAvatar } from "@/components/map/person-pin";
 import type { PersonPin } from "@/lib/collab/model";
 import { placePinEmoji } from "@/lib/places/taxonomy";
+import type { MapRoute } from "@/lib/trips/route";
 import type { ListRecord, PlaceRecord } from "@/lib/domain/types";
 
 export function FallbackMap({
@@ -18,6 +19,7 @@ export function FallbackMap({
   selectedPersonId = null,
   onSelectPerson,
   layout = "app",
+  route = null,
 }: {
   places: PlaceRecord[];
   lists: ListRecord[];
@@ -28,11 +30,15 @@ export function FallbackMap({
   selectedPersonId?: string | null;
   onSelectPerson?: (userId: string) => void;
   layout?: "app" | "public";
+  route?: MapRoute | null;
 }) {
-  const bounds = useMemo(
-    () => boundsFor([...places, ...people.map((person) => ({ lat: person.lat, lng: person.lng }))], center),
-    [places, people, center],
-  );
+  const bounds = useMemo(() => {
+    if (route?.focus) return boundsFor([route.focus], route.focus);
+    return boundsFor(
+      [...places, ...people.map((person) => ({ lat: person.lat, lng: person.lng })), ...(route?.line ?? [])],
+      center,
+    );
+  }, [places, people, center, route]);
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const drag = useRef<{ x: number; y: number; panX: number; panY: number } | null>(null);
@@ -65,6 +71,38 @@ export function FallbackMap({
           }
           style={{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`, transformOrigin: "center" }}
         >
+          {route && route.line.length >= 2 ? (
+            <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="pointer-events-none absolute inset-0 h-full w-full" data-route-line>
+              <polyline
+                points={route.line
+                  .map((point) => {
+                    const projected = project(point.lat, point.lng, bounds);
+                    return `${projected.x},${projected.y}`;
+                  })
+                  .join(" ")}
+                fill="none"
+                stroke="#0e6b63"
+                strokeWidth="0.7"
+                strokeDasharray="1.6 1.4"
+                vectorEffect="non-scaling-stroke"
+              />
+            </svg>
+          ) : null}
+          {route?.markers.map((marker) => {
+            const point = project(marker.lat, marker.lng, bounds);
+            return (
+              <div
+                key={marker.key}
+                data-route-stop={marker.name}
+                className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2"
+                style={{ left: `${point.x}%`, top: `${point.y}%` }}
+              >
+                <span className="grid h-6 min-w-6 place-items-center rounded-full bg-ink px-1 text-[11px] font-semibold text-white shadow">
+                  {marker.label}
+                </span>
+              </div>
+            );
+          })}
           {places.map((place) => {
             const list = listById.get(place.listId);
             const point = project(place.lat, place.lng, bounds);
@@ -114,7 +152,7 @@ export function FallbackMap({
       </div>
       <div
         className={`pointer-events-none absolute left-3 z-10 max-w-[16rem] rounded-2xl bg-card/90 px-3 py-2 text-xs text-muted shadow-sm backdrop-blur ${
-          layout === "app" ? "top-[12.5rem] lg:top-auto lg:bottom-4" : "bottom-3"
+          layout === "app" ? (route ? "bottom-[calc(48dvh+0.5rem)] lg:bottom-4" : "top-[12.5rem] lg:top-auto lg:bottom-4") : "bottom-3"
         }`}
       >
         Chart preview. Add a Google Maps key for the live map.

@@ -232,6 +232,28 @@ export const PLAYBOOKS: Playbook[] = [
       ),
   },
   {
+    slug: "multi-stop-trip",
+    title: "Multi-Stop Trip",
+    shortLabel: "Multi-stop",
+    emoji: "🗺️",
+    description: "Iconic sights, local food, and a day-by-day plan for every leg.",
+    scope: "trip",
+    renderPlaybookMarkdown: (params) =>
+      frame(
+        "Multi-Stop Trip",
+        `Plan ${city(params)} as a route. Follow every leg in \`trip_brief.stops\` in chronological order.`,
+        `## Steps
+
+1. Call \`get_map\`. Read \`trip_brief.tripType\`, \`trip_brief.arrival\`, \`trip_brief.departure\`, and \`trip_brief.stops\`. Each stop has \`name\`, \`startDate\`, \`endDate\`, \`stayName\`, \`lat\`, and \`lng\`.
+2. Walk the stops in chronological order. Finish one city before you start the next.
+3. For each stop, \`search_places\` for iconic must-sees and one local food stop. Match the trip type: landmarks and museums for a city break, beaches for a beach trip, markets for food and wine, parks and interactive museums for a family trip.
+4. Save each place with one \`icon\` and the tags that are true, including \`iconic\`. Add \`booking-needed\` or \`kid-friendly\` when they apply.
+5. Call \`upsert_trip_day\` for the days between that stop's \`startDate\` and \`endDate\`, then add the saved places before moving to the next leg.
+6. The first day starts from \`trip_brief.arrival\` and the last day ends at \`trip_brief.departure\`, even when you fly home from a different city than you flew into.`,
+        params,
+      ),
+  },
+  {
     slug: "weekend-itinerary",
     title: "Build Itinerary",
     shortLabel: "Build itinerary",

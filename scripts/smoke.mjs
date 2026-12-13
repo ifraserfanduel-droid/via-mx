@@ -257,6 +257,11 @@ async function main() {
   assert(museumMd.includes('icon: "museum"') && museumMd.includes("booking-needed"), "museums playbook");
   const familyMd = (await callTool(key, 25, "get_playbook", { slug: "family-and-kids" })).content[0].text;
   assert(familyMd.includes("kid-friendly") && familyMd.includes('icon: "activity"'), "family playbook");
+  const routeMd = (await callTool(key, 26, "get_playbook", { slug: "multi-stop-trip", map_name: "Rome → Florence" })).content[0].text;
+  assert(routeMd.includes("trip_brief.stops") && routeMd.includes("chronological order"), "multi-stop playbook");
+  const ideas = await (await fetch(`${base}/api/places/suggestions?destination=Rome&tripType=city`)).json();
+  const ideaNames = (ideas.suggestions ?? []).map((item) => item.name);
+  assert(ideaNames.includes("Colosseum") && ideaNames.includes("Pantheon"), `Rome suggestions: ${ideaNames.join(", ")}`);
   const publicPlaybook = await fetch(`${base}/playbooks/michelin-dining.md`);
   assert(publicPlaybook.ok && (publicPlaybook.headers.get("content-type") || "").includes("text/markdown"), "playbook markdown route");
   assert((await publicPlaybook.text()).includes("booking-needed"), "public playbook markdown is missing the steps");

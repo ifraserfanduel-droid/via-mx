@@ -42,7 +42,17 @@ interface ToolActor {
 }
 
 function presentMap(map: ClientMap) {
-  return { ...map, trip_brief: map.tripBrief };
+  const brief = map.tripBrief ?? {};
+  return {
+    ...map,
+    trip_brief: {
+      ...brief,
+      trip_type: brief.tripType ?? null,
+      arrival: brief.arrival ?? null,
+      departure: brief.departure ?? null,
+      stops: brief.stops ?? [],
+    },
+  };
 }
 
 const priceLevelInput = z.union([z.number().int().min(1).max(4), z.string()]);
@@ -195,7 +205,7 @@ export function registerViaMxTools(server: McpServer, actor: ToolActor) {
     {
       title: "Get map",
       description:
-        "Load one map with its lists, saved places, trip days, itinerary stops, trip_brief, and the last 10 AI events so a fresh chat can see recent requests and edits.",
+        "Load one map with its lists, saved places, trip days, itinerary stops, trip_brief (trip_type, arrival, departure, and ordered stops with dates), and the last 10 AI events so a fresh chat can see the whole route.",
       inputSchema: { map_id: z.string().describe("Via-MX map id.") },
       annotations: { readOnlyHint: true },
     },

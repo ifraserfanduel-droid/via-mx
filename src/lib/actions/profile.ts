@@ -3,7 +3,7 @@
 import { getActor } from "@/lib/auth/context";
 import { DomainError } from "@/lib/domain/errors";
 import type { AtlasBundle, DiscoverMap, UserProfile } from "@/lib/domain/types";
-import { discoverMaps, planTrip, saveTaste, type PlanTripInput, type SaveTasteInput } from "@/lib/profile/service";
+import { discoverMaps, planTrip, saveTaste, saveTripRoute, type PlanTripInput, type SaveTasteInput } from "@/lib/profile/service";
 import type { ActionResult } from "@/lib/actions/atlas";
 
 async function act<T>(work: (actor: NonNullable<Awaited<ReturnType<typeof getActor>>>) => Promise<T>): Promise<ActionResult<T>> {
@@ -25,6 +25,13 @@ export async function saveTasteAction(input: SaveTasteInput): Promise<ActionResu
 
 export async function planTripAction(input: PlanTripInput): Promise<ActionResult<{ profile: UserProfile; bundle: AtlasBundle }>> {
   return act((actor) => planTrip(actor, input));
+}
+
+export async function saveTripRouteAction(
+  mapId: string,
+  input: PlanTripInput,
+): Promise<ActionResult<{ profile: UserProfile; bundle: AtlasBundle }>> {
+  return act((actor) => saveTripRoute(actor, mapId, input));
 }
 
 export async function discoverMapsAction(city: string | null): Promise<ActionResult<DiscoverMap[]>> {

@@ -26,10 +26,14 @@ export function FilterBar({
   snapshot,
   filters,
   onChange,
+  shifted = false,
+  ideas = false,
 }: {
   snapshot: AtlasSnapshot;
   filters: MapFilters;
   onChange: (filters: MapFilters) => void;
+  shifted?: boolean;
+  ideas?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [sheetQuery, setSheetQuery] = useState("");
@@ -45,7 +49,9 @@ export function FilterBar({
   return (
     <>
       <div
-        className="pointer-events-none absolute inset-x-3 top-[4.75rem] z-20 flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-line pb-2 lg:inset-x-auto lg:left-4 lg:right-16 lg:top-4 lg:max-w-2xl"
+        className={`pointer-events-none absolute inset-x-3 z-20 flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-line pb-2 lg:inset-x-auto lg:left-4 lg:right-16 lg:max-w-2xl ${
+          ideas ? "top-[16.5rem] lg:top-56" : shifted ? "top-[8.25rem] lg:top-16" : "top-[4.75rem] lg:top-4"
+        }`}
         data-filter-summary
       >
         <button

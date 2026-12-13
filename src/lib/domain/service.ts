@@ -3,9 +3,9 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 
 import { generateApiKey } from "@/lib/auth/api-key";
-import { collaboratorCounts, memberRole, sharedMapIds, touchSharedMap } from "@/lib/collab/service";
+import { collaboratorCounts, memberRole, sharedMapIds, touchSharedMap, writeSharedMap } from "@/lib/collab/service";
 import { DomainError } from "@/lib/domain/errors";
-import type { AtlasRepository } from "@/lib/domain/repository";
+import type { AtlasRepository, MapPatch } from "@/lib/domain/repository";
 import {
   assertCoord,
   assertDateOrder,
@@ -169,6 +169,15 @@ async function requireDay(repo: AtlasRepository, ownerId: string, dayId: string,
 async function touchMap(repo: AtlasRepository, ownerId: string, mapId: string) {
   const updated = await repo.patchMap(ownerId, mapId, { updatedAt: nowIso() });
   if (!updated) await touchSharedMap(mapId);
+}
+
+async function applyMapPatch(repo: AtlasRepository, ownerId: string, mapId: string, patch: MapPatch): Promise<MapRecord> {
+  const updated = await repo.patchMap(ownerId, mapId, patch);
+  if (updated) return updated;
+  await writeSharedMap(mapId, patch);
+  const fresh = await repo.getMapById(mapId);
+  if (!fresh) throw new DomainError("NOT_FOUND", "Map not found.");
+  return fresh;
 }
 
 function assertKind(kind: string): asserts kind is MapKind {
@@ -363,6 +372,42 @@ export async function updateMap(
   return toClientMap(updated);
 }
 
+export async function saveMapRoute(
+  repo: AtlasRepository,
+  ownerId: string,
+  mapId: string,
+  input: {
+    title: string;
+    destination: string | null;
+    startDate?: string | null;
+    endDate?: string | null;
+    centerLat?: number | null;
+    centerLng?: number | null;
+    coverEmoji?: string | null;
+    tripBrief: TripBrief;
+  },
+): Promise<ClientMap> {
+  const current = await requireMap(repo, ownerId, mapId, "edit");
+  const startDate = input.startDate === undefined ? current.startDate : cleanDate(input.startDate, "Start date");
+  const endDate = input.endDate === undefined ? current.endDate : cleanDate(input.endDate, "End date");
+  assertDateOrder(startDate, endDate);
+  const centerLat = input.centerLat ?? current.centerLat;
+  const centerLng = input.centerLng ?? current.centerLng;
+  if (input.centerLat != null || input.centerLng != null) assertCoord(centerLat, centerLng);
+  const updated = await applyMapPatch(repo, ownerId, mapId, {
+    title: requireText(input.title, 80, "Title"),
+    destination: cleanOptionalText(input.destination, 80, "Destination"),
+    startDate,
+    endDate,
+    coverEmoji: cleanEmoji(input.coverEmoji, current.coverEmoji),
+    centerLat,
+    centerLng,
+    tripBrief: input.tripBrief,
+    updatedAt: nowIso(),
+  });
+  return toClientMap(updated);
+}
+
 export async function setMapSharing(
   repo: AtlasRepository,
   ownerId: string,
@@ -499,6 +544,59 @@ export async function addPlace(
     await touchMap(repo, ownerId, map.id);
   }
   return place;
+}
+
+export interface SuggestedPlaceInput {
+  name: string;
+  lat: number;
+  lng: number;
+  address?: string | null;
+  googlePlaceId?: string | null;
+  rating?: number | null;
+  userRatingsTotal?: number | null;
+  researchNotes?: string | null;
+  icon?: string | null;
+  tags?: string[];
+}
+
+export async function addSuggestedPlaces(
+  repo: AtlasRepository,
+  ownerId: string,
+  mapId: string,
+  items: SuggestedPlaceInput[],
+): Promise<void> {
+  const map = await requireMap(repo, ownerId, mapId, "edit");
+  const lists = await repo.listsForMap(map.id);
+  let sights = lists.find((list) => list.name === "Sights");
+  if (!sights) {
+    sights = await createList(repo, ownerId, {
+      mapId: map.id,
+      name: "Sights",
+      emoji: "🏛️",
+      color: "#2a4b7c",
+      description: "Must-see ideas for this trip.",
+    });
+  }
+  const existing = await repo.placesForMap(map.id);
+  const saved = new Set(existing.map((place) => place.name.toLowerCase()));
+  for (const item of items) {
+    const name = item.name.trim();
+    if (!name || saved.has(name.toLowerCase())) continue;
+    await addPlace(repo, ownerId, {
+      listId: sights.id,
+      name,
+      lat: item.lat,
+      lng: item.lng,
+      address: item.address,
+      googlePlaceId: item.googlePlaceId,
+      rating: item.rating,
+      userRatingsTotal: item.userRatingsTotal,
+      researchNotes: item.researchNotes,
+      icon: item.icon,
+      tags: item.tags,
+    });
+    saved.add(name.toLowerCase());
+  }
 }
 
 export async function updatePlace(

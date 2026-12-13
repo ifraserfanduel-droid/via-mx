@@ -15,6 +15,7 @@ const PROVIDERS: PreferredAi[] = ["claude", "chatgpt", "grok"];
 export function AskAi({
   map,
   preferredAi,
+  covered = false,
   refreshKey,
   onPreferredAi,
   onConnect,
@@ -24,8 +25,7 @@ export function AskAi({
 }: {
   map: ClientMap;
   preferredAi: PreferredAi | null;
-  tucked?: boolean;
-  raised?: boolean;
+  covered?: boolean;
   refreshKey: number;
   onPreferredAi: (provider: PreferredAi) => void;
   onConnect: () => void;
@@ -145,7 +145,7 @@ export function AskAi({
       {hideLauncher ? null : (
         <button
           type="button"
-          className="link-btn pointer-events-auto absolute right-3 z-40 text-rose lg:bottom-5"
+          className={`link-btn pointer-events-auto absolute right-3 z-40 text-rose lg:bottom-5 ${covered ? "max-lg:hidden" : ""}`}
           onClick={() => {
             setTab("ask");
             setOpen(true);

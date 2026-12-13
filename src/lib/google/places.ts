@@ -158,7 +158,22 @@ export async function geocodeQuery(query: string): Promise<{ lat: number; lng: n
       // Nominatim covers a missing, restricted, or empty Places response.
     }
   }
-  return geocodeWithNominatim(text);
+  return (await geocodeWithNominatim(text)) ?? knownCity(text);
+}
+
+const KNOWN_CITIES: { name: string; lat: number; lng: number }[] = [
+  { name: "rome", lat: 41.9028, lng: 12.4964 },
+  { name: "florence", lat: 43.7696, lng: 11.2558 },
+  { name: "naples", lat: 40.8518, lng: 14.2681 },
+  { name: "amalfi", lat: 40.634, lng: 14.6027 },
+  { name: "venice", lat: 45.4408, lng: 12.3155 },
+  { name: "paris", lat: 48.8566, lng: 2.3522 },
+];
+
+function knownCity(query: string): { lat: number; lng: number } | null {
+  const text = query.toLowerCase();
+  const match = KNOWN_CITIES.find((city) => text === city.name || text.startsWith(`${city.name} `) || text.startsWith(`${city.name},`));
+  return match ? { lat: match.lat, lng: match.lng } : null;
 }
 
 async function geocodeWithNominatim(query: string): Promise<{ lat: number; lng: number } | null> {

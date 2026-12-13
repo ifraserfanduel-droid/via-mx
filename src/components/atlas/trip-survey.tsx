@@ -1,17 +1,14 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import { ChoiceChips, toggleChip } from "@/components/atlas/choice-chips";
-import { PasteMessageCard } from "@/components/atlas/paste-card";
+import { draftFromMap, emptyStop, freshDraft, RouteEditor, type RouteDraft } from "@/components/atlas/route-editor";
 import { Button, Field, Modal, controlClass } from "@/components/ui";
-import { AI_GUIDE_URL } from "@/lib/ai/guide";
-import { guessPlatform } from "@/lib/ai/platforms";
-import { buildViaMxPrompt } from "@/lib/ai/prompt-builder";
-import { listConnectedAppsAction, type ConnectedApp } from "@/lib/actions/oauth-apps";
-import { planTripAction } from "@/lib/actions/profile";
-import type { AtlasBundle, UserProfile } from "@/lib/domain/types";
+import { planTripAction, saveTripRouteAction } from "@/lib/actions/profile";
+import type { AtlasBundle, ClientMap, TripType, UserProfile } from "@/lib/domain/types";
 import { BUDGETS, DIETARY, PACES, TRAVEL_PARTIES, TRIP_VIBES, emptyTaste, joinList } from "@/lib/profile/model";
+import { TRIP_TYPE_CARDS } from "@/lib/trips/route";
 
 export function TripSurvey({
   profile,
@@ -23,10 +20,8 @@ export function TripSurvey({
   onCreated: (bundle: AtlasBundle) => void;
 }) {
   const taste = profile.tasteProfile ?? emptyTaste();
-  const [destination, setDestination] = useState("");
-  const [startDate, setStartDate] = useState("");
-  const [endDate, setEndDate] = useState("");
-  const [stay, setStay] = useState("");
+  const [step, setStep] = useState<1 | 2>(1);
+  const [draft, setDraft] = useState<RouteDraft>(freshDraft());
   const [vibes, setVibes] = useState<string[]>([]);
   const [party, setParty] = useState("");
   const [mustDos, setMustDos] = useState("");
@@ -37,146 +32,198 @@ export function TripSurvey({
   const [extraNotes, setExtraNotes] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
-  const [ready, setReady] = useState<AtlasBundle | null>(null);
-  const [copied, setCopied] = useState(false);
-  const [apps, setApps] = useState<ConnectedApp[]>([]);
+  const chosen = TRIP_TYPE_CARDS.find((card) => card.id === draft.tripType);
 
-  useEffect(() => {
-    if (!ready) return;
-    void listConnectedAppsAction().then((result) => {
-      if (result.ok) setApps(result.data);
+  function chooseType(tripType: TripType) {
+    setDraft((current) => {
+      const stops = tripType === "multi-stop" && current.stops.length < 2 ? [...current.stops, emptyStop()] : current.stops;
+      return { ...current, tripType, stops };
     });
-  }, [ready]);
+    setStep(2);
+  }
 
   async function create() {
     setPending(true);
-    const result = await planTripAction({
-      destination,
-      startDate: startDate || undefined,
-      endDate: endDate || undefined,
-      stay,
-      tripVibe: vibes,
-      travelParty: party,
-      mustDos,
-      budget: tweak ? budget : taste.budget,
-      pace: tweak ? pace : taste.pace,
-      dietaryOverride: tweak ? dietary : [],
-      extraNotes: tweak ? extraNotes : "",
+    const result = await planTripAction(payload(draft, { vibes, party, mustDos, tweak, dietary, budget, pace, extraNotes, taste }));
+    setPending(false);
+    if (!result.ok) {
+      setError(result.error);
+      return;
+    }
+    onCreated(result.data.bundle);
+  }
+
+  const named = draft.stops.some((stop) => stop.name.trim());
+
+  return (
+    <Modal title="Plan a trip" onClose={onClose}>
+      {step === 1 ? (
+        <div className="space-y-3">
+          <p className="text-sm text-muted">What kind of trip is this?</p>
+          <div className="grid grid-cols-2 gap-2">
+            {TRIP_TYPE_CARDS.map((card) => (
+              <button
+                key={card.id}
+                type="button"
+                data-trip-type={card.id}
+                className="rounded-2xl border border-line bg-paper px-3 py-3 text-left hover:border-ink"
+                onClick={() => chooseType(card.id)}
+              >
+                <span className="text-lg">{card.emoji}</span>
+                <span className="mt-1 block text-sm font-medium">{card.label}</span>
+                <span className="mt-0.5 block text-xs text-muted">{card.hint}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : (
+        <form
+          className="space-y-4"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void create();
+          }}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-sm font-medium">
+              {chosen?.emoji} {chosen?.label}
+            </p>
+            <button type="button" className="text-sm text-sea" onClick={() => setStep(1)}>
+              Change type
+            </button>
+          </div>
+          <RouteEditor draft={draft} onChange={setDraft} />
+          <div className="rounded-2xl bg-paper px-3 py-3 text-sm">
+            <p className="font-medium">Using your taste profile</p>
+            <p className="mt-1 text-muted">
+              {joinList(taste.dietary, "No dietary note")} · {joinList([...taste.foodVibe, ...taste.drinkVibe], "Any vibe")} · {taste.budget || "Any budget"}
+            </p>
+            <button type="button" className="mt-2 text-sea" onClick={() => setTweak((value) => !value)}>
+              {tweak ? "Use my usual taste" : "Tweak for this trip"}
+            </button>
+          </div>
+          {tweak ? (
+            <div className="space-y-4">
+              <ChoiceChips
+                label="Dietary for this trip"
+                options={DIETARY}
+                selected={dietary}
+                onToggle={(option) => setDietary((current) => toggleChip(current, option, "None"))}
+              />
+              <ChoiceChips label="Budget" options={BUDGETS} selected={budget ? [budget] : []} onToggle={setBudget} />
+              <ChoiceChips label="Pace" options={PACES} selected={pace ? [pace] : []} onToggle={setPace} />
+              <Field label="Extra notes">
+                <textarea className={`${controlClass} h-20 py-2`} value={extraNotes} onChange={(event) => setExtraNotes(event.target.value)} />
+              </Field>
+            </div>
+          ) : null}
+          <ChoiceChips label="Trip vibe" options={TRIP_VIBES} selected={vibes} onToggle={(option) => setVibes((current) => toggleChip(current, option))} />
+          <ChoiceChips label="Who is going" options={TRAVEL_PARTIES} selected={party ? [party] : []} onToggle={setParty} />
+          <Field label="Must-dos and special requests">
+            <textarea className={`${controlClass} h-20 py-2`} value={mustDos} onChange={(event) => setMustDos(event.target.value)} />
+          </Field>
+          {error ? <p className="text-sm text-danger">{error}</p> : null}
+          <Button type="submit" className="w-full" data-create-trip disabled={pending || !named}>
+            {pending ? "Creating" : "Create trip"}
+          </Button>
+        </form>
+      )}
+    </Modal>
+  );
+}
+
+export function EditRoute({
+  map,
+  onClose,
+  onSaved,
+}: {
+  map: ClientMap;
+  onClose: () => void;
+  onSaved: (bundle: AtlasBundle) => void;
+}) {
+  const [draft, setDraft] = useState<RouteDraft>(() => draftFromMap(map));
+  const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+  const brief = map.tripBrief;
+
+  async function save() {
+    setPending(true);
+    const result = await saveTripRouteAction(map.id, {
+      ...routeFields(draft),
+      tripVibe: brief.tripVibe ?? [],
+      travelParty: brief.travelParty ?? "",
+      mustDos: brief.mustDos ?? "",
+      budget: brief.budget ?? "",
+      pace: brief.pace ?? "",
+      dietaryOverride: brief.dietaryOverride ?? [],
+      extraNotes: brief.extraNotes ?? "",
     });
     setPending(false);
     if (!result.ok) {
       setError(result.error);
       return;
     }
-    setReady(result.data.bundle);
-    onCreated(result.data.bundle);
-  }
-
-  if (ready) {
-    const prompt = buildViaMxPrompt({ profile, map: ready.snapshot.map });
-    const connected = apps.map((app) => guessPlatform(app.clientName)).find((platform) => platform !== null) ?? null;
-    return (
-      <Modal title={connected ? "Paste this into a new chat" : "Your trip is ready"} onClose={onClose}>
-        <div className="space-y-4 text-sm">
-          <p>{ready.snapshot.map.title} is on your map.</p>
-          {connected ? (
-            <PasteMessageCard
-              platform={connected}
-              prompt={prompt}
-              copied={copied}
-              onCopy={async () => {
-                await navigator.clipboard.writeText(prompt);
-                setCopied(true);
-              }}
-            />
-          ) : (
-            <>
-              <p className="rounded-2xl bg-paper px-3 py-3 leading-6">{prompt}</p>
-              <Button
-                className="w-full"
-                onClick={async () => {
-                  await navigator.clipboard.writeText(prompt);
-                  setCopied(true);
-                }}
-              >
-                {copied ? "Copied" : "Copy message"}
-              </Button>
-              <a href={AI_GUIDE_URL} target="_blank" rel="noreferrer" className="inline-block text-xs text-sea">
-                View the full AI manual
-              </a>
-            </>
-          )}
-          <Button variant="line" className="w-full" onClick={onClose}>
-            Open Trip Map
-          </Button>
-        </div>
-      </Modal>
-    );
+    onSaved(result.data.bundle);
   }
 
   return (
-    <Modal title="Plan a trip" onClose={onClose}>
+    <Modal title="Edit route" onClose={onClose}>
       <form
         className="space-y-4"
         onSubmit={(event) => {
           event.preventDefault();
-          void create();
+          void save();
         }}
       >
-        <div className="rounded-2xl bg-paper px-3 py-3 text-sm">
-          <p className="font-medium">Using your taste profile</p>
-          <p className="mt-1 text-muted">
-            {joinList(taste.dietary, "No dietary note")} · {joinList([...taste.foodVibe, ...taste.drinkVibe], "Any vibe")} ·{" "}
-            {taste.budget || "Any budget"}
-          </p>
-          <button type="button" className="mt-2 text-sea" onClick={() => setTweak((value) => !value)}>
-            {tweak ? "Use my usual taste" : "Tweak for this trip"}
-          </button>
-        </div>
-        {tweak ? (
-          <div className="space-y-4">
-            <ChoiceChips
-              label="Dietary for this trip"
-              options={DIETARY}
-              selected={dietary}
-              onToggle={(option) => setDietary((current) => toggleChip(current, option, "None"))}
-            />
-            <ChoiceChips label="Budget" options={BUDGETS} selected={budget ? [budget] : []} onToggle={setBudget} />
-            <ChoiceChips label="Pace" options={PACES} selected={pace ? [pace] : []} onToggle={setPace} />
-            <Field label="Extra notes">
-              <textarea className={`${controlClass} h-20 py-2`} value={extraNotes} onChange={(event) => setExtraNotes(event.target.value)} />
-            </Field>
-          </div>
-        ) : null}
-        <Field label="Destination">
-          <input className={controlClass} required value={destination} placeholder="Tulum, Mexico" onChange={(event) => setDestination(event.target.value)} />
-        </Field>
-        <div className="grid grid-cols-2 gap-2">
-          <Field label="Start">
-            <input className={controlClass} type="date" value={startDate} onChange={(event) => setStartDate(event.target.value)} />
-          </Field>
-          <Field label="End">
-            <input className={controlClass} type="date" value={endDate} onChange={(event) => setEndDate(event.target.value)} />
-          </Field>
-        </div>
-        <Field label="Where are you staying?">
-          <input
-            className={controlClass}
-            value={stay}
-            placeholder="Papaya Playa Project, Tulum Beach"
-            onChange={(event) => setStay(event.target.value)}
-          />
-        </Field>
-        <ChoiceChips label="Trip vibe" options={TRIP_VIBES} selected={vibes} onToggle={(option) => setVibes((current) => toggleChip(current, option))} />
-        <ChoiceChips label="Who is going" options={TRAVEL_PARTIES} selected={party ? [party] : []} onToggle={setParty} />
-        <Field label="Must-dos and special requests">
-          <textarea className={`${controlClass} h-24 py-2`} value={mustDos} onChange={(event) => setMustDos(event.target.value)} />
-        </Field>
+        <RouteEditor draft={draft} onChange={setDraft} showTypes />
         {error ? <p className="text-sm text-danger">{error}</p> : null}
-        <Button type="submit" className="w-full" disabled={pending || destination.trim().length === 0}>
-          {pending ? "Creating" : "Create trip"}
+        <Button type="submit" className="w-full" disabled={pending || !draft.stops.some((stop) => stop.name.trim())}>
+          {pending ? "Saving" : "Save route"}
         </Button>
       </form>
     </Modal>
   );
+}
+
+function routeFields(draft: RouteDraft) {
+  return {
+    tripType: draft.tripType,
+    arrival: { place: draft.arrivalPlace, date: draft.arrivalDate || undefined },
+    departure: { place: draft.departurePlace, date: draft.departureDate || undefined },
+    stops: draft.stops.map((stop) => ({
+      id: stop.id,
+      name: stop.name,
+      startDate: stop.startDate || undefined,
+      endDate: stop.endDate || undefined,
+      stayName: stop.stayName,
+    })),
+    startDate: draft.arrivalDate || draft.stops.find((stop) => stop.startDate)?.startDate,
+    endDate: draft.departureDate || [...draft.stops].reverse().find((stop) => stop.endDate)?.endDate,
+  };
+}
+
+function payload(
+  draft: RouteDraft,
+  extras: {
+    vibes: string[];
+    party: string;
+    mustDos: string;
+    tweak: boolean;
+    dietary: string[];
+    budget: string;
+    pace: string;
+    extraNotes: string;
+    taste: UserProfile["tasteProfile"];
+  },
+) {
+  return {
+    ...routeFields(draft),
+    tripVibe: extras.vibes,
+    travelParty: extras.party,
+    mustDos: extras.mustDos,
+    budget: extras.tweak ? extras.budget : extras.taste.budget,
+    pace: extras.tweak ? extras.pace : extras.taste.pace,
+    dietaryOverride: extras.tweak ? extras.dietary : [],
+    extraNotes: extras.tweak ? extras.extraNotes : "",
+  };
 }
