@@ -208,7 +208,7 @@ export function PlacesPanel({
                 <span className="truncate font-medium">{list.name}</span>
                 <span className="text-sm text-muted">{places.length}</span>
               </button>
-              <button type="button" className="h-9 shrink-0 rounded-full px-2 text-xs text-sea" onClick={() => setEditingListId(editingListId === list.id ? null : list.id)}>
+              <button type="button" className="link-btn shrink-0 text-xs text-rose" onClick={() => setEditingListId(editingListId === list.id ? null : list.id)}>
                 Icon
               </button>
             </div>
