@@ -18,6 +18,19 @@ import {
 } from "@/lib/ai/platforms";
 import type { ApiKeyPublic, AtlasBundle, ClientMap, ShareScope, UserProfile } from "@/lib/domain/types";
 
+function rememberPreferred(
+  id: AiPlatformId,
+  onPreferredAi?: (provider: "claude" | "chatgpt" | "grok") => void,
+) {
+  if (id === "other") return;
+  onPreferredAi?.(id);
+  void fetch("/api/profile", {
+    method: "PATCH",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ preferred_ai: id }),
+  });
+}
+
 const CONNECT_STEPS: Record<AiPlatformId, string[]> = {
   claude: [
     "Open Claude → Settings → Connectors → Add custom connector.",
@@ -105,6 +118,7 @@ export function ConnectDialog({
   initialStep = 1,
   initialPlatform = "chatgpt",
   onClose,
+  onPreferredAi,
 }: {
   demoKey: string | null;
   mode: "demo" | "supabase";
@@ -113,6 +127,7 @@ export function ConnectDialog({
   initialStep?: 1 | 2;
   initialPlatform?: AiPlatformId;
   onClose: () => void;
+  onPreferredAi?: (provider: "claude" | "chatgpt" | "grok") => void;
 }) {
   const [label, setLabel] = useState("My assistant");
   const [keys, setKeys] = useState<ApiKeyPublic[]>([]);
@@ -126,10 +141,15 @@ export function ConnectDialog({
   const [linked, setLinked] = useState(initialStep === 2);
   const knownIds = useRef<Set<string> | null>(null);
   const platformRef = useRef(platformId);
+  const preferredRef = useRef(onPreferredAi);
 
   useEffect(() => {
     platformRef.current = platformId;
   }, [platformId]);
+
+  useEffect(() => {
+    preferredRef.current = onPreferredAi;
+  }, [onPreferredAi]);
 
   useEffect(() => {
     void listKeysAction().then((result) => {
@@ -160,15 +180,18 @@ export function ConnectDialog({
         if (next.some((app) => platformMatches(app.clientName, platformRef.current))) {
           setLinked(true);
           setStep(2);
+          rememberPreferred(platformRef.current, preferredRef.current);
         }
         return;
       }
       const freshApps = next.filter((app) => !knownIds.current?.has(app.id));
       for (const id of ids) knownIds.current.add(id);
       if (freshApps.length === 0) return;
-      setPlatformId(guessPlatform(freshApps[0].clientName) ?? "other");
+      const guessed = guessPlatform(freshApps[0].clientName) ?? "other";
+      setPlatformId(guessed);
       setLinked(true);
       setStep(2);
+      rememberPreferred(guessed, preferredRef.current);
     }
     void refresh();
     const timer = window.setInterval(() => void refresh(), 4000);
@@ -215,6 +238,7 @@ export function ConnectDialog({
                   const matched = apps.some((app) => platformMatches(app.clientName, id));
                   setLinked(matched);
                   setStep(matched ? 2 : 1);
+                  rememberPreferred(id, onPreferredAi);
                 }}
               >
                 {PLATFORM_LABEL[id]}

@@ -27,6 +27,7 @@ import {
 } from "@/lib/domain/service";
 import type { AtlasRepository } from "@/lib/domain/repository";
 import type { ClientMap, TasteProfile, TravelMode } from "@/lib/domain/types";
+import { listMapEvents, readThreadUrlForUser, recordMcpAction } from "@/lib/ai/activity";
 import { VIA_MX_AI_GUIDE_MD } from "@/lib/ai/guide";
 import { lookupExternalPlace, searchPlaces } from "@/lib/google/places";
 import { loadProfileForUser, mergeUserTaste } from "@/lib/profile/service";
@@ -34,6 +35,7 @@ import { loadProfileForUser, mergeUserTaste } from "@/lib/profile/service";
 interface ToolActor {
   userId: string;
   repo: AtlasRepository;
+  provider: string;
 }
 
 function presentMap(map: ClientMap) {
@@ -58,7 +60,11 @@ async function run(work: () => Promise<unknown>) {
 }
 
 export function registerViaMxTools(server: McpServer, actor: ToolActor) {
-  const { repo, userId } = actor;
+  const { repo, userId, provider } = actor;
+
+  async function note(toolName: string, mapId: string | null, summary: string, metadata: Record<string, unknown> = {}) {
+    await recordMcpAction({ userId, provider, mapId, toolName, summary, metadata });
+  }
 
   server.registerTool(
     "get_ai_guide",
@@ -97,6 +103,7 @@ export function registerViaMxTools(server: McpServer, actor: ToolActor) {
           home_city: profile.homeCity,
           taste_profile: profile.tasteProfile,
           onboarding_completed: profile.onboardingCompleted,
+          preferred_ai: profile.preferredAi,
         };
       }),
   );
@@ -130,10 +137,12 @@ export function registerViaMxTools(server: McpServer, actor: ToolActor) {
         if (input.dealbreakers !== undefined) patch.dealbreakers = input.dealbreakers;
         if (input.notes !== undefined) patch.notes = input.notes;
         const profile = await mergeUserTaste(userId, patch, input.home_city);
+        await note("update_user_profile", null, "Updated Taste Profile");
         return {
           home_city: profile.homeCity,
           taste_profile: profile.tasteProfile,
           onboarding_completed: profile.onboardingCompleted,
+          preferred_ai: profile.preferredAi,
         };
       }),
   );
@@ -142,14 +151,34 @@ export function registerViaMxTools(server: McpServer, actor: ToolActor) {
     "get_map",
     {
       title: "Get map",
-      description: "Load one map with its lists, saved places, trip days, itinerary stops, and trip_brief.",
+      description:
+        "Load one map with its lists, saved places, trip days, itinerary stops, trip_brief, and the last 10 AI events so a fresh chat can see recent requests and edits.",
       inputSchema: { map_id: z.string().describe("Via-MX map id.") },
       annotations: { readOnlyHint: true },
     },
     async ({ map_id }) =>
       run(async () => {
         const snapshot = await loadSnapshot(repo, userId, map_id);
-        return { ...snapshot, map: presentMap(snapshot.map) };
+        const [aiEvents, thread] = await Promise.all([
+          listMapEvents(userId, map_id, 10),
+          readThreadUrlForUser(userId, map_id),
+        ]);
+        return { ...snapshot, map: presentMap(snapshot.map), ai_events: aiEvents, ai_thread_url: thread };
+      }),
+  );
+
+  server.registerTool(
+    "get_map_activity",
+    {
+      title: "Get map activity",
+      description: "Return the last 10 prompts launched and MCP edits for one map, newest first.",
+      inputSchema: { map_id: z.string().describe("Via-MX map id.") },
+      annotations: { readOnlyHint: true },
+    },
+    async ({ map_id }) =>
+      run(async () => {
+        await loadSnapshot(repo, userId, map_id);
+        return listMapEvents(userId, map_id, 10);
       }),
   );
 
@@ -184,6 +213,7 @@ export function registerViaMxTools(server: McpServer, actor: ToolActor) {
           centerLng: input.center_lng,
           coverEmoji: input.cover_emoji,
         });
+        await note("create_map", map.id, `Created map ${map.title}`, { title: map.title });
         return loadSnapshot(repo, userId, map.id);
       }),
   );
@@ -207,8 +237,8 @@ export function registerViaMxTools(server: McpServer, actor: ToolActor) {
       },
     },
     async (input) =>
-      run(() =>
-        updateMap(repo, userId, input.map_id, {
+      run(async () => {
+        const map = await updateMap(repo, userId, input.map_id, {
           title: input.title,
           kind: input.kind,
           destination: input.destination,
@@ -218,8 +248,10 @@ export function registerViaMxTools(server: McpServer, actor: ToolActor) {
           centerLat: input.center_lat,
           centerLng: input.center_lng,
           coverEmoji: input.cover_emoji,
-        }),
-      ),
+        });
+        await note("update_map", map.id, `Updated map ${map.title}`);
+        return map;
+      }),
   );
 
   server.registerTool(
@@ -268,15 +300,17 @@ export function registerViaMxTools(server: McpServer, actor: ToolActor) {
       },
     },
     async (input) =>
-      run(() =>
-        createList(repo, userId, {
+      run(async () => {
+        const list = await createList(repo, userId, {
           mapId: input.map_id,
           name: input.name,
           emoji: input.emoji,
           color: input.color,
           description: input.description,
-        }),
-      ),
+        });
+        await note("create_list", list.mapId, `Created list ${list.name}`, { list_id: list.id });
+        return list;
+      }),
   );
 
   server.registerTool(
@@ -402,8 +436,8 @@ export function registerViaMxTools(server: McpServer, actor: ToolActor) {
       },
     },
     async (input) =>
-      run(() =>
-        addPlace(repo, userId, {
+      run(async () => {
+        const place = await addPlace(repo, userId, {
           listId: input.list_id,
           googlePlaceId: input.google_place_id,
           name: input.name,
@@ -421,8 +455,14 @@ export function registerViaMxTools(server: McpServer, actor: ToolActor) {
           researchNotes: input.research_notes,
           personalNotes: input.personal_notes,
           tags: input.tags,
-        }),
-      ),
+        });
+        const list = await repo.getList(place.listId);
+        await note("add_place", place.mapId, `Added ${place.name} to ${list?.name ?? "a list"}`, {
+          place_id: place.id,
+          list_id: place.listId,
+        });
+        return place;
+      }),
   );
 
   server.registerTool(
@@ -447,8 +487,8 @@ export function registerViaMxTools(server: McpServer, actor: ToolActor) {
       },
     },
     async (input) =>
-      run(() =>
-        updatePlace(repo, userId, input.place_id, {
+      run(async () => {
+        const place = await updatePlace(repo, userId, input.place_id, {
           listId: input.list_id,
           name: input.name,
           address: input.address,
@@ -461,8 +501,10 @@ export function registerViaMxTools(server: McpServer, actor: ToolActor) {
           weekdayHours: input.weekday_hours,
           website: input.website,
           phone: input.phone,
-        }),
-      ),
+        });
+        await note("update_place", place.mapId, `Updated ${place.name}`, { place_id: place.id });
+        return place;
+      }),
   );
 
   server.registerTool(
@@ -475,7 +517,9 @@ export function registerViaMxTools(server: McpServer, actor: ToolActor) {
     },
     async ({ place_id }) =>
       run(async () => {
+        const place = await getOwnedPlace(repo, userId, place_id);
         await deleteOwnedPlace(repo, userId, place_id);
+        await note("delete_place", place.mapId, `Removed ${place.name}`, { place_id });
         return { deleted: true, place_id };
       }),
   );
@@ -495,15 +539,22 @@ export function registerViaMxTools(server: McpServer, actor: ToolActor) {
       },
     },
     async (input) =>
-      run(() =>
-        markVisited(repo, userId, {
+      run(async () => {
+        const place = await markVisited(repo, userId, {
           placeId: input.place_id,
           visited: input.visited,
           visitedOn: input.visited_on,
           personalNotes: input.personal_notes,
           isFavorite: input.is_favorite,
-        }),
-      ),
+        });
+        await note(
+          "mark_visited",
+          place.mapId,
+          place.visited ? `Marked ${place.name} as visited` : `Cleared the visit on ${place.name}`,
+          { place_id: place.id },
+        );
+        return place;
+      }),
   );
 
   server.registerTool(
@@ -542,15 +593,17 @@ export function registerViaMxTools(server: McpServer, actor: ToolActor) {
       },
     },
     async (input) =>
-      run(() =>
-        upsertTripDay(repo, userId, {
+      run(async () => {
+        const day = await upsertTripDay(repo, userId, {
           mapId: input.map_id,
           dayNumber: input.day_number,
           date: input.date,
           title: input.title,
           notes: input.notes,
-        }),
-      ),
+        });
+        await note("upsert_trip_day", day.mapId, `Saved day ${day.dayNumber}`, { day_id: day.id });
+        return day;
+      }),
   );
 
   server.registerTool(
@@ -567,15 +620,23 @@ export function registerViaMxTools(server: McpServer, actor: ToolActor) {
       },
     },
     async (input) =>
-      run(() =>
-        addItineraryStop(repo, userId, {
+      run(async () => {
+        const stop = await addItineraryStop(repo, userId, {
           dayId: input.day_id,
           placeId: input.place_id,
           timeLabel: input.time_label,
           notes: input.notes,
           position: input.position,
-        }),
-      ),
+        });
+        const [place, day] = await Promise.all([repo.getPlace(stop.placeId), repo.getDay(stop.dayId)]);
+        await note(
+          "add_itinerary_stop",
+          day?.mapId ?? place?.mapId ?? null,
+          `Added ${place?.name ?? "a place"} to day ${day?.dayNumber ?? ""}`.trim(),
+          { stop_id: stop.id, place_id: stop.placeId },
+        );
+        return stop;
+      }),
   );
 
   server.registerTool(
@@ -590,7 +651,11 @@ export function registerViaMxTools(server: McpServer, actor: ToolActor) {
     },
     async (input) =>
       run(async () => {
+        const day = await repo.getDay(input.day_id);
         await reorderItineraryStops(repo, userId, input.day_id, input.ordered_stop_ids);
+        await note("reorder_itinerary_stops", day?.mapId ?? null, `Reordered stops on day ${day?.dayNumber ?? ""}`.trim(), {
+          day_id: input.day_id,
+        });
         return { day_id: input.day_id, ordered_stop_ids: input.ordered_stop_ids };
       }),
   );

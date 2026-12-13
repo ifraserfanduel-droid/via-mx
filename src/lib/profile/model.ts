@@ -1,4 +1,4 @@
-import type { TasteProfile, TripBrief, UserProfile } from "../domain/types";
+import type { PreferredAi, TasteProfile, TripBrief, UserProfile } from "../domain/types";
 
 export const DIETARY = [
   "None",
@@ -57,7 +57,11 @@ export function emptyTaste(): TasteProfile {
 }
 
 export function emptyProfile(): UserProfile {
-  return { homeCity: null, tasteProfile: emptyTaste(), onboardingCompleted: false };
+  return { homeCity: null, tasteProfile: emptyTaste(), onboardingCompleted: false, preferredAi: null };
+}
+
+export function normalizePreferredAi(value: unknown): PreferredAi | null {
+  return value === "claude" || value === "chatgpt" || value === "grok" ? value : null;
 }
 
 export function emptyTripBrief(): TripBrief {
@@ -108,6 +112,7 @@ export function normalizeProfile(value: unknown): UserProfile {
     homeCity: homeCity || null,
     tasteProfile: normalizeTaste(raw.tasteProfile),
     onboardingCompleted: raw.onboardingCompleted === true,
+    preferredAi: normalizePreferredAi(raw.preferredAi),
   };
 }
 

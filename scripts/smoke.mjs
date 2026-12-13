@@ -15,6 +15,7 @@ const expectedTools = [
   "get_day_route_url",
   "get_itinerary",
   "get_map",
+  "get_map_activity",
   "get_place_details",
   "get_user_profile",
   "list_lists",
@@ -198,6 +199,43 @@ async function main() {
 
   const profile = JSON.parse((await callTool(key, 8, "get_user_profile", {})).content[0].text);
   assert(profile.taste_profile && Array.isArray(profile.taste_profile.dietary), "get_user_profile missing taste_profile");
+
+  const launched = await fetch(`${base}/api/maps/${tulumMap.id}/ai-events`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      provider: "claude",
+      prompt_text: 'Using my Via-MX map "Tulum", suggest dinner spots.',
+      summary: "Dinner spots",
+    }),
+  });
+  assert(launched.ok, `prompt launch status ${launched.status}`);
+  const history = await (await fetch(`${base}/api/maps/${tulumMap.id}/ai-events`)).json();
+  assert(history.events?.some((event) => event.kind === "prompt_launched" && event.summary === "Dinner spots"), "ai-events missing the launch");
+  const badThread = await fetch(`${base}/api/maps/${tulumMap.id}/ai-thread`, {
+    method: "PATCH",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ ai_thread_url: "http://example.com/chat" }),
+  });
+  assert(badThread.status === 400, `http thread should be rejected, got ${badThread.status}`);
+  const savedThread = await fetch(`${base}/api/maps/${tulumMap.id}/ai-thread`, {
+    method: "PATCH",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ ai_thread_url: "https://claude.ai/chat/demo" }),
+  });
+  assert(savedThread.ok, `thread save status ${savedThread.status}`);
+  const preferred = await fetch(`${base}/api/profile`, {
+    method: "PATCH",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ preferred_ai: "grok" }),
+  });
+  const preferredBody = await preferred.json();
+  assert(preferred.ok && preferredBody.preferred_ai === "grok", "preferred_ai was not saved");
+  const mapDetails = JSON.parse((await callTool(key, 12, "get_map", { map_id: tulumMap.id })).content[0].text);
+  assert(Array.isArray(mapDetails.ai_events), "get_map missing ai_events");
+  assert(mapDetails.ai_thread_url === "https://claude.ai/chat/demo", "get_map missing the saved thread");
+  const activity = JSON.parse((await callTool(key, 13, "get_map_activity", { map_id: tulumMap.id })).content[0].text);
+  assert(activity.some((event) => event.summary === "Dinner spots"), "get_map_activity missing the launch");
 
   const itinerary = JSON.parse(
     (await callTool(key, 6, "get_itinerary", { map_id: tulumMap.id })).content[0].text,

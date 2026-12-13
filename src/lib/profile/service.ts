@@ -32,7 +32,22 @@ export interface PlanTripInput {
 
 function missingColumn(error: { message?: string } | null): boolean {
   const message = error?.message?.toLowerCase() ?? "";
-  return message.includes("taste_profile") || message.includes("trip_brief") || message.includes("home_city") || message.includes("discover_maps");
+  return (
+    message.includes("taste_profile") ||
+    message.includes("trip_brief") ||
+    message.includes("home_city") ||
+    message.includes("discover_maps") ||
+    message.includes("preferred_ai")
+  );
+}
+
+function profileFromRow(data: { home_city?: unknown; taste_profile?: unknown; onboarding_completed?: unknown; preferred_ai?: unknown }) {
+  return normalizeProfile({
+    homeCity: data.home_city,
+    tasteProfile: data.taste_profile,
+    onboardingCompleted: data.onboarding_completed,
+    preferredAi: data.preferred_ai,
+  });
 }
 
 export async function loadProfile(actor: Actor): Promise<UserProfile> {
@@ -40,19 +55,28 @@ export async function loadProfile(actor: Actor): Promise<UserProfile> {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("profiles")
-    .select("home_city, taste_profile, onboarding_completed")
+    .select("home_city, taste_profile, onboarding_completed, preferred_ai")
     .eq("id", actor.userId)
     .maybeSingle();
   if (error) {
+    if (missingColumn(error) && (error.message ?? "").toLowerCase().includes("preferred_ai")) {
+      const fallback = await supabase
+        .from("profiles")
+        .select("home_city, taste_profile, onboarding_completed")
+        .eq("id", actor.userId)
+        .maybeSingle();
+      if (fallback.error) {
+        if (missingColumn(fallback.error)) return emptyProfile();
+        throw new DomainError("DATABASE", fallback.error.message);
+      }
+      if (!fallback.data) return emptyProfile();
+      return profileFromRow(fallback.data);
+    }
     if (missingColumn(error)) return emptyProfile();
     throw new DomainError("DATABASE", error.message);
   }
   if (!data) return emptyProfile();
-  return normalizeProfile({
-    homeCity: data.home_city,
-    tasteProfile: data.taste_profile,
-    onboardingCompleted: data.onboarding_completed,
-  });
+  return profileFromRow(data);
 }
 
 export async function loadProfileForUser(userId: string): Promise<UserProfile> {
@@ -60,30 +84,49 @@ export async function loadProfileForUser(userId: string): Promise<UserProfile> {
   const admin = createAdminClient();
   const { data, error } = await admin
     .from("profiles")
-    .select("home_city, taste_profile, onboarding_completed")
+    .select("home_city, taste_profile, onboarding_completed, preferred_ai")
     .eq("id", userId)
     .maybeSingle();
-  if (error) throw new DomainError("DATABASE", error.message);
+  if (error) {
+    if ((error.message ?? "").toLowerCase().includes("preferred_ai")) {
+      const fallback = await admin
+        .from("profiles")
+        .select("home_city, taste_profile, onboarding_completed")
+        .eq("id", userId)
+        .maybeSingle();
+      if (fallback.error) throw new DomainError("DATABASE", fallback.error.message);
+      if (!fallback.data) return emptyProfile();
+      return profileFromRow(fallback.data);
+    }
+    throw new DomainError("DATABASE", error.message);
+  }
   if (!data) return emptyProfile();
-  return normalizeProfile({
-    homeCity: data.home_city,
-    tasteProfile: data.taste_profile,
-    onboardingCompleted: data.onboarding_completed,
-  });
+  return profileFromRow(data);
 }
 
-async function persistProfile(actor: Actor, profile: UserProfile): Promise<UserProfile> {
+async function persistProfile(actor: Actor, profile: UserProfile, options?: { requirePreferred?: boolean }): Promise<UserProfile> {
   const saved = normalizeProfile(profile);
   if (actor.mode === "demo") return writeDemoProfile(saved);
   const supabase = await createClient();
-  const { error } = await supabase
-    .from("profiles")
-    .update({
-      home_city: saved.homeCity,
-      taste_profile: saved.tasteProfile,
-      onboarding_completed: saved.onboardingCompleted,
-    })
-    .eq("id", actor.userId);
+  const base = {
+    home_city: saved.homeCity,
+    taste_profile: saved.tasteProfile,
+    onboarding_completed: saved.onboardingCompleted,
+  };
+  const { error } = await supabase.from("profiles").update({ ...base, preferred_ai: saved.preferredAi }).eq("id", actor.userId);
+  if (error && (error.message ?? "").toLowerCase().includes("preferred_ai")) {
+    if (options?.requirePreferred) {
+      throw new DomainError("DATABASE", "Apply supabase/migrations/20261213140000_ai_assistant_history.sql before saving a preferred AI.");
+    }
+    const fallback = await supabase.from("profiles").update(base).eq("id", actor.userId);
+    if (fallback.error) {
+      if (missingColumn(fallback.error)) {
+        throw new DomainError("DATABASE", "Apply supabase/migrations/20261213110000_taste_profile_and_trip_brief.sql before saving a taste profile.");
+      }
+      throw new DomainError("DATABASE", fallback.error.message);
+    }
+    return saved;
+  }
   if (error) {
     if (missingColumn(error)) {
       throw new DomainError("DATABASE", "Apply supabase/migrations/20261213110000_taste_profile_and_trip_brief.sql before saving a taste profile.");
@@ -97,16 +140,24 @@ export async function saveProfileForUser(userId: string, profile: UserProfile): 
   const saved = normalizeProfile(profile);
   if (!isSupabaseConfigured()) return writeDemoProfile(saved);
   const admin = createAdminClient();
-  const { error } = await admin
-    .from("profiles")
-    .update({
-      home_city: saved.homeCity,
-      taste_profile: saved.tasteProfile,
-      onboarding_completed: saved.onboardingCompleted,
-    })
-    .eq("id", userId);
+  const base = {
+    home_city: saved.homeCity,
+    taste_profile: saved.tasteProfile,
+    onboarding_completed: saved.onboardingCompleted,
+  };
+  const { error } = await admin.from("profiles").update({ ...base, preferred_ai: saved.preferredAi }).eq("id", userId);
+  if (error && (error.message ?? "").toLowerCase().includes("preferred_ai")) {
+    const fallback = await admin.from("profiles").update(base).eq("id", userId);
+    if (fallback.error) throw new DomainError("DATABASE", fallback.error.message);
+    return saved;
+  }
   if (error) throw new DomainError("DATABASE", error.message);
   return saved;
+}
+
+export async function savePreferredAi(actor: Actor, preferredAi: UserProfile["preferredAi"]): Promise<UserProfile> {
+  const current = await loadProfile(actor);
+  return persistProfile(actor, { ...current, preferredAi }, { requirePreferred: true });
 }
 
 function sameCity(value: string | null, city: string): boolean {
@@ -131,10 +182,12 @@ async function ensureHometown(actor: Actor, city: string): Promise<string> {
 export async function saveTaste(actor: Actor, input: SaveTasteInput): Promise<{ profile: UserProfile; bundle: AtlasBundle }> {
   const homeCity = input.homeCity.trim();
   if (!homeCity) throw new DomainError("INVALID", "Add your home city to finish.");
+  const existing = await loadProfile(actor);
   const profile = await persistProfile(actor, {
     homeCity,
     tasteProfile: normalizeTaste(input.taste),
     onboardingCompleted: true,
+    preferredAi: existing.preferredAi,
   });
   const mapId = await ensureHometown(actor, homeCity);
   const bundle = await loadBundle(actor.repo, actor.userId, mapId);
@@ -243,6 +296,7 @@ export async function mergeUserTaste(userId: string, patch: Partial<TasteProfile
   const next = normalizeProfile({
     homeCity: homeCity === undefined ? current.homeCity : homeCity,
     onboardingCompleted: current.onboardingCompleted,
+    preferredAi: current.preferredAi,
     tasteProfile: { ...current.tasteProfile, ...patch },
   });
   return saveProfileForUser(userId, next);

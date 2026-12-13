@@ -12,6 +12,19 @@ import type {
   UserProfile,
 } from "@/lib/domain/types";
 
+export interface DemoAiEvent {
+  id: string;
+  userId: string;
+  mapId: string | null;
+  kind: "prompt_launched" | "mcp_action";
+  provider: string;
+  summary: string;
+  promptText: string | null;
+  toolName: string | null;
+  metadata: Record<string, unknown>;
+  createdAt: string;
+}
+
 export interface DemoDb {
   maps: MapRecord[];
   lists: ListRecord[];
@@ -20,6 +33,8 @@ export interface DemoDb {
   stops: ItineraryStopRecord[];
   apiKeys: StoredApiKey[];
   profile: UserProfile;
+  aiEvents: DemoAiEvent[];
+  aiThreads: Record<string, string>;
 }
 
 const STAMP = "2026-03-20T15:00:00.000Z";
@@ -167,7 +182,7 @@ export function buildSeed(demoToken: string): DemoDb {
     },
   ];
 
-  return { maps, lists, places, days, stops, apiKeys, profile: emptyProfile() };
+  return { maps, lists, places, days, stops, apiKeys, profile: emptyProfile(), aiEvents: [], aiThreads: {} };
 }
 
 function day(

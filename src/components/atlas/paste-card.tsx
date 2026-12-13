@@ -2,7 +2,8 @@
 
 import { Button } from "@/components/ui";
 import { AI_GUIDE_URL } from "@/lib/ai/guide";
-import { PLATFORM_CHAT_URL, PLATFORM_LABEL, type AiPlatformId } from "@/lib/ai/platforms";
+import { prefilledChatUrl } from "@/lib/ai/launch";
+import { PLATFORM_LABEL, type AiPlatformId } from "@/lib/ai/platforms";
 
 export function PasteMessageCard({
   platform,
@@ -16,7 +17,7 @@ export function PasteMessageCard({
   onCopy: () => void;
 }) {
   const label = PLATFORM_LABEL[platform];
-  const chatUrl = PLATFORM_CHAT_URL[platform];
+  const chatUrl = platform === "other" ? null : prefilledChatUrl(platform, prompt);
   return (
     <div className="space-y-3">
       <p className="font-medium">Now paste this into a new {label} chat</p>

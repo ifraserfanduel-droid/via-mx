@@ -1,0 +1,342 @@
+"use client";
+
+import { useEffect, useState, type FormEvent } from "react";
+
+import { Button, Modal, controlClass } from "@/components/ui";
+import { customAsk, prefilledChatUrl, quickAsks, type AiEventJson, type PreferredAi } from "@/lib/ai/launch";
+import { PLATFORM_LABEL, guessPlatform } from "@/lib/ai/platforms";
+import type { ClientMap } from "@/lib/domain/types";
+
+const PROVIDERS: PreferredAi[] = ["claude", "chatgpt", "grok"];
+
+export function AskAi({
+  map,
+  preferredAi,
+  tucked,
+  raised,
+  refreshKey,
+  onPreferredAi,
+  onConnect,
+}: {
+  map: ClientMap;
+  preferredAi: PreferredAi | null;
+  tucked: boolean;
+  raised: boolean;
+  refreshKey: number;
+  onPreferredAi: (provider: PreferredAi) => void;
+  onConnect: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [tab, setTab] = useState<"ask" | "history">("ask");
+  const [picked, setPicked] = useState<PreferredAi | null>(null);
+  const [events, setEvents] = useState<AiEventJson[]>([]);
+  const [savedThread, setSavedThread] = useState<string | null>(null);
+  const [draftThread, setDraftThread] = useState("");
+  const [custom, setCustom] = useState("");
+  const [pending, setPending] = useState<{ prompt: string; summary: string } | null>(null);
+  const [copied, setCopied] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [linked, setLinked] = useState<boolean | null>(null);
+  const provider = picked ?? preferredAi ?? "chatgpt";
+  const asks = quickAsks(map);
+
+  useEffect(() => {
+    let cancel = false;
+    async function load() {
+      const response = await fetch(`/api/maps/${map.id}/ai-events`);
+      if (!response.ok || cancel) return;
+      const body = (await response.json()) as { events?: AiEventJson[]; ai_thread_url?: string | null };
+      if (cancel) return;
+      setEvents(body.events ?? []);
+      const thread = body.ai_thread_url ?? null;
+      setSavedThread(thread);
+      setDraftThread(thread ?? "");
+    }
+    void load();
+    return () => {
+      cancel = true;
+    };
+  }, [map.id, refreshKey, open]);
+
+  useEffect(() => {
+    if (!open) return;
+    let cancel = false;
+    void fetch("/api/oauth/connections")
+      .then(async (response) => {
+        if (!response.ok || cancel) return;
+        const body = (await response.json()) as { connections?: { clientName: string }[] };
+        if (cancel) return;
+        const names = body.connections ?? [];
+        setLinked(names.some((item) => guessPlatform(item.clientName) === provider));
+      })
+      .catch(() => undefined);
+    return () => {
+      cancel = true;
+    };
+  }, [open, provider]);
+
+  function choose(next: PreferredAi) {
+    setPicked(next);
+    onPreferredAi(next);
+    void fetch("/api/profile", {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ preferred_ai: next }),
+    });
+  }
+
+  function launch(prompt: string, summary: string, target: "new" | "saved") {
+    const url = target === "saved" && savedThread ? savedThread : prefilledChatUrl(provider, prompt);
+    window.open(url, "_blank", "noopener,noreferrer");
+    void navigator.clipboard.writeText(prompt).then(
+      () => setCopied(summary),
+      () => undefined,
+    );
+    void fetch(`/api/maps/${map.id}/ai-events`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ provider, prompt_text: prompt, summary }),
+    })
+      .then(async (response) => {
+        if (!response.ok) {
+          const body = (await response.json().catch(() => null)) as { error?: string } | null;
+          setError(body?.error ?? "The chat opened, and the history will save once the activity migration is applied.");
+          return;
+        }
+        setError(null);
+        const again = await fetch(`/api/maps/${map.id}/ai-events`);
+        if (!again.ok) return;
+        const body = (await again.json()) as { events?: AiEventJson[] };
+        setEvents(body.events ?? []);
+      })
+      .catch(() => undefined);
+  }
+
+  async function saveThread(event: FormEvent) {
+    event.preventDefault();
+    const response = await fetch(`/api/maps/${map.id}/ai-thread`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ ai_thread_url: draftThread }),
+    });
+    const body = (await response.json().catch(() => null)) as { ai_thread_url?: string | null; error?: string } | null;
+    if (!response.ok) {
+      setError(body?.error ?? "Could not save that chat link.");
+      return;
+    }
+    setError(null);
+    setSavedThread(body?.ai_thread_url ?? null);
+    setDraftThread(body?.ai_thread_url ?? "");
+  }
+
+  return (
+    <>
+      <button
+        type="button"
+        className={`pointer-events-auto absolute right-3 z-40 inline-flex h-11 items-center rounded-full bg-sea px-4 text-sm font-medium text-white shadow-md lg:bottom-5 ${tucked ? "max-lg:hidden" : raised ? "bottom-28" : "bottom-[calc(48dvh+0.75rem)]"}`}
+        onClick={() => {
+          setTab("ask");
+          setOpen(true);
+        }}
+      >
+        Ask {PLATFORM_LABEL[provider]}
+      </button>
+      {open ? (
+        <Modal title="Ask AI" onClose={() => setOpen(false)}>
+          <div className="space-y-4 text-sm">
+            <div className="flex flex-wrap items-center gap-2">
+              {PROVIDERS.map((id) => (
+                <button
+                  key={id}
+                  type="button"
+                  className={`h-10 rounded-full px-3 text-sm font-medium ${id === provider ? "bg-ink text-white" : "bg-paper text-ink"}`}
+                  onClick={() => choose(id)}
+                >
+                  {PLATFORM_LABEL[id]}
+                </button>
+              ))}
+              {linked === false ? (
+                <button type="button" className="h-10 px-2 text-sm text-sea" onClick={onConnect}>
+                  Connect
+                </button>
+              ) : null}
+            </div>
+            <div className="flex gap-2" role="tablist" aria-label="Ask AI">
+              {(["ask", "history"] as const).map((id) => (
+                <button
+                  key={id}
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === id}
+                  className={`h-9 rounded-full px-3 text-sm ${tab === id ? "bg-paper-2 font-medium" : "text-muted"}`}
+                  onClick={() => setTab(id)}
+                >
+                  {id === "ask" ? "Ask" : "History"}
+                </button>
+              ))}
+            </div>
+            {error ? <p className="text-danger">{error}</p> : null}
+            {tab === "ask" ? (
+              <div className="space-y-4">
+                <div className="flex flex-wrap gap-2">
+                  {asks.map((ask) => (
+                    <button
+                      key={ask.label}
+                      type="button"
+                      className="h-10 rounded-full bg-paper px-3 text-sm hover:bg-paper-2"
+                      onClick={() => {
+                        if (savedThread) setPending({ prompt: ask.prompt, summary: ask.label });
+                        else launch(ask.prompt, ask.label, "new");
+                      }}
+                    >
+                      {ask.label}
+                    </button>
+                  ))}
+                </div>
+                {pending && savedThread ? (
+                  <div className="flex flex-wrap gap-2">
+                    <Button type="button" onClick={() => launch(pending.prompt, pending.summary, "new")}>
+                      New prefilled chat
+                    </Button>
+                    <Button type="button" variant="line" onClick={() => launch(pending.prompt, pending.summary, "saved")}>
+                      Copy & open saved chat
+                    </Button>
+                  </div>
+                ) : null}
+                <form
+                  className="space-y-2"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    if (!custom.trim()) return;
+                    const prompt = customAsk(map, custom);
+                    const summary = custom.trim().slice(0, 80);
+                    if (savedThread) {
+                      setPending({ prompt, summary });
+                      return;
+                    }
+                    launch(prompt, summary, "new");
+                    setCustom("");
+                  }}
+                >
+                  <input
+                    className={controlClass}
+                    value={custom}
+                    placeholder={`Ask ${PLATFORM_LABEL[provider]} about ${map.destination || map.title}`}
+                    onChange={(event) => setCustom(event.target.value)}
+                  />
+                  <div className="flex flex-wrap gap-2">
+                    {savedThread ? (
+                      <>
+                        <Button type="button" disabled={custom.trim().length === 0} onClick={() => launch(customAsk(map, custom), custom.trim().slice(0, 80), "new")}>
+                          New prefilled chat
+                        </Button>
+                        <Button type="button" variant="line" disabled={custom.trim().length === 0} onClick={() => launch(customAsk(map, custom), custom.trim().slice(0, 80), "saved")}>
+                          Copy & open saved chat
+                        </Button>
+                      </>
+                    ) : (
+                      <Button type="submit" disabled={custom.trim().length === 0}>
+                        Launch
+                      </Button>
+                    )}
+                  </div>
+                </form>
+                {savedThread ? (
+                  <p className="text-xs leading-5 text-muted">
+                    A chip opens the saved chat and copies the prompt. Launch does the same. New prefilled chat starts fresh in {PLATFORM_LABEL[provider]}.
+                  </p>
+                ) : (
+                  <p className="text-xs leading-5 text-muted">
+                    Launch copies the prompt and opens a new {PLATFORM_LABEL[provider]} chat with it filled in. Via-MX does not call an AI itself.
+                  </p>
+                )}
+                <form className="space-y-2" onSubmit={saveThread}>
+                  <p className="font-medium">Saved chat for this map</p>
+                  <input
+                    className={controlClass}
+                    value={draftThread}
+                    placeholder="https://"
+                    inputMode="url"
+                    onChange={(event) => setDraftThread(event.target.value)}
+                  />
+                  <div className="flex flex-wrap gap-2">
+                    <Button type="submit" variant="line">
+                      {draftThread.trim() ? "Save chat link" : "Clear saved chat"}
+                    </Button>
+                    {savedThread ? (
+                      <a
+                        href={savedThread}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex h-11 items-center justify-center rounded-full bg-sea px-4 text-sm font-medium text-white"
+                      >
+                        Open saved chat
+                      </a>
+                    ) : null}
+                  </div>
+                </form>
+              </div>
+            ) : (
+              <ul className="space-y-3">
+                {events.length === 0 ? (
+                  <li className="text-muted">Launches and edits from Claude, ChatGPT, or Grok show up here.</li>
+                ) : (
+                  events.map((item) => (
+                    <li key={item.id} className="rounded-2xl bg-paper px-3 py-3">
+                      <p>
+                        {item.kind === "prompt_launched"
+                          ? `${providerLabel(item.provider)} · ${item.summary} · ${ago(item.created_at)}`
+                          : `${providerLabel(item.provider)} ${lowerFirst(item.summary)} · ${ago(item.created_at)}`}
+                      </p>
+                      {item.kind === "prompt_launched" && item.prompt_text ? (
+                        <div className="mt-2 flex gap-2">
+                          <button
+                            type="button"
+                            className="text-sm text-sea"
+                            onClick={() => launch(item.prompt_text ?? "", item.summary, savedThread ? "saved" : "new")}
+                          >
+                            Re-ask
+                          </button>
+                          <button
+                            type="button"
+                            className="text-sm text-sea"
+                            onClick={async () => {
+                              await navigator.clipboard.writeText(item.prompt_text ?? "");
+                              setCopied(item.id);
+                            }}
+                          >
+                            {copied === item.id ? "Copied" : "Copy"}
+                          </button>
+                        </div>
+                      ) : null}
+                    </li>
+                  ))
+                )}
+              </ul>
+            )}
+          </div>
+        </Modal>
+      ) : null}
+    </>
+  );
+}
+
+function providerLabel(provider: string): string {
+  if (provider === "claude" || provider === "chatgpt" || provider === "grok") return PLATFORM_LABEL[provider];
+  if (!provider || provider === "ai") return "AI";
+  return provider;
+}
+
+function lowerFirst(value: string): string {
+  if (!value) return value;
+  return value.charAt(0).toLowerCase() + value.slice(1);
+}
+
+function ago(iso: string): string {
+  const minutes = Math.round((Date.now() - Date.parse(iso)) / 60000);
+  if (!Number.isFinite(minutes) || minutes < 1) return "just now";
+  if (minutes < 60) return `${minutes}m ago`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 24) return `${hours}h ago`;
+  return `${Math.round(hours / 24)}d ago`;
+}

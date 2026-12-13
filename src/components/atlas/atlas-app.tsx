@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, useTransition, type PointerEvent, type ReactNode } from "react";
 
+import { AskAi } from "@/components/atlas/ask-ai";
 import { DaysPanel } from "@/components/atlas/days-panel";
 import { DiscoverPanel } from "@/components/atlas/discover-panel";
 import { ConnectDialog, ShareDialog } from "@/components/atlas/dialogs";
@@ -52,6 +53,31 @@ export function AtlasApp({
   const [dragHeight, setDragHeight] = useState<number | null>(null);
   const sheetDrag = useRef<{ y: number; height: number; latest: number; moved: boolean } | null>(null);
   const [pending, startTransition] = useTransition();
+  const [activityTick, setActivityTick] = useState(0);
+  const activeMapId = snapshot?.map.id ?? null;
+
+  useEffect(() => {
+    if (!activeMapId) return;
+    let cancel = false;
+    async function refreshMap() {
+      if (document.visibilityState === "hidden") return;
+      const result = await loadMapAction(activeMapId as string);
+      if (cancel || !result.ok) return;
+      setSnapshot((current) => (current?.map.id === activeMapId ? result.data : current));
+      setActivityTick((value) => value + 1);
+    }
+    const onFocus = () => void refreshMap();
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void refreshMap();
+    };
+    window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      cancel = true;
+      window.removeEventListener("focus", onFocus);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [activeMapId]);
 
   function apply(data: AtlasBundle) {
     setSnapshot(data.snapshot);
@@ -276,6 +302,19 @@ export function AtlasApp({
               />
             </div>
           </section>
+          {snapshot && view !== "discover" ? (
+            <AskAi
+              map={snapshot.map}
+              preferredAi={profile.preferredAi}
+              tucked={sheet === 2}
+              raised={sheet === 0}
+              refreshKey={activityTick}
+              onPreferredAi={(preferredAi) => setProfile((current) => ({ ...current, preferredAi }))}
+              onConnect={() => {
+                setDialog("connect");
+              }}
+            />
+          ) : null}
         </div>
       </div>
       {dialog === "share" && snapshot ? (
@@ -288,7 +327,8 @@ export function AtlasApp({
           profile={profile}
           map={snapshot?.map ?? null}
           initialStep={startOnPaste ? 2 : 1}
-          initialPlatform={connectedPlatform(connectedClient)}
+          initialPlatform={profile.preferredAi ?? connectedPlatform(connectedClient)}
+          onPreferredAi={(preferredAi) => setProfile((current) => ({ ...current, preferredAi }))}
           onClose={() => setDialog(null)}
         />
       ) : null}

@@ -10,7 +10,7 @@ The MCP server is https://via-mx.vercel.app/api/mcp. This file is also at ${AI_G
 ## Workflow
 
 1. Call \`get_user_profile\` first. Learn the home city, dietary requirements, food and drink vibes, budget, pace, companions, and dealbreakers.
-2. Call \`list_maps\`, then \`get_map\` for the map you will edit. Read existing places, lists, and \`trip_brief\` (dates, hotel or stay name, stay coordinates, trip vibe, must-dos). Reuse a map that already covers that city or trip. Do not create a duplicate.
+2. Call \`list_maps\`, then \`get_map\` for the map you will edit. Read existing places, lists, \`trip_brief\` (dates, hotel or stay name, stay coordinates, trip vibe, must-dos), and \`ai_events\` so you continue the recent requests and edits. Reuse a map that already covers that city or trip. Do not create a duplicate.
 3. Call \`search_places\` before every \`add_place\`. Use the verified Google place id, coordinates, address, rating, and opening hours. Never invent coordinates or place details.
 4. Group places into emoji lists such as \`🍽️ Food\`, \`🍸 Bars\`, \`☕ Coffee\`, \`🏖️ Activities\`, and \`🏨 Stay\`. Do not dump everything into one generic list.
 5. On a trip, mix walkable places around the hotel or stay with the broader highlights of the destination. Build \`trip_days\` and \`itinerary_stops\` in an order that makes geographic and chronological sense.
@@ -20,7 +20,7 @@ The MCP server is https://via-mx.vercel.app/api/mcp. This file is also at ${AI_G
 ## Tools
 
 - \`get_ai_guide\` returns this manual. \`get_user_profile\` and \`update_user_profile\` read or merge the taste profile and home city.
-- \`list_maps\` and \`get_map\` show maps, lists, places, days, stops, and \`trip_brief\`. \`create_map\` and \`update_map\` change the map. \`set_map_sharing\` publishes it (\`all\` or \`visited\`).
+- \`list_maps\` and \`get_map\` show maps, lists, places, days, stops, \`trip_brief\`, and recent \`ai_events\`. \`get_map_activity\` returns those events on their own. \`create_map\` and \`update_map\` change the map. \`set_map_sharing\` publishes it (\`all\` or \`visited\`).
 - \`list_lists\`, \`create_list\`, \`update_list\`, and \`delete_list\` manage emoji lists.
 - \`search_places\` and \`get_place_details\` verify a place with Google. \`add_place\`, \`update_place\`, and \`delete_place\` save it onto a list.
 - \`mark_visited\` and \`list_visited_places\` record what they have already done. A strong rating is \`is_favorite\`.

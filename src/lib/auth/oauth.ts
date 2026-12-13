@@ -185,18 +185,24 @@ export async function refreshAccessToken(input: { refreshToken: string; client: 
   });
 }
 
-export async function findOauthAccessToken(token: string): Promise<{ id: string; userId: string } | null> {
+export async function findOauthAccessToken(
+  token: string,
+): Promise<{ id: string; userId: string; clientName: string | null } | null> {
   const admin = createAdminClient();
   const { data, error } = await admin
     .from("oauth_tokens")
-    .select("id, user_id, expires_at, revoked_at")
+    .select("id, user_id, client_name, expires_at, revoked_at")
     .eq("token_hash", hashApiKey(token))
     .maybeSingle();
   if (error || !data) return null;
   if (data.revoked_at) return null;
   if (typeof data.expires_at === "string" && Date.parse(data.expires_at) <= Date.now()) return null;
   await admin.from("oauth_tokens").update({ last_used_at: new Date().toISOString() }).eq("id", data.id);
-  return { id: String(data.id), userId: String(data.user_id) };
+  return {
+    id: String(data.id),
+    userId: String(data.user_id),
+    clientName: typeof data.client_name === "string" ? data.client_name : null,
+  };
 }
 
 export function authorizationServerMetadata() {

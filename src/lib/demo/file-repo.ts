@@ -101,6 +101,8 @@ export function getDemoRepository(): AtlasRepository {
 function normalizeDemo(db: DemoDb): void {
   db.profile = db.profile ? normalizeProfile(db.profile) : emptyProfile();
   for (const map of db.maps) map.tripBrief = normalizeTripBrief(map.tripBrief);
+  if (!Array.isArray(db.aiEvents)) db.aiEvents = [];
+  if (!db.aiThreads || typeof db.aiThreads !== "object") db.aiThreads = {};
 }
 
 export async function withDemoDb<T>(work: (db: DemoDb) => Promise<T> | T): Promise<T> {

@@ -28,10 +28,13 @@ export interface TripBrief {
   extraNotes?: string;
 }
 
+export type PreferredAi = "claude" | "chatgpt" | "grok";
+
 export interface UserProfile {
   homeCity: string | null;
   tasteProfile: TasteProfile;
   onboardingCompleted: boolean;
+  preferredAi: PreferredAi | null;
 }
 
 export interface DiscoverMap {
