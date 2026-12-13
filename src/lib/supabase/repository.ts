@@ -11,6 +11,7 @@ import type {
   PlacePatch,
   StopPatch,
 } from "@/lib/domain/repository";
+import { normalizeIcon, normalizeTags, toPriceLevel } from "@/lib/places/taxonomy";
 import { normalizeTripBrief } from "@/lib/profile/model";
 import type {
   ApiKeyPublic,
@@ -91,7 +92,7 @@ function placeFromRow(row: Row): PlaceRecord {
     lng: num(row.lng) ?? 0,
     rating: num(row.rating),
     userRatingsTotal: num(row.user_ratings_total),
-    priceLevel: text(row.price_level),
+    priceLevel: toPriceLevel(row.price_level),
     weekdayHours: strings(row.weekday_hours),
     openNow: row.open_now == null ? null : bool(row.open_now),
     website: text(row.website),
@@ -99,7 +100,8 @@ function placeFromRow(row: Row): PlaceRecord {
     googleMapsUrl: text(row.google_maps_url),
     researchNotes: text(row.research_notes),
     personalNotes: text(row.personal_notes),
-    tags: strings(row.tags),
+    icon: normalizeIcon(text(row.icon)),
+    tags: normalizeTags(strings(row.tags)),
     visited: bool(row.visited),
     visitedOn: text(row.visited_on),
     isFavorite: bool(row.is_favorite),
@@ -469,6 +471,7 @@ function placeToRow(place: PlaceRecord): Row {
     google_maps_url: place.googleMapsUrl,
     research_notes: place.researchNotes,
     personal_notes: place.personalNotes,
+    icon: place.icon,
     tags: place.tags,
     visited: place.visited,
     visited_on: place.visitedOn,
@@ -496,6 +499,7 @@ function placePatchToRow(patch: PlacePatch): Row {
   assign(row, "google_maps_url", patch.googleMapsUrl, "googleMapsUrl" in patch);
   assign(row, "research_notes", patch.researchNotes, "researchNotes" in patch);
   assign(row, "personal_notes", patch.personalNotes, "personalNotes" in patch);
+  assign(row, "icon", patch.icon, "icon" in patch);
   assign(row, "tags", patch.tags, "tags" in patch);
   assign(row, "visited", patch.visited, "visited" in patch);
   assign(row, "visited_on", patch.visitedOn, "visitedOn" in patch);

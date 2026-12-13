@@ -9,6 +9,7 @@ import { createMemoryRepository } from "@/lib/demo/memory-repo";
 import { buildSeed, type DemoDb } from "@/lib/demo/seed";
 import type { AtlasRepository } from "@/lib/domain/repository";
 import type { UserProfile } from "@/lib/domain/types";
+import { normalizeIcon, normalizeTags, toPriceLevel } from "@/lib/places/taxonomy";
 import { emptyProfile, normalizeProfile, normalizeTripBrief } from "@/lib/profile/model";
 
 const dataDir = path.join(process.cwd(), ".data");
@@ -98,11 +99,26 @@ export function getDemoRepository(): AtlasRepository {
   });
 }
 
+const DEMO_TAG_OVERLAY: Record<string, { icon: string; tags: string[] }> = {
+  "demo:devils-advocate": { icon: "wine-bar", tags: ["wine-bar", "great-cocktails", "date-night", "drinks"] },
+  "demo:hartwood": { icon: "seafood", tags: ["seafood", "dinner", "great-cocktails"] },
+  "demo:hendersons": { icon: "vegan", tags: ["vegan", "great-cocktails", "dinner", "restaurant"] },
+  "demo:witchery": { icon: "steak", tags: ["steak", "great-cocktails", "dinner", "date-night"] },
+  "demo:el-cartel": { icon: "mexican", tags: ["mexican", "restaurant", "bar", "great-cocktails", "dinner"] },
+};
+
 function normalizeDemo(db: DemoDb): void {
   db.profile = db.profile ? normalizeProfile(db.profile) : emptyProfile();
   for (const map of db.maps) map.tripBrief = normalizeTripBrief(map.tripBrief);
   if (!Array.isArray(db.aiEvents)) db.aiEvents = [];
   if (!db.aiThreads || typeof db.aiThreads !== "object") db.aiThreads = {};
+  for (const place of db.places) {
+    const raw = place as typeof place & { priceLevel: unknown; icon?: string | null };
+    const overlay = DEMO_TAG_OVERLAY[place.googlePlaceId ?? ""];
+    place.priceLevel = toPriceLevel(raw.priceLevel);
+    place.icon = normalizeIcon(overlay?.icon ?? raw.icon);
+    place.tags = normalizeTags([...(overlay?.tags ?? []), ...(raw.tags ?? [])]);
+  }
 }
 
 export async function withDemoDb<T>(work: (db: DemoDb) => Promise<T> | T): Promise<T> {

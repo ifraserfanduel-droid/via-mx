@@ -3,6 +3,7 @@
 import { useMemo, useRef, useState } from "react";
 
 import { EmojiPin } from "@/components/map/emoji-pin";
+import { placePinEmoji } from "@/lib/places/taxonomy";
 import type { ListRecord, PlaceRecord } from "@/lib/domain/types";
 
 export function FallbackMap({
@@ -65,9 +66,10 @@ export function FallbackMap({
                 onPointerDown={(event) => event.stopPropagation()}
                 onClick={() => onSelect(place.id)}
                 aria-label={place.name}
+                data-pin={place.name}
               >
                 <EmojiPin
-                  emoji={list?.emoji ?? "📍"}
+                  emoji={placePinEmoji(place, list)}
                   color={list?.color ?? "#0e6b63"}
                   visited={place.visited}
                   selected={place.id === selectedId}
@@ -79,12 +81,12 @@ export function FallbackMap({
       </div>
       <div
         className={`pointer-events-none absolute left-3 z-10 max-w-[16rem] rounded-2xl bg-card/90 px-3 py-2 text-xs text-muted shadow-sm backdrop-blur ${
-          layout === "app" ? "top-[7.25rem] lg:top-auto lg:bottom-4" : "bottom-3"
+          layout === "app" ? "top-[12.5rem] lg:top-auto lg:bottom-4" : "bottom-3"
         }`}
       >
         Chart preview. Add a Google Maps key for the live map.
       </div>
-      <div className={`absolute right-3 z-10 flex flex-col gap-2 ${layout === "app" ? "top-[7.25rem] lg:top-3" : "top-16"}`}>
+      <div className={`absolute right-3 z-10 flex flex-col gap-2 ${layout === "app" ? "top-[12.5rem] lg:top-3" : "top-16"}`}>
         <button type="button" className="grid h-11 w-11 place-items-center rounded-full bg-card shadow-md" onClick={() => setZoom((value) => Math.min(2.4, value + 0.2))} aria-label="Zoom in">
           +
         </button>

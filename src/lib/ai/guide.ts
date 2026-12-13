@@ -14,7 +14,7 @@ The MCP server is https://via-mx.vercel.app/api/mcp. This file is also at ${AI_G
 3. Call \`search_places\` before every \`add_place\`. Use the verified Google place id, coordinates, address, rating, and opening hours. Never invent coordinates or place details.
 4. Group places into emoji lists such as \`🍽️ Food\`, \`🍸 Bars\`, \`☕ Coffee\`, \`🏖️ Activities\`, and \`🏨 Stay\`. Do not dump everything into one generic list.
 5. On a trip, mix walkable places around the hotel or stay with the broader highlights of the destination. Build \`trip_days\` and \`itinerary_stops\` in an order that makes geographic and chronological sense.
-6. Write a practical note on every place: why it fits this person, what to order, and any booking tip. Obey dietary needs, budget, pace, and dealbreakers.
+6. On every \`add_place\`, \`bulk_add_places\`, and \`update_place\`, set one primary pin \`icon\` and every true \`tags\` slug from the catalog below, plus \`price_level\` from 1 to 4. Then write a practical note: why it fits this person, what to order, and any booking tip. Obey dietary needs, budget, pace, and dealbreakers.
 7. When they say they visited a spot, call \`mark_visited\` with their notes and rating. When the map is ready, share https://via-mx.vercel.app/ and, if it is public, https://via-mx.vercel.app/m/{slug}. Remind them they can refresh Via-MX to see the pins.
 
 ## Tools
@@ -22,9 +22,23 @@ The MCP server is https://via-mx.vercel.app/api/mcp. This file is also at ${AI_G
 - \`get_ai_guide\` returns this manual. \`get_user_profile\` and \`update_user_profile\` read or merge the taste profile and home city.
 - \`list_maps\` and \`get_map\` show maps, lists, places, days, stops, \`trip_brief\`, and recent \`ai_events\`. \`get_map_activity\` returns those events on their own. \`create_map\` and \`update_map\` change the map. \`set_map_sharing\` publishes it (\`all\` or \`visited\`).
 - \`list_lists\`, \`create_list\`, \`update_list\`, and \`delete_list\` manage emoji lists.
-- \`search_places\` and \`get_place_details\` verify a place with Google. \`add_place\`, \`update_place\`, and \`delete_place\` save it onto a list.
+- \`search_places\` and \`get_place_details\` verify a place with Google. \`add_place\`, \`bulk_add_places\`, \`update_place\`, and \`delete_place\` save it onto a list. \`list_places\` returns \`icon\`, \`tags\`, and \`price_level\`, and its optional \`tags\` filter is AND.
 - \`mark_visited\` and \`list_visited_places\` record what they have already done. A strong rating is \`is_favorite\`.
 - \`get_itinerary\`, \`upsert_trip_day\`, \`add_itinerary_stop\`, \`reorder_itinerary_stops\`, and \`remove_itinerary_stop\` build the days. \`get_day_route_url\` returns a Google Maps link when a day has two or more stops.
+
+## Pin icon and tags
+
+Always set both. The icon is the pin people see. Tags are how the map filters. A place can carry a cuisine flag and still match Restaurant, Bar, or Cocktails.
+
+Icons — Food: \`restaurant\` 🍽️, \`fine-dining\` ✨, \`steak\` 🥩, \`vegan\` 🌱, \`seafood\` 🦞, \`pizza\` 🍕, \`ramen\` 🍜, \`tacos\` 🌮, \`brunch\` 🥞, \`bakery\` 🥐, \`dessert\` 🍨, \`street-food\` 🍢. Drinks: \`cocktail-bar\` 🍸, \`wine-bar\` 🍷, \`pub\` 🍺, \`coffee\` ☕, \`rooftop\` 🌇, \`nightlife\` 🪩. Places: \`beach\` 🏖️, \`park\` 🌿, \`viewpoint\` 🌅, \`museum\` 🏛️, \`shopping\` 🛍️, \`spa\` 🧖, \`activity\` 🎯, \`hidden-gem\` 💎. Stay: \`hotel\` 🏨, \`transit\` 🚆. Cuisine flags: \`mexican\` 🇲🇽, \`italian\` 🇮🇹, \`japanese\` 🇯🇵, \`indian\` 🇮🇳, \`thai\` 🇹🇭, \`spanish\` 🇪🇸, \`french\` 🇫🇷, \`greek\` 🇬🇷, \`korean\` 🇰🇷, \`chinese\` 🇨🇳, \`vietnamese\` 🇻🇳, \`middle-eastern\` 🇱🇧, \`turkish\` 🇹🇷, \`scottish\` 🏴󠁧󠁢󠁳󠁣󠁴󠁿, \`british\` 🇬🇧, \`american\` 🇺🇸, \`peruvian\` 🇵🇪, \`portuguese\` 🇵🇹. When a place has a distinct national cuisine, use that flag as \`icon\` even away from home. A Mexican spot in Edinburgh is \`icon: "mexican"\`.
+
+Tags — Dietary: \`vegan\`, \`vegetarian\`, \`gluten-free\`, \`halal\`, \`pescatarian\`, \`dairy-free\`. Food and drink: \`great-cocktails\`, \`wine-bar\`, \`natural-wine\`, \`craft-beer\`, \`steak\`, \`seafood\`, \`specialty-coffee\`, \`brunch\`, \`tasting-menu\`, \`small-plates\`, \`late-night-food\`, \`bakery\`. Vibe: \`date-night\`, \`lively\`, \`quiet-intimate\`, \`hidden-gem\`, \`group-friendly\`, \`solo-friendly\`, \`local-favourite\`, \`iconic\`. Setting: \`outdoor-seating\`, \`rooftop\`, \`dog-friendly\`, \`walk-in-friendly\`, \`booking-needed\`, \`kid-friendly\`, \`good-for-work\`. Meal time: \`breakfast\`, \`lunch\`, \`dinner\`, \`drinks\`, \`late-night\`. Cuisine: the same slugs as the flags. Place type: \`restaurant\`, \`bar\`, \`cafe\`, \`pub\`. Custom slugs are allowed. \`price_level\` is 1–4 (£–££££).
+
+Examples:
+- Wine bar with great cocktails: \`icon: "wine-bar"\`, \`tags: ["wine-bar", "great-cocktails", "date-night", "drinks"]\`.
+- Vegan spot with great cocktails: \`icon: "vegan"\`, \`tags: ["vegan", "great-cocktails", "dinner"]\`.
+- Steakhouse with great cocktails: \`icon: "steak"\`, \`tags: ["steak", "great-cocktails", "dinner"]\`.
+- Mexican restaurant and bar in Edinburgh with great cocktails: \`icon: "mexican"\`, \`tags: ["mexican", "restaurant", "bar", "great-cocktails", "dinner"]\`.
 
 ## Prompts
 

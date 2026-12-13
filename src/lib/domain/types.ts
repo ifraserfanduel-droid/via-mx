@@ -92,7 +92,7 @@ export interface PlaceRecord {
   lng: number;
   rating: number | null;
   userRatingsTotal: number | null;
-  priceLevel: string | null;
+  priceLevel: number | null;
   weekdayHours: string[];
   openNow: boolean | null;
   website: string | null;
@@ -100,6 +100,7 @@ export interface PlaceRecord {
   googleMapsUrl: string | null;
   researchNotes: string | null;
   personalNotes: string | null;
+  icon: string | null;
   tags: string[];
   visited: boolean;
   visitedOn: string | null;

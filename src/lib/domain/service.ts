@@ -18,6 +18,7 @@ import {
   slugify,
   todayIso,
 } from "@/lib/domain/text";
+import { normalizeIcon, normalizeTags, toPriceLevel } from "@/lib/places/taxonomy";
 import type {
   ApiKeyPublic,
   AtlasBundle,
@@ -73,7 +74,7 @@ export interface AddPlaceInput {
   lng?: number | null;
   rating?: number | null;
   userRatingsTotal?: number | null;
-  priceLevel?: string | null;
+  priceLevel?: string | number | null;
   weekdayHours?: string[];
   openNow?: boolean | null;
   website?: string | null;
@@ -81,6 +82,7 @@ export interface AddPlaceInput {
   googleMapsUrl?: string | null;
   researchNotes?: string | null;
   personalNotes?: string | null;
+  icon?: string | null;
   tags?: string[];
 }
 
@@ -91,9 +93,10 @@ export interface UpdatePlaceInput {
   researchNotes?: string | null;
   personalNotes?: string | null;
   tags?: string[];
+  icon?: string | null;
   rating?: number | null;
   userRatingsTotal?: number | null;
-  priceLevel?: string | null;
+  priceLevel?: string | number | null;
   weekdayHours?: string[];
   website?: string | null;
   phone?: string | null;
@@ -436,7 +439,7 @@ export async function addPlace(
     rating: input.rating === undefined ? external?.rating ?? null : input.rating,
     userRatingsTotal:
       input.userRatingsTotal === undefined ? external?.userRatingsTotal ?? null : input.userRatingsTotal,
-    priceLevel: input.priceLevel === undefined ? external?.priceLevel ?? null : input.priceLevel,
+    priceLevel: toPriceLevel(input.priceLevel === undefined ? external?.priceLevel ?? null : input.priceLevel),
     weekdayHours: input.weekdayHours ?? external?.weekdayHours ?? [],
     openNow: input.openNow === undefined ? external?.openNow ?? null : input.openNow,
     website: cleanOptionalText(input.website ?? external?.website, 300, "Website"),
@@ -444,6 +447,7 @@ export async function addPlace(
     googleMapsUrl: cleanOptionalText(input.googleMapsUrl ?? external?.googleMapsUrl, 400, "Maps URL"),
     researchNotes: cleanOptionalText(input.researchNotes, 4000, "Research notes"),
     personalNotes: cleanOptionalText(input.personalNotes, 4000, "Personal notes"),
+    icon: normalizeIcon(input.icon),
     tags: cleanTags(input.tags ?? external?.types ?? []),
     visited: false,
     visitedOn: null,
@@ -487,10 +491,11 @@ export async function updatePlace(
       input.personalNotes === undefined
         ? place.personalNotes
         : cleanOptionalText(input.personalNotes, 4000, "Personal notes"),
+    icon: input.icon === undefined ? place.icon : normalizeIcon(input.icon),
     tags: input.tags === undefined ? place.tags : cleanTags(input.tags),
     rating: input.rating === undefined ? place.rating : input.rating,
     userRatingsTotal: input.userRatingsTotal === undefined ? place.userRatingsTotal : input.userRatingsTotal,
-    priceLevel: input.priceLevel === undefined ? place.priceLevel : input.priceLevel,
+    priceLevel: input.priceLevel === undefined ? place.priceLevel : toPriceLevel(input.priceLevel),
     weekdayHours: input.weekdayHours === undefined ? place.weekdayHours : input.weekdayHours,
     website: input.website === undefined ? place.website : cleanOptionalText(input.website, 300, "Website"),
     phone: input.phone === undefined ? place.phone : cleanOptionalText(input.phone, 40, "Phone"),
@@ -499,6 +504,31 @@ export async function updatePlace(
   if (!updated) throw new DomainError("NOT_FOUND", "Place not found.");
   await touchMap(repo, ownerId, place.mapId);
   return updated;
+}
+
+export async function listPlaces(
+  repo: AtlasRepository,
+  ownerId: string,
+  input: { mapId: string; listId?: string | null; tags?: string[] },
+): Promise<PlaceRecord[]> {
+  const snapshot = await loadSnapshot(repo, ownerId, input.mapId);
+  const tags = normalizeTags(input.tags ?? []);
+  return snapshot.places.filter((place) => {
+    if (input.listId && place.listId !== input.listId) return false;
+    return tags.every((tag) => place.tags.includes(tag));
+  });
+}
+
+export async function bulkAddPlaces(
+  repo: AtlasRepository,
+  ownerId: string,
+  places: AddPlaceInput[],
+): Promise<PlaceRecord[]> {
+  if (places.length === 0) throw new DomainError("INVALID", "Add at least one place.");
+  if (places.length > 20) throw new DomainError("INVALID", "Add at most 20 places at a time.");
+  const saved: PlaceRecord[] = [];
+  for (const place of places) saved.push(await addPlace(repo, ownerId, place));
+  return saved;
 }
 
 export async function deleteOwnedPlace(repo: AtlasRepository, ownerId: string, placeId: string): Promise<void> {

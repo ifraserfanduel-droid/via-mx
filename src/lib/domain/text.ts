@@ -1,4 +1,5 @@
 import { DomainError } from "@/lib/domain/errors";
+import { normalizeTags, toPriceLevel } from "@/lib/places/taxonomy";
 
 export function nowIso(): string {
   return new Date().toISOString();
@@ -71,9 +72,7 @@ export function cleanColor(value: string): string {
 }
 
 export function cleanTags(tags: string[] | undefined): string[] {
-  if (!tags) return [];
-  const cleaned = tags.map((tag) => tag.trim()).filter(Boolean).map((tag) => tag.slice(0, 32));
-  return [...new Set(cleaned)].slice(0, 12);
+  return normalizeTags(tags);
 }
 
 export function assertCoord(lat: number, lng: number): void {
@@ -100,26 +99,11 @@ export function hoursForToday(lines: string[], now = new Date()): string | null 
   return lines.find((line) => line.toLowerCase().startsWith(day)) ?? lines[0] ?? null;
 }
 
-export function priceLabel(level: string | null): string | null {
-  switch (level) {
-    case "PRICE_LEVEL_FREE":
-    case "Free":
-      return "Free";
-    case "PRICE_LEVEL_INEXPENSIVE":
-    case "$":
-      return "$";
-    case "PRICE_LEVEL_MODERATE":
-    case "$$":
-      return "$$";
-    case "PRICE_LEVEL_EXPENSIVE":
-    case "$$$":
-      return "$$$";
-    case "PRICE_LEVEL_VERY_EXPENSIVE":
-    case "$$$$":
-      return "$$$$";
-    default:
-      return null;
-  }
+export function priceLabel(level: unknown): string | null {
+  if (level === "PRICE_LEVEL_FREE" || level === "Free") return "Free";
+  const value = toPriceLevel(level);
+  if (value == null) return null;
+  return "£".repeat(value);
 }
 
 export function googlePlaceUrl(place: {

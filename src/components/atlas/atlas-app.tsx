@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition, type PointerEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, useTransition, type PointerEvent } from "react";
 
 import { AskAi } from "@/components/atlas/ask-ai";
 import { DaysPanel } from "@/components/atlas/days-panel";
@@ -20,6 +20,7 @@ import {
   type ActionResult,
 } from "@/lib/actions/atlas";
 import { signOutAction } from "@/lib/actions/auth";
+import { FilterBar } from "@/components/atlas/filter-bar";
 import { emptyFilters, visiblePlaces, type MapFilters } from "@/lib/domain/filters";
 import { guessPlatform, type AiPlatformId } from "@/lib/ai/platforms";
 import type { AtlasBundle, AtlasSnapshot, BootPayload, ClientMap, OwnerStats, UserProfile } from "@/lib/domain/types";
@@ -247,13 +248,7 @@ export function AtlasApp({
               </Button>
             </div>
           </div>
-          {snapshot ? (
-            <FilterChips
-              snapshot={snapshot}
-              filters={filters}
-              onChange={setFilters}
-            />
-          ) : null}
+          {snapshot ? <FilterBar snapshot={snapshot} filters={filters} onChange={setFilters} /> : null}
           <section
             className="absolute inset-x-0 bottom-0 z-30 flex flex-col rounded-t-3xl border border-line bg-card/95 shadow-[var(--shadow)] backdrop-blur lg:hidden"
             style={{ height: dragHeight == null ? heights[sheet] : `${dragHeight}px` }}
@@ -598,50 +593,6 @@ function Journal({
 function TabButton({ active, onClick, children }: { active: boolean; onClick: () => void; children: string }) {
   return (
     <button type="button" className={`h-10 flex-1 rounded-full text-sm font-medium ${active ? "bg-ink text-white" : "text-muted"}`} onClick={onClick}>
-      {children}
-    </button>
-  );
-}
-
-function FilterChips({
-  snapshot,
-  filters,
-  onChange,
-}: {
-  snapshot: AtlasSnapshot;
-  filters: MapFilters;
-  onChange: (filters: MapFilters) => void;
-}) {
-  return (
-    <div className="pointer-events-none absolute left-3 right-3 top-16 z-20 flex gap-2 overflow-x-auto lg:left-4 lg:right-auto lg:top-4 lg:max-w-[70%]">
-      <Chip active={filters.visit === "all" && !filters.listId && !filters.dayId} onClick={() => onChange(emptyFilters)}>
-        All
-      </Chip>
-      <Chip active={filters.visit === "visited"} onClick={() => onChange({ ...filters, visit: filters.visit === "visited" ? "all" : "visited" })}>
-        Visited
-      </Chip>
-      <Chip active={filters.visit === "unvisited"} onClick={() => onChange({ ...filters, visit: filters.visit === "unvisited" ? "all" : "unvisited" })}>
-        Not yet
-      </Chip>
-      {snapshot.lists.map((list) => (
-        <Chip key={list.id} active={filters.listId === list.id} onClick={() => onChange({ ...filters, listId: filters.listId === list.id ? null : list.id })}>
-          {list.emoji} {list.name}
-        </Chip>
-      ))}
-      {snapshot.map.kind === "trip"
-        ? snapshot.days.map((day) => (
-            <Chip key={day.id} active={filters.dayId === day.id} onClick={() => onChange({ ...filters, dayId: filters.dayId === day.id ? null : day.id })}>
-              Day {day.dayNumber}
-            </Chip>
-          ))
-        : null}
-    </div>
-  );
-}
-
-function Chip({ active, onClick, children }: { active: boolean; onClick: () => void; children: ReactNode }) {
-  return (
-    <button type="button" className={`pointer-events-auto h-10 shrink-0 rounded-full px-3 text-sm shadow-sm ${active ? "bg-ink text-white" : "bg-card/95"}`} onClick={onClick}>
       {children}
     </button>
   );

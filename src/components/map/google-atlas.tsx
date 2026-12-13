@@ -4,6 +4,7 @@ import { useEffect, useMemo } from "react";
 import { APIProvider, AdvancedMarker, Map as GoogleMap, useMap } from "@vis.gl/react-google-maps";
 
 import { EmojiPin } from "@/components/map/emoji-pin";
+import { placePinEmoji } from "@/lib/places/taxonomy";
 import type { ListRecord, PlaceRecord } from "@/lib/domain/types";
 
 export function GoogleAtlas({
@@ -50,7 +51,7 @@ export function GoogleAtlas({
               title={place.name}
             >
               <EmojiPin
-                emoji={list?.emoji ?? "📍"}
+                emoji={placePinEmoji(place, list)}
                 color={list?.color ?? "#0e6b63"}
                 visited={place.visited}
                 selected={place.id === selectedId}

@@ -1,5 +1,5 @@
 export const VIA_MX_INSTRUCTIONS = `You are connected to Via-MX. Before making recommendations or editing maps, call get_ai_guide (or read via-mx://guide.md) and get_user_profile.
 
-The guide is the playbook: list_maps and get_map before you create a duplicate, search_places before add_place, emoji lists, trip_brief with the stay location, day itineraries, mark_visited, and the live map link. It is also at https://via-mx.vercel.app/ai-guide.md.
+The guide is the playbook: list_maps and get_map before you create a duplicate, search_places before add_place, emoji lists, a primary pin icon plus structured tags on every place, trip_brief with the stay location, day itineraries, mark_visited, and the live map link. It is also at https://via-mx.vercel.app/ai-guide.md.
 
 Use the prompts plan_trip, build_city_guide, add_places_from_notes, and log_visited when the request matches one of those jobs.`;

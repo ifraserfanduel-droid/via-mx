@@ -27,6 +27,7 @@ export interface DemoPlace {
   userRatingsTotal: number;
   priceLevel: string;
   weekdayHours: string[];
+  icon?: string | null;
   tags: string[];
   researchNotes: string;
   personalNotes?: string;
@@ -120,7 +121,8 @@ export const DEMO_PLACES: DemoPlace[] = [
     userRatingsTotal: 4800,
     priceLevel: "PRICE_LEVEL_EXPENSIVE",
     weekdayHours: dinner,
-    tags: ["wood fired", "dinner", "no reservations"],
+    icon: "seafood",
+    tags: ["seafood", "dinner", "great-cocktails"],
     researchNotes:
       "Wood-fired kitchen in the jungle. They do not take reservations; the line forms late afternoon. Order the vegetable dishes even if you came for fish. One night is enough. It is loud, dark, and worth the wait once.",
     personalNotes: "The beets were the dish. Waited about forty minutes.",
@@ -427,7 +429,8 @@ export const DEMO_PLACES: DemoPlace[] = [
     userRatingsTotal: 4500,
     priceLevel: "PRICE_LEVEL_MODERATE",
     weekdayHours: dinner,
-    tags: ["whisky", "close", "old town"],
+    icon: "wine-bar",
+    tags: ["wine-bar", "great-cocktails", "date-night", "drinks"],
     researchNotes:
       "Down a close, which is the appeal and the reason it is easy to miss. More room than the Bow Bar, so use it when you are more than two people. One round, then back into the close before you settle in for the night.",
   },
@@ -498,6 +501,60 @@ export const DEMO_PLACES: DemoPlace[] = [
     tags: ["used books", "old town"],
     researchNotes:
       "Stacked used books, easy to lose an hour. Go when you want to browse without a recommendation. It is the opposite of Golden Hare and belongs on a different day.",
+  },
+  {
+    key: "demo:hendersons",
+    city: "edinburgh",
+    list: "vegan",
+    saved: true,
+    name: "Hendersons",
+    address: "94 Hanover Street, Edinburgh",
+    lat: 55.9558,
+    lng: -3.1965,
+    rating: 4.4,
+    userRatingsTotal: 2100,
+    priceLevel: "PRICE_LEVEL_MODERATE",
+    weekdayHours: dinner,
+    icon: "vegan",
+    tags: ["vegan", "great-cocktails", "dinner", "restaurant"],
+    researchNotes:
+      "A long-running vegetarian room in the New Town. Useful when the table wants plants and a proper drink, not a compromise salad. Book if you are more than two.",
+  },
+  {
+    key: "demo:witchery",
+    city: "edinburgh",
+    list: "food",
+    saved: true,
+    name: "The Witchery",
+    address: "Castlehill, Edinburgh",
+    lat: 55.9487,
+    lng: -3.1956,
+    rating: 4.5,
+    userRatingsTotal: 6800,
+    priceLevel: "PRICE_LEVEL_VERY_EXPENSIVE",
+    weekdayHours: dinner,
+    icon: "steak",
+    tags: ["steak", "great-cocktails", "dinner", "date-night"],
+    researchNotes:
+      "The castle-hill dining room for a steak and a serious cocktail. It is a celebration, not a weeknight. Ask for a table away from the tour groups on the stair.",
+  },
+  {
+    key: "demo:el-cartel",
+    city: "edinburgh",
+    list: "food",
+    saved: true,
+    name: "El Cartel",
+    address: "64 Thistle Street, Edinburgh",
+    lat: 55.9544,
+    lng: -3.2002,
+    rating: 4.5,
+    userRatingsTotal: 2400,
+    priceLevel: "PRICE_LEVEL_MODERATE",
+    weekdayHours: dinner,
+    icon: "mexican",
+    tags: ["mexican", "restaurant", "bar", "great-cocktails", "dinner"],
+    researchNotes:
+      "Mexican food and a proper bar in the New Town. The pin is the flag so it reads at a glance among the pubs. Go for tacos and a cocktail, not a quiet table.",
   },
 ];
 

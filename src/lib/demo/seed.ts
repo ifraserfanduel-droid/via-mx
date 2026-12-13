@@ -1,6 +1,7 @@
 import { hashApiKey } from "@/lib/auth/api-key";
 import { DEMO_USER_ID } from "@/lib/demo/constants";
 import { DEMO_PLACES, type DemoListKey, type DemoPlace } from "@/lib/demo/catalog";
+import { normalizeIcon, normalizeTags, toPriceLevel } from "@/lib/places/taxonomy";
 import { emptyProfile } from "@/lib/profile/model";
 import type {
   ItineraryStopRecord,
@@ -214,7 +215,7 @@ function placeFromSource(id: string, mapId: string, listId: string, source: Demo
     lng: source.lng,
     rating: source.rating,
     userRatingsTotal: source.userRatingsTotal,
-    priceLevel: source.priceLevel,
+    priceLevel: toPriceLevel(source.priceLevel),
     weekdayHours: source.weekdayHours,
     openNow: null,
     website: null,
@@ -222,7 +223,8 @@ function placeFromSource(id: string, mapId: string, listId: string, source: Demo
     googleMapsUrl: null,
     researchNotes: source.researchNotes,
     personalNotes: source.personalNotes ?? null,
-    tags: source.tags,
+    icon: normalizeIcon(source.icon),
+    tags: normalizeTags(source.tags),
     visited: source.visited ?? false,
     visitedOn: source.visitedOn ?? null,
     isFavorite: source.isFavorite ?? false,

@@ -2,10 +2,12 @@
 
 import { useState } from "react";
 
+import { PinIconPicker, PricePicker, TagPicker } from "@/components/atlas/place-attributes";
 import { Button, controlClass } from "@/components/ui";
 import { deletePlaceAction, markVisitedAction, updatePlaceAction, type ActionResult } from "@/lib/actions/atlas";
 import { formatReviewCount, googlePlaceUrl, hoursForToday, priceLabel, todayIso } from "@/lib/domain/text";
 import type { AtlasBundle, ListRecord, PlaceRecord } from "@/lib/domain/types";
+import { placePinEmoji, tagLabel } from "@/lib/places/taxonomy";
 
 export function PlaceCard({
   place,
@@ -24,6 +26,9 @@ export function PlaceCard({
 }) {
   const [notes, setNotes] = useState(place.personalNotes ?? "");
   const [visitedOn, setVisitedOn] = useState(place.visitedOn ?? todayIso());
+  const [icon, setIcon] = useState(place.icon);
+  const [tags, setTags] = useState(place.tags);
+  const [priceLevel, setPriceLevel] = useState(place.priceLevel);
   const hours = hoursForToday(place.weekdayHours);
   const reviews = formatReviewCount(place.userRatingsTotal);
   const price = priceLabel(place.priceLevel);
@@ -35,7 +40,7 @@ export function PlaceCard({
       </button>
       <div className="flex items-start gap-3">
         <span className="grid h-12 w-12 place-items-center rounded-full text-xl" style={{ background: list?.color ?? "#e6dfd0" }}>
-          {list?.emoji ?? "📍"}
+          {placePinEmoji(place, list)}
         </span>
         <div>
           <p className="text-xs font-medium uppercase tracking-wide text-muted">{list?.name ?? "Place"}</p>
@@ -103,7 +108,7 @@ export function PlaceCard({
         <ul className="flex flex-wrap gap-2">
           {place.tags.map((tag) => (
             <li key={tag} className="rounded-full bg-paper-2 px-2.5 py-1 text-xs text-muted">
-              {tag}
+              {tagLabel(tag)}
             </li>
           ))}
         </ul>
@@ -131,12 +136,24 @@ export function PlaceCard({
             <span className="mb-1.5 block font-medium">Visit date</span>
             <input className={controlClass} type="date" value={visitedOn} onChange={(event) => setVisitedOn(event.target.value)} />
           </label>
+          <div className="space-y-2">
+            <p className="text-sm font-medium">Pin icon</p>
+            <PinIconPicker selectedId={icon} onSelect={setIcon} />
+          </div>
+          <div className="space-y-2">
+            <p className="text-sm font-medium">Tags</p>
+            <TagPicker tags={tags} onChange={setTags} />
+          </div>
+          <div className="space-y-2">
+            <p className="text-sm font-medium">Price</p>
+            <PricePicker value={priceLevel} onChange={setPriceLevel} />
+          </div>
           <Button
             variant="line"
             disabled={pending}
-            onClick={() => onCommit?.(updatePlaceAction(place.mapId, place.id, { personalNotes: notes }))}
+            onClick={() => onCommit?.(updatePlaceAction(place.mapId, place.id, { personalNotes: notes, icon, tags, priceLevel }))}
           >
-            Save notes
+            Save place
           </Button>
           <Button
             variant="danger"

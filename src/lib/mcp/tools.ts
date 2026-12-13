@@ -6,6 +6,7 @@ import * as z from "zod/v4";
 import {
   addItineraryStop,
   addPlace,
+  bulkAddPlaces,
   createList,
   createMap,
   deleteOwnedList,
@@ -14,6 +15,7 @@ import {
   getItinerary,
   getOwnedPlace,
   listOwnedMaps,
+  listPlaces,
   listVisitedPlaces,
   loadSnapshot,
   markVisited,
@@ -41,6 +43,8 @@ interface ToolActor {
 function presentMap(map: ClientMap) {
   return { ...map, trip_brief: map.tripBrief };
 }
+
+const priceLevelInput = z.union([z.number().int().min(1).max(4), z.string()]);
 
 function ok(data: unknown) {
   return { content: [{ type: "text" as const, text: JSON.stringify(data, null, 2) }] };
@@ -165,6 +169,25 @@ export function registerViaMxTools(server: McpServer, actor: ToolActor) {
         ]);
         return { ...snapshot, map: presentMap(snapshot.map), ai_events: aiEvents, ai_thread_url: thread };
       }),
+  );
+
+  server.registerTool(
+    "list_places",
+    {
+      title: "List places",
+      description:
+        "List saved places on a map, including icon, tags, and price_level. Optional tags use AND: a place is returned only when it has every tag. Optional list_id limits the result to one list.",
+      inputSchema: {
+        map_id: z.string(),
+        list_id: z.string().optional(),
+        tags: z.array(z.string()).optional().describe("Every tag must be present."),
+      },
+      annotations: { readOnlyHint: true },
+    },
+    async (input) =>
+      run(async () =>
+        listPlaces(repo, userId, { mapId: input.map_id, listId: input.list_id, tags: input.tags }),
+      ),
   );
 
   server.registerTool(
@@ -414,7 +437,7 @@ export function registerViaMxTools(server: McpServer, actor: ToolActor) {
     {
       title: "Add place",
       description:
-        "Save a place onto a list. Pass google_place_id from search_places to copy rating, hours, and coordinates, and add research notes and tags that explain why it fits. You can also pass name, lat, and lng directly.",
+        "Save a place onto a list. Pass google_place_id from search_places to copy rating, hours, and coordinates. Always set the best primary icon slug and multi-faceted tags from the AI guide, plus price_level 1–4. You can also pass name, lat, and lng directly.",
       inputSchema: {
         list_id: z.string(),
         google_place_id: z.string().optional(),
@@ -424,7 +447,8 @@ export function registerViaMxTools(server: McpServer, actor: ToolActor) {
         lng: z.number().optional(),
         rating: z.number().optional(),
         user_ratings_total: z.number().int().optional(),
-        price_level: z.string().optional(),
+        price_level: priceLevelInput.optional().describe("1–4, or a Google price enum."),
+        icon: z.string().optional().describe("Primary pin icon slug, such as wine-bar or mexican."),
         weekday_hours: z.array(z.string()).optional(),
         open_now: z.boolean().optional(),
         website: z.string().optional(),
@@ -447,6 +471,7 @@ export function registerViaMxTools(server: McpServer, actor: ToolActor) {
           rating: input.rating,
           userRatingsTotal: input.user_ratings_total,
           priceLevel: input.price_level,
+          icon: input.icon,
           weekdayHours: input.weekday_hours,
           openNow: input.open_now,
           website: input.website,
@@ -466,10 +491,82 @@ export function registerViaMxTools(server: McpServer, actor: ToolActor) {
   );
 
   server.registerTool(
+    "bulk_add_places",
+    {
+      title: "Bulk add places",
+      description:
+        "Save up to 20 places. Each place needs a list_id and either a google_place_id or name, lat, and lng. Set icon, tags, and price_level on every place.",
+      inputSchema: {
+        places: z
+          .array(
+            z.object({
+              list_id: z.string(),
+              google_place_id: z.string().optional(),
+              name: z.string().optional(),
+              address: z.string().optional(),
+              lat: z.number().optional(),
+              lng: z.number().optional(),
+              rating: z.number().optional(),
+              user_ratings_total: z.number().int().optional(),
+              price_level: priceLevelInput.nullable().optional(),
+              weekday_hours: z.array(z.string()).optional(),
+              open_now: z.boolean().optional(),
+              website: z.string().optional(),
+              phone: z.string().optional(),
+              google_maps_url: z.string().optional(),
+              research_notes: z.string().optional(),
+              personal_notes: z.string().optional(),
+              icon: z.string().nullable().optional(),
+              tags: z.array(z.string()).optional(),
+            }),
+          )
+          .min(1)
+          .max(20),
+      },
+    },
+    async (input) =>
+      run(async () => {
+        const places = await bulkAddPlaces(
+          repo,
+          userId,
+          input.places.map((place) => ({
+            listId: place.list_id,
+            googlePlaceId: place.google_place_id,
+            name: place.name,
+            address: place.address,
+            lat: place.lat,
+            lng: place.lng,
+            rating: place.rating,
+            userRatingsTotal: place.user_ratings_total,
+            priceLevel: place.price_level,
+            weekdayHours: place.weekday_hours,
+            openNow: place.open_now,
+            website: place.website,
+            phone: place.phone,
+            googleMapsUrl: place.google_maps_url,
+            researchNotes: place.research_notes,
+            personalNotes: place.personal_notes,
+            icon: place.icon,
+            tags: place.tags,
+          })),
+        );
+        const list = places[0] ? await repo.getList(places[0].listId) : null;
+        const summary =
+          places.length === 1
+            ? `Added ${places[0]?.name ?? "a place"} to ${list?.name ?? "a list"}`
+            : `Added ${places.length} places${list ? ` to ${list.name}` : ""}`;
+        await note("bulk_add_places", places[0]?.mapId ?? null, summary, {
+          place_ids: places.map((place) => place.id),
+        });
+        return places;
+      }),
+  );
+
+  server.registerTool(
     "update_place",
     {
       title: "Update place",
-      description: "Edit a saved place's list, name, notes, tags, or contact details.",
+      description: "Edit a saved place's list, name, notes, icon, tags, price level, or contact details.",
       inputSchema: {
         place_id: z.string(),
         list_id: z.string().optional(),
@@ -478,9 +575,10 @@ export function registerViaMxTools(server: McpServer, actor: ToolActor) {
         research_notes: z.string().nullable().optional(),
         personal_notes: z.string().nullable().optional(),
         tags: z.array(z.string()).optional(),
+        icon: z.string().nullable().optional().describe("Primary pin icon slug. Null clears it."),
         rating: z.number().nullable().optional(),
         user_ratings_total: z.number().int().nullable().optional(),
-        price_level: z.string().nullable().optional(),
+        price_level: priceLevelInput.nullable().optional(),
         weekday_hours: z.array(z.string()).optional(),
         website: z.string().nullable().optional(),
         phone: z.string().nullable().optional(),
@@ -495,6 +593,7 @@ export function registerViaMxTools(server: McpServer, actor: ToolActor) {
           researchNotes: input.research_notes,
           personalNotes: input.personal_notes,
           tags: input.tags,
+          icon: input.icon,
           rating: input.rating,
           userRatingsTotal: input.user_ratings_total,
           priceLevel: input.price_level,

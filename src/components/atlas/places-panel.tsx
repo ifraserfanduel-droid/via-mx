@@ -2,16 +2,19 @@
 
 import { useState } from "react";
 
+import { ListEmojiPicker, PinIconPicker, PricePicker, TagPicker } from "@/components/atlas/place-attributes";
 import { Button, controlClass } from "@/components/ui";
 import {
   addPlaceAction,
   createListAction,
   searchPlacesAction,
+  updateListAction,
   type ActionResult,
 } from "@/lib/actions/atlas";
-import { LIST_COLORS, LIST_EMOJIS } from "@/lib/demo/constants";
+import { LIST_COLORS } from "@/lib/demo/constants";
+import { visiblePlaces, type MapFilters } from "@/lib/domain/filters";
 import type { AtlasBundle, AtlasSnapshot, PlaceSearchResult } from "@/lib/domain/types";
-import type { MapFilters } from "@/lib/domain/filters";
+import { placePinEmoji, toPriceLevel } from "@/lib/places/taxonomy";
 
 export function PlacesPanel({
   snapshot,
@@ -38,6 +41,11 @@ export function PlacesPanel({
   const [emoji, setEmoji] = useState("🌮");
   const [color, setColor] = useState<string>(LIST_COLORS[0].value);
   const [searchError, setSearchError] = useState<string | null>(null);
+  const [draftIcon, setDraftIcon] = useState<string | null>(null);
+  const [draftTags, setDraftTags] = useState<string[]>([]);
+  const [draftPrice, setDraftPrice] = useState<number | null>(null);
+  const [editingListId, setEditingListId] = useState<string | null>(null);
+  const shown = visiblePlaces(snapshot, filters);
 
   async function search() {
     setSearching(true);
@@ -91,6 +99,14 @@ export function PlacesPanel({
               ))}
             </select>
           </label>
+          <details className="rounded-2xl bg-paper px-3 py-2">
+            <summary className="cursor-pointer text-sm font-medium">Pin, tags, and price</summary>
+            <div className="mt-3 space-y-3">
+              <PinIconPicker selectedId={draftIcon} onSelect={setDraftIcon} />
+              <TagPicker tags={draftTags} onChange={setDraftTags} />
+              <PricePicker value={draftPrice} onChange={setDraftPrice} />
+            </div>
+          </details>
           <ul className="space-y-2">
             {results.map((place) => (
               <li key={place.googlePlaceId} className="flex items-start justify-between gap-3">
@@ -116,13 +132,14 @@ export function PlacesPanel({
                         lng: place.lng,
                         rating: place.rating,
                         userRatingsTotal: place.userRatingsTotal,
-                        priceLevel: place.priceLevel,
+                        priceLevel: draftPrice ?? toPriceLevel(place.priceLevel),
+                        icon: draftIcon,
+                        tags: draftTags.length > 0 ? draftTags : place.types,
                         weekdayHours: place.weekdayHours,
                         openNow: place.openNow,
                         website: place.website,
                         phone: place.phone,
                         googleMapsUrl: place.googleMapsUrl,
-                        tags: place.types,
                       }),
                     )
                   }
@@ -158,13 +175,7 @@ export function PlacesPanel({
           }}
         >
           <input className={controlClass} value={name} onChange={(event) => setName(event.target.value)} placeholder="List name" aria-label="List name" required />
-          <div className="flex flex-wrap gap-1">
-            {LIST_EMOJIS.map((item) => (
-              <button key={item} type="button" className={`grid h-9 w-9 place-items-center rounded-full ${emoji === item ? "bg-white ring-2 ring-sea" : "bg-card"}`} onClick={() => setEmoji(item)} aria-label={`Use ${item}`}>
-                {item}
-              </button>
-            ))}
-          </div>
+          <ListEmojiPicker selected={emoji} onSelect={setEmoji} />
           <div className="flex flex-wrap gap-2">
             {LIST_COLORS.map((swatch) => (
               <button key={swatch.value} type="button" className={`h-8 w-8 rounded-full ${color === swatch.value ? "ring-2 ring-ink ring-offset-2" : ""}`} style={{ background: swatch.value }} onClick={() => setColor(swatch.value)} aria-label={swatch.name} />
@@ -177,28 +188,44 @@ export function PlacesPanel({
       ) : null}
 
       {snapshot.lists.map((list) => {
-        const places = snapshot.places.filter((place) => place.listId === list.id);
+        const places = shown.filter((place) => place.listId === list.id);
         const active = filters.listId === list.id;
         return (
           <section key={list.id}>
-            <button type="button" className="flex w-full items-center gap-2 text-left" onClick={() => onFilterList(active ? null : list.id)}>
-              <span className="h-8 w-1.5 rounded-full" style={{ background: list.color }} />
-              <span className="text-lg">{list.emoji}</span>
-              <span className="font-medium">{list.name}</span>
-              <span className="text-sm text-muted">{places.length}</span>
-            </button>
+            <div className="flex items-center gap-2">
+              <button type="button" className="flex min-w-0 flex-1 items-center gap-2 text-left" onClick={() => onFilterList(active ? null : list.id)}>
+                <span className="h-8 w-1.5 rounded-full" style={{ background: list.color }} />
+                <span className="text-lg">{list.emoji}</span>
+                <span className="truncate font-medium">{list.name}</span>
+                <span className="text-sm text-muted">{places.length}</span>
+              </button>
+              <button type="button" className="h-9 shrink-0 rounded-full px-2 text-xs text-sea" onClick={() => setEditingListId(editingListId === list.id ? null : list.id)}>
+                Icon
+              </button>
+            </div>
+            {editingListId === list.id ? (
+              <div className="mt-2 rounded-2xl bg-paper p-2">
+                <ListEmojiPicker
+                  selected={list.emoji}
+                  onSelect={(next) => onCommit(updateListAction(snapshot.map.id, list.id, { emoji: next }))}
+                />
+              </div>
+            ) : null}
             <ul className="mt-1">
               {places.map((place) => (
                 <li key={place.id}>
-                  <button type="button" className="flex w-full items-center justify-between gap-3 rounded-xl px-2 py-2 text-left hover:bg-paper" onClick={() => onSelect(place.id)}>
+                  <button type="button" data-place-row={place.name} className="flex w-full items-center justify-between gap-3 rounded-xl px-2 py-2 text-left hover:bg-paper" onClick={() => onSelect(place.id)}>
                     <span>
-                      <span className="block text-sm font-medium">{place.name}</span>
+                      <span className="block text-sm font-medium">
+                        {placePinEmoji(place, list)} {place.name}
+                      </span>
                       <span className="block text-xs text-muted">{place.visited ? "Visited" : "Not yet"}</span>
                     </span>
                     {place.rating != null ? <span className="text-sm">{place.rating.toFixed(1)}</span> : null}
                   </button>
                 </li>
               ))}
+              {places.length === 0 ? <li className="px-2 py-1 text-xs text-muted">No matches</li> : null}
             </ul>
           </section>
         );

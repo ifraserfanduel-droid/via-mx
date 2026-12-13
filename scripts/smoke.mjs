@@ -7,6 +7,7 @@ const base = process.env.BASE_URL ?? "http://127.0.0.1:3000";
 const expectedTools = [
   "add_itinerary_stop",
   "add_place",
+  "bulk_add_places",
   "create_list",
   "create_map",
   "delete_list",
@@ -20,6 +21,7 @@ const expectedTools = [
   "get_user_profile",
   "list_lists",
   "list_maps",
+  "list_places",
   "list_visited_places",
   "mark_visited",
   "remove_itinerary_stop",
@@ -196,6 +198,8 @@ async function main() {
   const guideTool = (await callTool(key, 11, "get_ai_guide", {})).content[0].text;
   assert(guideTool.includes("# Via-MX AI guide"), "get_ai_guide did not return the manual");
   assert(guideTool.includes("get_user_profile"), "get_ai_guide is missing the workflow");
+  assert(guideTool.includes('icon: "mexican"'), "get_ai_guide is missing cuisine pin icons");
+  assert(guideTool.includes("great-cocktails"), "get_ai_guide is missing structured tags");
 
   const profile = JSON.parse((await callTool(key, 8, "get_user_profile", {})).content[0].text);
   assert(profile.taste_profile && Array.isArray(profile.taste_profile.dietary), "get_user_profile missing taste_profile");
@@ -231,6 +235,36 @@ async function main() {
   });
   const preferredBody = await preferred.json();
   assert(preferred.ok && preferredBody.preferred_ai === "grok", "preferred_ai was not saved");
+  const dinnerPlaces = JSON.parse(
+    (await callTool(key, 14, "list_places", { map_id: tulumMap.id, tags: ["dinner", "great-cocktails"] })).content[0].text,
+  );
+  const hartwood = dinnerPlaces.find((place) => place.name === "Hartwood");
+  assert(hartwood, "list_places missed Hartwood for dinner + cocktails");
+  assert(hartwood.icon === "seafood" && hartwood.priceLevel === 3, "Hartwood icon or price_level is wrong");
+  assert(Array.isArray(hartwood.tags) && hartwood.tags.includes("seafood"), "Hartwood tags missing");
+  const edinburghMap = mapsPayload.find((map) => map.slug === "edinburgh-city-guide");
+  assert(edinburghMap, "list_maps missing Edinburgh");
+  const wine = JSON.parse(
+    (await callTool(key, 15, "list_places", { map_id: edinburghMap.id, tags: ["great-cocktails", "wine-bar"] })).content[0].text,
+  );
+  assert(wine.some((place) => place.name === "The Devil's Advocate"), "wine + cocktails filter missed Devil's Advocate");
+  const vegan = JSON.parse(
+    (await callTool(key, 16, "list_places", { map_id: edinburghMap.id, tags: ["great-cocktails", "vegan"] })).content[0].text,
+  );
+  assert(vegan.some((place) => place.name === "Hendersons"), "vegan + cocktails filter missed Hendersons");
+  const steak = JSON.parse(
+    (await callTool(key, 17, "list_places", { map_id: edinburghMap.id, tags: ["great-cocktails", "steak"] })).content[0].text,
+  );
+  assert(steak.some((place) => place.name === "The Witchery"), "steak + cocktails filter missed The Witchery");
+  const mexican = JSON.parse(
+    (
+      await callTool(key, 18, "list_places", {
+        map_id: edinburghMap.id,
+        tags: ["mexican", "restaurant", "bar", "great-cocktails"],
+      })
+    ).content[0].text,
+  );
+  assert(mexican.some((place) => place.icon === "mexican" && place.name === "El Cartel"), "mexican flag place missing");
   const mapDetails = JSON.parse((await callTool(key, 12, "get_map", { map_id: tulumMap.id })).content[0].text);
   assert(Array.isArray(mapDetails.ai_events), "get_map missing ai_events");
   assert(mapDetails.ai_thread_url === "https://claude.ai/chat/demo", "get_map missing the saved thread");
