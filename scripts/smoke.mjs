@@ -239,6 +239,8 @@ async function main() {
   assert(playbooks.some((playbook) => playbook.slug === "authentic-local"), "list_playbooks missing authentic-local");
   assert(playbooks.some((playbook) => playbook.slug === "museums-and-culture"), "list_playbooks missing museums-and-culture");
   assert(playbooks.some((playbook) => playbook.slug === "family-and-kids"), "list_playbooks missing family-and-kids");
+  assert(playbooks.some((playbook) => playbook.slug === "bars"), "list_playbooks missing bars");
+  assert(playbooks.some((playbook) => playbook.slug === "cocktail-and-wine"), "list_playbooks missing cocktails");
   const michelinMd = (await callTool(key, 20, "get_playbook", { slug: "michelin-dining", map_name: "Edinburgh" })).content[0].text;
   assert(michelinMd.includes("fine-dining") && michelinMd.includes("tasting-menu"), "michelin playbook is thin");
   const cuisineMd = (await callTool(key, 21, "get_playbook", { slug: "cuisine-hunt", cuisine: "mexican", map_name: "Edinburgh" })).content[0].text;
@@ -265,6 +267,10 @@ async function main() {
   const publicPlaybook = await fetch(`${base}/playbooks/michelin-dining.md`);
   assert(publicPlaybook.ok && (publicPlaybook.headers.get("content-type") || "").includes("text/markdown"), "playbook markdown route");
   assert((await publicPlaybook.text()).includes("booking-needed"), "public playbook markdown is missing the steps");
+  const barsMd = (await callTool(key, 27, "get_playbook", { slug: "bars", map_name: "Edinburgh" })).content[0].text;
+  assert(barsMd.includes('icon: "pub"') && barsMd.includes("craft-beer") && barsMd.includes("`bar`") && barsMd.includes("wine-bar"), "bars playbook");
+  const publicBars = await fetch(`${base}/playbooks/bars.md`);
+  assert(publicBars.ok && (await publicBars.text()).includes("craft-beer"), "public bars playbook");
 
   const profile = JSON.parse((await callTool(key, 8, "get_user_profile", {})).content[0].text);
   assert(profile.taste_profile && Array.isArray(profile.taste_profile.dietary), "get_user_profile missing taste_profile");

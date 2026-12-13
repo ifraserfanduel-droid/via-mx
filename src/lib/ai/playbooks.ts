@@ -118,6 +118,27 @@ export const PLAYBOOKS: Playbook[] = [
       ),
   },
   {
+    slug: "bars",
+    title: "Bars",
+    shortLabel: "Bars",
+    emoji: "🍻",
+    description: "Pubs, wine bars, taprooms, whisky bars, rooftops, and late-night rooms with local character.",
+    scope: "all",
+    renderPlaybookMarkdown: (params) =>
+      frame(
+        "Bars",
+        `Find the great bars of ${city(params)} across the whole range: traditional pubs, wine bars, craft-beer taprooms, whisky and spirits bars, rooftop bars, late-night bars, and live-music bars. Prefer rooms with local character and authentic favourites. Skip chains and tourist bars. Keep the cocktails playbook for rooms that are mainly about the cocktail; this list is bars of every kind.`,
+        `## Steps
+
+1. Search separately for a traditional pub, a wine bar, a craft-beer taproom, a whisky or spirits bar, a rooftop or late-night bar, and a live-music bar. Confirm every name with \`search_places\`.
+2. Choose the icon from the room, not from a generic bar: \`pub\` for a pub, \`wine-bar\` for wine, \`cocktail-bar\` only when cocktails are the point of the room, \`rooftop\` for a rooftop, \`nightlife\` for late-night or live music.
+3. Always set tags \`bar\` and \`drinks\`. Add every other tag that is true: \`pub\`, \`wine-bar\`, \`natural-wine\`, \`craft-beer\`, \`great-cocktails\`, \`rooftop\`, \`late-night\`, \`lively\`, \`local-favourite\`, \`walk-in-friendly\`. A neighbourhood pub is \`icon: "pub"\` with \`pub\` and \`bar\`, not \`cocktail-bar\`.
+4. In \`research_notes\`, say what to order, whether locals actually drink there, and whether to walk in or book. Name the kind of bar in the first sentence.
+5. Save 6–8 bars that cover more than one kind of room. Drop hotel chains, airport bars, and anywhere the only reason to go is the view.`,
+        params,
+      ),
+  },
+  {
     slug: "cuisine-hunt",
     title: "Cuisine Hunt",
     shortLabel: "Cuisine hunt",

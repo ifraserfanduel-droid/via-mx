@@ -45,6 +45,12 @@ export function AskAi({
   const [custom, setCustom] = useState("");
   const [pending, setPending] = useState<{ prompt: string; summary: string } | null>(null);
   const [cuisineOpen, setCuisineOpen] = useState(false);
+  const [presetsOpen, setPresetsOpen] = useState(false);
+  const [trackedOpen, setTrackedOpen] = useState(open);
+  if (open !== trackedOpen) {
+    setTrackedOpen(open);
+    if (!open) setPresetsOpen(false);
+  }
   const [copied, setCopied] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [linked, setLinked] = useState<boolean | null>(null);
@@ -209,68 +215,6 @@ export function AskAi({
             {error ? <p className="text-danger">{error}</p> : null}
             {tab === "ask" ? (
               <div className="space-y-4">
-                <div className="space-y-2">
-                  {playbooks.map((playbook) => {
-                    const prompt = playbookPrompt({ slug: playbook.slug, mapName: map.title });
-                    return (
-                      <button
-                        key={playbook.slug}
-                        type="button"
-                        data-playbook={playbook.slug}
-                        className="flex w-full items-start gap-3 rounded-2xl bg-paper px-3 py-2 text-left hover:bg-paper-2"
-                        onClick={() => {
-                          if (playbook.supportsCuisine) {
-                            setCuisineOpen((open) => !open);
-                            return;
-                          }
-                          startPlaybook(prompt, playbook.shortLabel);
-                        }}
-                      >
-                        <span className="text-xl leading-none">{playbook.emoji}</span>
-                        <span>
-                          <span className="block font-medium">{playbook.shortLabel}</span>
-                          <span className="block text-xs leading-5 text-muted">{playbook.description}</span>
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-                {cuisineOpen ? (
-                  <div className="flex flex-wrap gap-1.5" data-cuisine-picker>
-                    {cuisines.map((cuisine) => (
-                      <button
-                        key={cuisine.id}
-                        type="button"
-                        data-cuisine={cuisine.id}
-                        className="text-sm underline underline-offset-4 decoration-line"
-                        onClick={() =>
-                          startPlaybook(
-                            playbookPrompt({
-                              slug: "cuisine-hunt",
-                              mapName: map.title,
-                              cuisine: cuisine.id,
-                              cuisineLabel: cuisine.label,
-                            }),
-                            `${cuisine.label} cuisine`,
-                          )
-                        }
-                      >
-                        <span>{cuisine.emoji}</span>
-                        {cuisine.label}
-                      </button>
-                    ))}
-                  </div>
-                ) : null}
-                {pending && savedThread ? (
-                  <div className="flex flex-wrap gap-2">
-                    <Button type="button" onClick={() => launch(pending.prompt, pending.summary, "new")}>
-                      New prefilled chat
-                    </Button>
-                    <Button type="button" variant="line" onClick={() => launch(pending.prompt, pending.summary, "saved")}>
-                      Copy & open saved chat
-                    </Button>
-                  </div>
-                ) : null}
                 <form
                   className="space-y-2"
                   onSubmit={(event) => {
@@ -309,6 +253,90 @@ export function AskAi({
                     )}
                   </div>
                 </form>
+                <div className="rounded-2xl border border-line">
+                  <button
+                    type="button"
+                    className="flex w-full items-center gap-3 px-3 py-2.5 text-left"
+                    data-presets-toggle
+                    aria-expanded={presetsOpen}
+                    onClick={() => setPresetsOpen((value) => !value)}
+                  >
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-baseline gap-2">
+                        <span className="font-medium">Expert presets</span>
+                        <span className="text-xs text-muted">{playbooks.length}</span>
+                      </span>
+                      <span className="block text-xs leading-5 text-muted">Michelin, bars, local gems, museums, kids…</span>
+                    </span>
+                    <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true" className={`shrink-0 text-muted transition ${presetsOpen ? "rotate-180" : ""}`}>
+                      <path d="M5 7.5 L10 12.5 L15 7.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+                    </svg>
+                  </button>
+                  {presetsOpen ? (
+                    <div className="space-y-2 border-t border-line px-2 py-2" data-presets-panel>
+                      {playbooks.map((playbook) => {
+                        const prompt = playbookPrompt({ slug: playbook.slug, mapName: map.title });
+                        return (
+                          <button
+                            key={playbook.slug}
+                            type="button"
+                            data-playbook={playbook.slug}
+                            className="flex w-full items-start gap-3 rounded-2xl bg-paper px-3 py-2 text-left hover:bg-paper-2"
+                            onClick={() => {
+                              if (playbook.supportsCuisine) {
+                                setCuisineOpen((value) => !value);
+                                return;
+                              }
+                              startPlaybook(prompt, playbook.shortLabel);
+                            }}
+                          >
+                            <span className="text-xl leading-none">{playbook.emoji}</span>
+                            <span>
+                              <span className="block font-medium">{playbook.shortLabel}</span>
+                              <span className="block text-xs leading-5 text-muted">{playbook.description}</span>
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  ) : null}
+                </div>
+                {presetsOpen && cuisineOpen ? (
+                  <div className="flex flex-wrap gap-1.5" data-cuisine-picker>
+                    {cuisines.map((cuisine) => (
+                      <button
+                        key={cuisine.id}
+                        type="button"
+                        data-cuisine={cuisine.id}
+                        className="text-sm underline underline-offset-4 decoration-line"
+                        onClick={() =>
+                          startPlaybook(
+                            playbookPrompt({
+                              slug: "cuisine-hunt",
+                              mapName: map.title,
+                              cuisine: cuisine.id,
+                              cuisineLabel: cuisine.label,
+                            }),
+                            `${cuisine.label} cuisine`,
+                          )
+                        }
+                      >
+                        <span>{cuisine.emoji}</span>
+                        {cuisine.label}
+                      </button>
+                    ))}
+                  </div>
+                ) : null}
+                {pending && savedThread ? (
+                  <div className="flex flex-wrap gap-2">
+                    <Button type="button" onClick={() => launch(pending.prompt, pending.summary, "new")}>
+                      New prefilled chat
+                    </Button>
+                    <Button type="button" variant="line" onClick={() => launch(pending.prompt, pending.summary, "saved")}>
+                      Copy & open saved chat
+                    </Button>
+                  </div>
+                ) : null}
                 {savedThread ? (
                   <p className="text-xs leading-5 text-muted">
                     A chip opens the saved chat and copies the prompt. Launch does the same. New prefilled chat starts fresh in {PLATFORM_LABEL[provider]}.
