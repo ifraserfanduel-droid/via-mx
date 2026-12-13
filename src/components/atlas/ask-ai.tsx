@@ -15,21 +15,27 @@ const PROVIDERS: PreferredAi[] = ["claude", "chatgpt", "grok"];
 export function AskAi({
   map,
   preferredAi,
-  tucked,
-  raised,
   refreshKey,
   onPreferredAi,
   onConnect,
+  open: controlledOpen,
+  onOpenChange,
+  hideLauncher = false,
 }: {
   map: ClientMap;
   preferredAi: PreferredAi | null;
-  tucked: boolean;
-  raised: boolean;
+  tucked?: boolean;
+  raised?: boolean;
   refreshKey: number;
   onPreferredAi: (provider: PreferredAi) => void;
   onConnect: () => void;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  hideLauncher?: boolean;
 }) {
-  const [open, setOpen] = useState(false);
+  const [internalOpen, setInternalOpen] = useState(false);
+  const open = controlledOpen ?? internalOpen;
+  const setOpen = onOpenChange ?? setInternalOpen;
   const [tab, setTab] = useState<"ask" | "history">("ask");
   const [picked, setPicked] = useState<PreferredAi | null>(null);
   const [events, setEvents] = useState<AiEventJson[]>([]);
@@ -136,16 +142,18 @@ export function AskAi({
 
   return (
     <>
-      <button
-        type="button"
-        className={`pointer-events-auto absolute right-3 z-40 inline-flex h-11 items-center rounded-full bg-sea px-4 text-sm font-medium text-white shadow-md lg:bottom-5 ${tucked ? "max-lg:hidden" : raised ? "bottom-28" : "bottom-[calc(48dvh+0.75rem)]"}`}
-        onClick={() => {
-          setTab("ask");
-          setOpen(true);
-        }}
-      >
-        Ask {PLATFORM_LABEL[provider]}
-      </button>
+      {hideLauncher ? null : (
+        <button
+          type="button"
+          className="link-btn pointer-events-auto absolute right-3 z-40 text-rose lg:bottom-5"
+          onClick={() => {
+            setTab("ask");
+            setOpen(true);
+          }}
+        >
+          Ask {PLATFORM_LABEL[provider]}
+        </button>
+      )}
       {open ? (
         <Modal title="Ask AI" onClose={() => setOpen(false)}>
           <div className="space-y-4 text-sm">
@@ -154,14 +162,15 @@ export function AskAi({
                 <button
                   key={id}
                   type="button"
-                  className={`h-10 rounded-full px-3 text-sm font-medium ${id === provider ? "bg-ink text-white" : "bg-paper text-ink"}`}
+                  className={`nav-tab text-sm ${id === provider ? "" : ""}`}
+                  data-active={id === provider}
                   onClick={() => choose(id)}
                 >
                   {PLATFORM_LABEL[id]}
                 </button>
               ))}
               {linked === false ? (
-                <button type="button" className="h-10 px-2 text-sm text-sea" onClick={onConnect}>
+                <button type="button" className="link-btn text-rose text-sm" onClick={onConnect}>
                   Connect
                 </button>
               ) : null}
@@ -173,7 +182,8 @@ export function AskAi({
                   type="button"
                   role="tab"
                   aria-selected={tab === id}
-                  className={`h-9 rounded-full px-3 text-sm ${tab === id ? "bg-paper-2 font-medium" : "text-muted"}`}
+                  className="nav-tab text-sm"
+                  data-active={tab === id}
                   onClick={() => setTab(id)}
                 >
                   {id === "ask" ? "Ask" : "History"}
@@ -216,7 +226,7 @@ export function AskAi({
                         key={cuisine.id}
                         type="button"
                         data-cuisine={cuisine.id}
-                        className="inline-flex h-10 items-center gap-1 rounded-full bg-paper-2 px-3 text-sm"
+                        className="text-sm underline underline-offset-4 decoration-line"
                         onClick={() =>
                           startPlaybook(
                             playbookPrompt({
@@ -310,7 +320,7 @@ export function AskAi({
                         href={savedThread}
                         target="_blank"
                         rel="noreferrer"
-                        className="inline-flex h-11 items-center justify-center rounded-full bg-sea px-4 text-sm font-medium text-white"
+                        className="link-btn text-rose"
                       >
                         Open saved chat
                       </a>
@@ -334,14 +344,14 @@ export function AskAi({
                         <div className="mt-2 flex gap-2">
                           <button
                             type="button"
-                            className="text-sm text-sea"
+                            className="link-btn text-rose text-sm"
                             onClick={() => launch(item.prompt_text ?? "", item.summary, savedThread ? "saved" : "new")}
                           >
                             Re-ask
                           </button>
                           <button
                             type="button"
-                            className="text-sm text-sea"
+                            className="link-btn text-rose text-sm"
                             onClick={async () => {
                               await navigator.clipboard.writeText(item.prompt_text ?? "");
                               setCopied(item.id);

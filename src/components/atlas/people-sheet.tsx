@@ -25,7 +25,7 @@ export function PeopleButton({
 }) {
   const shared = members.length > 1;
   return (
-    <Button variant="line" className={`h-10 bg-card ${className}`} onClick={onClick} data-people-button>
+    <Button variant="ghost" className={`text-sm ${className}`} onClick={onClick} data-people-button>
       {shared ? (
         <span className="flex items-center">
           <span className="flex -space-x-2">

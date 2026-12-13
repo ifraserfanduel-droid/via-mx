@@ -1,16 +1,16 @@
 import type { Metadata } from "next";
-import { Fraunces, Outfit } from "next/font/google";
+import { Lora, Source_Sans_3 } from "next/font/google";
 
 import "./globals.css";
 
-const outfit = Outfit({
+const source = Source_Sans_3({
   subsets: ["latin"],
-  variable: "--font-outfit",
+  variable: "--font-source",
 });
 
-const fraunces = Fraunces({
+const lora = Lora({
   subsets: ["latin"],
-  variable: "--font-fraunces",
+  variable: "--font-lora",
 });
 
 export const metadata: Metadata = {
@@ -20,7 +20,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${outfit.variable} ${fraunces.variable} h-full`}>
+    <html lang="en" className={`${source.variable} ${lora.variable} h-full`}>
       <body className="min-h-full bg-paper text-ink antialiased">{children}</body>
     </html>
   );

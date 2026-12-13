@@ -1,8 +1,8 @@
 "use client";
 
 import { openAsk } from "@/components/atlas/open-ask";
+import { AiBrandLogos } from "@/components/ui/ai-brand-logos";
 import { describeFilters, playbookPrompt, type PreferredAi } from "@/lib/ai/launch";
-import { PLATFORM_LABEL } from "@/lib/ai/platforms";
 import type { MapFilters } from "@/lib/domain/filters";
 
 export function EmptyFilterAsk({
@@ -28,12 +28,12 @@ export function EmptyFilterAsk({
   });
 
   return (
-    <div data-empty-filters className="pointer-events-auto rounded-3xl border border-line bg-card/95 p-4 shadow-[var(--shadow)]">
-      <p className="font-serif text-xl leading-snug">No saved spots match {phrase} yet</p>
+    <div data-empty-filters className="border border-line bg-card p-4">
+      <p className="font-serif text-lg leading-snug">No saved spots match {phrase} yet</p>
       <button
         type="button"
         data-ask-fill
-        className="mt-3 inline-flex h-11 items-center gap-2 rounded-full bg-sea px-4 text-sm font-medium text-white"
+        className="link-btn mt-3 inline-flex items-center gap-2 text-rose"
         onClick={() =>
           openAsk({
             mapId,
@@ -43,8 +43,8 @@ export function EmptyFilterAsk({
           })
         }
       >
-        <span className="rounded-full bg-white/15 px-2 py-0.5 text-xs">{PLATFORM_LABEL[provider]}</span>
-        Ask {PLATFORM_LABEL[provider]} to find them
+        <AiBrandLogos size={14} />
+        Ask AI to find them
       </button>
     </div>
   );

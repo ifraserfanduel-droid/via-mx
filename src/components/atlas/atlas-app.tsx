@@ -6,7 +6,8 @@ import { AskAi } from "@/components/atlas/ask-ai";
 import { DaysPanel } from "@/components/atlas/days-panel";
 import { DiscoverPanel } from "@/components/atlas/discover-panel";
 import { ConnectDialog } from "@/components/atlas/dialogs";
-import { LiveLocationPill, PeopleButton, PeopleSheet } from "@/components/atlas/people-sheet";
+import { MapControlRail } from "@/components/atlas/map-control-rail";
+import { PeopleButton, PeopleSheet } from "@/components/atlas/people-sheet";
 import { useTripCollab } from "@/components/atlas/use-trip-collab";
 import { PersonCard } from "@/components/map/person-pin";
 import { PlaceCard } from "@/components/atlas/place-card";
@@ -15,7 +16,8 @@ import { TasteSurvey } from "@/components/atlas/taste-survey";
 import { TripSurvey } from "@/components/atlas/trip-survey";
 import { VisitedPanel } from "@/components/atlas/visited-panel";
 import { MapCanvas } from "@/components/map/map-canvas";
-import { Button, Field, Modal, Wordmark, controlClass } from "@/components/ui";
+import { AiBrandLogos } from "@/components/ui/ai-brand-logos";
+import { Button, Field, Modal, NavTab, Wordmark, controlClass } from "@/components/ui";
 import {
   createMapAction,
   deleteMapAction,
@@ -23,7 +25,6 @@ import {
   type ActionResult,
 } from "@/lib/actions/atlas";
 import { signOutAction } from "@/lib/actions/auth";
-import { EmptyFilterAsk } from "@/components/atlas/empty-filter-ask";
 import { FilterBar } from "@/components/atlas/filter-bar";
 import { activeFilterCount, emptyFilters, visiblePlaces, type MapFilters } from "@/lib/domain/filters";
 import { guessPlatform, type AiPlatformId } from "@/lib/ai/platforms";
@@ -63,6 +64,7 @@ export function AtlasApp({
   const sheetDrag = useRef<{ y: number; height: number; latest: number; moved: boolean } | null>(null);
   const [pending, startTransition] = useTransition();
   const [activityTick, setActivityTick] = useState(0);
+  const [askOpen, setAskOpen] = useState(false);
   const activeMapId = snapshot?.map.id ?? null;
   const collab = useTripCollab(activeMapId);
   const [personId, setPersonId] = useState<string | null>(null);
@@ -276,22 +278,18 @@ export function AtlasApp({
             )}
           </div>
           <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-center justify-between gap-2 p-3 lg:hidden">
-            <div className="pointer-events-auto rounded-full bg-card/95 px-3 py-2 shadow-md">
+            <div className="pointer-events-auto border-b border-line bg-card/90 px-3 py-2">
               <Wordmark />
             </div>
-            <div className="pointer-events-auto flex gap-2">
+            <div className="pointer-events-auto flex items-center gap-3">
               {snapshot ? <PeopleButton members={collab.members} onClick={() => setDialog("share")} /> : null}
-              <Button className="h-10" onClick={() => setDialog("connect")}>
-                AI
-              </Button>
+              <button type="button" className="link-btn inline-flex items-center gap-1.5 text-rose text-sm" onClick={() => setDialog("connect")}>
+                <AiBrandLogos size={12} />
+                Link AI
+              </button>
             </div>
           </div>
-          {snapshot ? <FilterBar snapshot={snapshot} filters={filters} onChange={setFilters} /> : null}
-          {snapshot && view !== "discover" && visiblePlaces(snapshot, filters).length === 0 && activeFilterCount(filters) > 0 ? (
-            <div className="absolute left-3 right-3 top-40 z-20 lg:left-4 lg:max-w-sm">
-              <EmptyFilterAsk mapId={snapshot.map.id} mapName={snapshot.map.title} filters={filters} preferredAi={profile.preferredAi} />
-            </div>
-          ) : null}
+          {snapshot && view !== "discover" ? <FilterBar snapshot={snapshot} filters={filters} onChange={setFilters} /> : null}
           <section
             className="absolute inset-x-0 bottom-0 z-30 flex flex-col rounded-t-3xl border border-line bg-card/95 shadow-[var(--shadow)] backdrop-blur lg:hidden"
             style={{ height: dragHeight == null ? heights[sheet] : `${dragHeight}px` }}
@@ -343,23 +341,25 @@ export function AtlasApp({
             </div>
           </section>
           {selectedPerson ? <PersonCard pin={selectedPerson} onClose={() => setPersonId(null)} /> : null}
-          {snapshot && shared && view !== "discover" ? (
-            <LiveLocationPill
-              mode={collab.mode}
-              busy={collab.busy}
-              raised={sheet === 0}
+          {snapshot && view !== "discover" ? (
+            <MapControlRail
               tucked={sheet === 2}
+              raised={sheet === 0}
+              showPing={shared}
+              pingBusy={collab.busy}
+              onAskAi={() => setAskOpen(true)}
               onPing={() => void collab.ping()}
-              onOpen={() => setDialog("share")}
+              onShareLocation={shared ? () => setDialog("share") : undefined}
             />
           ) : null}
           {snapshot && view !== "discover" ? (
             <AskAi
               map={snapshot.map}
               preferredAi={profile.preferredAi}
-              tucked={sheet === 2}
-              raised={sheet === 0}
               refreshKey={activityTick}
+              open={askOpen}
+              onOpenChange={setAskOpen}
+              hideLauncher
               onPreferredAi={(preferredAi) => setProfile((current) => ({ ...current, preferredAi }))}
               onConnect={() => {
                 setDialog("connect");
@@ -526,19 +526,14 @@ function Journal({
             </button>
           </div>
         )}
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-4 border-b border-line pb-2">
           {(["local", "trips", "discover"] as const).map((item) => (
-            <button
-              key={item}
-              type="button"
-              className={`h-10 rounded-full px-3 text-sm font-medium ${view === item ? "bg-ink text-white" : "bg-paper text-ink"}`}
-              onClick={() => onView(item)}
-            >
+            <NavTab key={item} active={view === item} onClick={() => onView(item)}>
               {item === "local" ? "Local" : item === "trips" ? "Trips" : "Discover"}
-            </button>
+            </NavTab>
           ))}
-          <button type="button" className="h-10 rounded-full px-3 text-sm font-medium text-sea" onClick={onTaste}>
-            Taste Profile
+          <button type="button" className="link-btn text-rose text-sm" onClick={onTaste}>
+            Taste profile
           </button>
         </div>
         <div className="flex items-center gap-2">
@@ -563,15 +558,16 @@ function Journal({
           {compact ? null : (
             <>
               {snapshot ? <PeopleButton members={members} className="h-11" onClick={() => onDialog("share")} /> : null}
-              <Button className="h-11" onClick={() => onDialog("connect")}>
-                Connect AI
-              </Button>
+              <button type="button" className="link-btn inline-flex items-center gap-1.5 text-rose text-sm" onClick={() => onDialog("connect")}>
+                <AiBrandLogos size={12} />
+                Link AI
+              </button>
             </>
           )}
         </div>
         {snapshot ? (
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wide text-gold">
+            <p className="text-xs font-semibold uppercase tracking-wide text-lilac">
               {snapshot.map.kind === "trip" ? "Trip" : "City guide"}
               {snapshot.map.destination ? ` · ${snapshot.map.destination}` : ""}
             </p>
@@ -608,7 +604,7 @@ function Journal({
               <button
                 key={map.id}
                 type="button"
-                className={`h-10 shrink-0 rounded-full px-3 text-sm ${snapshot?.map.id === map.id ? "bg-ink text-white" : "bg-paper"}`}
+                className={`shrink-0 text-sm underline underline-offset-4 ${snapshot?.map.id === map.id ? "font-semibold text-rose decoration-rose" : "text-muted decoration-transparent"}`}
                 onClick={() => onOpenMap(map.id)}
               >
                 {map.coverEmoji} {map.title}
@@ -642,7 +638,7 @@ function Journal({
         </div>
       ) : (
         <>
-          <div className="flex gap-1 border-b border-line px-3 py-2">
+          <div className="flex gap-3 border-b border-line px-3 py-2">
             <TabButton active={tab === "places"} onClick={() => onTab("places")}>Places</TabButton>
             {snapshot.map.kind === "trip" ? (
               <TabButton active={tab === "days"} onClick={() => onTab("days")}>Days</TabButton>
@@ -675,7 +671,7 @@ function Journal({
 
 function TabButton({ active, onClick, children }: { active: boolean; onClick: () => void; children: string }) {
   return (
-    <button type="button" className={`h-10 flex-1 rounded-full text-sm font-medium ${active ? "bg-ink text-white" : "text-muted"}`} onClick={onClick}>
+    <button type="button" className="nav-tab flex-1 text-center text-sm" data-active={active} onClick={onClick}>
       {children}
     </button>
   );
@@ -688,7 +684,7 @@ function SetupBanner({ missing, mode }: { missing: BootPayload["missing"]; mode:
       <div className="flex items-center justify-between gap-3">
         <p>
           {mode === "demo" ? "Demo atlas is loaded locally." : "Setup is incomplete."}{" "}
-          <button type="button" className="font-medium text-sea" onClick={() => setOpen((value) => !value)}>
+          <button type="button" className="link-btn text-rose text-sm" onClick={() => setOpen((value) => !value)}>
             {open ? "Hide setup" : "Show required env vars"}
           </button>
         </p>

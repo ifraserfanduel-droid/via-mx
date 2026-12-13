@@ -2,11 +2,12 @@ import Link from "next/link";
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 
 const variants = {
-  primary: "bg-sea text-white hover:bg-sea-deep",
-  clay: "bg-clay text-white hover:bg-[#a33e22]",
-  ghost: "bg-transparent text-ink hover:bg-paper-2",
-  line: "border border-line bg-card text-ink hover:bg-paper",
-  danger: "bg-transparent text-danger hover:bg-[#f8e8e4]",
+  primary: "link-btn text-rose font-semibold underline underline-offset-4 bg-transparent hover:opacity-80 px-0 h-auto min-h-[44px]",
+  clay: "link-btn text-rose font-semibold underline underline-offset-4 bg-transparent",
+  ghost: "link-btn text-muted font-medium underline underline-offset-4 bg-transparent",
+  line: "text-ink font-medium underline underline-offset-4 bg-transparent border-0",
+  danger: "link-btn text-danger font-semibold underline underline-offset-4 bg-transparent",
+  solid: "inline-flex h-11 items-center justify-center gap-2 border border-line bg-card px-4 text-sm font-semibold text-ink hover:bg-paper-2",
 } as const;
 
 export function Button({
@@ -18,7 +19,7 @@ export function Button({
   return (
     <button
       type={type}
-      className={`inline-flex h-11 items-center justify-center gap-2 rounded-full px-4 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-50 ${variants[variant]} ${className}`}
+      className={`transition disabled:cursor-not-allowed disabled:opacity-50 ${variants[variant]} ${className}`}
       {...props}
     />
   );
@@ -40,7 +41,7 @@ export function Field({
 }
 
 export const controlClass =
-  "h-11 w-full rounded-xl border border-line bg-card px-3 text-sm text-ink outline-none placeholder:text-muted/70 focus:border-sea";
+  "h-11 w-full border border-line border-b-2 bg-card px-3 text-sm text-ink outline-none placeholder:text-muted/70 focus:border-rose";
 
 export function Modal({
   title,
@@ -52,20 +53,20 @@ export function Modal({
   children: ReactNode;
 }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/40 p-0 sm:items-center sm:p-6" role="presentation" onMouseDown={onClose}>
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/50 p-0 sm:items-center sm:p-6" role="presentation" onMouseDown={onClose}>
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="dialog-title"
-        className="max-h-[92dvh] w-full overflow-y-auto rounded-t-3xl bg-card p-5 shadow-[var(--shadow)] sm:max-w-lg sm:rounded-3xl"
+        className="max-h-[92dvh] w-full overflow-y-auto border border-line bg-card p-5 shadow-[var(--shadow)] sm:max-w-lg"
         onMouseDown={(event) => event.stopPropagation()}
       >
-        <div className="mb-4 flex items-start justify-between gap-4">
+        <div className="mb-4 flex items-start justify-between gap-4 border-b border-line pb-3">
           <h2 id="dialog-title" className="font-serif text-2xl tracking-tight">
             {title}
           </h2>
-          <button type="button" className="grid h-10 w-10 place-items-center rounded-full hover:bg-paper-2" onClick={onClose} aria-label="Close">
-            ×
+          <button type="button" className="link-btn text-muted font-semibold" onClick={onClose} aria-label="Close">
+            Close
           </button>
         </div>
         {children}
@@ -76,15 +77,24 @@ export function Modal({
 
 export function Wordmark() {
   return (
-    <Link href="/" className="inline-flex items-center gap-2 text-ink">
-      <span className="grid h-8 w-8 place-items-center rounded-full bg-sea text-white" aria-hidden>
-        <svg viewBox="0 0 32 32" className="h-5 w-5" fill="none">
-          <circle cx="16" cy="16" r="7" stroke="currentColor" strokeWidth="1.7" />
-          <path d="M16 7v3.2M16 21.8V25M7 16h3.2M21.8 16H25" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
-          <path d="M16 12.2 18.2 17.4 13 19.5 16 12.2z" fill="currentColor" />
-        </svg>
-      </span>
-      <span className="font-serif text-xl tracking-tight">Via-MX</span>
+    <Link href="/" className="inline-flex items-center gap-2 font-serif text-lg tracking-tight text-ink">
+      Via-MX
     </Link>
+  );
+}
+
+export function NavTab({
+  active,
+  onClick,
+  children,
+}: {
+  active: boolean;
+  onClick: () => void;
+  children: string;
+}) {
+  return (
+    <button type="button" className="nav-tab" data-active={active} onClick={onClick}>
+      {children}
+    </button>
   );
 }
