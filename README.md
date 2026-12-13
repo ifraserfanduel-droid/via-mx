@@ -43,7 +43,7 @@ Enable **Maps JavaScript API** and **Places API (New)** on the same Google Cloud
 
 ## Connect an AI client
 
-Open **Connect AI**, pick ChatGPT, Claude, Grok, or another AI, and copy `https://via-mx.vercel.app/api/mcp`. Paste that URL as a connector and sign in with your Via-MX account. No API key is required. **Copy Full AI Prompt** on that same screen pastes your taste profile and the open map, including where a trip is staying.
+Open **Connect AI**, pick ChatGPT, Claude, Grok, or another AI, and copy `https://via-mx.vercel.app/api/mcp`. Paste that URL as a connector and sign in with your Via-MX account. No API key is required. The next step is a short message to paste into a new chat. The full playbook is at [https://via-mx.vercel.app/ai-guide.md](https://via-mx.vercel.app/ai-guide.md), and the assistant reads it with `get_ai_guide` or the `via-mx://guide.md` resource, then loads the taste profile with `get_user_profile`.
 
 Apply `supabase/migrations/20261213110000_taste_profile_and_trip_brief.sql` before saving a taste profile or opening Discover on a Supabase account. Local is the hometown map. Trips starts with Plan a Trip. Discover lists public maps.
 

@@ -8,6 +8,7 @@ import { actorFromBearer } from "@/lib/auth/context";
 import { isServiceRoleConfigured, isSupabaseConfigured } from "@/lib/env";
 import { VIA_MX_INSTRUCTIONS } from "@/lib/mcp/instructions";
 import { registerViaMxPrompts } from "@/lib/mcp/prompts";
+import { registerViaMxResources } from "@/lib/mcp/resources";
 import { registerViaMxTools } from "@/lib/mcp/tools";
 
 const corsHeaders: Record<string, string> = {
@@ -49,6 +50,7 @@ export async function handleMcp(request: Request): Promise<Response> {
   const server = new McpServer({ name: "via-mx", version: "0.1.0" }, { instructions: VIA_MX_INSTRUCTIONS });
   registerViaMxTools(server, actor);
   registerViaMxPrompts(server);
+  registerViaMxResources(server);
   const transport = new WebStandardStreamableHTTPServerTransport({
     sessionIdGenerator: undefined,
     enableJsonResponse: true,

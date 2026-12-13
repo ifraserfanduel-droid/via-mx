@@ -1,52 +1,39 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
+import { PasteMessageCard } from "@/components/atlas/paste-card";
 import { Button, Field, Modal, controlClass } from "@/components/ui";
 import { createKeyAction, listKeysAction, revokeKeyAction } from "@/lib/actions/atlas";
 import { shareMapAction, type ActionResult } from "@/lib/actions/atlas";
-import { disconnectAppAction, listConnectedAppsAction, type ConnectedApp } from "@/lib/actions/oauth-apps";
-import { buildViaMxPrompt, MCP_URL } from "@/lib/ai/prompt-builder";
+import { clearConnectedHintAction, disconnectAppAction, type ConnectedApp } from "@/lib/actions/oauth-apps";
+import { MCP_URL, buildViaMxPrompt } from "@/lib/ai/prompt-builder";
+import {
+  PLATFORM_CONNECT_URL,
+  PLATFORM_LABEL,
+  PLATFORM_ORDER,
+  guessPlatform,
+  platformMatches,
+  type AiPlatformId,
+} from "@/lib/ai/platforms";
 import type { ApiKeyPublic, AtlasBundle, ClientMap, ShareScope, UserProfile } from "@/lib/domain/types";
 
-const STARTER_PROMPTS = [
-  "Plan a 4-day food and mezcal trip to Mexico City on a new Via-MX map",
-  "Build a hometown guide for Edinburgh with my favorite restaurants and bars",
-  "Add these notes to my Via-MX map and sort them into emoji lists",
-  "I visited Hartwood and Gitano. Mark them visited with my notes",
-];
-
-const AI_PLATFORMS = [
-  {
-    id: "chatgpt",
-    label: "ChatGPT",
-    steps: [
-      "In ChatGPT, go to Settings → Apps & Connectors → Add connector and paste the URL.",
-      "Sign in with your Via-MX account — no API key needed.",
-    ],
-  },
-  {
-    id: "claude",
-    label: "Claude",
-    steps: [
-      "In Claude, go to Settings → Connectors → Add custom connector and paste the URL.",
-      "Sign in with your Via-MX account — no API key needed.",
-    ],
-  },
-  {
-    id: "grok",
-    label: "Grok",
-    steps: [
-      "Add https://via-mx.vercel.app/api/mcp as a connector (or paste it in chat and ask Grok to connect it).",
-      "Tap Connect and sign in with your Via-MX account.",
-    ],
-  },
-  {
-    id: "other",
-    label: "Other AI",
-    note: "Works with any AI app that supports remote MCP servers with OAuth.",
-  },
-] as const;
+const CONNECT_STEPS: Record<AiPlatformId, string[]> = {
+  claude: [
+    "Open Claude → Settings → Connectors → Add custom connector.",
+    `Paste ${MCP_URL} and tap Connect.`,
+    "Sign in with Via-MX.",
+  ],
+  chatgpt: [
+    "Open ChatGPT → Settings → Apps & Connectors → Create / Add connector.",
+    `Paste ${MCP_URL} and sign in with Via-MX.`,
+  ],
+  grok: [
+    `Open Grok and paste ${MCP_URL} (or add it under Connectors).`,
+    "Tap Connect and sign in with Via-MX.",
+  ],
+  other: ["Copy the URL and add it in any AI app that supports remote MCP servers with OAuth."],
+};
 
 export function ShareDialog({
   map,
@@ -115,12 +102,16 @@ export function ConnectDialog({
   mode,
   profile,
   map,
+  initialStep = 1,
+  initialPlatform = "chatgpt",
   onClose,
 }: {
   demoKey: string | null;
   mode: "demo" | "supabase";
   profile: UserProfile;
   map: ClientMap | null;
+  initialStep?: 1 | 2;
+  initialPlatform?: AiPlatformId;
   onClose: () => void;
 }) {
   const [label, setLabel] = useState("My assistant");
@@ -130,19 +121,65 @@ export function ConnectDialog({
   const [fresh, setFresh] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
-  const [platformId, setPlatformId] = useState<(typeof AI_PLATFORMS)[number]["id"]>("chatgpt");
-  const platform = AI_PLATFORMS.find((item) => item.id === platformId) ?? AI_PLATFORMS[0];
+  const [platformId, setPlatformId] = useState<AiPlatformId>(initialPlatform);
+  const [step, setStep] = useState<1 | 2>(initialStep);
+  const [linked, setLinked] = useState(initialStep === 2);
+  const knownIds = useRef<Set<string> | null>(null);
+  const platformRef = useRef(platformId);
+
+  useEffect(() => {
+    platformRef.current = platformId;
+  }, [platformId]);
 
   useEffect(() => {
     void listKeysAction().then((result) => {
       if (result.ok) setKeys(result.data.filter((key) => !key.revokedAt));
     });
-    if (mode !== "supabase") return;
-    void listConnectedAppsAction().then((result) => {
-      if (result.ok) setApps(result.data);
-      else setAppError(result.error);
-    });
-  }, [mode]);
+    if (initialStep === 2) void clearConnectedHintAction();
+  }, [initialStep]);
+
+  useEffect(() => {
+    let cancel = false;
+    async function refresh() {
+      const response = await fetch("/api/oauth/connections");
+      if (cancel) return;
+      if (!response.ok) {
+        if (response.status === 401) setAppError("Sign in to see connected apps.");
+        return;
+      }
+      const body = (await response.json()) as {
+        connections?: { id: string; clientName: string; scope: string | null; createdAt: string; lastUsedAt: string | null }[];
+      };
+      if (cancel) return;
+      const next = body.connections ?? [];
+      setAppError(null);
+      setApps(next);
+      const ids = next.map((app) => app.id);
+      if (knownIds.current === null) {
+        knownIds.current = new Set(ids);
+        if (next.some((app) => platformMatches(app.clientName, platformRef.current))) {
+          setLinked(true);
+          setStep(2);
+        }
+        return;
+      }
+      const freshApps = next.filter((app) => !knownIds.current?.has(app.id));
+      for (const id of ids) knownIds.current.add(id);
+      if (freshApps.length === 0) return;
+      setPlatformId(guessPlatform(freshApps[0].clientName) ?? "other");
+      setLinked(true);
+      setStep(2);
+    }
+    void refresh();
+    const timer = window.setInterval(() => void refresh(), 4000);
+    const onFocus = () => void refresh();
+    window.addEventListener("focus", onFocus);
+    return () => {
+      cancel = true;
+      window.clearInterval(timer);
+      window.removeEventListener("focus", onFocus);
+    };
+  }, []);
 
   const prompt = buildViaMxPrompt({ profile, map });
   const token = fresh ?? demoKey ?? "vmx_live_paste_your_key";
@@ -163,27 +200,41 @@ export function ConnectDialog({
   return (
     <Modal title="Connect your AI" onClose={onClose}>
       <div className="space-y-5 text-sm">
-        <p>ChatGPT, Claude, and Grok can keep your maps. Pick your app, copy the link, and sign in with your Via-MX account.</p>
         <div className="flex flex-wrap gap-2" role="tablist" aria-label="AI app">
-          {AI_PLATFORMS.map((item) => {
-            const selected = item.id === platform.id;
+          {PLATFORM_ORDER.map((id) => {
+            const selected = id === platformId;
             return (
               <button
-                key={item.id}
+                key={id}
                 type="button"
                 role="tab"
                 aria-selected={selected}
                 className={`h-11 rounded-full px-4 text-sm font-medium ${selected ? "bg-ink text-white" : "bg-paper text-ink"}`}
-                onClick={() => setPlatformId(item.id)}
+                onClick={() => {
+                  setPlatformId(id);
+                  const matched = apps.some((app) => platformMatches(app.clientName, id));
+                  setLinked(matched);
+                  setStep(matched ? 2 : 1);
+                }}
               >
-                {item.label}
+                {PLATFORM_LABEL[id]}
               </button>
             );
           })}
         </div>
-        <div className="space-y-3" role="tabpanel">
-          <div className="space-y-2">
-            <p className="font-medium">Step 1: Copy Connector URL</p>
+        {step === 2 && linked ? (
+          <p className="rounded-full bg-[#e5f2ea] px-3 py-2 text-center font-medium text-[#1f6b3a]">
+            ✓ {PLATFORM_LABEL[platformId]} connected!
+          </p>
+        ) : null}
+        {step === 1 ? (
+          <div className="space-y-3">
+            <p className="font-medium">Step 1 — Connect {PLATFORM_LABEL[platformId]}</p>
+            <ol className="list-decimal space-y-2 pl-5 leading-6 text-muted">
+              {CONNECT_STEPS[platformId].map((item) => (
+                <li key={item}>{item}</li>
+              ))}
+            </ol>
             <p className="break-all rounded-xl bg-paper px-3 py-2 font-mono text-xs leading-5">{MCP_URL}</p>
             <Button
               className="w-full"
@@ -192,55 +243,34 @@ export function ConnectDialog({
                 setCopied("url");
               }}
             >
-              {copied === "url" ? "Copied" : "Copy Connector URL"}
+              {copied === "url" ? "Copied" : "Copy URL"}
             </Button>
-            {"steps" in platform ? (
-              <ol className="list-decimal space-y-2 pl-5 leading-6 text-muted">
-                {platform.steps.map((step) => (
-                  <li key={step}>{step}</li>
-                ))}
-              </ol>
-            ) : (
-              <p className="leading-6 text-muted">{platform.note}</p>
-            )}
-          </div>
-          <div className="space-y-2">
-            <p className="font-medium">Step 2: Copy Full AI Prompt</p>
-            <Button
-              variant="line"
-              className="w-full"
-              onClick={async () => {
-                await navigator.clipboard.writeText(prompt);
-                setCopied("prompt");
-              }}
-            >
-              {copied === "prompt" ? "Copied" : "Copy Full AI Prompt"}
+            {PLATFORM_CONNECT_URL[platformId] ? (
+              <a
+                href={PLATFORM_CONNECT_URL[platformId]}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex h-11 w-full items-center justify-center rounded-full border border-line bg-card px-4 text-sm font-medium"
+              >
+                Open {PLATFORM_LABEL[platformId]}
+                {platformId === "claude" ? " Connectors" : ""}
+              </a>
+            ) : null}
+            <Button variant="line" className="w-full" onClick={() => setStep(2)}>
+              Already connected → Next
             </Button>
-            <details className="rounded-2xl bg-paper px-3 py-2">
-              <summary className="cursor-pointer font-medium">Preview the prompt</summary>
-              <pre className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap text-xs leading-5">{prompt}</pre>
-            </details>
           </div>
-        </div>
-        <div className="space-y-2">
-          <p className="font-medium">Try saying…</p>
-          <ul className="space-y-2">
-            {STARTER_PROMPTS.map((prompt) => (
-              <li key={prompt}>
-                <button
-                  type="button"
-                  className="w-full rounded-2xl bg-paper px-3 py-2 text-left leading-6 hover:bg-paper-2"
-                  onClick={async () => {
-                    await navigator.clipboard.writeText(prompt);
-                    setCopied(prompt);
-                  }}
-                >
-                  {copied === prompt ? "Copied" : prompt}
-                </button>
-              </li>
-            ))}
-          </ul>
-        </div>
+        ) : (
+          <PasteMessageCard
+            platform={platformId}
+            prompt={prompt}
+            copied={copied === "prompt"}
+            onCopy={async () => {
+              await navigator.clipboard.writeText(prompt);
+              setCopied("prompt");
+            }}
+          />
+        )}
         <div className="space-y-2">
           <p className="font-medium">Connected AI apps</p>
           {mode !== "supabase" ? <p className="text-muted">Sign in with a Via-MX account to see apps that connected with OAuth.</p> : null}

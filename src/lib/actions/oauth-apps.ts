@@ -1,5 +1,7 @@
 "use server";
 
+import { cookies } from "next/headers";
+
 import { getActor } from "@/lib/auth/context";
 import { createClient } from "@/lib/supabase/server";
 
@@ -33,6 +35,11 @@ export async function listConnectedAppsAction(): Promise<{ ok: true; data: Conne
       lastUsedAt: typeof row.last_used_at === "string" ? row.last_used_at : null,
     })),
   };
+}
+
+export async function clearConnectedHintAction(): Promise<void> {
+  const jar = await cookies();
+  jar.delete("via-mx-connected");
 }
 
 export async function disconnectAppAction(id: string): Promise<{ ok: true } | { ok: false; error: string }> {

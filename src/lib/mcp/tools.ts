@@ -27,6 +27,7 @@ import {
 } from "@/lib/domain/service";
 import type { AtlasRepository } from "@/lib/domain/repository";
 import type { ClientMap, TasteProfile, TravelMode } from "@/lib/domain/types";
+import { VIA_MX_AI_GUIDE_MD } from "@/lib/ai/guide";
 import { lookupExternalPlace, searchPlaces } from "@/lib/google/places";
 import { loadProfileForUser, mergeUserTaste } from "@/lib/profile/service";
 
@@ -58,6 +59,17 @@ async function run(work: () => Promise<unknown>) {
 
 export function registerViaMxTools(server: McpServer, actor: ToolActor) {
   const { repo, userId } = actor;
+
+  server.registerTool(
+    "get_ai_guide",
+    {
+      title: "Get the Via-MX AI guide",
+      description: "Return the full Via-MX playbook as Markdown. Call this before recommending places or editing a map.",
+      inputSchema: {},
+      annotations: { readOnlyHint: true },
+    },
+    async () => ({ content: [{ type: "text" as const, text: VIA_MX_AI_GUIDE_MD }] }),
+  );
 
   server.registerTool(
     "list_maps",

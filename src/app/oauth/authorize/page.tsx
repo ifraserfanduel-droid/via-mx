@@ -58,7 +58,10 @@ async function Authorize({ searchParams }: { searchParams: Promise<Record<string
           Cancel
         </Button>
       </form>
-      <p className="mt-4 text-xs text-muted">You can disconnect this app later from Connect AI.</p>
+        <p className="mt-4 text-xs text-muted">You can disconnect this app later from Connect AI.</p>
+        <p className="mt-2 text-xs leading-5 text-muted">
+          After you allow access, come back to Via-MX. A short message will be ready to paste into a new chat.
+        </p>
     </ConsentShell>
   );
 }

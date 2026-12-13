@@ -11,6 +11,7 @@ const expectedTools = [
   "create_map",
   "delete_list",
   "delete_place",
+  "get_ai_guide",
   "get_day_route_url",
   "get_itinerary",
   "get_map",
@@ -36,33 +37,40 @@ function checkPrompt() {
   profile.homeCity = "Edinburgh";
   profile.tasteProfile.dietary = ["Vegetarian"];
   profile.tasteProfile.dealbreakers = "No tourist traps";
-  const prompt = buildViaMxPrompt({
-    profile,
-    map: {
-      id: "map",
-      title: "Tulum",
-      slug: "tulum",
-      kind: "trip",
-      destination: "Tulum",
-      description: null,
-      startDate: "2026-03-16",
-      endDate: "2026-03-19",
-      coverEmoji: "🧳",
-      isPublic: false,
-      shareScope: "all",
-      centerLat: 20.2,
-      centerLng: -87.45,
-      createdAt: "2026-03-20T15:00:00.000Z",
-      updatedAt: "2026-03-20T15:00:00.000Z",
-      tripBrief: { stayName: "Papaya Playa Project", stayLat: 20.16, stayLng: -87.45, mustDos: "Ruins at opening" },
-    },
-  });
-  assert(prompt.includes("https://via-mx.vercel.app/api/mcp"), "prompt missing the MCP URL");
+  const prompt = buildViaMxPrompt({ profile, map: argumentsMap() });
+  assert(prompt.includes("get_ai_guide"), "prompt missing get_ai_guide");
   assert(prompt.includes("get_user_profile"), "prompt missing get_user_profile");
-  assert(prompt.includes("search_places"), "prompt missing search_places");
-  assert(prompt.includes("Vegetarian"), "prompt missing dietary profile");
+  assert(prompt.includes("Tulum"), "prompt missing the destination");
   assert(prompt.includes("Papaya Playa Project"), "prompt missing the stay");
-  assert(prompt.includes("No tourist traps"), "prompt missing dealbreakers");
+  assert(!prompt.includes("Vegetarian"), "prompt should not embed the taste profile");
+  assert(prompt.length < 400, "prompt is still an instruction wall");
+  const local = buildViaMxPrompt({
+    profile,
+    map: { ...argumentsMap(), kind: "hometown", title: "Edinburgh", destination: "Edinburgh", tripBrief: {} },
+  });
+  assert(local.includes("Edinburgh"), "local prompt missing the city");
+  assert(local.includes("local map"), "local prompt missing the map kind");
+}
+
+function argumentsMap() {
+  return {
+    id: "map",
+    title: "Tulum",
+    slug: "tulum",
+    kind: "trip",
+    destination: "Tulum",
+    description: null,
+    startDate: "2026-03-16",
+    endDate: "2026-03-19",
+    coverEmoji: "🧳",
+    isPublic: false,
+    shareScope: "all",
+    centerLat: 20.2,
+    centerLng: -87.45,
+    createdAt: "2026-03-20T15:00:00.000Z",
+    updatedAt: "2026-03-20T15:00:00.000Z",
+    tripBrief: { stayName: "Papaya Playa Project", stayLat: 20.16, stayLng: -87.45, mustDos: "Ruins at opening" },
+  };
 }
 
 async function main() {
@@ -74,6 +82,19 @@ async function main() {
   assert(html.includes("Tulum"), "home missing Tulum demo");
   const key = html.match(/data-demo-key="([^"]+)"/)?.[1];
   assert(key, "home missing demo API key");
+
+  const guide = await fetch(`${base}/ai-guide.md`);
+  const guideText = await guide.text();
+  assert(guide.ok, `ai-guide status ${guide.status}`);
+  assert(guide.headers.get("content-type")?.includes("text/markdown"), "ai-guide content type is not markdown");
+  assert(guide.headers.get("access-control-allow-origin") === "*", "ai-guide missing CORS");
+  assert(guideText.includes("get_user_profile") && guideText.includes("search_places"), "ai-guide is missing the playbook");
+  assert(guideText.includes("mark_visited"), "ai-guide is missing mark_visited");
+
+  const connections = await fetch(`${base}/api/oauth/connections`);
+  const connectionBody = await connections.json();
+  assert(connections.ok, `connections status ${connections.status}`);
+  assert(Array.isArray(connectionBody.connections), "connections payload is missing the list");
 
   const tulum = await (await fetch(`${base}/m/tulum-long-weekend`)).text();
   assert(tulum.includes("Hartwood"), "public Tulum map missing Hartwood");
@@ -141,7 +162,9 @@ async function main() {
   assert(typeof init.instructions === "string" && init.instructions.includes("list_maps"), "initialize missing list_maps instructions");
   assert(init.instructions.includes("search_places"), "initialize missing search_places instructions");
   assert(init.instructions.includes("get_user_profile"), "initialize missing get_user_profile instructions");
+  assert(init.instructions.includes("get_ai_guide"), "initialize missing get_ai_guide instructions");
   assert(init.capabilities?.prompts, "initialize did not advertise prompts");
+  assert(init.capabilities?.resources, "initialize did not advertise resources");
 
   const prompts = await rpc(key, 2, "prompts/list", {});
   const promptNames = prompts.prompts.map((prompt) => prompt.name);
@@ -151,6 +174,15 @@ async function main() {
   const plan = await rpc(key, 3, "prompts/get", { name: "plan_trip", arguments: { destination: "Mexico City", days: "4" } });
   assert(plan.messages?.[0]?.content?.text?.includes("Mexico City"), "plan_trip prompt ignored the destination");
 
+  const resources = await rpc(key, 9, "resources/list", {});
+  const guideResource = resources.resources?.find((resource) => resource.uri === "via-mx://guide.md");
+  assert(guideResource, "resources/list missing via-mx://guide.md");
+  assert(guideResource.mimeType === "text/markdown", "guide resource mime type is wrong");
+  assert(guideResource.title === "Via-MX AI Guide" || guideResource.name === "Via-MX AI Guide", "guide resource title is wrong");
+  const read = await rpc(key, 10, "resources/read", { uri: "via-mx://guide.md" });
+  assert(read.contents?.[0]?.mimeType === "text/markdown", "resources/read mime type is wrong");
+  assert(read.contents[0].text.includes("search_places"), "resources/read is missing the playbook");
+
   const listed = await rpc(key, 4, "tools/list", {});
   const names = listed.tools.map((tool) => tool.name);
   for (const name of expectedTools) assert(names.includes(name), `missing tool ${name}`);
@@ -159,6 +191,10 @@ async function main() {
   const tulumMap = mapsPayload.find((map) => map.slug === "tulum-long-weekend");
   assert(tulumMap, "list_maps missing Tulum");
   assert(tulumMap.trip_brief && typeof tulumMap.trip_brief === "object", "list_maps missing trip_brief");
+
+  const guideTool = (await callTool(key, 11, "get_ai_guide", {})).content[0].text;
+  assert(guideTool.includes("# Via-MX AI guide"), "get_ai_guide did not return the manual");
+  assert(guideTool.includes("get_user_profile"), "get_ai_guide is missing the workflow");
 
   const profile = JSON.parse((await callTool(key, 8, "get_user_profile", {})).content[0].text);
   assert(profile.taste_profile && Array.isArray(profile.taste_profile.dietary), "get_user_profile missing taste_profile");

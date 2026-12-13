@@ -20,23 +20,32 @@ import {
 } from "@/lib/actions/atlas";
 import { signOutAction } from "@/lib/actions/auth";
 import { emptyFilters, visiblePlaces, type MapFilters } from "@/lib/domain/filters";
+import { guessPlatform, type AiPlatformId } from "@/lib/ai/platforms";
 import type { AtlasBundle, AtlasSnapshot, BootPayload, ClientMap, OwnerStats, UserProfile } from "@/lib/domain/types";
 
 type Dialog = "share" | "connect" | "account" | "new" | null;
 type Tab = "places" | "days" | "visited";
 type AtlasView = "local" | "trips" | "discover";
 
-export function AtlasApp({ boot }: { boot: BootPayload }) {
+export function AtlasApp({
+  boot,
+  startOnPaste = false,
+  connectedClient = null,
+}: {
+  boot: BootPayload;
+  startOnPaste?: boolean;
+  connectedClient?: string | null;
+}) {
   const [maps, setMaps] = useState(boot.maps);
   const [snapshot, setSnapshot] = useState(boot.snapshot);
   const [stats, setStats] = useState(boot.stats);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [filters, setFilters] = useState<MapFilters>(emptyFilters);
   const [tab, setTab] = useState<Tab>("places");
-  const [dialog, setDialog] = useState<Dialog>(null);
+  const [dialog, setDialog] = useState<Dialog>(startOnPaste ? "connect" : null);
   const [view, setView] = useState<AtlasView>("local");
   const [profile, setProfile] = useState<UserProfile>(boot.profile);
-  const [tasteOpen, setTasteOpen] = useState(!boot.profile.onboardingCompleted);
+  const [tasteOpen, setTasteOpen] = useState(!boot.profile.onboardingCompleted && !startOnPaste);
   const [tripOpen, setTripOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sheet, setSheet] = useState<0 | 1 | 2>(1);
@@ -278,6 +287,8 @@ export function AtlasApp({ boot }: { boot: BootPayload }) {
           mode={boot.mode}
           profile={profile}
           map={snapshot?.map ?? null}
+          initialStep={startOnPaste ? 2 : 1}
+          initialPlatform={connectedPlatform(connectedClient)}
           onClose={() => setDialog(null)}
         />
       ) : null}
@@ -678,4 +689,9 @@ function NewMapDialog({
       </form>
     </Modal>
   );
+}
+
+function connectedPlatform(clientName: string | null): AiPlatformId {
+  if (!clientName) return "chatgpt";
+  return guessPlatform(clientName) ?? "other";
 }

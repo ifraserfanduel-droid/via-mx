@@ -46,7 +46,14 @@ export async function POST(request: Request) {
       code,
       ...(authRequest.state ? { state: authRequest.state } : {}),
     });
-    return NextResponse.redirect(target, 303);
+    const response = NextResponse.redirect(target, 303);
+    response.cookies.set("via-mx-connected", (client.clientName || "AI").slice(0, 80), {
+      path: "/",
+      maxAge: 60 * 30,
+      sameSite: "lax",
+      httpOnly: true,
+    });
+    return response;
   } catch (error) {
     const description = error instanceof OAuthError ? error.message : "Via-MX could not connect that app.";
     return NextResponse.redirect(new URL(`/oauth/authorize?error=${encodeURIComponent(description)}`, request.url), 303);
