@@ -3,9 +3,12 @@
 import { useEffect, useRef, useState, useTransition, type PointerEvent, type ReactNode } from "react";
 
 import { DaysPanel } from "@/components/atlas/days-panel";
+import { DiscoverPanel } from "@/components/atlas/discover-panel";
 import { ConnectDialog, ShareDialog } from "@/components/atlas/dialogs";
 import { PlaceCard } from "@/components/atlas/place-card";
 import { PlacesPanel } from "@/components/atlas/places-panel";
+import { TasteSurvey } from "@/components/atlas/taste-survey";
+import { TripSurvey } from "@/components/atlas/trip-survey";
 import { VisitedPanel } from "@/components/atlas/visited-panel";
 import { MapCanvas } from "@/components/map/map-canvas";
 import { Button, Field, Modal, Wordmark, controlClass } from "@/components/ui";
@@ -17,10 +20,11 @@ import {
 } from "@/lib/actions/atlas";
 import { signOutAction } from "@/lib/actions/auth";
 import { emptyFilters, visiblePlaces, type MapFilters } from "@/lib/domain/filters";
-import type { AtlasBundle, AtlasSnapshot, BootPayload, ClientMap, OwnerStats } from "@/lib/domain/types";
+import type { AtlasBundle, AtlasSnapshot, BootPayload, ClientMap, OwnerStats, UserProfile } from "@/lib/domain/types";
 
 type Dialog = "share" | "connect" | "account" | "new" | null;
 type Tab = "places" | "days" | "visited";
+type AtlasView = "local" | "trips" | "discover";
 
 export function AtlasApp({ boot }: { boot: BootPayload }) {
   const [maps, setMaps] = useState(boot.maps);
@@ -30,6 +34,10 @@ export function AtlasApp({ boot }: { boot: BootPayload }) {
   const [filters, setFilters] = useState<MapFilters>(emptyFilters);
   const [tab, setTab] = useState<Tab>("places");
   const [dialog, setDialog] = useState<Dialog>(null);
+  const [view, setView] = useState<AtlasView>("local");
+  const [profile, setProfile] = useState<UserProfile>(boot.profile);
+  const [tasteOpen, setTasteOpen] = useState(!boot.profile.onboardingCompleted);
+  const [tripOpen, setTripOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sheet, setSheet] = useState<0 | 1 | 2>(1);
   const [dragHeight, setDragHeight] = useState<number | null>(null);
@@ -62,6 +70,8 @@ export function AtlasApp({ boot }: { boot: BootPayload }) {
   }
 
   function openMap(mapId: string) {
+    const chosen = maps.find((map) => map.id === mapId);
+    if (chosen) setView(chosen.kind === "hometown" ? "local" : "trips");
     startTransition(async () => {
       const result = await loadMapAction(mapId);
       if (!result.ok) {
@@ -142,6 +152,17 @@ export function AtlasApp({ boot }: { boot: BootPayload }) {
             maps={maps}
             snapshot={snapshot}
             stats={stats}
+            view={view}
+            profile={profile}
+            onView={(next) => {
+              setView(next);
+              if (next === "local") {
+                const home = maps.find((map) => map.kind === "hometown");
+                if (home && snapshot?.map.id !== home.id) openMap(home.id);
+              }
+            }}
+            onTaste={() => setTasteOpen(true)}
+            onPlanTrip={() => setTripOpen(true)}
             filters={filters}
             tab={tab}
             selectedId={selectedId}
@@ -219,6 +240,17 @@ export function AtlasApp({ boot }: { boot: BootPayload }) {
                 maps={maps}
                 snapshot={snapshot}
                 stats={stats}
+                view={view}
+                profile={profile}
+                onView={(next) => {
+                  setView(next);
+                  if (next === "local") {
+                    const home = maps.find((map) => map.kind === "hometown");
+                    if (home && snapshot?.map.id !== home.id) openMap(home.id);
+                  }
+                }}
+                onTaste={() => setTasteOpen(true)}
+                onPlanTrip={() => setTripOpen(true)}
                 filters={filters}
                 tab={tab}
                 selectedId={selectedId}
@@ -240,7 +272,37 @@ export function AtlasApp({ boot }: { boot: BootPayload }) {
       {dialog === "share" && snapshot ? (
         <ShareDialog map={snapshot.map} pending={pending} onClose={() => setDialog(null)} onCommit={commit} />
       ) : null}
-      {dialog === "connect" ? <ConnectDialog demoKey={boot.demoKey} mode={boot.mode} onClose={() => setDialog(null)} /> : null}
+      {dialog === "connect" ? (
+        <ConnectDialog
+          demoKey={boot.demoKey}
+          mode={boot.mode}
+          profile={profile}
+          map={snapshot?.map ?? null}
+          onClose={() => setDialog(null)}
+        />
+      ) : null}
+      {tasteOpen ? (
+        <TasteSurvey
+          initialCity={maps.find((map) => map.kind === "hometown")?.destination || maps.find((map) => map.kind === "hometown")?.title || ""}
+          profile={profile}
+          onClose={() => setTasteOpen(false)}
+          onSaved={(result) => {
+            setProfile(result.profile);
+            apply(result.bundle);
+            setView("local");
+          }}
+        />
+      ) : null}
+      {tripOpen ? (
+        <TripSurvey
+          profile={profile}
+          onClose={() => setTripOpen(false)}
+          onCreated={(bundle) => {
+            apply(bundle);
+            setView("trips");
+          }}
+        />
+      ) : null}
       {dialog === "account" ? (
         <Modal title="Account" onClose={() => setDialog(null)}>
           <p className="text-sm text-muted">
@@ -281,6 +343,11 @@ function Journal({
   maps,
   snapshot,
   stats,
+  view,
+  profile,
+  onView,
+  onTaste,
+  onPlanTrip,
   filters,
   tab,
   selectedId,
@@ -299,6 +366,11 @@ function Journal({
   maps: ClientMap[];
   snapshot: AtlasSnapshot | null;
   stats: OwnerStats;
+  view: AtlasView;
+  profile: UserProfile;
+  onView: (view: AtlasView) => void;
+  onTaste: () => void;
+  onPlanTrip: () => void;
   filters: MapFilters;
   tab: Tab;
   selectedId: string | null;
@@ -330,6 +402,21 @@ function Journal({
             </button>
           </div>
         )}
+        <div className="flex flex-wrap items-center gap-2">
+          {(["local", "trips", "discover"] as const).map((item) => (
+            <button
+              key={item}
+              type="button"
+              className={`h-10 rounded-full px-3 text-sm font-medium ${view === item ? "bg-ink text-white" : "bg-paper text-ink"}`}
+              onClick={() => onView(item)}
+            >
+              {item === "local" ? "Local" : item === "trips" ? "Trips" : "Discover"}
+            </button>
+          ))}
+          <button type="button" className="h-10 rounded-full px-3 text-sm font-medium text-sea" onClick={onTaste}>
+            Taste Profile
+          </button>
+        </div>
         <div className="flex items-center gap-2">
           <label className="min-w-0 flex-1 text-sm">
             <span className="sr-only">Current map</span>
@@ -385,7 +472,33 @@ function Journal({
         ) : null}
       </header>
       {error ? <p className="bg-[#f8e8e4] px-4 py-2 text-sm text-danger">{error}</p> : null}
-      {!snapshot ? (
+      {view === "discover" ? <DiscoverPanel homeCity={profile.homeCity} /> : null}
+      {view === "trips" ? (
+        <div className="space-y-2 border-b border-line px-4 py-3">
+          <Button className="w-full" onClick={onPlanTrip}>
+            + Plan a Trip
+          </Button>
+          <div className="flex gap-2 overflow-x-auto">
+            {maps.filter((map) => map.kind === "trip").map((map) => (
+              <button
+                key={map.id}
+                type="button"
+                className={`h-10 shrink-0 rounded-full px-3 text-sm ${snapshot?.map.id === map.id ? "bg-ink text-white" : "bg-paper"}`}
+                onClick={() => onOpenMap(map.id)}
+              >
+                {map.coverEmoji} {map.title}
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : null}
+      {view === "local" && !maps.some((map) => map.kind === "hometown") ? (
+        <div className="space-y-3 p-4">
+          <p className="text-sm text-muted">Add your home city to open a local map.</p>
+          <Button onClick={onTaste}>Taste Profile</Button>
+        </div>
+      ) : null}
+      {view === "discover" || (view === "local" && !maps.some((map) => map.kind === "hometown")) || (view === "trips" && snapshot?.map.kind !== "trip") ? null : !snapshot ? (
         <div className="p-4">
           <Button onClick={() => onDialog("new")}>Create a map</Button>
         </div>

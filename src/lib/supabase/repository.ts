@@ -11,6 +11,7 @@ import type {
   PlacePatch,
   StopPatch,
 } from "@/lib/domain/repository";
+import { normalizeTripBrief } from "@/lib/profile/model";
 import type {
   ApiKeyPublic,
   ItineraryStopRecord,
@@ -59,6 +60,7 @@ function mapFromRow(row: Row): MapRecord {
     shareScope: row.share_scope === "visited" ? "visited" : "all",
     centerLat: num(row.center_lat) ?? 0,
     centerLng: num(row.center_lng) ?? 0,
+    tripBrief: normalizeTripBrief(row.trip_brief),
     createdAt: String(row.created_at),
     updatedAt: String(row.updated_at),
   };
@@ -155,6 +157,7 @@ function mapToRow(map: MapRecord): Row {
     share_scope: map.shareScope,
     center_lat: map.centerLat,
     center_lng: map.centerLng,
+    trip_brief: map.tripBrief ?? {},
     created_at: map.createdAt,
     updated_at: map.updatedAt,
   };
@@ -209,6 +212,7 @@ export function createSupabaseRepository(client: SupabaseClient): AtlasRepositor
       assign(row, "share_scope", patch.shareScope, "shareScope" in patch);
       assign(row, "center_lat", patch.centerLat, "centerLat" in patch);
       assign(row, "center_lng", patch.centerLng, "centerLng" in patch);
+      assign(row, "trip_brief", patch.tripBrief, "tripBrief" in patch);
       assign(row, "updated_at", patch.updatedAt, "updatedAt" in patch);
       const { data, error } = await client
         .from("maps")

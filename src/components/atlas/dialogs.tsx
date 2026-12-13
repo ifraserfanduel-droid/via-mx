@@ -6,9 +6,8 @@ import { Button, Field, Modal, controlClass } from "@/components/ui";
 import { createKeyAction, listKeysAction, revokeKeyAction } from "@/lib/actions/atlas";
 import { shareMapAction, type ActionResult } from "@/lib/actions/atlas";
 import { disconnectAppAction, listConnectedAppsAction, type ConnectedApp } from "@/lib/actions/oauth-apps";
-import type { ApiKeyPublic, AtlasBundle, ClientMap, ShareScope } from "@/lib/domain/types";
-
-const MCP_URL = "https://via-mx.vercel.app/api/mcp";
+import { buildViaMxPrompt, MCP_URL } from "@/lib/ai/prompt-builder";
+import type { ApiKeyPublic, AtlasBundle, ClientMap, ShareScope, UserProfile } from "@/lib/domain/types";
 
 const STARTER_PROMPTS = [
   "Plan a 4-day food and mezcal trip to Mexico City on a new Via-MX map",
@@ -114,10 +113,14 @@ export function ShareDialog({
 export function ConnectDialog({
   demoKey,
   mode,
+  profile,
+  map,
   onClose,
 }: {
   demoKey: string | null;
   mode: "demo" | "supabase";
+  profile: UserProfile;
+  map: ClientMap | null;
   onClose: () => void;
 }) {
   const [label, setLabel] = useState("My assistant");
@@ -141,6 +144,7 @@ export function ConnectDialog({
     });
   }, [mode]);
 
+  const prompt = buildViaMxPrompt({ profile, map });
   const token = fresh ?? demoKey ?? "vmx_live_paste_your_key";
   const snippet = JSON.stringify(
     {
@@ -178,25 +182,45 @@ export function ConnectDialog({
           })}
         </div>
         <div className="space-y-3" role="tabpanel">
-          <p className="break-all rounded-xl bg-paper px-3 py-2 font-mono text-xs leading-5">{MCP_URL}</p>
-          <Button
-            className="w-full"
-            onClick={async () => {
-              await navigator.clipboard.writeText(MCP_URL);
-              setCopied("url");
-            }}
-          >
-            {copied === "url" ? "Copied" : "Copy Via-MX URL"}
-          </Button>
-          {"steps" in platform ? (
-            <ol className="list-decimal space-y-2 pl-5 leading-6 text-muted">
-              {platform.steps.map((step) => (
-                <li key={step}>{step}</li>
-              ))}
-            </ol>
-          ) : (
-            <p className="leading-6 text-muted">{platform.note}</p>
-          )}
+          <div className="space-y-2">
+            <p className="font-medium">Step 1: Copy Connector URL</p>
+            <p className="break-all rounded-xl bg-paper px-3 py-2 font-mono text-xs leading-5">{MCP_URL}</p>
+            <Button
+              className="w-full"
+              onClick={async () => {
+                await navigator.clipboard.writeText(MCP_URL);
+                setCopied("url");
+              }}
+            >
+              {copied === "url" ? "Copied" : "Copy Connector URL"}
+            </Button>
+            {"steps" in platform ? (
+              <ol className="list-decimal space-y-2 pl-5 leading-6 text-muted">
+                {platform.steps.map((step) => (
+                  <li key={step}>{step}</li>
+                ))}
+              </ol>
+            ) : (
+              <p className="leading-6 text-muted">{platform.note}</p>
+            )}
+          </div>
+          <div className="space-y-2">
+            <p className="font-medium">Step 2: Copy Full AI Prompt</p>
+            <Button
+              variant="line"
+              className="w-full"
+              onClick={async () => {
+                await navigator.clipboard.writeText(prompt);
+                setCopied("prompt");
+              }}
+            >
+              {copied === "prompt" ? "Copied" : "Copy Full AI Prompt"}
+            </Button>
+            <details className="rounded-2xl bg-paper px-3 py-2">
+              <summary className="cursor-pointer font-medium">Preview the prompt</summary>
+              <pre className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap text-xs leading-5">{prompt}</pre>
+            </details>
+          </div>
         </div>
         <div className="space-y-2">
           <p className="font-medium">Try saying…</p>

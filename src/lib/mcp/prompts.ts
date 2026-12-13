@@ -29,7 +29,9 @@ export function registerViaMxPrompts(server: McpServer) {
 Days: ${filled(days, "choose a sensible length and say what you assumed")}.
 Vibe: ${filled(vibe, "match whatever the traveler emphasized")}.
 
-Call list_maps first and reuse a map for this destination if one exists. Otherwise create_map with kind trip.
+Call get_user_profile first and tailor every pick to the traveler's dietary needs, budget, pace, and dealbreakers.
+Call list_maps and read trip_brief. Reuse a map for this destination if one exists. Otherwise create_map with kind trip.
+If trip_brief includes a stay name or stay coordinates, keep many stops walkable from that hotel and still include the wider must-dos.
 Create separate emoji lists such as 🍽️ Food, 🍸 Bars, ☕ Coffee, 🏖️ Activities, and 🏨 Stay. Skip a list that does not fit the vibe.
 For every place, call search_places first and add_place with the Google place id, coordinates, address, rating, hours, a personal note (why it fits, what to order, booking tip), and tags.
 Build one trip day per day with upsert_trip_day. add_itinerary_stop in geographic and chronological order.
@@ -50,6 +52,7 @@ Finish by sharing https://via-mx.vercel.app/ and, if the traveler wants it publi
       message(`Build a Via-MX hometown guide for ${filled(city, "the city the traveler named")}.
 Favorites to include: ${filled(favorites, "none named yet")}.
 
+Call get_user_profile first and shape the guide around their home city, dietary needs, and the places they already love.
 Call list_maps first. Reuse the city guide if it exists, or create_map with kind hometown.
 Use emoji lists such as 🍽️ Food, 🍸 Bars, ☕ Coffee, 🏖️ Activities, and 🏨 Stay.
 search_places before every add_place. Save research notes and tags.

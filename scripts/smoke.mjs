@@ -1,4 +1,6 @@
 import { createHash } from "node:crypto";
+import { buildViaMxPrompt } from "../src/lib/ai/prompt-builder.ts";
+import { emptyProfile } from "../src/lib/profile/model.ts";
 
 const base = process.env.BASE_URL ?? "http://127.0.0.1:3000";
 
@@ -13,6 +15,7 @@ const expectedTools = [
   "get_itinerary",
   "get_map",
   "get_place_details",
+  "get_user_profile",
   "list_lists",
   "list_maps",
   "list_visited_places",
@@ -24,10 +27,46 @@ const expectedTools = [
   "update_list",
   "update_map",
   "update_place",
+  "update_user_profile",
   "upsert_trip_day",
 ];
 
+function checkPrompt() {
+  const profile = emptyProfile();
+  profile.homeCity = "Edinburgh";
+  profile.tasteProfile.dietary = ["Vegetarian"];
+  profile.tasteProfile.dealbreakers = "No tourist traps";
+  const prompt = buildViaMxPrompt({
+    profile,
+    map: {
+      id: "map",
+      title: "Tulum",
+      slug: "tulum",
+      kind: "trip",
+      destination: "Tulum",
+      description: null,
+      startDate: "2026-03-16",
+      endDate: "2026-03-19",
+      coverEmoji: "🧳",
+      isPublic: false,
+      shareScope: "all",
+      centerLat: 20.2,
+      centerLng: -87.45,
+      createdAt: "2026-03-20T15:00:00.000Z",
+      updatedAt: "2026-03-20T15:00:00.000Z",
+      tripBrief: { stayName: "Papaya Playa Project", stayLat: 20.16, stayLng: -87.45, mustDos: "Ruins at opening" },
+    },
+  });
+  assert(prompt.includes("https://via-mx.vercel.app/api/mcp"), "prompt missing the MCP URL");
+  assert(prompt.includes("get_user_profile"), "prompt missing get_user_profile");
+  assert(prompt.includes("search_places"), "prompt missing search_places");
+  assert(prompt.includes("Vegetarian"), "prompt missing dietary profile");
+  assert(prompt.includes("Papaya Playa Project"), "prompt missing the stay");
+  assert(prompt.includes("No tourist traps"), "prompt missing dealbreakers");
+}
+
 async function main() {
+  checkPrompt();
   const home = await fetch(`${base}/`);
   const html = await home.text();
   assert(home.ok, `home status ${home.status}`);
@@ -101,6 +140,7 @@ async function main() {
   assert(init.serverInfo?.name === "via-mx", "initialize did not identify via-mx");
   assert(typeof init.instructions === "string" && init.instructions.includes("list_maps"), "initialize missing list_maps instructions");
   assert(init.instructions.includes("search_places"), "initialize missing search_places instructions");
+  assert(init.instructions.includes("get_user_profile"), "initialize missing get_user_profile instructions");
   assert(init.capabilities?.prompts, "initialize did not advertise prompts");
 
   const prompts = await rpc(key, 2, "prompts/list", {});
@@ -118,6 +158,10 @@ async function main() {
   const mapsPayload = JSON.parse((await callTool(key, 5, "list_maps", {})).content[0].text);
   const tulumMap = mapsPayload.find((map) => map.slug === "tulum-long-weekend");
   assert(tulumMap, "list_maps missing Tulum");
+  assert(tulumMap.trip_brief && typeof tulumMap.trip_brief === "object", "list_maps missing trip_brief");
+
+  const profile = JSON.parse((await callTool(key, 8, "get_user_profile", {})).content[0].text);
+  assert(profile.taste_profile && Array.isArray(profile.taste_profile.dietary), "get_user_profile missing taste_profile");
 
   const itinerary = JSON.parse(
     (await callTool(key, 6, "get_itinerary", { map_id: tulumMap.id })).content[0].text,

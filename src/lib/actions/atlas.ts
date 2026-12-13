@@ -32,6 +32,7 @@ import {
   type CreateMapInput,
 } from "@/lib/domain/service";
 import type { AtlasBundle, AtlasSnapshot, TravelMode } from "@/lib/domain/types";
+import { loadProfile, preferredMapId } from "@/lib/profile/service";
 import { googleMapId, mapsBrowserKey, missingEnv } from "@/lib/env";
 import { searchPlaces, type PlaceSearchInput } from "@/lib/google/places";
 import type { BootPayload } from "@/lib/domain/types";
@@ -60,7 +61,9 @@ export async function loadBoot(): Promise<BootPayload> {
   if (!actor) redirect("/login");
   const maps = await listOwnedMaps(actor.repo, actor.userId);
   const stats = await loadOwnerStats(actor.repo, actor.userId);
-  const snapshot = maps[0] ? await loadSnapshot(actor.repo, actor.userId, maps[0].id) : null;
+  const profile = await loadProfile(actor);
+  const openingId = preferredMapId(maps);
+  const snapshot = openingId ? await loadSnapshot(actor.repo, actor.userId, openingId) : null;
   return {
     mode: actor.mode,
     email: actor.email,
@@ -72,6 +75,7 @@ export async function loadBoot(): Promise<BootPayload> {
     maps,
     snapshot,
     stats,
+    profile,
   };
 }
 

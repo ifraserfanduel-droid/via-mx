@@ -3,6 +3,48 @@ export type ShareScope = "all" | "visited";
 export type TravelMode = "walking" | "driving" | "transit";
 export type PlaceSource = "google" | "demo";
 
+export interface TasteProfile {
+  dietary: string[];
+  foodVibe: string[];
+  drinkVibe: string[];
+  budget: string;
+  pace: string;
+  companions: string[];
+  dealbreakers: string;
+  notes: string;
+}
+
+export interface TripBrief {
+  stayName?: string;
+  stayArea?: string;
+  stayLat?: number;
+  stayLng?: number;
+  travelParty?: string;
+  tripVibe?: string[];
+  budget?: string;
+  pace?: string;
+  mustDos?: string;
+  dietaryOverride?: string[];
+  extraNotes?: string;
+}
+
+export interface UserProfile {
+  homeCity: string | null;
+  tasteProfile: TasteProfile;
+  onboardingCompleted: boolean;
+}
+
+export interface DiscoverMap {
+  id: string;
+  title: string;
+  slug: string;
+  destination: string | null;
+  coverEmoji: string;
+  creatorName: string;
+  placeCount: number;
+  createdAt: string;
+}
+
 export interface MapRecord {
   id: string;
   ownerId: string;
@@ -18,6 +60,7 @@ export interface MapRecord {
   shareScope: ShareScope;
   centerLat: number;
   centerLng: number;
+  tripBrief: TripBrief;
   createdAt: string;
   updatedAt: string;
 }
@@ -190,4 +233,5 @@ export interface BootPayload {
   maps: ClientMap[];
   snapshot: AtlasSnapshot | null;
   stats: OwnerStats;
+  profile: UserProfile;
 }

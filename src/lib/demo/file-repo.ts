@@ -8,6 +8,8 @@ import { DEMO_USER_ID } from "@/lib/demo/constants";
 import { createMemoryRepository } from "@/lib/demo/memory-repo";
 import { buildSeed, type DemoDb } from "@/lib/demo/seed";
 import type { AtlasRepository } from "@/lib/domain/repository";
+import type { UserProfile } from "@/lib/domain/types";
+import { emptyProfile, normalizeProfile, normalizeTripBrief } from "@/lib/profile/model";
 
 const dataDir = path.join(process.cwd(), ".data");
 const dbPath = path.join(dataDir, "via-mx-demo.json");
@@ -71,6 +73,7 @@ async function readCache(): Promise<DemoCache> {
     db = buildSeed(token);
   }
   ensureKey(db, token);
+  normalizeDemo(db);
   const repo = createMemoryRepository(db);
   const cache = { db, token, repo };
   globalStore.__viaMxDemo = cache;
@@ -92,6 +95,31 @@ export function getDemoRepository(): AtlasRepository {
           return result;
         });
     },
+  });
+}
+
+function normalizeDemo(db: DemoDb): void {
+  db.profile = db.profile ? normalizeProfile(db.profile) : emptyProfile();
+  for (const map of db.maps) map.tripBrief = normalizeTripBrief(map.tripBrief);
+}
+
+export async function withDemoDb<T>(work: (db: DemoDb) => Promise<T> | T): Promise<T> {
+  return enqueue(async () => {
+    const cache = await readCache();
+    const result = await work(cache.db);
+    await writeFile(dbPath, JSON.stringify(cache.db, null, 2), "utf8");
+    return result;
+  });
+}
+
+export async function readDemoProfile(): Promise<UserProfile> {
+  return withDemoDb((db) => db.profile);
+}
+
+export async function writeDemoProfile(profile: UserProfile): Promise<UserProfile> {
+  return withDemoDb((db) => {
+    db.profile = profile;
+    return db.profile;
   });
 }
 

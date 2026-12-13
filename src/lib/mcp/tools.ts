@@ -26,12 +26,17 @@ import {
   upsertTripDay,
 } from "@/lib/domain/service";
 import type { AtlasRepository } from "@/lib/domain/repository";
-import type { TravelMode } from "@/lib/domain/types";
+import type { ClientMap, TasteProfile, TravelMode } from "@/lib/domain/types";
 import { lookupExternalPlace, searchPlaces } from "@/lib/google/places";
+import { loadProfileForUser, mergeUserTaste } from "@/lib/profile/service";
 
 interface ToolActor {
   userId: string;
   repo: AtlasRepository;
+}
+
+function presentMap(map: ClientMap) {
+  return { ...map, trip_brief: map.tripBrief };
 }
 
 function ok(data: unknown) {
@@ -58,22 +63,82 @@ export function registerViaMxTools(server: McpServer, actor: ToolActor) {
     "list_maps",
     {
       title: "List maps",
-      description: "List the signed-in traveler's maps. Each map is either a trip or a hometown city guide.",
+      description: "List the signed-in traveler's maps. Each map is either a trip or a hometown city guide and includes trip_brief.",
       inputSchema: {},
       annotations: { readOnlyHint: true },
     },
-    async () => run(() => listOwnedMaps(repo, userId)),
+    async () => run(async () => (await listOwnedMaps(repo, userId)).map(presentMap)),
+  );
+
+  server.registerTool(
+    "get_user_profile",
+    {
+      title: "Get taste profile",
+      description: "Read the traveler's home city and taste profile: dietary needs, food and drink vibes, budget, pace, companions, and dealbreakers.",
+      inputSchema: {},
+      annotations: { readOnlyHint: true },
+    },
+    async () =>
+      run(async () => {
+        const profile = await loadProfileForUser(userId);
+        return {
+          home_city: profile.homeCity,
+          taste_profile: profile.tasteProfile,
+          onboarding_completed: profile.onboardingCompleted,
+        };
+      }),
+  );
+
+  server.registerTool(
+    "update_user_profile",
+    {
+      title: "Update taste profile",
+      description: "Update the traveler's home city or merge fields into their taste profile. Omitted fields stay as they are.",
+      inputSchema: {
+        home_city: z.string().optional(),
+        dietary: z.array(z.string()).optional(),
+        food_vibe: z.array(z.string()).optional(),
+        drink_vibe: z.array(z.string()).optional(),
+        budget: z.string().optional(),
+        pace: z.string().optional(),
+        companions: z.array(z.string()).optional(),
+        dealbreakers: z.string().optional(),
+        notes: z.string().optional(),
+      },
+    },
+    async (input) =>
+      run(async () => {
+        const patch: Partial<TasteProfile> = {};
+        if (input.dietary !== undefined) patch.dietary = input.dietary;
+        if (input.food_vibe !== undefined) patch.foodVibe = input.food_vibe;
+        if (input.drink_vibe !== undefined) patch.drinkVibe = input.drink_vibe;
+        if (input.budget !== undefined) patch.budget = input.budget;
+        if (input.pace !== undefined) patch.pace = input.pace;
+        if (input.companions !== undefined) patch.companions = input.companions;
+        if (input.dealbreakers !== undefined) patch.dealbreakers = input.dealbreakers;
+        if (input.notes !== undefined) patch.notes = input.notes;
+        const profile = await mergeUserTaste(userId, patch, input.home_city);
+        return {
+          home_city: profile.homeCity,
+          taste_profile: profile.tasteProfile,
+          onboarding_completed: profile.onboardingCompleted,
+        };
+      }),
   );
 
   server.registerTool(
     "get_map",
     {
       title: "Get map",
-      description: "Load one map with its lists, saved places, trip days, and itinerary stops.",
+      description: "Load one map with its lists, saved places, trip days, itinerary stops, and trip_brief.",
       inputSchema: { map_id: z.string().describe("Via-MX map id.") },
       annotations: { readOnlyHint: true },
     },
-    async ({ map_id }) => run(() => loadSnapshot(repo, userId, map_id)),
+    async ({ map_id }) =>
+      run(async () => {
+        const snapshot = await loadSnapshot(repo, userId, map_id);
+        return { ...snapshot, map: presentMap(snapshot.map) };
+      }),
   );
 
   server.registerTool(

@@ -33,6 +33,7 @@ import type {
   PublicAtlas,
   ShareScope,
   TravelMode,
+  TripBrief,
   VisitedPlaceView,
 } from "@/lib/domain/types";
 import { geocodeQuery, lookupExternalPlace } from "@/lib/google/places";
@@ -48,6 +49,7 @@ export interface CreateMapInput {
   centerLat?: number | null;
   centerLng?: number | null;
   coverEmoji?: string | null;
+  tripBrief?: TripBrief | null;
 }
 
 export interface UpdateMapInput {
@@ -112,6 +114,7 @@ function toClientMap(map: MapRecord): ClientMap {
     shareScope: map.shareScope,
     centerLat: map.centerLat,
     centerLng: map.centerLng,
+    tripBrief: map.tripBrief ?? {},
     createdAt: map.createdAt,
     updatedAt: map.updatedAt,
   };
@@ -277,6 +280,7 @@ export async function createMap(
     shareScope: "all",
     centerLat: lat,
     centerLng: lng,
+    tripBrief: input.tripBrief ?? {},
     createdAt: stamp,
     updatedAt: stamp,
   };

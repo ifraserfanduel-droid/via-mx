@@ -1,6 +1,7 @@
 import { hashApiKey } from "@/lib/auth/api-key";
 import { DEMO_USER_ID } from "@/lib/demo/constants";
 import { DEMO_PLACES, type DemoListKey, type DemoPlace } from "@/lib/demo/catalog";
+import { emptyProfile } from "@/lib/profile/model";
 import type {
   ItineraryStopRecord,
   ListRecord,
@@ -8,6 +9,7 @@ import type {
   PlaceRecord,
   StoredApiKey,
   TripDayRecord,
+  UserProfile,
 } from "@/lib/domain/types";
 
 export interface DemoDb {
@@ -17,6 +19,7 @@ export interface DemoDb {
   days: TripDayRecord[];
   stops: ItineraryStopRecord[];
   apiKeys: StoredApiKey[];
+  profile: UserProfile;
 }
 
 const STAMP = "2026-03-20T15:00:00.000Z";
@@ -62,6 +65,7 @@ export function buildSeed(demoToken: string): DemoDb {
       shareScope: "all",
       centerLat: 20.2,
       centerLng: -87.45,
+      tripBrief: {},
       createdAt: STAMP,
       updatedAt: STAMP,
     },
@@ -80,6 +84,7 @@ export function buildSeed(demoToken: string): DemoDb {
       shareScope: "visited",
       centerLat: 55.9533,
       centerLng: -3.1883,
+      tripBrief: {},
       createdAt: STAMP,
       updatedAt: STAMP,
     },
@@ -162,7 +167,7 @@ export function buildSeed(demoToken: string): DemoDb {
     },
   ];
 
-  return { maps, lists, places, days, stops, apiKeys };
+  return { maps, lists, places, days, stops, apiKeys, profile: emptyProfile() };
 }
 
 function day(
