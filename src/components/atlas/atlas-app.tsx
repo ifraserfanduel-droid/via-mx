@@ -20,8 +20,9 @@ import {
   type ActionResult,
 } from "@/lib/actions/atlas";
 import { signOutAction } from "@/lib/actions/auth";
+import { EmptyFilterAsk } from "@/components/atlas/empty-filter-ask";
 import { FilterBar } from "@/components/atlas/filter-bar";
-import { emptyFilters, visiblePlaces, type MapFilters } from "@/lib/domain/filters";
+import { activeFilterCount, emptyFilters, visiblePlaces, type MapFilters } from "@/lib/domain/filters";
 import { guessPlatform, type AiPlatformId } from "@/lib/ai/platforms";
 import type { AtlasBundle, AtlasSnapshot, BootPayload, ClientMap, OwnerStats, UserProfile } from "@/lib/domain/types";
 
@@ -249,6 +250,11 @@ export function AtlasApp({
             </div>
           </div>
           {snapshot ? <FilterBar snapshot={snapshot} filters={filters} onChange={setFilters} /> : null}
+          {snapshot && view !== "discover" && visiblePlaces(snapshot, filters).length === 0 && activeFilterCount(filters) > 0 ? (
+            <div className="absolute left-3 right-3 top-40 z-20 lg:left-4 lg:max-w-sm">
+              <EmptyFilterAsk mapId={snapshot.map.id} mapName={snapshot.map.title} filters={filters} preferredAi={profile.preferredAi} />
+            </div>
+          ) : null}
           <section
             className="absolute inset-x-0 bottom-0 z-30 flex flex-col rounded-t-3xl border border-line bg-card/95 shadow-[var(--shadow)] backdrop-blur lg:hidden"
             style={{ height: dragHeight == null ? heights[sheet] : `${dragHeight}px` }}
@@ -573,6 +579,7 @@ function Journal({
               <PlacesPanel
                 snapshot={snapshot}
                 filters={filters}
+                preferredAi={profile.preferredAi}
                 pending={pending}
                 onSelect={onSelect}
                 onFilterList={(listId) => onFilter({ ...filters, listId })}

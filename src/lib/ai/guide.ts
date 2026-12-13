@@ -1,3 +1,7 @@
+import { PLAYBOOKS } from "@/lib/ai/playbooks";
+
+const playbookSlugs = PLAYBOOKS.map((playbook) => "`" + playbook.slug + "`").join(", ");
+
 export const AI_GUIDE_URL = "https://via-mx.vercel.app/ai-guide.md";
 export const AI_GUIDE_URI = "via-mx://guide.md";
 
@@ -40,7 +44,15 @@ Examples:
 - Steakhouse with great cocktails: \`icon: "steak"\`, \`tags: ["steak", "great-cocktails", "dinner"]\`.
 - Mexican restaurant and bar in Edinburgh with great cocktails: \`icon: "mexican"\`, \`tags: ["mexican", "restaurant", "bar", "great-cocktails", "dinner"]\`.
 
+## Playbooks
+
+Whenever the user's message names a Via-MX playbook slug, call \`get_playbook\` with that slug before you recommend or edit anything, then follow the Markdown step by step. Do this even if you already read this guide.
+
+Slugs: ${playbookSlugs}.
+
+\`list_playbooks\` returns slug, title, description, and scope. \`get_playbook\` accepts \`cuisine\`, \`filters\`, \`price_level\`, and \`map_name\`. For \`cuisine-hunt\`, pass \`cuisine\` (for example \`mexican\`). For \`fill-filtered-spots\`, pass every active filter. The same text is public at https://via-mx.vercel.app/playbooks/{slug}.md.
+
 ## Prompts
 
-Use \`plan_trip\`, \`build_city_guide\`, \`add_places_from_notes\`, and \`log_visited\` when the request matches that job. They follow this same playbook.
+Use \`plan_trip\`, \`build_city_guide\`, \`add_places_from_notes\`, and \`log_visited\` when the request matches that job. They follow this same playbook. A named playbook slug still means \`get_playbook\` first.
 `;

@@ -1,4 +1,6 @@
+import type { MapFilters } from "../domain/filters";
 import type { ClientMap, PreferredAi } from "../domain/types";
+import { priceMarks, tagLabel } from "../places/taxonomy";
 
 export type { PreferredAi };
 
@@ -73,6 +75,40 @@ export function quickAsks(map: ClientMap): { label: string; prompt: string }[] {
       prompt: `${opener}, suggest a relaxed weekend of spots in ${place} that match my Taste Profile and pin them on this map.\n${CLOSER}`,
     },
   ];
+}
+
+export function describeFilters(filters: Pick<MapFilters, "tags" | "price" | "visit" | "query">): string[] {
+  const labels = filters.tags.map((tag) => tagLabel(tag));
+  const price = priceMarks(filters.price);
+  if (price) labels.push(price);
+  if (filters.visit === "unvisited") labels.push("Unvisited");
+  if (filters.visit === "visited") labels.push("Visited");
+  const query = filters.query.trim();
+  if (query) labels.push(query);
+  return labels;
+}
+
+export function playbookPrompt(input: {
+  slug: string;
+  mapName: string;
+  cuisineLabel?: string | null;
+  cuisine?: string | null;
+  filterLabels?: string[];
+  filters?: string[];
+  priceLevel?: number | null;
+}): string {
+  const name = input.mapName.trim() || "this map";
+  const cuisineBit = input.cuisineLabel ? ` (${input.cuisineLabel})` : "";
+  const bits = [...(input.filterLabels ?? [])];
+  const price = input.priceLevel ? priceMarks(input.priceLevel) : null;
+  if (price && !bits.includes(price)) bits.push(price);
+  const filterBit = bits.length ? ` for filters: ${bits.join(", ")}` : "";
+  const args: string[] = [];
+  if (input.cuisine) args.push(`cuisine: "${input.cuisine}"`);
+  if (input.filters?.length) args.push(`filters: [${input.filters.map((tag) => `"${tag}"`).join(", ")}]`);
+  if (input.priceLevel) args.push(`price_level: ${input.priceLevel}`);
+  const call = args.length ? `get_playbook("${input.slug}", { ${args.join(", ")} })` : `get_playbook("${input.slug}")`;
+  return `Run the Via-MX "${input.slug}" playbook${cuisineBit} on my map "${name}"${filterBit}. Call ${call} first.`;
 }
 
 export function customAsk(map: ClientMap, text: string): string {

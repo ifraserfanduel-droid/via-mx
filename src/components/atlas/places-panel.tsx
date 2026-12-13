@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { EmptyFilterAsk } from "@/components/atlas/empty-filter-ask";
 import { ListEmojiPicker, PinIconPicker, PricePicker, TagPicker } from "@/components/atlas/place-attributes";
 import { Button, controlClass } from "@/components/ui";
 import {
@@ -12,13 +13,15 @@ import {
   type ActionResult,
 } from "@/lib/actions/atlas";
 import { LIST_COLORS } from "@/lib/demo/constants";
-import { visiblePlaces, type MapFilters } from "@/lib/domain/filters";
+import { activeFilterCount, visiblePlaces, type MapFilters } from "@/lib/domain/filters";
 import type { AtlasBundle, AtlasSnapshot, PlaceSearchResult } from "@/lib/domain/types";
+import type { PreferredAi } from "@/lib/ai/launch";
 import { placePinEmoji, toPriceLevel } from "@/lib/places/taxonomy";
 
 export function PlacesPanel({
   snapshot,
   filters,
+  preferredAi,
   pending,
   onSelect,
   onFilterList,
@@ -26,6 +29,7 @@ export function PlacesPanel({
 }: {
   snapshot: AtlasSnapshot;
   filters: MapFilters;
+  preferredAi: PreferredAi | null;
   pending: boolean;
   onSelect: (id: string) => void;
   onFilterList: (listId: string | null) => void;
@@ -152,6 +156,9 @@ export function PlacesPanel({
         </div>
       ) : null}
 
+      {shown.length === 0 && activeFilterCount(filters) > 0 ? (
+        <EmptyFilterAsk mapId={snapshot.map.id} mapName={snapshot.map.title} filters={filters} preferredAi={preferredAi} />
+      ) : null}
       <div className="flex items-center justify-between">
         <h3 className="font-serif text-xl">Lists</h3>
         <Button variant="ghost" className="h-9" onClick={() => setCreating((value) => !value)}>

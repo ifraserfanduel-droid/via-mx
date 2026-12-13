@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { playbookPrompt } from "../src/lib/ai/launch.ts";
 import { buildViaMxPrompt } from "../src/lib/ai/prompt-builder.ts";
 import { emptyProfile } from "../src/lib/profile/model.ts";
 
@@ -18,10 +19,12 @@ const expectedTools = [
   "get_map",
   "get_map_activity",
   "get_place_details",
+  "get_playbook",
   "get_user_profile",
   "list_lists",
   "list_maps",
   "list_places",
+  "list_playbooks",
   "list_visited_places",
   "mark_visited",
   "remove_itinerary_stop",
@@ -53,6 +56,18 @@ function checkPrompt() {
   });
   assert(local.includes("Edinburgh"), "local prompt missing the city");
   assert(local.includes("local map"), "local prompt missing the map kind");
+  const michelin = playbookPrompt({ slug: "michelin-dining", mapName: "Edinburgh" });
+  assert(michelin === 'Run the Via-MX "michelin-dining" playbook on my map "Edinburgh". Call get_playbook("michelin-dining") first.', "michelin launch prompt");
+  assert(!michelin.includes("\n"), "playbook prompt should be one line");
+  const cuisine = playbookPrompt({ slug: "cuisine-hunt", mapName: "Edinburgh", cuisine: "mexican", cuisineLabel: "Mexican" });
+  assert(cuisine.includes("(Mexican)") && cuisine.includes('cuisine: "mexican"'), "cuisine launch prompt");
+  const fill = playbookPrompt({
+    slug: "fill-filtered-spots",
+    mapName: "Edinburgh",
+    filterLabels: ["Mexican", "Great cocktails"],
+    filters: ["mexican", "great-cocktails"],
+  });
+  assert(fill.includes("Mexican, Great cocktails") && fill.includes('"fill-filtered-spots"'), "fill launch prompt");
 }
 
 function argumentsMap() {
@@ -200,6 +215,25 @@ async function main() {
   assert(guideTool.includes("get_user_profile"), "get_ai_guide is missing the workflow");
   assert(guideTool.includes('icon: "mexican"'), "get_ai_guide is missing cuisine pin icons");
   assert(guideTool.includes("great-cocktails"), "get_ai_guide is missing structured tags");
+  assert(guideTool.includes("get_playbook"), "get_ai_guide is missing playbooks");
+  assert(guideTool.includes("michelin-dining"), "get_ai_guide is missing playbook slugs");
+  const playbooks = JSON.parse((await callTool(key, 19, "list_playbooks", {})).content[0].text);
+  assert(playbooks.some((playbook) => playbook.slug === "michelin-dining" && playbook.scope), "list_playbooks missing Michelin");
+  const michelinMd = (await callTool(key, 20, "get_playbook", { slug: "michelin-dining", map_name: "Edinburgh" })).content[0].text;
+  assert(michelinMd.includes("fine-dining") && michelinMd.includes("tasting-menu"), "michelin playbook is thin");
+  const cuisineMd = (await callTool(key, 21, "get_playbook", { slug: "cuisine-hunt", cuisine: "mexican", map_name: "Edinburgh" })).content[0].text;
+  assert(cuisineMd.includes('icon: "mexican"') && cuisineMd.includes("🇲🇽"), "cuisine playbook missing the flag");
+  const fillMd = (
+    await callTool(key, 22, "get_playbook", {
+      slug: "fill-filtered-spots",
+      filters: ["mexican", "great-cocktails"],
+      map_name: "Edinburgh",
+    })
+  ).content[0].text;
+  assert(fillMd.includes("mexican") && fillMd.includes("great-cocktails"), "fill playbook missing filters");
+  const publicPlaybook = await fetch(`${base}/playbooks/michelin-dining.md`);
+  assert(publicPlaybook.ok && (publicPlaybook.headers.get("content-type") || "").includes("text/markdown"), "playbook markdown route");
+  assert((await publicPlaybook.text()).includes("booking-needed"), "public playbook markdown is missing the steps");
 
   const profile = JSON.parse((await callTool(key, 8, "get_user_profile", {})).content[0].text);
   assert(profile.taste_profile && Array.isArray(profile.taste_profile.dietary), "get_user_profile missing taste_profile");

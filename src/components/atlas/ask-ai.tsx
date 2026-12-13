@@ -3,9 +3,12 @@
 import { useEffect, useState, type FormEvent } from "react";
 
 import { Button, Modal, controlClass } from "@/components/ui";
-import { customAsk, prefilledChatUrl, quickAsks, type AiEventJson, type PreferredAi } from "@/lib/ai/launch";
+import { openAsk } from "@/components/atlas/open-ask";
+import { customAsk, playbookPrompt, type AiEventJson, type PreferredAi } from "@/lib/ai/launch";
+import { PLAYBOOKS, type PlaybookScope } from "@/lib/ai/playbooks";
 import { PLATFORM_LABEL, guessPlatform } from "@/lib/ai/platforms";
 import type { ClientMap } from "@/lib/domain/types";
+import { PIN_ICONS } from "@/lib/places/taxonomy";
 
 const PROVIDERS: PreferredAi[] = ["claude", "chatgpt", "grok"];
 
@@ -34,11 +37,17 @@ export function AskAi({
   const [draftThread, setDraftThread] = useState("");
   const [custom, setCustom] = useState("");
   const [pending, setPending] = useState<{ prompt: string; summary: string } | null>(null);
+  const [cuisineOpen, setCuisineOpen] = useState(false);
   const [copied, setCopied] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [linked, setLinked] = useState<boolean | null>(null);
   const provider = picked ?? preferredAi ?? "chatgpt";
-  const asks = quickAsks(map);
+  const wanted: PlaybookScope = map.kind === "trip" ? "trip" : "city";
+  const playbooks = [
+    ...PLAYBOOKS.filter((playbook) => playbook.scope === wanted || playbook.scope === "all"),
+    ...PLAYBOOKS.filter((playbook) => playbook.scope !== wanted && playbook.scope !== "all"),
+  ];
+  const cuisines = PIN_ICONS.filter((icon) => icon.group === "Cuisine / Flags");
 
   useEffect(() => {
     let cancel = false;
@@ -86,30 +95,26 @@ export function AskAi({
   }
 
   function launch(prompt: string, summary: string, target: "new" | "saved") {
-    const url = target === "saved" && savedThread ? savedThread : prefilledChatUrl(provider, prompt);
-    window.open(url, "_blank", "noopener,noreferrer");
-    void navigator.clipboard.writeText(prompt).then(
-      () => setCopied(summary),
-      () => undefined,
-    );
-    void fetch(`/api/maps/${map.id}/ai-events`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ provider, prompt_text: prompt, summary }),
-    })
+    openAsk({
+      mapId: map.id,
+      provider,
+      prompt,
+      summary,
+      savedThread: target === "saved" ? savedThread : null,
+    });
+    setCopied(summary);
+    void fetch(`/api/maps/${map.id}/ai-events`)
       .then(async (response) => {
-        if (!response.ok) {
-          const body = (await response.json().catch(() => null)) as { error?: string } | null;
-          setError(body?.error ?? "The chat opened, and the history will save once the activity migration is applied.");
-          return;
-        }
-        setError(null);
-        const again = await fetch(`/api/maps/${map.id}/ai-events`);
-        if (!again.ok) return;
-        const body = (await again.json()) as { events?: AiEventJson[] };
+        if (!response.ok) return;
+        const body = (await response.json()) as { events?: AiEventJson[] };
         setEvents(body.events ?? []);
       })
       .catch(() => undefined);
+  }
+
+  function startPlaybook(prompt: string, summary: string) {
+    if (savedThread) setPending({ prompt, summary });
+    else launch(prompt, summary, "new");
   }
 
   async function saveThread(event: FormEvent) {
@@ -178,21 +183,58 @@ export function AskAi({
             {error ? <p className="text-danger">{error}</p> : null}
             {tab === "ask" ? (
               <div className="space-y-4">
-                <div className="flex flex-wrap gap-2">
-                  {asks.map((ask) => (
-                    <button
-                      key={ask.label}
-                      type="button"
-                      className="h-10 rounded-full bg-paper px-3 text-sm hover:bg-paper-2"
-                      onClick={() => {
-                        if (savedThread) setPending({ prompt: ask.prompt, summary: ask.label });
-                        else launch(ask.prompt, ask.label, "new");
-                      }}
-                    >
-                      {ask.label}
-                    </button>
-                  ))}
+                <div className="space-y-2">
+                  {playbooks.map((playbook) => {
+                    const prompt = playbookPrompt({ slug: playbook.slug, mapName: map.title });
+                    return (
+                      <button
+                        key={playbook.slug}
+                        type="button"
+                        data-playbook={playbook.slug}
+                        className="flex w-full items-start gap-3 rounded-2xl bg-paper px-3 py-2 text-left hover:bg-paper-2"
+                        onClick={() => {
+                          if (playbook.supportsCuisine) {
+                            setCuisineOpen((open) => !open);
+                            return;
+                          }
+                          startPlaybook(prompt, playbook.shortLabel);
+                        }}
+                      >
+                        <span className="text-xl leading-none">{playbook.emoji}</span>
+                        <span>
+                          <span className="block font-medium">{playbook.shortLabel}</span>
+                          <span className="block text-xs leading-5 text-muted">{playbook.description}</span>
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>
+                {cuisineOpen ? (
+                  <div className="flex flex-wrap gap-1.5" data-cuisine-picker>
+                    {cuisines.map((cuisine) => (
+                      <button
+                        key={cuisine.id}
+                        type="button"
+                        data-cuisine={cuisine.id}
+                        className="inline-flex h-10 items-center gap-1 rounded-full bg-paper-2 px-3 text-sm"
+                        onClick={() =>
+                          startPlaybook(
+                            playbookPrompt({
+                              slug: "cuisine-hunt",
+                              mapName: map.title,
+                              cuisine: cuisine.id,
+                              cuisineLabel: cuisine.label,
+                            }),
+                            `${cuisine.label} cuisine`,
+                          )
+                        }
+                      >
+                        <span>{cuisine.emoji}</span>
+                        {cuisine.label}
+                      </button>
+                    ))}
+                  </div>
+                ) : null}
                 {pending && savedThread ? (
                   <div className="flex flex-wrap gap-2">
                     <Button type="button" onClick={() => launch(pending.prompt, pending.summary, "new")}>

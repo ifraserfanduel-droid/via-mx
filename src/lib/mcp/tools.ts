@@ -31,6 +31,7 @@ import type { AtlasRepository } from "@/lib/domain/repository";
 import type { ClientMap, TasteProfile, TravelMode } from "@/lib/domain/types";
 import { listMapEvents, readThreadUrlForUser, recordMcpAction } from "@/lib/ai/activity";
 import { VIA_MX_AI_GUIDE_MD } from "@/lib/ai/guide";
+import { listPlaybookSummaries, renderPlaybook } from "@/lib/ai/playbooks";
 import { lookupExternalPlace, searchPlaces } from "@/lib/google/places";
 import { loadProfileForUser, mergeUserTaste } from "@/lib/profile/service";
 
@@ -79,6 +80,44 @@ export function registerViaMxTools(server: McpServer, actor: ToolActor) {
       annotations: { readOnlyHint: true },
     },
     async () => ({ content: [{ type: "text" as const, text: VIA_MX_AI_GUIDE_MD }] }),
+  );
+
+  server.registerTool(
+    "list_playbooks",
+    {
+      title: "List playbooks",
+      description: "List Via-MX playbooks. When the user names one of these slugs, call get_playbook before you edit the map.",
+      inputSchema: {},
+      annotations: { readOnlyHint: true },
+    },
+    async () => run(async () => listPlaybookSummaries()),
+  );
+
+  server.registerTool(
+    "get_playbook",
+    {
+      title: "Get playbook",
+      description:
+        "Return one playbook as Markdown. Call this first whenever the user names a slug such as michelin-dining, cuisine-hunt, or fill-filtered-spots, then follow it step by step. Pass cuisine for cuisine-hunt and filters for fill-filtered-spots.",
+      inputSchema: {
+        slug: z.string(),
+        cuisine: z.string().optional().describe("Cuisine slug, such as mexican."),
+        filters: z.array(z.string()).optional().describe("Every tag the places must match."),
+        price_level: z.number().int().min(1).max(4).optional(),
+        map_name: z.string().optional(),
+      },
+      annotations: { readOnlyHint: true },
+    },
+    async (input) => {
+      const markdown = renderPlaybook(input.slug, {
+        cuisine: input.cuisine,
+        filters: input.filters,
+        priceLevel: input.price_level,
+        mapName: input.map_name,
+      });
+      if (!markdown) return fail(new Error(`Unknown playbook "${input.slug}". Call list_playbooks.`));
+      return { content: [{ type: "text" as const, text: markdown }] };
+    },
   );
 
   server.registerTool(
