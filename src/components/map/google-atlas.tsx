@@ -14,6 +14,7 @@ export function GoogleAtlas({
   selectedId,
   onSelect,
   center,
+  placeQuery,
 }: {
   apiKey: string;
   mapId: string;
@@ -22,13 +23,15 @@ export function GoogleAtlas({
   selectedId: string | null;
   onSelect: (id: string) => void;
   center: { lat: number; lng: number };
+  placeQuery?: string | null;
 }) {
   const listById = useMemo(() => new globalThis.Map(lists.map((list) => [list.id, list])), [lists]);
+  const unset = isUnsetCenter(center) && places.length === 0;
   return (
     <APIProvider apiKey={apiKey}>
       <GoogleMap
         defaultCenter={center}
-        defaultZoom={12}
+        defaultZoom={unset ? 2 : 12}
         mapId={mapId}
         gestureHandling="greedy"
         disableDefaultUI
@@ -36,7 +39,7 @@ export function GoogleAtlas({
         clickableIcons={false}
         style={{ width: "100%", height: "100%" }}
       >
-        <FitAndFollow places={places} selectedId={selectedId} />
+        <FitAndFollow places={places} selectedId={selectedId} center={center} placeQuery={placeQuery} />
         {places.map((place) => {
           const list = listById.get(place.listId);
           return (
@@ -60,9 +63,21 @@ export function GoogleAtlas({
   );
 }
 
-function FitAndFollow({ places, selectedId }: { places: PlaceRecord[]; selectedId: string | null }) {
+function FitAndFollow({
+  places,
+  selectedId,
+  center,
+  placeQuery,
+}: {
+  places: PlaceRecord[];
+  selectedId: string | null;
+  center: { lat: number; lng: number };
+  placeQuery?: string | null;
+}) {
   const map = useMap();
   const placeKey = places.map((place) => place.id).join("|");
+  const centerLat = center.lat;
+  const centerLng = center.lng;
   useEffect(() => {
     if (!map || places.length === 0) return;
     if (places.length === 1) {
@@ -76,10 +91,39 @@ function FitAndFollow({ places, selectedId }: { places: PlaceRecord[]; selectedI
   }, [map, placeKey, places]);
 
   useEffect(() => {
+    if (!map || places.length > 0) return;
+    const point = { lat: centerLat, lng: centerLng };
+    if (!isUnsetCenter(point)) {
+      map.setCenter(point);
+      map.setZoom(12);
+      return;
+    }
+    map.setCenter({ lat: 0, lng: 0 });
+    map.setZoom(2);
+    const query = placeQuery?.trim();
+    if (!query) return;
+    let cancelled = false;
+    const geocoder = new google.maps.Geocoder();
+    void geocoder.geocode({ address: query }, (results, status) => {
+      if (cancelled || status !== "OK" || !results?.[0]?.geometry.location) return;
+      const location = results[0].geometry.location;
+      map.setCenter({ lat: location.lat(), lng: location.lng() });
+      map.setZoom(11);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [map, places.length, centerLat, centerLng, placeQuery]);
+
+  useEffect(() => {
     if (!map || !selectedId) return;
     const place = places.find((item) => item.id === selectedId);
     if (place) map.panTo({ lat: place.lat, lng: place.lng });
   }, [map, places, selectedId]);
 
   return null;
+}
+
+function isUnsetCenter(center: { lat: number; lng: number }) {
+  return center.lat === 0 && center.lng === 0;
 }

@@ -50,6 +50,19 @@ const SEARCH_MASK = [
 
 const DETAIL_MASK = SEARCH_MASK.replaceAll("places.", "");
 
+function placesReferer(): string {
+  return process.env.NEXT_PUBLIC_APP_URL || "https://via-mx.vercel.app/";
+}
+
+function placesHeaders(key: string, fieldMask: string, json = false): HeadersInit {
+  return {
+    ...(json ? { "Content-Type": "application/json" } : {}),
+    "X-Goog-Api-Key": key,
+    "X-Goog-FieldMask": fieldMask,
+    Referer: placesReferer(),
+  };
+}
+
 export async function searchPlaces(input: PlaceSearchInput): Promise<{
   results: PlaceSearchResult[];
   source: "google" | "demo";
@@ -74,10 +87,7 @@ export async function lookupExternalPlace(googlePlaceId: string): Promise<PlaceS
   const key = placesApiKey();
   if (!key) return null;
   const response = await fetch(`https://places.googleapis.com/v1/places/${encodeURIComponent(googlePlaceId)}`, {
-    headers: {
-      "X-Goog-Api-Key": key,
-      "X-Goog-FieldMask": DETAIL_MASK,
-    },
+    headers: placesHeaders(key, DETAIL_MASK),
   });
   if (response.status === 404) return null;
   if (!response.ok) {
@@ -106,11 +116,7 @@ async function searchGoogle(key: string, input: PlaceSearchInput): Promise<Place
   }
   const response = await fetch("https://places.googleapis.com/v1/places:searchText", {
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "X-Goog-Api-Key": key,
-      "X-Goog-FieldMask": SEARCH_MASK,
-    },
+    headers: placesHeaders(key, SEARCH_MASK, true),
     body: JSON.stringify(body),
   });
   if (!response.ok) {
@@ -127,6 +133,53 @@ async function searchGoogle(key: string, input: PlaceSearchInput): Promise<Place
     results = results.filter((place) => distanceMeters(origin, place) <= input.radiusMeters!);
   }
   return results;
+}
+
+export async function geocodeQuery(query: string): Promise<{ lat: number; lng: number } | null> {
+  const text = query.trim();
+  if (!text) return null;
+  const key = placesApiKey();
+  if (key) {
+    try {
+      const response = await fetch("https://places.googleapis.com/v1/places:searchText", {
+        method: "POST",
+        headers: placesHeaders(key, "places.location", true),
+        body: JSON.stringify({ textQuery: text, pageSize: 1 }),
+        signal: AbortSignal.timeout(8000),
+      });
+      if (response.ok) {
+        const payload = (await response.json()) as { places?: GooglePlace[] };
+        const location = payload.places?.[0]?.location;
+        if (location?.latitude != null && location.longitude != null) {
+          return { lat: location.latitude, lng: location.longitude };
+        }
+      }
+    } catch {
+      // Nominatim covers a missing, restricted, or empty Places response.
+    }
+  }
+  return geocodeWithNominatim(text);
+}
+
+async function geocodeWithNominatim(query: string): Promise<{ lat: number; lng: number } | null> {
+  try {
+    const url = new URL("https://nominatim.openstreetmap.org/search");
+    url.searchParams.set("format", "json");
+    url.searchParams.set("limit", "1");
+    url.searchParams.set("q", query);
+    const response = await fetch(url, {
+      headers: { "User-Agent": "Via-MX/1.0", Accept: "application/json" },
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!response.ok) return null;
+    const payload = (await response.json()) as { lat?: string; lon?: string }[];
+    const lat = Number(payload[0]?.lat);
+    const lng = Number(payload[0]?.lon);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+    return { lat, lng };
+  } catch {
+    return null;
+  }
 }
 
 function mapGooglePlace(place: GooglePlace): PlaceSearchResult | null {

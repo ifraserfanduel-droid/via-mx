@@ -170,6 +170,7 @@ export function AtlasApp({ boot }: { boot: BootPayload }) {
                   setSheet((value) => (value === 0 ? 1 : value));
                 }}
                 center={{ lat: snapshot.map.centerLat, lng: snapshot.map.centerLng }}
+                placeQuery={snapshot.map.destination || snapshot.map.title}
               />
             ) : (
               <div className="grid h-full place-items-center chart-surface p-6 text-center">

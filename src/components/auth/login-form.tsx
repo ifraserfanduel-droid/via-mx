@@ -5,25 +5,33 @@ import { useState, type FormEvent } from "react";
 import { Button, Field, controlClass } from "@/components/ui";
 import { sendMagicLinkAction, signInWithPasswordAction, signUpWithPasswordAction } from "@/lib/actions/auth";
 
+type MailNotice = { email: string; kind: "signup" | "magic" };
+
 export function LoginForm() {
   const [mode, setMode] = useState<"signin" | "signup">("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [message, setMessage] = useState<string | null>(null);
+  const [notice, setNotice] = useState<MailNotice | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+
+  function dismissNotice() {
+    setNotice(null);
+    setMode("signin");
+    setPassword("");
+  }
 
   async function submitPassword(event: FormEvent) {
     event.preventDefault();
     setPending(true);
     setError(null);
-    setMessage(null);
+    setNotice(null);
     const result =
       mode === "signin"
         ? await signInWithPasswordAction(email, password)
         : await signUpWithPasswordAction(email, password);
     setPending(false);
-    if ("message" in result && result.ok) setMessage(result.message);
+    if ("message" in result && result.ok) setNotice({ email: email.trim(), kind: "signup" });
     if (!result.ok) setError(result.error);
   }
 
@@ -61,7 +69,6 @@ export function LoginForm() {
               <input className={controlClass} type="password" autoComplete={mode === "signin" ? "current-password" : "new-password"} value={password} onChange={(event) => setPassword(event.target.value)} required />
             </Field>
             {error ? <p className="text-sm text-danger">{error}</p> : null}
-            {message ? <p className="text-sm text-sea">{message}</p> : null}
             <Button type="submit" className="w-full" disabled={pending}>
               {mode === "signin" ? "Sign in" : "Create account"}
             </Button>
@@ -76,13 +83,44 @@ export function LoginForm() {
               const result = await sendMagicLinkAction(email);
               setPending(false);
               if (!result.ok) setError(result.error);
-              else setMessage(result.message);
+              else setNotice({ email: email.trim(), kind: "magic" });
             }}
           >
             Email me a magic link
           </Button>
         </div>
       </section>
+      {notice ? <MailNoticeDialog notice={notice} onClose={dismissNotice} /> : null}
+    </div>
+  );
+}
+
+function MailNoticeDialog({ notice, onClose }: { notice: MailNotice; onClose: () => void }) {
+  return (
+    <div className="fixed inset-0 z-50 grid place-items-center bg-ink/50 p-5" role="presentation">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="mail-notice-title"
+        className="w-full max-w-sm rounded-3xl bg-card p-6 text-center shadow-[var(--shadow)]"
+      >
+        <p className="text-xs font-semibold uppercase tracking-wide text-gold">Via-MX</p>
+        <h2 id="mail-notice-title" className="mt-2 font-serif text-4xl tracking-tight">
+          Check your email
+        </h2>
+        <p className="mt-3 text-sm leading-6 text-ink">
+          {notice.kind === "signup" ? "A confirmation link is on its way to" : "A sign-in link is on its way to"}{" "}
+          <span className="font-semibold">{notice.email}</span>.
+        </p>
+        <p className="mt-2 text-sm leading-6 text-muted">
+          {notice.kind === "signup"
+            ? "Open that message and tap the link to activate your account. Then come back here and sign in."
+            : "Open that message and tap the link to finish signing in."}
+        </p>
+        <Button className="mt-5 w-full" onClick={onClose}>
+          {notice.kind === "signup" ? "Back to sign in" : "Done"}
+        </Button>
+      </div>
     </div>
   );
 }

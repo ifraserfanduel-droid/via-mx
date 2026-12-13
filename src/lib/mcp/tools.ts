@@ -81,7 +81,7 @@ export function registerViaMxTools(server: McpServer, actor: ToolActor) {
     {
       title: "Create map",
       description:
-        "Create a trip (destination plus optional dates) or a hometown city guide. New maps are private until set_map_sharing is called.",
+        "Create a trip (destination plus optional dates) or a hometown city guide. When center coordinates are omitted, the destination (or the title) is geocoded so the map does not open on 0, 0. New maps are private until set_map_sharing is called.",
       inputSchema: {
         title: z.string().describe("Short map title."),
         kind: z.enum(["trip", "hometown"]).describe("trip for a dated visit, hometown for an ongoing city guide."),

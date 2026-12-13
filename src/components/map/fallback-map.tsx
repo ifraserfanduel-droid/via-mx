@@ -97,6 +97,9 @@ export function FallbackMap({
 }
 
 function boundsFor(places: PlaceRecord[], center: { lat: number; lng: number }) {
+  if (places.length === 0 && center.lat === 0 && center.lng === 0) {
+    return { north: 75, south: -75, east: 180, west: -180 };
+  }
   const points = places.length > 0 ? places : [{ lat: center.lat, lng: center.lng }];
   let north = Math.max(...points.map((point) => point.lat));
   let south = Math.min(...points.map((point) => point.lat));

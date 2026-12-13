@@ -35,7 +35,7 @@ import type {
   TravelMode,
   VisitedPlaceView,
 } from "@/lib/domain/types";
-import { lookupExternalPlace } from "@/lib/google/places";
+import { geocodeQuery, lookupExternalPlace } from "@/lib/google/places";
 import { googleDirectionsUrl } from "@/lib/maps/route";
 
 export interface CreateMapInput {
@@ -249,9 +249,18 @@ export async function createMap(
   const startDate = cleanDate(input.startDate, "Start date");
   const endDate = cleanDate(input.endDate, "End date");
   assertDateOrder(startDate, endDate);
-  const lat = input.centerLat ?? 0;
-  const lng = input.centerLng ?? 0;
-  if (input.centerLat != null || input.centerLng != null) assertCoord(lat, lng);
+  const destination = cleanOptionalText(input.destination, 80, "Destination");
+  let lat = input.centerLat ?? 0;
+  let lng = input.centerLng ?? 0;
+  if (input.centerLat != null || input.centerLng != null) {
+    assertCoord(lat, lng);
+  } else {
+    const point = await geocodeQuery(destination || title);
+    if (point) {
+      lat = point.lat;
+      lng = point.lng;
+    }
+  }
   const stamp = nowIso();
   const map: MapRecord = {
     id: randomUUID(),
@@ -259,7 +268,7 @@ export async function createMap(
     title,
     slug: await uniqueSlug(repo, title),
     kind: input.kind,
-    destination: cleanOptionalText(input.destination, 80, "Destination"),
+    destination,
     description: cleanOptionalText(input.description, 500, "Description"),
     startDate,
     endDate,

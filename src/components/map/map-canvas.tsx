@@ -18,6 +18,7 @@ export function MapCanvas({
   selectedId,
   onSelect,
   center,
+  placeQuery,
   layout = "app",
 }: {
   apiKey: string | null;
@@ -27,6 +28,7 @@ export function MapCanvas({
   selectedId: string | null;
   onSelect: (id: string) => void;
   center: { lat: number; lng: number };
+  placeQuery?: string | null;
   layout?: "app" | "public";
 }) {
   if (!apiKey) {
@@ -50,6 +52,7 @@ export function MapCanvas({
       selectedId={selectedId}
       onSelect={onSelect}
       center={center}
+      placeQuery={placeQuery}
     />
   );
 }
