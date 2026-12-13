@@ -41,11 +41,17 @@ export function PeopleButton({
       </span>
     </span>
   ) : (
-    "People"
+    <PeopleIcon />
   );
   if (floating) {
     return (
-      <button type="button" className={`map-float ${className}`} onClick={onClick} data-people-button>
+      <button
+        type="button"
+        className={`map-float h-10 shrink-0 rounded-full p-0 ${shared ? "px-1.5" : "w-10"} ${className}`}
+        onClick={onClick}
+        data-people-button
+        aria-label="People"
+      >
         {face}
       </button>
     );
@@ -70,6 +76,17 @@ export function PeopleButton({
         "People"
       )}
     </Button>
+  );
+}
+
+function PeopleIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <circle cx="9" cy="8" r="2.4" stroke="currentColor" strokeWidth="1.8" />
+      <path d="M4.6 17.4c.6-2.3 2.3-3.5 4.4-3.5s3.8 1.2 4.4 3.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+      <circle cx="16.4" cy="9" r="1.8" stroke="currentColor" strokeWidth="1.8" />
+      <path d="M15.4 13.9c1.5.3 2.6 1.2 3.2 2.6" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+    </svg>
   );
 }
 

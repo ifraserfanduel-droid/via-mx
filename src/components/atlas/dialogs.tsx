@@ -48,14 +48,8 @@ const CONNECT_STEPS: Record<AiPlatformId, string[]> = {
 };
 
 export function ConnectDialog({
-  demoKey,
-  mode,
-  profile,
-  map,
-  initialStep = 1,
-  initialPlatform = "chatgpt",
   onClose,
-  onPreferredAi,
+  ...panel
 }: {
   demoKey: string | null;
   mode: "demo" | "supabase";
@@ -64,6 +58,30 @@ export function ConnectDialog({
   initialStep?: 1 | 2;
   initialPlatform?: AiPlatformId;
   onClose: () => void;
+  onPreferredAi?: (provider: "claude" | "chatgpt" | "grok") => void;
+}) {
+  return (
+    <Modal title="Connect your AI" onClose={onClose}>
+      <ConnectPanel {...panel} />
+    </Modal>
+  );
+}
+
+export function ConnectPanel({
+  demoKey,
+  mode,
+  profile,
+  map,
+  initialStep = 1,
+  initialPlatform = "chatgpt",
+  onPreferredAi,
+}: {
+  demoKey: string | null;
+  mode: "demo" | "supabase";
+  profile: UserProfile;
+  map: ClientMap | null;
+  initialStep?: 1 | 2;
+  initialPlatform?: AiPlatformId;
   onPreferredAi?: (provider: "claude" | "chatgpt" | "grok") => void;
 }) {
   const [label, setLabel] = useState("My assistant");
@@ -158,7 +176,6 @@ export function ConnectDialog({
   );
 
   return (
-    <Modal title="Connect your AI" onClose={onClose}>
       <div className="space-y-5 text-sm">
         <div className="flex flex-wrap gap-2" role="tablist" aria-label="AI app">
           {PLATFORM_ORDER.map((id) => {
@@ -327,6 +344,5 @@ export function ConnectDialog({
           </div>
         </details>
       </div>
-    </Modal>
   );
 }

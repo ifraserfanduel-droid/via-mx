@@ -48,6 +48,7 @@ export function GoogleAtlas({
         gestureHandling="greedy"
         disableDefaultUI
         zoomControl
+        zoomControlOptions={{ position: 7 }}
         clickableIcons={false}
         style={{ width: "100%", height: "100%" }}
       >

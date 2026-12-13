@@ -5,12 +5,7 @@ import { useState, type ReactNode } from "react";
 import { Button, Modal, controlClass } from "@/components/ui";
 import { activeFilterCount, emptyFilters, visiblePlaces, type MapFilters } from "@/lib/domain/filters";
 import type { AtlasSnapshot } from "@/lib/domain/types";
-import {
-  FILTER_TAGS,
-  TAG_GROUPS,
-  priceMarks,
-  tagLabel,
-} from "@/lib/places/taxonomy";
+import { FILTER_TAGS, TAG_GROUPS, priceMarks } from "@/lib/places/taxonomy";
 
 const groupLabel: Record<(typeof TAG_GROUPS)[number], string> = {
   Dietary: "Dietary",
@@ -22,18 +17,22 @@ const groupLabel: Record<(typeof TAG_GROUPS)[number], string> = {
   "Place Type": "Place Type",
 };
 
+const QUICK_TAGS = [
+  { id: "great-cocktails", label: "Cocktails" },
+  { id: "wine-bar", label: "Wine Bar" },
+  { id: "vegan", label: "Vegan" },
+  { id: "steak", label: "Steak" },
+  { id: "outdoor-seating", label: "Outdoor" },
+] as const;
+
 export function FilterBar({
   snapshot,
   filters,
   onChange,
-  shifted = false,
-  ideas = false,
 }: {
   snapshot: AtlasSnapshot;
   filters: MapFilters;
   onChange: (filters: MapFilters) => void;
-  shifted?: boolean;
-  ideas?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [sheetQuery, setSheetQuery] = useState("");
@@ -48,38 +47,48 @@ export function FilterBar({
 
   return (
     <>
-      <div
-        className={`pointer-events-none absolute inset-x-3 z-20 flex flex-wrap items-center gap-1.5 lg:inset-x-auto lg:left-4 lg:right-16 lg:max-w-2xl ${
-          ideas ? "top-[16.5rem] lg:top-56" : shifted ? "top-[8.25rem] lg:top-16" : "top-[4.75rem] lg:top-4"
-        }`}
-        data-filter-summary
-      >
-        <button type="button" data-open-filters className="map-float pointer-events-auto" onClick={() => setOpen(true)}>
-          Filter{count > 0 ? ` · ${count}` : ""}
-        </button>
-        <span data-match-count className="map-float pointer-events-none text-xs">
-          {shown.length} / {snapshot.places.length} shown
-        </span>
-        {filters.tags.map((tag) => (
-          <button key={tag} type="button" data-active-filter={tag} className="map-float map-float-chip pointer-events-auto" onClick={() => toggleTag(tag)}>
-            {tagLabel(tag)} ×
+      <div data-filter-summary>
+        <div className="flex gap-1.5 overflow-x-auto px-3 py-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <button type="button" data-open-filters className={chipClass(count > 0)} onClick={() => setOpen(true)}>
+            <SlidersIcon />
+            Filter{count > 0 ? ` · ${count}` : ""}
           </button>
-        ))}
-        {filters.price != null ? (
-          <button type="button" className="map-float map-float-chip pointer-events-auto" onClick={() => onChange({ ...filters, price: null })}>
-            {priceMarks(filters.price)} ×
+          {QUICK_TAGS.map((tag) => (
+            <button
+              key={tag.id}
+              type="button"
+              data-active-filter={filters.tags.includes(tag.id) ? tag.id : undefined}
+              data-quick-filter={tag.id}
+              className={chipClass(filters.tags.includes(tag.id))}
+              onClick={() => toggleTag(tag.id)}
+            >
+              {tag.label}
+            </button>
+          ))}
+          <button
+            type="button"
+            data-quick-filter="unvisited"
+            data-active-filter={filters.visit === "unvisited" ? "unvisited" : undefined}
+            className={chipClass(filters.visit === "unvisited")}
+            onClick={() => onChange({ ...filters, visit: filters.visit === "unvisited" ? "all" : "unvisited" })}
+          >
+            Unvisited
           </button>
-        ) : null}
-        {filters.visit !== "all" ? (
-          <button type="button" className="map-float map-float-chip pointer-events-auto" onClick={() => onChange({ ...filters, visit: "all" })}>
-            {filters.visit === "visited" ? "Visited" : "Unvisited"} ×
-          </button>
-        ) : null}
+        </div>
         {count > 0 ? (
-          <button type="button" data-clear-filters className="map-float map-float-chip pointer-events-auto" onClick={() => onChange(emptyFilters)}>
-            Clear all
-          </button>
-        ) : null}
+          <div className="flex items-center justify-between px-3 pb-2 text-xs">
+            <span data-match-count className="text-muted">
+              Showing {shown.length} of {snapshot.places.length}
+            </span>
+            <button type="button" data-clear-filters className="font-semibold text-ink" onClick={() => onChange(emptyFilters)}>
+              Clear
+            </button>
+          </div>
+        ) : (
+          <span data-match-count className="sr-only">
+            Showing {shown.length} of {snapshot.places.length}
+          </span>
+        )}
       </div>
       {open ? (
         <Modal title="Filters" onClose={() => setOpen(false)}>
@@ -190,6 +199,22 @@ export function FilterBar({
         </Modal>
       ) : null}
     </>
+  );
+}
+
+function chipClass(active: boolean) {
+  return `inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold ${
+    active ? "border-[#1F1D20] bg-[#1F1D20] text-[#F7F3EC]" : "border-black/10 bg-white text-zinc-900"
+  }`;
+}
+
+function SlidersIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path d="M4 7h16M4 17h16" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+      <circle cx="9" cy="7" r="2.2" fill="currentColor" />
+      <circle cx="15" cy="17" r="2.2" fill="currentColor" />
+    </svg>
   );
 }
 

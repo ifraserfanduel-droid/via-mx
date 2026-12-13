@@ -6,6 +6,7 @@ import { AskAi } from "@/components/atlas/ask-ai";
 import { DaysPanel } from "@/components/atlas/days-panel";
 import { DiscoverPanel } from "@/components/atlas/discover-panel";
 import { ConnectDialog } from "@/components/atlas/dialogs";
+import { FilterBar } from "@/components/atlas/filter-bar";
 import { MapControlRail } from "@/components/atlas/map-control-rail";
 import { PeopleButton, PeopleSheet } from "@/components/atlas/people-sheet";
 import { useTripCollab } from "@/components/atlas/use-trip-collab";
@@ -18,7 +19,6 @@ import { TripHandoff } from "@/components/atlas/trip-handoff";
 import { RouteBar } from "@/components/atlas/route-bar";
 import { VisitedPanel } from "@/components/atlas/visited-panel";
 import { MapCanvas } from "@/components/map/map-canvas";
-import { AiBrandLogos } from "@/components/ui/ai-brand-logos";
 import { Button, Field, Modal, NavTab, Wordmark, controlClass } from "@/components/ui";
 import {
   createMapAction,
@@ -27,9 +27,7 @@ import {
   type ActionResult,
 } from "@/lib/actions/atlas";
 import { signOutAction } from "@/lib/actions/auth";
-import { EmptyFilterAsk } from "@/components/atlas/empty-filter-ask";
-import { FilterBar } from "@/components/atlas/filter-bar";
-import { activeFilterCount, emptyFilters, visiblePlaces, type MapFilters } from "@/lib/domain/filters";
+import { emptyFilters, visiblePlaces, type MapFilters } from "@/lib/domain/filters";
 import { guessPlatform, type AiPlatformId } from "@/lib/ai/platforms";
 import { subscribeMapChanges } from "@/lib/collab/realtime";
 import type { CollabMember } from "@/lib/collab/model";
@@ -168,11 +166,11 @@ export function AtlasApp({
 
   const selected = snapshot?.places.find((place) => place.id === selectedId) ?? null;
   const shown = snapshot ? visiblePlaces(snapshot, filters) : [];
-  const heights = ["5.75rem", "48dvh", "88dvh"];
+  const heights = ["6.75rem", "48dvh", "88dvh"];
 
   function sheetSnaps() {
     const viewport = window.innerHeight;
-    return [92, Math.round(viewport * 0.48), Math.round(viewport * 0.88)];
+    return [108, Math.round(viewport * 0.48), Math.round(viewport * 0.88)];
   }
 
   function onSheetPointerDown(event: PointerEvent<HTMLButtonElement>) {
@@ -314,17 +312,15 @@ export function AtlasApp({
               </div>
             )}
           </div>
-          <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-center justify-between gap-2 p-3 lg:hidden">
+          <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-center justify-between gap-2 p-3 pr-[4.75rem] lg:hidden">
             <div className="pointer-events-auto">
               <Wordmark tone="map" />
             </div>
-            <div className="pointer-events-auto flex items-center gap-2">
-              {snapshot ? <PeopleButton floating members={collab.members} onClick={() => setDialog("share")} /> : null}
-              <button type="button" className="map-float" onClick={() => setDialog("connect")}>
-                <AiBrandLogos size={12} />
-                Link AI
-              </button>
-            </div>
+            {snapshot ? (
+              <div className="pointer-events-auto">
+                <PeopleButton floating members={collab.members} onClick={() => setDialog("share")} />
+              </div>
+            ) : null}
           </div>
           {snapshot && tripRoute && view !== "discover" ? (
             <RouteBar
@@ -348,20 +344,6 @@ export function AtlasApp({
               onDismiss={() => setHandoffMapId(null)}
             />
           ) : null}
-          {snapshot && view !== "discover" && handoffMapId !== snapshot.map.id ? (
-            <FilterBar
-              snapshot={snapshot}
-              filters={filters}
-              onChange={setFilters}
-              shifted={Boolean(tripRoute)}
-              ideas={ideasOpen && Boolean(tripRoute)}
-            />
-          ) : null}
-          {snapshot && view !== "discover" && handoffMapId !== snapshot.map.id && visiblePlaces(snapshot, filters).length === 0 && activeFilterCount(filters) > 0 ? (
-            <div className="absolute left-3 right-3 top-40 z-20 lg:left-4 lg:max-w-sm">
-              <EmptyFilterAsk mapId={snapshot.map.id} mapName={snapshot.map.title} filters={filters} preferredAi={profile.preferredAi} />
-            </div>
-          ) : null}
           <section
             className="absolute inset-x-0 bottom-0 z-30 flex flex-col rounded-t-3xl border border-line bg-card/95 shadow-[var(--shadow)] backdrop-blur lg:hidden"
             style={{ height: dragHeight == null ? heights[sheet] : `${dragHeight}px` }}
@@ -377,6 +359,11 @@ export function AtlasApp({
             >
               <span className="h-1.5 w-12 rounded-full bg-ink/20" />
             </button>
+            {snapshot && view !== "discover" ? (
+              <div className="shrink-0 border-b border-line bg-card">
+                <FilterBar snapshot={snapshot} filters={filters} onChange={setFilters} />
+              </div>
+            ) : null}
             <div className="min-h-0 flex-1 overflow-y-auto">
               <Journal
                 boot={boot}
@@ -421,6 +408,7 @@ export function AtlasApp({
               covered={handoffMapId === snapshot.map.id}
               showPing={shared}
               pingBusy={collab.busy}
+              preferredAi={profile.preferredAi}
               onAskAi={() => setAskOpen(true)}
               onPing={() => void collab.ping()}
               onShareLocation={shared ? () => setDialog("share") : undefined}
@@ -430,15 +418,13 @@ export function AtlasApp({
             <AskAi
               map={snapshot.map}
               preferredAi={profile.preferredAi}
-              covered={handoffMapId === snapshot.map.id}
               refreshKey={activityTick}
               open={askOpen}
               onOpenChange={setAskOpen}
-              hideLauncher
+              demoKey={boot.demoKey}
+              mode={boot.mode}
+              profile={profile}
               onPreferredAi={(preferredAi) => setProfile((current) => ({ ...current, preferredAi }))}
-              onConnect={() => {
-                setDialog("connect");
-              }}
             />
           ) : null}
         </div>
@@ -619,6 +605,9 @@ function Journal({
             </button>
           </div>
         )}
+        {!compact && snapshot && view !== "discover" ? (
+          <FilterBar snapshot={snapshot} filters={filters} onChange={onFilter} />
+        ) : null}
         <div className="flex flex-wrap items-center gap-4 border-b border-line pb-2">
           {(["local", "trips", "discover"] as const).map((item) => (
             <NavTab key={item} active={view === item} onClick={() => onView(item)}>
@@ -648,15 +637,7 @@ function Journal({
               <option value="new">New map</option>
             </select>
           </label>
-          {compact ? null : (
-            <>
-              {snapshot ? <PeopleButton members={members} className="h-11" onClick={() => onDialog("share")} /> : null}
-              <button type="button" className="link-btn inline-flex items-center gap-1.5 text-rose text-sm" onClick={() => onDialog("connect")}>
-                <AiBrandLogos size={12} />
-                Link AI
-              </button>
-            </>
-          )}
+          {compact || !snapshot ? null : <PeopleButton members={members} className="h-11" onClick={() => onDialog("share")} />}
         </div>
         {snapshot ? (
           <div>

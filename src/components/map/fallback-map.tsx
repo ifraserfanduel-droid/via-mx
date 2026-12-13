@@ -151,13 +151,13 @@ export function FallbackMap({
         </div>
       </div>
       <div
-        className={`pointer-events-none absolute left-3 z-10 max-w-[16rem] rounded-2xl bg-card/90 px-3 py-2 text-xs text-muted shadow-sm backdrop-blur ${
-          layout === "app" ? (route ? "bottom-[calc(48dvh+0.5rem)] lg:bottom-4" : "top-[12.5rem] lg:top-auto lg:bottom-4") : "bottom-3"
+        className={`pointer-events-none absolute left-3 z-10 max-w-[12.5rem] rounded-2xl bg-card/90 px-3 py-2 text-xs text-muted shadow-sm backdrop-blur ${
+          layout === "app" ? (route ? "bottom-[calc(48dvh+0.5rem)] lg:bottom-4" : "top-[5.5rem] lg:top-auto lg:bottom-4") : "bottom-3"
         }`}
       >
         Chart preview. Add a Google Maps key for the live map.
       </div>
-      <div className={`absolute right-3 z-10 flex flex-col gap-2 ${layout === "app" ? "top-[12.5rem] lg:top-3" : "top-16"}`}>
+      <div className={`absolute right-3 z-10 flex flex-col gap-2 ${layout === "app" ? "top-3" : "top-16"}`}>
         <button type="button" className="grid h-11 w-11 place-items-center rounded-full bg-card shadow-md" onClick={() => setZoom((value) => Math.min(2.4, value + 0.2))} aria-label="Zoom in">
           +
         </button>

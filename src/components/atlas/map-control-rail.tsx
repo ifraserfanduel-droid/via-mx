@@ -1,5 +1,6 @@
 "use client";
 
+import type { PreferredAi } from "@/lib/ai/launch";
 import { AiBrandLogos } from "@/components/ui/ai-brand-logos";
 
 export function MapControlRail({
@@ -11,6 +12,7 @@ export function MapControlRail({
   tucked,
   raised,
   covered = false,
+  preferredAi = null,
 }: {
   onAskAi: () => void;
   onPing?: () => void;
@@ -20,11 +22,12 @@ export function MapControlRail({
   tucked: boolean;
   raised: boolean;
   covered?: boolean;
+  preferredAi?: PreferredAi | null;
 }) {
   const bottomClass = tucked
     ? "max-lg:hidden"
     : raised
-      ? "bottom-28"
+      ? "bottom-[calc(6.75rem+0.75rem)]"
       : "bottom-[calc(48dvh+0.75rem)] lg:bottom-5";
 
   return (
@@ -38,8 +41,11 @@ export function MapControlRail({
         </button>
       ) : null}
       <button type="button" className="map-float map-float-dark pointer-events-auto" onClick={onAskAi} data-ask-ai-rail>
-        <AiBrandLogos size={13} />
-        Ask AI
+        <span className="text-[#E54877]" aria-hidden>
+          ✦
+        </span>
+        {preferredAi ? <AiBrandLogos size={14} provider={preferredAi} /> : null}
+        AI
       </button>
       {showPing && onPing ? (
         <button type="button" className="map-float pointer-events-auto text-xs" disabled={pingBusy} onClick={onPing}>

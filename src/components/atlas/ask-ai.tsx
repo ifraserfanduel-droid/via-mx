@@ -1,13 +1,14 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 
+import { ConnectPanel } from "@/components/atlas/dialogs";
 import { Button, Modal, controlClass } from "@/components/ui";
 import { openAsk } from "@/components/atlas/open-ask";
 import { customAsk, playbookPrompt, type AiEventJson, type PreferredAi } from "@/lib/ai/launch";
 import { PLAYBOOKS, type PlaybookScope } from "@/lib/ai/playbooks";
 import { PLATFORM_LABEL, guessPlatform } from "@/lib/ai/platforms";
-import type { ClientMap } from "@/lib/domain/types";
+import type { ClientMap, UserProfile } from "@/lib/domain/types";
 import { PIN_ICONS } from "@/lib/places/taxonomy";
 
 const PROVIDERS: PreferredAi[] = ["claude", "chatgpt", "grok"];
@@ -15,23 +16,23 @@ const PROVIDERS: PreferredAi[] = ["claude", "chatgpt", "grok"];
 export function AskAi({
   map,
   preferredAi,
-  covered = false,
   refreshKey,
   onPreferredAi,
-  onConnect,
   open: controlledOpen,
   onOpenChange,
-  hideLauncher = false,
+  demoKey,
+  mode,
+  profile,
 }: {
   map: ClientMap;
   preferredAi: PreferredAi | null;
-  covered?: boolean;
   refreshKey: number;
   onPreferredAi: (provider: PreferredAi) => void;
-  onConnect: () => void;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
-  hideLauncher?: boolean;
+  demoKey: string | null;
+  mode: "demo" | "supabase";
+  profile: UserProfile;
 }) {
   const [internalOpen, setInternalOpen] = useState(false);
   const open = controlledOpen ?? internalOpen;
@@ -47,6 +48,8 @@ export function AskAi({
   const [copied, setCopied] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [linked, setLinked] = useState<boolean | null>(null);
+  const [phase, setPhase] = useState<"connect" | "ask" | "manage">(preferredAi ? "ask" : "connect");
+  const decided = useRef(false);
   const provider = picked ?? preferredAi ?? "chatgpt";
   const wanted: PlaybookScope = map.kind === "trip" ? "trip" : "city";
   const playbooks = [
@@ -72,6 +75,28 @@ export function AskAi({
       cancel = true;
     };
   }, [map.id, refreshKey, open]);
+
+  useEffect(() => {
+    if (!open) {
+      decided.current = false;
+      return;
+    }
+    if (decided.current) return;
+    decided.current = true;
+    setPhase(preferredAi ? "ask" : "connect");
+    let cancel = false;
+    void fetch("/api/oauth/connections")
+      .then(async (response) => {
+        if (cancel || !response.ok) return;
+        const body = (await response.json()) as { connections?: unknown[] };
+        if (cancel) return;
+        if ((body.connections ?? []).length > 0) setPhase("ask");
+      })
+      .catch(() => undefined);
+    return () => {
+      cancel = true;
+    };
+  }, [open, preferredAi]);
 
   useEffect(() => {
     if (!open) return;
@@ -140,22 +165,13 @@ export function AskAi({
     setDraftThread(body?.ai_thread_url ?? "");
   }
 
+  const sheetTitle = phase === "connect" ? "Connect your AI" : phase === "manage" ? "Connection" : "AI";
+
   return (
     <>
-      {hideLauncher ? null : (
-        <button
-          type="button"
-          className={`link-btn pointer-events-auto absolute right-3 z-40 text-rose lg:bottom-5 ${covered ? "max-lg:hidden" : ""}`}
-          onClick={() => {
-            setTab("ask");
-            setOpen(true);
-          }}
-        >
-          Ask {PLATFORM_LABEL[provider]}
-        </button>
-      )}
       {open ? (
-        <Modal title="Ask AI" onClose={() => setOpen(false)}>
+        <Modal title={sheetTitle} onClose={() => setOpen(false)}>
+          {phase === "ask" ? (
           <div className="space-y-4 text-sm">
             <div className="flex flex-wrap items-center gap-2">
               {PROVIDERS.map((id) => (
@@ -170,7 +186,7 @@ export function AskAi({
                 </button>
               ))}
               {linked === false ? (
-                <button type="button" className="link-btn text-rose text-sm" onClick={onConnect}>
+                <button type="button" className="text-sm font-medium text-rose underline underline-offset-4" onClick={() => setPhase("manage")}>
                   Connect
                 </button>
               ) : null}
@@ -366,7 +382,27 @@ export function AskAi({
                 )}
               </ul>
             )}
+            <button type="button" className="text-sm font-medium text-muted underline underline-offset-4" onClick={() => setPhase("manage")}>
+              Manage connection
+            </button>
           </div>
+          ) : (
+            <div className="space-y-3">
+              {phase === "manage" ? (
+                <button type="button" className="text-sm font-medium underline underline-offset-4" onClick={() => setPhase("ask")}>
+                  Back
+                </button>
+              ) : null}
+              <ConnectPanel
+                demoKey={demoKey}
+                mode={mode}
+                profile={profile}
+                map={map}
+                initialPlatform={preferredAi ?? "chatgpt"}
+                onPreferredAi={onPreferredAi}
+              />
+            </div>
+          )}
         </Modal>
       ) : null}
     </>
