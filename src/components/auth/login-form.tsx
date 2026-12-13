@@ -2,17 +2,18 @@
 
 import { useState, type FormEvent } from "react";
 
+import { OAuthProviderButtons } from "@/components/auth/oauth-provider-buttons";
 import { Button, Field, controlClass } from "@/components/ui";
 import { sendMagicLinkAction, signInWithPasswordAction, signUpWithPasswordAction } from "@/lib/actions/auth";
 
 type MailNotice = { email: string; kind: "signup" | "magic" };
 
-export function LoginForm({ nextPath = "/" }: { nextPath?: string }) {
+export function LoginForm({ nextPath = "/", initialError = null }: { nextPath?: string; initialError?: string | null }) {
   const [mode, setMode] = useState<"signin" | "signup">("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [notice, setNotice] = useState<MailNotice | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(initialError);
   const [pending, setPending] = useState(false);
 
   function dismissNotice() {
@@ -60,6 +61,17 @@ export function LoginForm({ nextPath = "/" }: { nextPath?: string }) {
             <button type="button" className={`h-10 flex-1 rounded-full text-sm ${mode === "signup" ? "bg-card" : ""}`} onClick={() => setMode("signup")}>
               Create account
             </button>
+          </div>
+          <OAuthProviderButtons
+            nextPath={nextPath}
+            labelPrefix={mode === "signin" ? "Sign in" : "Continue"}
+            disabled={pending}
+            onError={setError}
+          />
+          <div className="flex items-center gap-3">
+            <div className="h-px flex-1 bg-line" />
+            <span className="text-xs text-muted">or</span>
+            <div className="h-px flex-1 bg-line" />
           </div>
           <form className="space-y-3" onSubmit={submitPassword}>
             <Field label="Email">

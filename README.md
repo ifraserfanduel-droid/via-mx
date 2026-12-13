@@ -32,8 +32,29 @@ Copy `.env.example` to `.env.local`. `NEXT_PUBLIC_*` values are read at build ti
 ## Supabase
 
 1. Create a project and run the SQL in `supabase/migrations/20261212230000_fieldnote_init.sql` (Supabase SQL editor or `supabase db push`).
-2. In Authentication, enable email/password. For magic links, set the site URL and add `/auth/callback` to the redirect allow list.
+2. In Authentication, enable email/password. For magic links and social sign-in, set the site URL and add these redirect URLs:
+   - `http://localhost:3000/auth/callback` (local)
+   - `https://<your-production-host>/auth/callback` (production)
+   - Match `NEXT_PUBLIC_APP_URL` when you set it explicitly.
 3. Put the project URL, anon key, and service role key in `.env.local`.
+
+### Google and Apple sign-in
+
+Social sign-in uses Supabase Auth. Configure each provider in the Supabase dashboard (**Authentication → Providers**), not in `.env.local`.
+
+**Google**
+
+1. In [Google Cloud Console](https://console.cloud.google.com/), create an OAuth 2.0 **Web application** client (or reuse an existing one).
+2. Add **Authorized redirect URI**: `https://<project-ref>.supabase.co/auth/v1/callback` (find `<project-ref>` in your Supabase project URL).
+3. In Supabase, enable the Google provider and paste the client ID and client secret.
+
+**Apple**
+
+1. In [Apple Developer](https://developer.apple.com/account/), create a **Services ID**, enable Sign in with Apple, and register the same Supabase callback URL: `https://<project-ref>.supabase.co/auth/v1/callback`.
+2. Create a Sign in with Apple **key**, note the key ID and team ID, and download the `.p8` key.
+3. In Supabase, enable the Apple provider and enter the Services ID, secret key, key ID, and team ID.
+
+After enabling providers, use **Sign in with Google** or **Sign in with Apple** on `/login`. First-time users get a Via-MX account through the existing `on_auth_user_created` profile trigger.
 
 Row level security is on for every table. Owners can read and write their rows. Anonymous visitors can read a map only when it is public. If the map's share scope is `visited`, anonymous reads include only places marked visited, the lists that contain them, and itinerary stops for those places. API key hashes are owner-only. A trigger refuses changes to the hash, prefix, or owner.
 

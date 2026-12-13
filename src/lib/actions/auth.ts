@@ -35,6 +35,21 @@ export async function signUpWithPasswordAction(email: string, password: string, 
   return { ok: true as const, message: "Check your email to confirm the account, then sign in." };
 }
 
+export type OAuthProvider = "google" | "apple";
+
+export async function signInWithOAuthAction(provider: OAuthProvider, nextPath?: string) {
+  if (!isSupabaseConfigured()) return { ok: false as const, error: "Supabase is not configured." };
+  const next = safeNext(nextPath);
+  const supabase = await createClient();
+  const { data, error } = await supabase.auth.signInWithOAuth({
+    provider,
+    options: { redirectTo: `${await origin()}/auth/callback?next=${encodeURIComponent(next)}` },
+  });
+  if (error) return { ok: false as const, error: error.message };
+  if (!data.url) return { ok: false as const, error: "Could not start sign in." };
+  redirect(data.url);
+}
+
 export async function sendMagicLinkAction(email: string, nextPath?: string) {
   if (!isSupabaseConfigured()) return { ok: false as const, error: "Supabase is not configured." };
   const next = safeNext(nextPath);
