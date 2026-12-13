@@ -105,6 +105,7 @@ function placeFromRow(row: Row): PlaceRecord {
     visited: bool(row.visited),
     visitedOn: text(row.visited_on),
     isFavorite: bool(row.is_favorite),
+    addedBy: text(row.added_by),
     createdAt: String(row.created_at),
     updatedAt: String(row.updated_at),
   };
@@ -183,6 +184,11 @@ export function createSupabaseRepository(client: SupabaseClient): AtlasRepositor
         .eq("id", mapId)
         .eq("owner_id", ownerId)
         .maybeSingle();
+      fail(error);
+      return data ? mapFromRow(data as Row) : null;
+    },
+    async getMapById(mapId) {
+      const { data, error } = await client.from("maps").select("*").eq("id", mapId).maybeSingle();
       fail(error);
       return data ? mapFromRow(data as Row) : null;
     },
@@ -476,6 +482,7 @@ function placeToRow(place: PlaceRecord): Row {
     visited: place.visited,
     visited_on: place.visitedOn,
     is_favorite: place.isFavorite,
+    added_by: place.addedBy,
     created_at: place.createdAt,
     updated_at: place.updatedAt,
   };

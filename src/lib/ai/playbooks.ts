@@ -296,6 +296,70 @@ export const PLAYBOOKS: Playbook[] = [
       ),
   },
   {
+    slug: "authentic-local",
+    title: "Authentic Local",
+    shortLabel: "Authentic local",
+    emoji: "🧭",
+    description: "Neighbourhood food, markets, and independent rooms that belong to the city.",
+    scope: "all",
+    renderPlaybookMarkdown: (params) =>
+      frame(
+        "Authentic Local",
+        `Find deeply local experiences in ${city(params)}: traditional dishes, neighbourhood markets, historic pubs, and independent craft or cultural spots. Skip chains and generic tourist traps.`,
+        `## Steps
+
+1. Read the taste profile. Prefer places a resident would take a visiting friend, not the postcard queue.
+2. Search separately for a traditional local dish, a neighbourhood market, a historic pub or tavern, and an independent craft or cultural spot. Confirm each with \`search_places\`.
+3. Reject chains, hotel restaurants, and venues whose appeal is a view, a costume, or a tour-bus stop.
+4. Tag every save with \`local-favourite\` and \`hidden-gem\`. Add the cuisine slug when the kitchen is a national or regional cuisine, and the place type (\`restaurant\`, \`pub\`, \`cafe\`, \`bar\`) when it fits.
+5. Icon: a cuisine flag when the food is that cuisine, \`pub\` for a historic tavern, \`street-food\` for a market stall, \`hidden-gem\` only when nothing more specific is true.
+6. Save 6 places. The note should name the neighbourhood, the dish or drink to order, and the famous alternative you skipped.`,
+        params,
+      ),
+  },
+  {
+    slug: "museums-and-culture",
+    title: "Museums & Culture",
+    shortLabel: "Museums & culture",
+    emoji: "🏛️",
+    description: "Museums, galleries, and historic sites, with what not to miss and whether to book.",
+    scope: "all",
+    renderPlaybookMarkdown: (params) =>
+      frame(
+        "Museums & Culture",
+        `Find standout museums, art galleries, historic sites, and cultural landmarks in ${city(params)}.`,
+        `## Steps
+
+1. Search for one major museum, one smaller gallery or house museum, and one historic site or cultural landmark. Confirm each with \`search_places\`.
+2. Use \`icon: "museum"\` for museums and galleries. Use \`icon: "viewpoint"\` only when the landmark is primarily a view. A historic interior stays \`museum\`.
+3. Tags when true: \`iconic\`, \`booking-needed\`, \`quiet-intimate\`. Add \`kid-friendly\` only when children are genuinely welcome, not merely admitted.
+4. In \`research_notes\`, say what not to miss, a typical visit length, and whether timed tickets or a booking are needed. Do not invent a ticket price.
+5. Save 4–6. Skip a site that is only a photo stop with nothing to see inside.`,
+        params,
+      ),
+  },
+  {
+    slug: "family-and-kids",
+    title: "Family & Kids",
+    shortLabel: "Family & kids",
+    emoji: "🧸",
+    description: "Places children actually enjoy, and that parents are happy to be in too.",
+    scope: "all",
+    renderPlaybookMarkdown: (params) =>
+      frame(
+        "Family & Kids",
+        `Find places in ${city(params)} that children genuinely enjoy and parents can enjoy with them: interactive museums, science or discovery centres, parks and playgrounds, wildlife or aquariums, boat or train rides, and relaxed kid-friendly restaurants.`,
+        `## Steps
+
+1. Read companions on the taste profile. If they are travelling without children, say so and keep the list short.
+2. Search each kind separately and confirm with \`search_places\`. Prefer hands-on over a gallery that only tolerates children.
+3. Icons: \`icon: "museum"\` for an interactive museum or science centre, \`icon: "park"\` for a park or playground, \`icon: "activity"\` for wildlife, an aquarium, a boat, or a train, \`icon: "restaurant"\` for a meal. A cuisine flag can replace \`restaurant\` when the food is that cuisine.
+4. Every save includes the tag \`kid-friendly\`. Add \`iconic\`, \`outdoor-seating\`, \`lunch\`, or \`booking-needed\` when they are true.
+5. Save 5–7. The note should say the age it suits, how long to stay, and why a parent would choose it rather than endure it.`,
+        params,
+      ),
+  },
+  {
     slug: "fill-filtered-spots",
     title: "Dynamic Filter Fill",
     shortLabel: "Fill these filters",

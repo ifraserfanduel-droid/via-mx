@@ -4,6 +4,8 @@ import { useEffect, useMemo } from "react";
 import { APIProvider, AdvancedMarker, Map as GoogleMap, useMap } from "@vis.gl/react-google-maps";
 
 import { EmojiPin } from "@/components/map/emoji-pin";
+import { PersonAvatar } from "@/components/map/person-pin";
+import type { PersonPin } from "@/lib/collab/model";
 import { placePinEmoji } from "@/lib/places/taxonomy";
 import type { ListRecord, PlaceRecord } from "@/lib/domain/types";
 
@@ -16,6 +18,9 @@ export function GoogleAtlas({
   onSelect,
   center,
   placeQuery,
+  people = [],
+  selectedPersonId = null,
+  onSelectPerson,
 }: {
   apiKey: string;
   mapId: string;
@@ -25,6 +30,9 @@ export function GoogleAtlas({
   onSelect: (id: string) => void;
   center: { lat: number; lng: number };
   placeQuery?: string | null;
+  people?: PersonPin[];
+  selectedPersonId?: string | null;
+  onSelectPerson?: (userId: string) => void;
 }) {
   const listById = useMemo(() => new globalThis.Map(lists.map((list) => [list.id, list])), [lists]);
   const unset = isUnsetCenter(center) && places.length === 0;
@@ -59,6 +67,22 @@ export function GoogleAtlas({
             </AdvancedMarker>
           );
         })}
+        {people.map((person) => (
+          <AdvancedMarker
+            key={person.userId}
+            position={{ lat: person.lat, lng: person.lng }}
+            onClick={() => onSelectPerson?.(person.userId)}
+            title={person.name}
+          >
+            <PersonAvatar
+              name={person.name}
+              initials={person.initials}
+              color={person.color}
+              live={person.isLive}
+              selected={person.userId === selectedPersonId}
+            />
+          </AdvancedMarker>
+        ))}
       </GoogleMap>
     </APIProvider>
   );

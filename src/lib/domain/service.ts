@@ -3,6 +3,7 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 
 import { generateApiKey } from "@/lib/auth/api-key";
+import { collaboratorCounts, memberRole, sharedMapIds, touchSharedMap } from "@/lib/collab/service";
 import { DomainError } from "@/lib/domain/errors";
 import type { AtlasRepository } from "@/lib/domain/repository";
 import {
@@ -123,35 +124,51 @@ function toClientMap(map: MapRecord): ClientMap {
   };
 }
 
-async function requireMap(repo: AtlasRepository, ownerId: string, mapId: string): Promise<MapRecord> {
-  const map = await repo.getMapForOwner(ownerId, mapId);
+type MapAccess = "read" | "edit" | "owner";
+
+async function requireMap(
+  repo: AtlasRepository,
+  ownerId: string,
+  mapId: string,
+  access: MapAccess = "read",
+): Promise<MapRecord> {
+  const owned = await repo.getMapForOwner(ownerId, mapId);
+  if (owned) return owned;
+  const role = await memberRole(ownerId, mapId);
+  if (!role) throw new DomainError("NOT_FOUND", "Map not found.");
+  if (access === "owner") throw new DomainError("FORBIDDEN", "Only the host can change this.");
+  if (access === "edit" && role === "viewer") {
+    throw new DomainError("FORBIDDEN", "You can view this trip, not edit it.");
+  }
+  const map = await repo.getMapById(mapId);
   if (!map) throw new DomainError("NOT_FOUND", "Map not found.");
   return map;
 }
 
-async function requireList(repo: AtlasRepository, ownerId: string, listId: string) {
+async function requireList(repo: AtlasRepository, ownerId: string, listId: string, access: MapAccess = "read") {
   const list = await repo.getList(listId);
   if (!list) throw new DomainError("NOT_FOUND", "List not found.");
-  const map = await requireMap(repo, ownerId, list.mapId);
+  const map = await requireMap(repo, ownerId, list.mapId, access);
   return { list, map };
 }
 
-async function requirePlace(repo: AtlasRepository, ownerId: string, placeId: string) {
+async function requirePlace(repo: AtlasRepository, ownerId: string, placeId: string, access: MapAccess = "read") {
   const place = await repo.getPlace(placeId);
   if (!place) throw new DomainError("NOT_FOUND", "Place not found.");
-  const map = await requireMap(repo, ownerId, place.mapId);
+  const map = await requireMap(repo, ownerId, place.mapId, access);
   return { place, map };
 }
 
-async function requireDay(repo: AtlasRepository, ownerId: string, dayId: string) {
+async function requireDay(repo: AtlasRepository, ownerId: string, dayId: string, access: MapAccess = "read") {
   const day = await repo.getDay(dayId);
   if (!day) throw new DomainError("NOT_FOUND", "Trip day not found.");
-  const map = await requireMap(repo, ownerId, day.mapId);
+  const map = await requireMap(repo, ownerId, day.mapId, access);
   return { day, map };
 }
 
 async function touchMap(repo: AtlasRepository, ownerId: string, mapId: string) {
-  await repo.patchMap(ownerId, mapId, { updatedAt: nowIso() });
+  const updated = await repo.patchMap(ownerId, mapId, { updatedAt: nowIso() });
+  if (!updated) await touchSharedMap(mapId);
 }
 
 function assertKind(kind: string): asserts kind is MapKind {
@@ -169,10 +186,27 @@ async function uniqueSlug(repo: AtlasRepository, title: string): Promise<string>
 }
 
 export async function listOwnedMaps(repo: AtlasRepository, ownerId: string): Promise<ClientMap[]> {
-  const maps = await repo.listMaps(ownerId);
+  const owned = await repo.listMaps(ownerId);
+  const extras: MapRecord[] = [];
+  for (const id of await sharedMapIds(ownerId)) {
+    if (owned.some((map) => map.id === id)) continue;
+    const map = await repo.getMapById(id);
+    if (map) extras.push(map);
+  }
+  const maps = [...owned, ...extras];
+  const counts = await collaboratorCounts(maps.map((map) => map.id));
+  const roles = new Map<string, "editor" | "viewer" | "owner">();
+  for (const map of extras) {
+    const role = await memberRole(ownerId, map.id);
+    if (role) roles.set(map.id, role);
+  }
   return maps
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
-    .map(toClientMap);
+    .map((map) => ({
+      ...toClientMap(map),
+      accessRole: map.ownerId === ownerId ? ("owner" as const) : (roles.get(map.id) ?? "editor"),
+      memberCount: (counts[map.id] ?? 0) + 1,
+    }));
 }
 
 export async function loadOwnerStats(repo: AtlasRepository, ownerId: string): Promise<OwnerStats> {
@@ -297,7 +331,7 @@ export async function updateMap(
   mapId: string,
   input: UpdateMapInput,
 ): Promise<ClientMap> {
-  const current = await requireMap(repo, ownerId, mapId);
+  const current = await requireMap(repo, ownerId, mapId, "owner");
   const kind = input.kind ?? current.kind;
   assertKind(kind);
   const title = input.title == null ? current.title : requireText(input.title, 80, "Title");
@@ -335,7 +369,7 @@ export async function setMapSharing(
   mapId: string,
   input: { isPublic: boolean; shareScope?: ShareScope },
 ): Promise<ClientMap> {
-  const current = await requireMap(repo, ownerId, mapId);
+  const current = await requireMap(repo, ownerId, mapId, "owner");
   const shareScope = input.shareScope ?? current.shareScope;
   if (shareScope !== "all" && shareScope !== "visited") {
     throw new DomainError("INVALID", "Share scope must be all or visited.");
@@ -350,6 +384,7 @@ export async function setMapSharing(
 }
 
 export async function deleteOwnedMap(repo: AtlasRepository, ownerId: string, mapId: string): Promise<void> {
+  await requireMap(repo, ownerId, mapId, "owner");
   const removed = await repo.deleteMap(ownerId, mapId);
   if (!removed) throw new DomainError("NOT_FOUND", "Map not found.");
 }
@@ -359,7 +394,7 @@ export async function createList(
   ownerId: string,
   input: { mapId: string; name: string; emoji: string; color: string; description?: string | null },
 ): Promise<ListRecord> {
-  const map = await requireMap(repo, ownerId, input.mapId);
+  const map = await requireMap(repo, ownerId, input.mapId, "edit");
   const lists = await repo.listsForMap(map.id);
   const list: ListRecord = {
     id: randomUUID(),
@@ -382,7 +417,7 @@ export async function updateList(
   listId: string,
   input: { name?: string; emoji?: string; color?: string; description?: string | null },
 ): Promise<ListRecord> {
-  const { list } = await requireList(repo, ownerId, listId);
+  const { list } = await requireList(repo, ownerId, listId, "edit");
   const updated = await repo.patchList(listId, {
     name: input.name == null ? list.name : requireText(input.name, 40, "List name"),
     emoji: input.emoji == null ? list.emoji : cleanEmoji(input.emoji, list.emoji),
@@ -396,7 +431,7 @@ export async function updateList(
 }
 
 export async function deleteOwnedList(repo: AtlasRepository, ownerId: string, listId: string): Promise<void> {
-  const { list } = await requireList(repo, ownerId, listId);
+  const { list } = await requireList(repo, ownerId, listId, "edit");
   const removed = await repo.deleteList(list.id);
   if (!removed) throw new DomainError("NOT_FOUND", "List not found.");
   await touchMap(repo, ownerId, list.mapId);
@@ -407,7 +442,7 @@ export async function addPlace(
   ownerId: string,
   input: AddPlaceInput,
 ): Promise<PlaceRecord> {
-  const { list, map } = await requireList(repo, ownerId, input.listId);
+  const { list, map } = await requireList(repo, ownerId, input.listId, "edit");
   let external: PlaceSearchResult | null = null;
   const needsLookup = Boolean(input.googlePlaceId) && (input.name == null || input.lat == null || input.lng == null);
   if (needsLookup && input.googlePlaceId) {
@@ -452,12 +487,14 @@ export async function addPlace(
     visited: false,
     visitedOn: null,
     isFavorite: false,
+    addedBy: ownerId,
     createdAt: stamp,
     updatedAt: stamp,
   };
   await repo.insertPlace(place);
   if (map.centerLat === 0 && map.centerLng === 0) {
-    await repo.patchMap(ownerId, map.id, { centerLat: lat, centerLng: lng, updatedAt: stamp });
+    const moved = await repo.patchMap(ownerId, map.id, { centerLat: lat, centerLng: lng, updatedAt: stamp });
+    if (!moved) await touchSharedMap(map.id, { centerLat: lat, centerLng: lng });
   } else {
     await touchMap(repo, ownerId, map.id);
   }
@@ -470,10 +507,10 @@ export async function updatePlace(
   placeId: string,
   input: UpdatePlaceInput,
 ): Promise<PlaceRecord> {
-  const { place } = await requirePlace(repo, ownerId, placeId);
+  const { place } = await requirePlace(repo, ownerId, placeId, "edit");
   let listId = place.listId;
   if (input.listId && input.listId !== place.listId) {
-    const next = await requireList(repo, ownerId, input.listId);
+    const next = await requireList(repo, ownerId, input.listId, "edit");
     if (next.map.id !== place.mapId) {
       throw new DomainError("INVALID", "Move the place to a list on the same map.");
     }
@@ -532,7 +569,7 @@ export async function bulkAddPlaces(
 }
 
 export async function deleteOwnedPlace(repo: AtlasRepository, ownerId: string, placeId: string): Promise<void> {
-  const { place } = await requirePlace(repo, ownerId, placeId);
+  const { place } = await requirePlace(repo, ownerId, placeId, "edit");
   const removed = await repo.deletePlace(place.id);
   if (!removed) throw new DomainError("NOT_FOUND", "Place not found.");
   await touchMap(repo, ownerId, place.mapId);
@@ -554,7 +591,7 @@ export async function markVisited(
     isFavorite?: boolean;
   },
 ): Promise<PlaceRecord> {
-  const { place } = await requirePlace(repo, ownerId, input.placeId);
+  const { place } = await requirePlace(repo, ownerId, input.placeId, "edit");
   const visitedOn =
     input.visitedOn === undefined
       ? input.visited
@@ -643,7 +680,7 @@ export async function upsertTripDay(
   ownerId: string,
   input: { mapId: string; dayNumber: number; date?: string | null; title?: string | null; notes?: string | null },
 ) {
-  const map = await requireMap(repo, ownerId, input.mapId);
+  const map = await requireMap(repo, ownerId, input.mapId, "edit");
   if (map.kind !== "trip") {
     throw new DomainError("INVALID", "Day itineraries belong to trip maps.");
   }
@@ -678,7 +715,7 @@ export async function upsertTripDay(
 }
 
 export async function deleteTripDay(repo: AtlasRepository, ownerId: string, dayId: string): Promise<void> {
-  const { day, map } = await requireDay(repo, ownerId, dayId);
+  const { day, map } = await requireDay(repo, ownerId, dayId, "edit");
   const removed = await repo.deleteDay(day.id);
   if (!removed) throw new DomainError("NOT_FOUND", "Trip day not found.");
   await touchMap(repo, ownerId, map.id);
@@ -689,7 +726,7 @@ export async function addItineraryStop(
   ownerId: string,
   input: { dayId: string; placeId: string; timeLabel?: string | null; notes?: string | null; position?: number },
 ) {
-  const { day, map } = await requireDay(repo, ownerId, input.dayId);
+  const { day, map } = await requireDay(repo, ownerId, input.dayId, "edit");
   const { place } = await requirePlace(repo, ownerId, input.placeId);
   if (place.mapId !== map.id) throw new DomainError("INVALID", "That place is not on this map.");
   const stops = (await repo.stopsForMap(map.id))
@@ -722,7 +759,7 @@ export async function reorderItineraryStops(
   dayId: string,
   orderedStopIds: string[],
 ): Promise<void> {
-  const { day, map } = await requireDay(repo, ownerId, dayId);
+  const { day, map } = await requireDay(repo, ownerId, dayId, "edit");
   const stops = (await repo.stopsForMap(map.id)).filter((stop) => stop.dayId === day.id);
   const current = new Set(stops.map((stop) => stop.id));
   const incoming = new Set(orderedStopIds);
@@ -736,7 +773,7 @@ export async function reorderItineraryStops(
 export async function removeItineraryStop(repo: AtlasRepository, ownerId: string, stopId: string): Promise<void> {
   const stop = await repo.getStop(stopId);
   if (!stop) throw new DomainError("NOT_FOUND", "Stop not found.");
-  const { map } = await requireDay(repo, ownerId, stop.dayId);
+  const { map } = await requireDay(repo, ownerId, stop.dayId, "edit");
   const removed = await repo.deleteStop(stop.id);
   if (!removed) throw new DomainError("NOT_FOUND", "Stop not found.");
   const remaining = (await repo.stopsForMap(map.id))

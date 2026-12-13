@@ -3,6 +3,7 @@
 import dynamic from "next/dynamic";
 
 import { FallbackMap } from "@/components/map/fallback-map";
+import type { PersonPin } from "@/lib/collab/model";
 import type { ListRecord, PlaceRecord } from "@/lib/domain/types";
 
 const GoogleAtlas = dynamic(() => import("@/components/map/google-atlas").then((mod) => mod.GoogleAtlas), {
@@ -19,6 +20,9 @@ export function MapCanvas({
   onSelect,
   center,
   placeQuery,
+  people = [],
+  selectedPersonId = null,
+  onSelectPerson,
   layout = "app",
 }: {
   apiKey: string | null;
@@ -29,6 +33,9 @@ export function MapCanvas({
   onSelect: (id: string) => void;
   center: { lat: number; lng: number };
   placeQuery?: string | null;
+  people?: PersonPin[];
+  selectedPersonId?: string | null;
+  onSelectPerson?: (userId: string) => void;
   layout?: "app" | "public";
 }) {
   if (!apiKey) {
@@ -39,6 +46,9 @@ export function MapCanvas({
         selectedId={selectedId}
         onSelect={onSelect}
         center={center}
+        people={people}
+        selectedPersonId={selectedPersonId}
+        onSelectPerson={onSelectPerson}
         layout={layout}
       />
     );
@@ -53,6 +63,9 @@ export function MapCanvas({
       onSelect={onSelect}
       center={center}
       placeQuery={placeQuery}
+      people={people}
+      selectedPersonId={selectedPersonId}
+      onSelectPerson={onSelectPerson}
     />
   );
 }

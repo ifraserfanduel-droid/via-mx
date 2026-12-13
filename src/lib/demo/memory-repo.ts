@@ -35,6 +35,9 @@ export function createMemoryRepository(db: DemoDb): AtlasRepository {
     async getMapForOwner(ownerId, mapId) {
       return db.maps.find((map) => map.id === mapId && map.ownerId === ownerId) ?? null;
     },
+    async getMapById(mapId) {
+      return db.maps.find((map) => map.id === mapId) ?? null;
+    },
     async getMapBySlug(slug) {
       return db.maps.find((map) => map.slug === slug) ?? null;
     },
@@ -57,6 +60,9 @@ export function createMemoryRepository(db: DemoDb): AtlasRepository {
       db.days = db.days.filter((day) => day.mapId !== mapId);
       db.places = db.places.filter((place) => place.mapId !== mapId);
       db.lists = db.lists.filter((list) => list.mapId !== mapId);
+      db.members = db.members.filter((member) => member.mapId !== mapId);
+      db.invites = db.invites.filter((invite) => invite.mapId !== mapId);
+      db.locations = db.locations.filter((location) => location.mapId !== mapId);
       db.maps = db.maps.filter((map) => map.id !== mapId);
       return true;
     },

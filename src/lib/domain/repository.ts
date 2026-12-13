@@ -17,6 +17,7 @@ export type StopPatch = Partial<Omit<ItineraryStopRecord, "id" | "dayId" | "plac
 export interface AtlasRepository {
   listMaps(ownerId: string): Promise<MapRecord[]>;
   getMapForOwner(ownerId: string, mapId: string): Promise<MapRecord | null>;
+  getMapById(mapId: string): Promise<MapRecord | null>;
   getMapBySlug(slug: string): Promise<MapRecord | null>;
   slugTaken(slug: string): Promise<boolean>;
   insertMap(map: MapRecord): Promise<void>;

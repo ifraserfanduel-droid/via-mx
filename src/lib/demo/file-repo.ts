@@ -4,6 +4,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 import { generateDemoToken, hashApiKey } from "@/lib/auth/api-key";
+import { DEMO_MAYA_ID } from "@/lib/collab/model";
 import { DEMO_USER_ID } from "@/lib/demo/constants";
 import { createMemoryRepository } from "@/lib/demo/memory-repo";
 import { buildSeed, type DemoDb } from "@/lib/demo/seed";
@@ -112,12 +113,42 @@ function normalizeDemo(db: DemoDb): void {
   for (const map of db.maps) map.tripBrief = normalizeTripBrief(map.tripBrief);
   if (!Array.isArray(db.aiEvents)) db.aiEvents = [];
   if (!db.aiThreads || typeof db.aiThreads !== "object") db.aiThreads = {};
+  if (!Array.isArray(db.members)) db.members = [];
+  if (!Array.isArray(db.invites)) db.invites = [];
+  if (!Array.isArray(db.locations)) db.locations = [];
+  const tulum = db.maps.find((map) => map.slug === "tulum-long-weekend");
+  if (tulum && !db.members.some((member) => member.mapId === tulum.id && member.userId === DEMO_MAYA_ID)) {
+    db.members.push({
+      id: "70000001-0000-4000-8000-000000000001",
+      mapId: tulum.id,
+      userId: DEMO_MAYA_ID,
+      role: "editor",
+      displayName: "Maya",
+      avatarColor: "#0E6B63",
+      joinedAt: "2026-03-20T15:00:00.000Z",
+    });
+  }
+  if (tulum && !db.locations.some((location) => location.mapId === tulum.id && location.userId === DEMO_MAYA_ID)) {
+    db.locations.push({
+      id: "70000001-0000-4000-8000-000000000002",
+      mapId: tulum.id,
+      userId: DEMO_MAYA_ID,
+      lat: 20.211,
+      lng: -87.438,
+      accuracyM: 18,
+      heading: null,
+      sharingUntil: new Date(Date.now() + 4 * 60 * 60 * 1000).toISOString(),
+      statusNote: "Heading to dinner",
+      updatedAt: new Date().toISOString(),
+    });
+  }
   for (const place of db.places) {
-    const raw = place as typeof place & { priceLevel: unknown; icon?: string | null };
+    const raw = place as typeof place & { priceLevel: unknown; icon?: string | null; addedBy?: string | null };
     const overlay = DEMO_TAG_OVERLAY[place.googlePlaceId ?? ""];
     place.priceLevel = toPriceLevel(raw.priceLevel);
     place.icon = normalizeIcon(overlay?.icon ?? raw.icon);
     place.tags = normalizeTags([...(overlay?.tags ?? []), ...(raw.tags ?? [])]);
+    place.addedBy = place.googlePlaceId === "demo:hartwood" ? DEMO_MAYA_ID : raw.addedBy ?? null;
   }
 }
 

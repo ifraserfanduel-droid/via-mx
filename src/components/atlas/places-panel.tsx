@@ -26,6 +26,7 @@ export function PlacesPanel({
   onSelect,
   onFilterList,
   onCommit,
+  authors = {},
 }: {
   snapshot: AtlasSnapshot;
   filters: MapFilters;
@@ -34,6 +35,7 @@ export function PlacesPanel({
   onSelect: (id: string) => void;
   onFilterList: (listId: string | null) => void;
   onCommit: (result: Promise<ActionResult<AtlasBundle>>) => void;
+  authors?: Record<string, string>;
 }) {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<PlaceSearchResult[]>([]);
@@ -226,7 +228,10 @@ export function PlacesPanel({
                       <span className="block text-sm font-medium">
                         {placePinEmoji(place, list)} {place.name}
                       </span>
-                      <span className="block text-xs text-muted">{place.visited ? "Visited" : "Not yet"}</span>
+                      <span className="block text-xs text-muted">
+                        {place.visited ? "Visited" : "Not yet"}
+                        {place.addedBy && authors[place.addedBy] ? ` · Added by ${authors[place.addedBy]}` : ""}
+                      </span>
                     </span>
                     {place.rating != null ? <span className="text-sm">{place.rating.toFixed(1)}</span> : null}
                   </button>

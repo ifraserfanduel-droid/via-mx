@@ -50,6 +50,8 @@ Whenever the user's message names a Via-MX playbook slug, call \`get_playbook\` 
 
 Slugs: ${playbookSlugs}.
 
+\`authentic-local\` is neighbourhood food, markets, and independent rooms, tagged \`local-favourite\` and \`hidden-gem\`, without chains. \`museums-and-culture\` is museums, galleries, and historic sites (\`museum\` or \`viewpoint\`, plus \`iconic\`, \`booking-needed\`, \`quiet-intimate\` when true). \`family-and-kids\` is places children and parents both enjoy; every save includes \`kid-friendly\`.
+
 \`list_playbooks\` returns slug, title, description, and scope. \`get_playbook\` accepts \`cuisine\`, \`filters\`, \`price_level\`, and \`map_name\`. For \`cuisine-hunt\`, pass \`cuisine\` (for example \`mexican\`). For \`fill-filtered-spots\`, pass every active filter. The same text is public at https://via-mx.vercel.app/playbooks/{slug}.md.
 
 ## Prompts

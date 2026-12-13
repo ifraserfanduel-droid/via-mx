@@ -68,7 +68,10 @@ export interface MapRecord {
   updatedAt: string;
 }
 
-export type ClientMap = Omit<MapRecord, "ownerId">;
+export type ClientMap = Omit<MapRecord, "ownerId"> & {
+  accessRole?: "owner" | "editor" | "viewer";
+  memberCount?: number;
+};
 
 export interface ListRecord {
   id: string;
@@ -105,6 +108,7 @@ export interface PlaceRecord {
   visited: boolean;
   visitedOn: string | null;
   isFavorite: boolean;
+  addedBy: string | null;
   createdAt: string;
   updatedAt: string;
 }

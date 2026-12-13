@@ -5,7 +5,10 @@ import { useEffect, useRef, useState, useTransition, type PointerEvent } from "r
 import { AskAi } from "@/components/atlas/ask-ai";
 import { DaysPanel } from "@/components/atlas/days-panel";
 import { DiscoverPanel } from "@/components/atlas/discover-panel";
-import { ConnectDialog, ShareDialog } from "@/components/atlas/dialogs";
+import { ConnectDialog } from "@/components/atlas/dialogs";
+import { LiveLocationPill, PeopleButton, PeopleSheet } from "@/components/atlas/people-sheet";
+import { useTripCollab } from "@/components/atlas/use-trip-collab";
+import { PersonCard } from "@/components/map/person-pin";
 import { PlaceCard } from "@/components/atlas/place-card";
 import { PlacesPanel } from "@/components/atlas/places-panel";
 import { TasteSurvey } from "@/components/atlas/taste-survey";
@@ -24,6 +27,8 @@ import { EmptyFilterAsk } from "@/components/atlas/empty-filter-ask";
 import { FilterBar } from "@/components/atlas/filter-bar";
 import { activeFilterCount, emptyFilters, visiblePlaces, type MapFilters } from "@/lib/domain/filters";
 import { guessPlatform, type AiPlatformId } from "@/lib/ai/platforms";
+import { subscribeMapChanges } from "@/lib/collab/realtime";
+import type { CollabMember } from "@/lib/collab/model";
 import type { AtlasBundle, AtlasSnapshot, BootPayload, ClientMap, OwnerStats, UserProfile } from "@/lib/domain/types";
 
 type Dialog = "share" | "connect" | "account" | "new" | null;
@@ -34,10 +39,12 @@ export function AtlasApp({
   boot,
   startOnPaste = false,
   connectedClient = null,
+  initialMapId = null,
 }: {
   boot: BootPayload;
   startOnPaste?: boolean;
   connectedClient?: string | null;
+  initialMapId?: string | null;
 }) {
   const [maps, setMaps] = useState(boot.maps);
   const [snapshot, setSnapshot] = useState(boot.snapshot);
@@ -57,6 +64,25 @@ export function AtlasApp({
   const [pending, startTransition] = useTransition();
   const [activityTick, setActivityTick] = useState(0);
   const activeMapId = snapshot?.map.id ?? null;
+  const collab = useTripCollab(activeMapId);
+  const [personId, setPersonId] = useState<string | null>(null);
+  const authors = Object.fromEntries(collab.members.map((member) => [member.userId, member.displayName]));
+  const selectedPerson = collab.pins.find((pin) => pin.userId === personId) ?? null;
+  const shared = (snapshot?.map.memberCount ?? collab.members.length) > 1;
+
+  useEffect(() => {
+    if (!initialMapId) return;
+    let cancel = false;
+    void loadMapAction(initialMapId).then((result) => {
+      if (cancel || !result.ok) return;
+      setSnapshot(result.data);
+      setView(result.data.map.kind === "hometown" ? "local" : "trips");
+      setSelectedId(null);
+    });
+    return () => {
+      cancel = true;
+    };
+  }, [initialMapId]);
 
   useEffect(() => {
     if (!activeMapId) return;
@@ -74,8 +100,12 @@ export function AtlasApp({
     };
     window.addEventListener("focus", onFocus);
     document.addEventListener("visibilitychange", onVisible);
+    const timer = window.setInterval(() => void refreshMap(), 15000);
+    const stop = subscribeMapChanges(activeMapId, () => void refreshMap());
     return () => {
       cancel = true;
+      window.clearInterval(timer);
+      stop();
       window.removeEventListener("focus", onFocus);
       document.removeEventListener("visibilitychange", onVisible);
     };
@@ -188,6 +218,8 @@ export function AtlasApp({
             boot={boot}
             maps={maps}
             snapshot={snapshot}
+            authors={authors}
+            members={collab.members}
             stats={stats}
             view={view}
             profile={profile}
@@ -225,7 +257,14 @@ export function AtlasApp({
                 selectedId={selectedId}
                 onSelect={(id) => {
                   setSelectedId(id);
+                  setPersonId(null);
                   setSheet((value) => (value === 0 ? 1 : value));
+                }}
+                people={collab.pins}
+                selectedPersonId={personId}
+                onSelectPerson={(id) => {
+                  setPersonId(id);
+                  setSelectedId(null);
                 }}
                 center={{ lat: snapshot.map.centerLat, lng: snapshot.map.centerLng }}
                 placeQuery={snapshot.map.destination || snapshot.map.title}
@@ -241,9 +280,7 @@ export function AtlasApp({
               <Wordmark />
             </div>
             <div className="pointer-events-auto flex gap-2">
-              <Button variant="line" className="h-10 bg-card" onClick={() => setDialog("share")} disabled={!snapshot}>
-                Share
-              </Button>
+              {snapshot ? <PeopleButton members={collab.members} onClick={() => setDialog("share")} /> : null}
               <Button className="h-10" onClick={() => setDialog("connect")}>
                 AI
               </Button>
@@ -275,6 +312,8 @@ export function AtlasApp({
                 boot={boot}
                 maps={maps}
                 snapshot={snapshot}
+                authors={authors}
+                members={collab.members}
                 stats={stats}
                 view={view}
                 profile={profile}
@@ -303,6 +342,17 @@ export function AtlasApp({
               />
             </div>
           </section>
+          {selectedPerson ? <PersonCard pin={selectedPerson} onClose={() => setPersonId(null)} /> : null}
+          {snapshot && shared && view !== "discover" ? (
+            <LiveLocationPill
+              mode={collab.mode}
+              busy={collab.busy}
+              raised={sheet === 0}
+              tucked={sheet === 2}
+              onPing={() => void collab.ping()}
+              onOpen={() => setDialog("share")}
+            />
+          ) : null}
           {snapshot && view !== "discover" ? (
             <AskAi
               map={snapshot.map}
@@ -319,7 +369,25 @@ export function AtlasApp({
         </div>
       </div>
       {dialog === "share" && snapshot ? (
-        <ShareDialog map={snapshot.map} pending={pending} onClose={() => setDialog(null)} onCommit={commit} />
+        <PeopleSheet
+          map={snapshot.map}
+          members={collab.members}
+          invites={collab.invites}
+          role={collab.role}
+          mode={collab.mode}
+          note={collab.note}
+          status={collab.status}
+          busy={collab.busy}
+          pending={pending}
+          onClose={() => setDialog(null)}
+          onNote={collab.setNote}
+          onMode={(next) => void collab.chooseMode(next)}
+          onPing={() => void collab.ping()}
+          onCreate={(next) => void collab.createLink(next)}
+          onReset={(invite) => void collab.resetLink(invite)}
+          onRemove={(userId) => void collab.removePerson(userId)}
+          onCommit={commit}
+        />
       ) : null}
       {dialog === "connect" ? (
         <ConnectDialog
@@ -394,6 +462,8 @@ function Journal({
   boot,
   maps,
   snapshot,
+  authors,
+  members,
   stats,
   view,
   profile,
@@ -417,6 +487,8 @@ function Journal({
   boot: BootPayload;
   maps: ClientMap[];
   snapshot: AtlasSnapshot | null;
+  authors: Record<string, string>;
+  members: CollabMember[];
   stats: OwnerStats;
   view: AtlasView;
   profile: UserProfile;
@@ -490,9 +562,7 @@ function Journal({
           </label>
           {compact ? null : (
             <>
-              <Button variant="line" className="h-11" disabled={!snapshot} onClick={() => onDialog("share")}>
-                Share
-              </Button>
+              {snapshot ? <PeopleButton members={members} className="h-11" onClick={() => onDialog("share")} /> : null}
               <Button className="h-11" onClick={() => onDialog("connect")}>
                 Connect AI
               </Button>
@@ -506,6 +576,9 @@ function Journal({
               {snapshot.map.destination ? ` · ${snapshot.map.destination}` : ""}
             </p>
             <h1 className="font-serif text-3xl tracking-tight">{snapshot.map.title}</h1>
+            {(snapshot.map.memberCount ?? 1) > 1 ? (
+              <p className="text-xs text-muted">Shared · {snapshot.map.memberCount} people</p>
+            ) : null}
             <p className="text-sm text-muted">
               {snapshot.places.length} places · {snapshot.places.filter((place) => place.visited).length} visited
               {snapshot.map.kind === "trip" ? ` · ${snapshot.days.length} days` : ""}
@@ -539,6 +612,7 @@ function Journal({
                 onClick={() => onOpenMap(map.id)}
               >
                 {map.coverEmoji} {map.title}
+                {(map.memberCount ?? 1) > 1 ? <span className="ml-2 text-xs opacity-80">Shared · {map.memberCount} people</span> : null}
               </button>
             ))}
           </div>
@@ -563,6 +637,7 @@ function Journal({
             pending={pending}
             onBack={onBack}
             onCommit={onCommit}
+            authorName={selected.addedBy ? authors[selected.addedBy] : null}
           />
         </div>
       ) : (
@@ -584,6 +659,7 @@ function Journal({
                 onSelect={onSelect}
                 onFilterList={(listId) => onFilter({ ...filters, listId })}
                 onCommit={onCommit}
+                authors={authors}
               />
             ) : null}
             {tab === "days" && snapshot.map.kind === "trip" ? (

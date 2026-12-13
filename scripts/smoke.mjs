@@ -209,6 +209,23 @@ async function main() {
   const tulumMap = mapsPayload.find((map) => map.slug === "tulum-long-weekend");
   assert(tulumMap, "list_maps missing Tulum");
   assert(tulumMap.trip_brief && typeof tulumMap.trip_brief === "object", "list_maps missing trip_brief");
+  assert(tulumMap.memberCount > 1, "Tulum is not marked shared");
+  const people = await (await fetch(`${base}/api/maps/${tulumMap.id}/members`)).json();
+  assert(people.members?.some((member) => member.displayName === "Maya"), "Tulum missing collaborator Maya");
+  const createdInvite = await (
+    await fetch(`${base}/api/maps/${tulumMap.id}/invites`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ role: "editor" }),
+    })
+  ).json();
+  assert(createdInvite.invite?.path?.startsWith("/join/"), "invite link was not created");
+  const invitePreview = await (await fetch(`${base}/api/invites/${createdInvite.invite.token}`)).json();
+  assert(invitePreview.title === "Tulum long weekend", "invite preview is missing the trip title");
+  const joinPage = await (await fetch(`${base}/join/${createdInvite.invite.token}`)).text();
+  assert(joinPage.includes("Tulum long weekend") && joinPage.includes("data-join-title"), "join page preview");
+  const locations = await (await fetch(`${base}/api/maps/${tulumMap.id}/locations`)).json();
+  assert(locations.locations?.some((pin) => pin.name === "Maya" && pin.isLive), "Maya live location pin");
 
   const guideTool = (await callTool(key, 11, "get_ai_guide", {})).content[0].text;
   assert(guideTool.includes("# Via-MX AI guide"), "get_ai_guide did not return the manual");
@@ -219,6 +236,9 @@ async function main() {
   assert(guideTool.includes("michelin-dining"), "get_ai_guide is missing playbook slugs");
   const playbooks = JSON.parse((await callTool(key, 19, "list_playbooks", {})).content[0].text);
   assert(playbooks.some((playbook) => playbook.slug === "michelin-dining" && playbook.scope), "list_playbooks missing Michelin");
+  assert(playbooks.some((playbook) => playbook.slug === "authentic-local"), "list_playbooks missing authentic-local");
+  assert(playbooks.some((playbook) => playbook.slug === "museums-and-culture"), "list_playbooks missing museums-and-culture");
+  assert(playbooks.some((playbook) => playbook.slug === "family-and-kids"), "list_playbooks missing family-and-kids");
   const michelinMd = (await callTool(key, 20, "get_playbook", { slug: "michelin-dining", map_name: "Edinburgh" })).content[0].text;
   assert(michelinMd.includes("fine-dining") && michelinMd.includes("tasting-menu"), "michelin playbook is thin");
   const cuisineMd = (await callTool(key, 21, "get_playbook", { slug: "cuisine-hunt", cuisine: "mexican", map_name: "Edinburgh" })).content[0].text;
@@ -231,6 +251,12 @@ async function main() {
     })
   ).content[0].text;
   assert(fillMd.includes("mexican") && fillMd.includes("great-cocktails"), "fill playbook missing filters");
+  const localMd = (await callTool(key, 23, "get_playbook", { slug: "authentic-local", map_name: "Edinburgh" })).content[0].text;
+  assert(localMd.includes("local-favourite") && localMd.includes("hidden-gem"), "authentic-local playbook");
+  const museumMd = (await callTool(key, 24, "get_playbook", { slug: "museums-and-culture" })).content[0].text;
+  assert(museumMd.includes('icon: "museum"') && museumMd.includes("booking-needed"), "museums playbook");
+  const familyMd = (await callTool(key, 25, "get_playbook", { slug: "family-and-kids" })).content[0].text;
+  assert(familyMd.includes("kid-friendly") && familyMd.includes('icon: "activity"'), "family playbook");
   const publicPlaybook = await fetch(`${base}/playbooks/michelin-dining.md`);
   assert(publicPlaybook.ok && (publicPlaybook.headers.get("content-type") || "").includes("text/markdown"), "playbook markdown route");
   assert((await publicPlaybook.text()).includes("booking-needed"), "public playbook markdown is missing the steps");

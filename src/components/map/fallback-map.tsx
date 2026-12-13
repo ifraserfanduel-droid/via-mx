@@ -3,6 +3,8 @@
 import { useMemo, useRef, useState } from "react";
 
 import { EmojiPin } from "@/components/map/emoji-pin";
+import { PersonAvatar } from "@/components/map/person-pin";
+import type { PersonPin } from "@/lib/collab/model";
 import { placePinEmoji } from "@/lib/places/taxonomy";
 import type { ListRecord, PlaceRecord } from "@/lib/domain/types";
 
@@ -12,6 +14,9 @@ export function FallbackMap({
   selectedId,
   onSelect,
   center,
+  people = [],
+  selectedPersonId = null,
+  onSelectPerson,
   layout = "app",
 }: {
   places: PlaceRecord[];
@@ -19,9 +24,15 @@ export function FallbackMap({
   selectedId: string | null;
   onSelect: (id: string) => void;
   center: { lat: number; lng: number };
+  people?: PersonPin[];
+  selectedPersonId?: string | null;
+  onSelectPerson?: (userId: string) => void;
   layout?: "app" | "public";
 }) {
-  const bounds = useMemo(() => boundsFor(places, center), [places, center]);
+  const bounds = useMemo(
+    () => boundsFor([...places, ...people.map((person) => ({ lat: person.lat, lng: person.lng }))], center),
+    [places, people, center],
+  );
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const drag = useRef<{ x: number; y: number; panX: number; panY: number } | null>(null);
@@ -77,6 +88,28 @@ export function FallbackMap({
               </button>
             );
           })}
+          {people.map((person) => {
+            const point = project(person.lat, person.lng, bounds);
+            return (
+              <button
+                key={person.userId}
+                type="button"
+                className="absolute -translate-x-1/2 -translate-y-1/2"
+                style={{ left: `${point.x}%`, top: `${point.y}%` }}
+                onPointerDown={(event) => event.stopPropagation()}
+                onClick={() => onSelectPerson?.(person.userId)}
+                aria-label={person.name}
+              >
+                <PersonAvatar
+                  name={person.name}
+                  initials={person.initials}
+                  color={person.color}
+                  live={person.isLive}
+                  selected={person.userId === selectedPersonId}
+                />
+              </button>
+            );
+          })}
         </div>
       </div>
       <div
@@ -98,7 +131,7 @@ export function FallbackMap({
   );
 }
 
-function boundsFor(places: PlaceRecord[], center: { lat: number; lng: number }) {
+function boundsFor(places: { lat: number; lng: number }[], center: { lat: number; lng: number }) {
   if (places.length === 0 && center.lat === 0 && center.lng === 0) {
     return { north: 75, south: -75, east: 180, west: -180 };
   }

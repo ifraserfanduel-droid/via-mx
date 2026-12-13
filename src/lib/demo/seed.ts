@@ -1,4 +1,5 @@
 import { hashApiKey } from "@/lib/auth/api-key";
+import { DEMO_MAYA_ID, type StoredInvite, type StoredLocation, type StoredMember } from "@/lib/collab/model";
 import { DEMO_USER_ID } from "@/lib/demo/constants";
 import { DEMO_PLACES, type DemoListKey, type DemoPlace } from "@/lib/demo/catalog";
 import { normalizeIcon, normalizeTags, toPriceLevel } from "@/lib/places/taxonomy";
@@ -36,6 +37,9 @@ export interface DemoDb {
   profile: UserProfile;
   aiEvents: DemoAiEvent[];
   aiThreads: Record<string, string>;
+  members: StoredMember[];
+  invites: StoredInvite[];
+  locations: StoredLocation[];
 }
 
 const STAMP = "2026-03-20T15:00:00.000Z";
@@ -183,7 +187,46 @@ export function buildSeed(demoToken: string): DemoDb {
     },
   ];
 
-  return { maps, lists, places, days, stops, apiKeys, profile: emptyProfile(), aiEvents: [], aiThreads: {} };
+  const members: StoredMember[] = [
+    {
+      id: "70000001-0000-4000-8000-000000000001",
+      mapId: tulumId,
+      userId: DEMO_MAYA_ID,
+      role: "editor",
+      displayName: "Maya",
+      avatarColor: "#0E6B63",
+      joinedAt: STAMP,
+    },
+  ];
+  const locations: StoredLocation[] = [
+    {
+      id: "70000001-0000-4000-8000-000000000002",
+      mapId: tulumId,
+      userId: DEMO_MAYA_ID,
+      lat: 20.211,
+      lng: -87.438,
+      accuracyM: 18,
+      heading: null,
+      sharingUntil: new Date(Date.now() + 4 * 60 * 60 * 1000).toISOString(),
+      statusNote: "Heading to dinner",
+      updatedAt: new Date().toISOString(),
+    },
+  ];
+
+  return {
+    maps,
+    lists,
+    places,
+    days,
+    stops,
+    apiKeys,
+    profile: emptyProfile(),
+    aiEvents: [],
+    aiThreads: {},
+    members,
+    invites: [],
+    locations,
+  };
 }
 
 function day(
@@ -228,6 +271,7 @@ function placeFromSource(id: string, mapId: string, listId: string, source: Demo
     visited: source.visited ?? false,
     visitedOn: source.visitedOn ?? null,
     isFavorite: source.isFavorite ?? false,
+    addedBy: source.key === "demo:hartwood" ? DEMO_MAYA_ID : null,
     createdAt: STAMP,
     updatedAt: STAMP,
   };

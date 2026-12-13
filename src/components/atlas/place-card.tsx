@@ -16,6 +16,7 @@ export function PlaceCard({
   pending,
   onBack,
   onCommit,
+  authorName,
 }: {
   place: PlaceRecord;
   list: ListRecord | undefined;
@@ -23,6 +24,7 @@ export function PlaceCard({
   pending?: boolean;
   onBack: () => void;
   onCommit?: (result: Promise<ActionResult<AtlasBundle>>) => void;
+  authorName?: string | null;
 }) {
   const [notes, setNotes] = useState(place.personalNotes ?? "");
   const [visitedOn, setVisitedOn] = useState(place.visitedOn ?? todayIso());
@@ -45,6 +47,7 @@ export function PlaceCard({
         <div>
           <p className="text-xs font-medium uppercase tracking-wide text-muted">{list?.name ?? "Place"}</p>
           <h2 className="font-serif text-3xl leading-tight tracking-tight">{place.name}</h2>
+          {authorName ? <p className="text-xs text-muted">Added by {authorName}</p> : null}
         </div>
       </div>
       <p className="text-sm text-ink">

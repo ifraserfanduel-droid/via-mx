@@ -5,7 +5,6 @@ import { useEffect, useRef, useState } from "react";
 import { PasteMessageCard } from "@/components/atlas/paste-card";
 import { Button, Field, Modal, controlClass } from "@/components/ui";
 import { createKeyAction, listKeysAction, revokeKeyAction } from "@/lib/actions/atlas";
-import { shareMapAction, type ActionResult } from "@/lib/actions/atlas";
 import { clearConnectedHintAction, disconnectAppAction, type ConnectedApp } from "@/lib/actions/oauth-apps";
 import { MCP_URL, buildViaMxPrompt } from "@/lib/ai/prompt-builder";
 import {
@@ -16,7 +15,7 @@ import {
   platformMatches,
   type AiPlatformId,
 } from "@/lib/ai/platforms";
-import type { ApiKeyPublic, AtlasBundle, ClientMap, ShareScope, UserProfile } from "@/lib/domain/types";
+import type { ApiKeyPublic, ClientMap, UserProfile } from "@/lib/domain/types";
 
 function rememberPreferred(
   id: AiPlatformId,
@@ -47,68 +46,6 @@ const CONNECT_STEPS: Record<AiPlatformId, string[]> = {
   ],
   other: ["Copy the URL and add it in any AI app that supports remote MCP servers with OAuth."],
 };
-
-export function ShareDialog({
-  map,
-  pending,
-  onClose,
-  onCommit,
-}: {
-  map: ClientMap;
-  pending: boolean;
-  onClose: () => void;
-  onCommit: (result: Promise<ActionResult<AtlasBundle>>) => void;
-}) {
-  const [isPublic, setIsPublic] = useState(map.isPublic);
-  const [scope, setScope] = useState<ShareScope>(map.shareScope);
-  const [copied, setCopied] = useState(false);
-  const url = typeof window === "undefined" ? `/m/${map.slug}` : `${window.location.origin}/m/${map.slug}`;
-
-  return (
-    <Modal title="Share map" onClose={onClose}>
-      <div className="space-y-4">
-        <label className="flex items-center justify-between gap-3 text-sm">
-          <span>Public link</span>
-          <input type="checkbox" checked={isPublic} onChange={(event) => setIsPublic(event.target.checked)} />
-        </label>
-        <fieldset className="space-y-2 text-sm">
-          <legend className="mb-1 font-medium">Who can see places</legend>
-          <label className="flex gap-2">
-            <input type="radio" name="scope" checked={scope === "all"} onChange={() => setScope("all")} />
-            All places on this map
-          </label>
-          <label className="flex gap-2">
-            <input type="radio" name="scope" checked={scope === "visited"} onChange={() => setScope("visited")} />
-            Only places marked visited
-          </label>
-        </fieldset>
-        <p className="text-sm text-muted">
-          Research notes and your place notes are visible on the public map for whichever places you include.
-        </p>
-        <p className="break-all rounded-xl bg-paper px-3 py-2 text-sm">{url}</p>
-        <div className="flex flex-wrap gap-2">
-          <Button
-            disabled={pending}
-            onClick={() => {
-              onCommit(shareMapAction(map.id, isPublic, scope));
-            }}
-          >
-            Save sharing
-          </Button>
-          <Button
-            variant="line"
-            onClick={async () => {
-              await navigator.clipboard.writeText(url);
-              setCopied(true);
-            }}
-          >
-            {copied ? "Copied" : "Copy link"}
-          </Button>
-        </div>
-      </div>
-    </Modal>
-  );
-}
 
 export function ConnectDialog({
   demoKey,

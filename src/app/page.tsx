@@ -23,5 +23,6 @@ async function Home({ searchParams }: { searchParams: Promise<Record<string, str
   const jar = await cookies();
   const hint = jar.get("via-mx-connected")?.value ?? null;
   const openPaste = params.connected === "1" || Boolean(hint);
-  return <AtlasApp boot={boot} startOnPaste={openPaste} connectedClient={hint} />;
+  const initialMapId = typeof params.map === "string" ? params.map : null;
+  return <AtlasApp boot={boot} startOnPaste={openPaste} connectedClient={hint} initialMapId={initialMapId} />;
 }
