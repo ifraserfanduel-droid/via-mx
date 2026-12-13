@@ -83,9 +83,9 @@ export function Wordmark({ tone = "auto" }: { tone?: "light" | "dark" | "auto" |
   return (
     <Link href="/" aria-label="Via-MX" className="inline-flex shrink-0 items-center bg-transparent">
       {tone === "map" ? (
-        <img src="/logo-horizontal.svg" alt="" width={134} height={32} className="via-mx-map-logo" />
+        <img src="/logo-horizontal.svg" alt="" width={131} height={40} className="via-mx-map-logo" />
       ) : (
-        <ViaMxLogo variant="horizontal" tone={tone} markSize={28} />
+        <ViaMxLogo variant="horizontal" tone={tone} />
       )}
     </Link>
   );

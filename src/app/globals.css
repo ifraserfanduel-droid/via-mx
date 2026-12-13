@@ -159,13 +159,13 @@ button {
 }
 
 .via-mx-logo[data-tone="map"] {
-  color: #1f1d20;
+  color: #26262b;
   filter: drop-shadow(0 0 1px #fff) drop-shadow(0 1px 1px rgba(255, 255, 255, 0.85));
 }
 
 .via-mx-map-logo {
   display: block;
-  height: 32px;
+  height: 40px;
   width: auto;
   background: none;
   filter: drop-shadow(0 0 1px #fff) drop-shadow(0 1px 1px rgba(255, 255, 255, 0.85));
