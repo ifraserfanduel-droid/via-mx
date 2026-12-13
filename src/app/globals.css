@@ -1,5 +1,7 @@
 @import "tailwindcss";
 
+@custom-variant dark (@media (prefers-color-scheme: dark));
+
 :root {
   --paper: #f0f7fa;
   --paper-2: #e0f2fe;

@@ -93,7 +93,7 @@ export function NavTab({
   children: string;
 }) {
   return (
-    <button type="button" className="nav-tab" data-active={active} onClick={onClick}>
+    <button type="button" className="nav-tab" data-active={active ? "true" : undefined} onClick={onClick}>
       {children}
     </button>
   );

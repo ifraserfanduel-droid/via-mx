@@ -11,7 +11,7 @@ import { buildViaMxPrompt } from "@/lib/ai/prompt-builder";
 import { listConnectedAppsAction, type ConnectedApp } from "@/lib/actions/oauth-apps";
 import { planTripAction } from "@/lib/actions/profile";
 import type { AtlasBundle, UserProfile } from "@/lib/domain/types";
-import { BUDGETS, DIETARY, PACES, TRAVEL_PARTIES, TRIP_VIBES, joinList } from "@/lib/profile/model";
+import { BUDGETS, DIETARY, PACES, TRAVEL_PARTIES, TRIP_VIBES, emptyTaste, joinList } from "@/lib/profile/model";
 
 export function TripSurvey({
   profile,
@@ -22,7 +22,7 @@ export function TripSurvey({
   onClose: () => void;
   onCreated: (bundle: AtlasBundle) => void;
 }) {
-  const taste = profile.tasteProfile;
+  const taste = profile.tasteProfile ?? emptyTaste();
   const [destination, setDestination] = useState("");
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");

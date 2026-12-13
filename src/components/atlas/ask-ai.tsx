@@ -163,7 +163,7 @@ export function AskAi({
                   key={id}
                   type="button"
                   className={`nav-tab text-sm ${id === provider ? "" : ""}`}
-                  data-active={id === provider}
+                  data-active={id === provider ? "true" : undefined}
                   onClick={() => choose(id)}
                 >
                   {PLATFORM_LABEL[id]}
@@ -183,7 +183,7 @@ export function AskAi({
                   role="tab"
                   aria-selected={tab === id}
                   className="nav-tab text-sm"
-                  data-active={tab === id}
+                  data-active={tab === id ? "true" : undefined}
                   onClick={() => setTab(id)}
                 >
                   {id === "ask" ? "Ask" : "History"}

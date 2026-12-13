@@ -33,7 +33,8 @@ export function visiblePlaces(snapshot: Pick<AtlasSnapshot, "places" | "stops">,
     if (filters.visit === "unvisited" && place.visited) return false;
     if (dayPlaceIds && !dayPlaceIds.has(place.id)) return false;
     if (filters.price != null && place.priceLevel !== filters.price) return false;
-    if (filters.tags.some((tag) => !place.tags.includes(tag))) return false;
+    const tags = place.tags ?? [];
+    if (filters.tags.some((tag) => !tags.includes(tag))) return false;
     if (query && !place.name.toLowerCase().includes(query)) return false;
     return true;
   });

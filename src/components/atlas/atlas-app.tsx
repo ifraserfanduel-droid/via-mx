@@ -671,7 +671,7 @@ function Journal({
 
 function TabButton({ active, onClick, children }: { active: boolean; onClick: () => void; children: string }) {
   return (
-    <button type="button" className="nav-tab flex-1 text-center text-sm" data-active={active} onClick={onClick}>
+    <button type="button" className="nav-tab flex-1 text-center text-sm" data-active={active ? "true" : undefined} onClick={onClick}>
       {children}
     </button>
   );
