@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 
 import { EmptyFilterAsk } from "@/components/atlas/empty-filter-ask";
 import { ListEmojiPicker, PinIconPicker, PricePicker, TagPicker } from "@/components/atlas/place-attributes";
@@ -24,7 +24,6 @@ export function PlacesPanel({
   preferredAi,
   pending,
   onSelect,
-  onFilterList,
   onCommit,
   authors = {},
 }: {
@@ -33,7 +32,6 @@ export function PlacesPanel({
   preferredAi: PreferredAi | null;
   pending: boolean;
   onSelect: (id: string) => void;
-  onFilterList: (listId: string | null) => void;
   onCommit: (result: Promise<ActionResult<AtlasBundle>>) => void;
   authors?: Record<string, string>;
 }) {
@@ -52,6 +50,56 @@ export function PlacesPanel({
   const [draftPrice, setDraftPrice] = useState<number | null>(null);
   const [editingListId, setEditingListId] = useState<string | null>(null);
   const shown = visiblePlaces(snapshot, filters);
+  const needle = query.trim().toLowerCase();
+  const listed = needle ? shown.filter((place) => place.name.toLowerCase().includes(needle)) : shown;
+  const filtering = activeFilterCount(filters) > 0 || needle.length > 0;
+  const filterSig = filtering
+    ? `${filters.listId ?? ""}|${filters.visit}|${filters.dayId ?? ""}|${filters.price ?? ""}|${filters.query}|${filters.tags.join(",")}|${needle}`
+    : "";
+  const [overrideSig, setOverrideSig] = useState(filterSig);
+  const [overrides, setOverrides] = useState<Record<string, boolean>>({});
+  if (overrideSig !== filterSig) {
+    setOverrideSig(filterSig);
+    setOverrides({});
+  }
+  const storedOpen = useSyncExternalStore(
+    subscribeListOpen,
+    () => listOpenSnapshot(snapshot.map.id, snapshot.lists),
+    () => null,
+  );
+  useEffect(() => {
+    markListOpenReady();
+  }, []);
+  const preference = storedOpen ?? defaultListOpen(snapshot.lists);
+
+  function matchesFor(listId: string) {
+    return listed.filter((place) => place.listId === listId).length;
+  }
+
+  function isOpen(listId: string, matches: number) {
+    if (Object.prototype.hasOwnProperty.call(overrides, listId)) return overrides[listId];
+    if (filtering) return matches > 0;
+    return Boolean(preference[listId]);
+  }
+
+  function remember(next: Record<string, boolean>) {
+    writeListOpen(snapshot.map.id, next);
+  }
+
+  function toggleList(listId: string, matches: number) {
+    const nextOpen = !isOpen(listId, matches);
+    setOverrides((current) => ({ ...current, [listId]: nextOpen }));
+    remember({ ...preference, [listId]: nextOpen });
+  }
+
+  function setEvery(open: boolean) {
+    const next: Record<string, boolean> = {};
+    for (const list of snapshot.lists) next[list.id] = open;
+    setOverrides(next);
+    remember(next);
+  }
+
+  const allOpen = snapshot.lists.length > 0 && snapshot.lists.every((list) => isOpen(list.id, matchesFor(list.id)));
 
   async function search() {
     setSearching(true);
@@ -161,11 +209,18 @@ export function PlacesPanel({
       {shown.length === 0 && activeFilterCount(filters) > 0 ? (
         <EmptyFilterAsk mapId={snapshot.map.id} mapName={snapshot.map.title} filters={filters} preferredAi={preferredAi} />
       ) : null}
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-3">
         <h3 className="font-serif text-xl">Lists</h3>
-        <Button variant="ghost" className="h-9" onClick={() => setCreating((value) => !value)}>
-          {creating ? "Close" : "New list"}
-        </Button>
+        <div className="flex items-center gap-3">
+          {snapshot.lists.length > 0 ? (
+            <button type="button" data-lists-toggle-all className="text-xs font-semibold text-sea" onClick={() => setEvery(!allOpen)}>
+              {allOpen ? "Collapse all" : "Expand all"}
+            </button>
+          ) : null}
+          <Button variant="ghost" className="h-9" onClick={() => setCreating((value) => !value)}>
+            {creating ? "Close" : "New list"}
+          </Button>
+        </div>
       </div>
       {creating ? (
         <form
@@ -197,18 +252,39 @@ export function PlacesPanel({
       ) : null}
 
       {snapshot.lists.map((list) => {
-        const places = shown.filter((place) => place.listId === list.id);
-        const active = filters.listId === list.id;
+        const places = listed.filter((place) => place.listId === list.id);
+        const total = snapshot.places.filter((place) => place.listId === list.id).length;
+        const open = isOpen(list.id, places.length);
+        const dimmed = filtering && places.length === 0;
+        const panelId = `list-places-${list.id}`;
         return (
-          <section key={list.id}>
+          <section key={list.id} data-list={list.id} data-list-open={open ? "true" : "false"} data-list-dimmed={dimmed ? "true" : undefined} className={dimmed ? "opacity-40" : undefined}>
             <div className="flex items-center gap-2">
-              <button type="button" className="flex min-w-0 flex-1 items-center gap-2 text-left" onClick={() => onFilterList(active ? null : list.id)}>
+              <button
+                type="button"
+                data-list-toggle={list.id}
+                className="flex min-w-0 flex-1 items-center gap-2 text-left"
+                aria-expanded={open}
+                aria-controls={panelId}
+                onClick={() => toggleList(list.id, places.length)}
+              >
                 <span className="h-8 w-1.5 rounded-full" style={{ background: list.color }} />
                 <span className="text-lg">{list.emoji}</span>
                 <span className="truncate font-medium">{list.name}</span>
-                <span className="text-sm text-muted">{places.length}</span>
+                <span className="text-sm text-muted" data-list-count>
+                  {filtering ? `${places.length}/${total}` : total}
+                </span>
+                <Chevron open={open} />
               </button>
-              <button type="button" className="link-btn shrink-0 text-xs text-rose" onClick={() => setEditingListId(editingListId === list.id ? null : list.id)}>
+              <button
+                type="button"
+                data-list-icon={list.id}
+                className="link-btn shrink-0 text-xs text-rose"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  setEditingListId(editingListId === list.id ? null : list.id);
+                }}
+              >
                 Icon
               </button>
             </div>
@@ -220,28 +296,111 @@ export function PlacesPanel({
                 />
               </div>
             ) : null}
-            <ul className="mt-1">
-              {places.map((place) => (
-                <li key={place.id}>
-                  <button type="button" data-place-row={place.name} className="flex w-full items-center justify-between gap-3 rounded-xl px-2 py-2 text-left hover:bg-paper" onClick={() => onSelect(place.id)}>
-                    <span>
-                      <span className="block text-sm font-medium">
-                        {placePinEmoji(place, list)} {place.name}
-                      </span>
-                      <span className="block text-xs text-muted">
-                        {place.visited ? "Visited" : "Not yet"}
-                        {place.addedBy && authors[place.addedBy] ? ` · Added by ${authors[place.addedBy]}` : ""}
-                      </span>
-                    </span>
-                    {place.rating != null ? <span className="text-sm">{place.rating.toFixed(1)}</span> : null}
-                  </button>
-                </li>
-              ))}
-              {places.length === 0 ? <li className="px-2 py-1 text-xs text-muted">No matches</li> : null}
-            </ul>
+            <div
+              id={panelId}
+              className="grid transition-[grid-template-rows] duration-200 ease-out motion-reduce:transition-none"
+              style={{ gridTemplateRows: open ? "1fr" : "0fr" }}
+            >
+              <div className="overflow-hidden" inert={open ? undefined : true}>
+                <ul className="mt-1">
+                  {places.map((place) => (
+                    <li key={place.id}>
+                      <button type="button" data-place-row={place.name} className="flex w-full items-center justify-between gap-3 rounded-xl px-2 py-2 text-left hover:bg-paper" onClick={() => onSelect(place.id)}>
+                        <span>
+                          <span className="block text-sm font-medium">
+                            {placePinEmoji(place, list)} {place.name}
+                          </span>
+                          <span className="block text-xs text-muted">
+                            {place.visited ? "Visited" : "Not yet"}
+                            {place.addedBy && authors[place.addedBy] ? ` · Added by ${authors[place.addedBy]}` : ""}
+                          </span>
+                        </span>
+                        {place.rating != null ? <span className="text-sm">{place.rating.toFixed(1)}</span> : null}
+                      </button>
+                    </li>
+                  ))}
+                  {places.length === 0 ? <li className="px-2 py-1 text-xs text-muted">{filtering ? "No matches" : "No places yet"}</li> : null}
+                </ul>
+              </div>
+            </div>
           </section>
         );
       })}
     </div>
   );
+}
+
+function Chevron({ open }: { open: boolean }) {
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 16 16"
+      aria-hidden
+      className={`ml-auto shrink-0 text-muted transition-transform duration-200 ease-out motion-reduce:transition-none ${open ? "rotate-180" : ""}`}
+    >
+      <path d="M3.2 6.1 8 10.6l4.8-4.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+const listOpenListeners = new Set<() => void>();
+const listOpenMemory = new Map<string, Record<string, boolean>>();
+let listOpenReady = false;
+
+function subscribeListOpen(listener: () => void) {
+  listOpenListeners.add(listener);
+  return () => listOpenListeners.delete(listener);
+}
+
+function emitListOpen() {
+  for (const listener of listOpenListeners) listener();
+}
+
+function markListOpenReady() {
+  if (listOpenReady) return;
+  listOpenReady = true;
+  emitListOpen();
+}
+
+function listOpenKey(mapId: string) {
+  return `via-mx:list-open:${mapId}`;
+}
+
+function defaultListOpen(lists: { id: string }[]): Record<string, boolean> {
+  if (lists.length === 1) return { [lists[0].id]: true };
+  return {};
+}
+
+function isBoolRecord(value: unknown): value is Record<string, boolean> {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  return Object.values(value).every((item) => typeof item === "boolean");
+}
+
+function listOpenSnapshot(mapId: string, lists: { id: string }[]) {
+  if (!listOpenReady) return null;
+  const cached = listOpenMemory.get(mapId);
+  if (cached) return cached;
+  let value = defaultListOpen(lists);
+  try {
+    const raw = localStorage.getItem(listOpenKey(mapId));
+    if (raw) {
+      const parsed: unknown = JSON.parse(raw);
+      if (isBoolRecord(parsed)) value = parsed;
+    }
+  } catch {
+    value = defaultListOpen(lists);
+  }
+  listOpenMemory.set(mapId, value);
+  return value;
+}
+
+function writeListOpen(mapId: string, value: Record<string, boolean>) {
+  listOpenMemory.set(mapId, value);
+  try {
+    localStorage.setItem(listOpenKey(mapId), JSON.stringify(value));
+  } catch {
+    // Private mode can reject storage; the in-memory map still tracks this session.
+  }
+  emitListOpen();
 }

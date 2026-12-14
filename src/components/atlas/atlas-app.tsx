@@ -319,9 +319,31 @@ export function AtlasApp({
             sheet={sheet}
             onSheet={setSheet}
             header={
-              snapshot && view !== "discover" ? (
-                <div className="border-b border-line bg-card">
-                  <FilterBar snapshot={snapshot} filters={filters} onChange={setFilters} />
+              sheet === "full" || (snapshot && view !== "discover") ? (
+                <div className="bg-card">
+                  {sheet === "full" ? (
+                    <div data-sheet-title className="border-b border-line px-4 pb-2">
+                      {snapshot ? (
+                        <p className="text-xs font-semibold uppercase tracking-wide text-lilac">
+                          {snapshot.map.kind === "trip" ? "Trip" : "City guide"}
+                          {snapshot.map.destination ? ` · ${snapshot.map.destination}` : ""}
+                        </p>
+                      ) : null}
+                      <MapSwitcher
+                        title={snapshot?.map.title ?? "Choose a map"}
+                        maps={maps}
+                        currentId={snapshot?.map.id ?? null}
+                        onOpenMap={openMap}
+                        onNewMap={() => setDialog("new")}
+                        onNewTrip={() => setTripOpen(true)}
+                      />
+                    </div>
+                  ) : null}
+                  {snapshot && view !== "discover" ? (
+                    <div className="border-b border-line">
+                      <FilterBar snapshot={snapshot} filters={filters} onChange={setFilters} />
+                    </div>
+                  ) : null}
                 </div>
               ) : null
             }
@@ -589,20 +611,22 @@ function Journal({
         </div>
         <div className="flex items-start gap-2">
           <div className="min-w-0 flex-1">
-            {snapshot ? (
+            {compact ? null : snapshot ? (
               <p className="text-xs font-semibold uppercase tracking-wide text-lilac">
                 {snapshot.map.kind === "trip" ? "Trip" : "City guide"}
                 {snapshot.map.destination ? ` · ${snapshot.map.destination}` : ""}
               </p>
             ) : null}
-            <MapSwitcher
-              title={snapshot?.map.title ?? "Choose a map"}
-              maps={maps}
-              currentId={snapshot?.map.id ?? null}
-              onOpenMap={onOpenMap}
-              onNewMap={() => onDialog("new")}
-              onNewTrip={onPlanTrip}
-            />
+            {compact ? null : (
+              <MapSwitcher
+                title={snapshot?.map.title ?? "Choose a map"}
+                maps={maps}
+                currentId={snapshot?.map.id ?? null}
+                onOpenMap={onOpenMap}
+                onNewMap={() => onDialog("new")}
+                onNewTrip={onPlanTrip}
+              />
+            )}
             {snapshot ? (
               <>
                 {(snapshot.map.memberCount ?? 1) > 1 ? (
@@ -698,7 +722,6 @@ function Journal({
                 preferredAi={profile.preferredAi}
                 pending={pending}
                 onSelect={onSelect}
-                onFilterList={(listId) => onFilter({ ...filters, listId })}
                 onCommit={onCommit}
                 authors={authors}
               />
