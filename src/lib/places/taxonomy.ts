@@ -164,6 +164,11 @@ export function tagLabel(id: string): string {
   return tagById.get(id)?.label ?? id.replace(/-/g, " ");
 }
 
+export function iconLabel(id: string | null | undefined): string {
+  if (!id) return "";
+  return iconById.get(id)?.label ?? id.replace(/-/g, " ");
+}
+
 export function iconEmoji(id: string | null | undefined): string | null {
   if (!id) return null;
   return iconById.get(id)?.emoji ?? null;

@@ -7,7 +7,7 @@ import { EmojiPin } from "@/components/map/emoji-pin";
 import { PersonAvatar } from "@/components/map/person-pin";
 import { RecenterButton } from "@/components/map/recenter-button";
 import type { PersonPin } from "@/lib/collab/model";
-import { placePinEmoji } from "@/lib/places/taxonomy";
+import { pinProps } from "@/lib/places/pin-view";
 import type { MapRoute } from "@/lib/trips/route";
 import type { ListRecord, PlaceRecord } from "@/lib/domain/types";
 import type { MapPlaceFocus } from "@/lib/maps/focus";
@@ -28,6 +28,7 @@ export function GoogleAtlas({
   cameraKey,
   focus = null,
   layout = "app",
+  countryCode = null,
 }: {
   apiKey: string;
   mapId: string;
@@ -44,6 +45,7 @@ export function GoogleAtlas({
   cameraKey: string;
   focus?: MapPlaceFocus | null;
   layout?: "app" | "public";
+  countryCode?: string | null;
 }) {
   const listById = useMemo(() => new globalThis.Map(lists.map((list) => [list.id, list])), [lists]);
   const unset = isUnsetCenter(center) && places.length === 0;
@@ -76,7 +78,7 @@ export function GoogleAtlas({
               title={place.name}
             >
               <EmojiPin
-                emoji={placePinEmoji(place, list)}
+                {...pinProps(place, list, countryCode)}
                 color={list?.color ?? "#0e6b63"}
                 visited={place.visited}
                 selected={place.id === selectedId}

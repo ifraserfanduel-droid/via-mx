@@ -22,13 +22,16 @@ import {
   removeItineraryStop,
   reorderItineraryStops,
   setMapSharing,
+  setPlaceComposition,
   updateList,
   updateMap,
   updatePlace,
   upsertTripDay,
 } from "@/lib/domain/service";
 import type { AtlasRepository } from "@/lib/domain/repository";
-import type { ClientMap, TasteProfile, TravelMode } from "@/lib/domain/types";
+import type { ClientMap, PlaceRecord, PlaceSearchResult, TasteProfile, TravelMode } from "@/lib/domain/types";
+import { defaultComposition, effectiveComposition } from "@/lib/places/composition";
+import { localizeComposition, mapEmojiContext } from "@/lib/places/locale";
 import { listMapEvents, readThreadUrlForUser, recordMcpAction } from "@/lib/ai/activity";
 import { VIA_MX_AI_GUIDE_MD } from "@/lib/ai/guide";
 import { listPlaybookSummaries, renderPlaybook } from "@/lib/ai/playbooks";
@@ -43,8 +46,10 @@ interface ToolActor {
 
 function presentMap(map: ClientMap) {
   const brief = map.tripBrief ?? {};
+  const country = mapEmojiContext(map).countryCode;
   return {
     ...map,
+    country_code: country,
     trip_brief: {
       ...brief,
       trip_type: brief.tripType ?? null,
@@ -52,6 +57,38 @@ function presentMap(map: ClientMap) {
       departure: brief.departure ?? null,
       stops: brief.stops ?? [],
     },
+  };
+}
+
+function presentPlace(place: PlaceRecord, map: { countryCode?: string | null; centerLat: number; centerLng: number }) {
+  const context = mapEmojiContext(map);
+  const composition = effectiveComposition(place);
+  const pin = localizeComposition(composition, place, context);
+  return {
+    ...place,
+    composition: composition
+      ? { slices: composition.slices, source: composition.source, note: composition.note ?? null }
+      : null,
+    pin: pin.map((slice) => ({ key: slice.key, weight: slice.weight, emoji: slice.emoji })),
+  };
+}
+
+function presentSearch(result: PlaceSearchResult) {
+  const signals = {
+    primaryType: result.primaryType,
+    types: result.types,
+    servesBeer: result.servesBeer,
+    servesWine: result.servesWine,
+    servesBreakfast: result.servesBreakfast,
+    servesLunch: result.servesLunch,
+    servesDinner: result.servesDinner,
+    servesBrunch: result.servesBrunch,
+    servesVegetarianFood: result.servesVegetarianFood,
+    servesCocktails: result.servesCocktails,
+  };
+  return {
+    ...result,
+    suggested_composition: defaultComposition({ name: result.name, tags: result.types, signals }),
   };
 }
 
@@ -216,7 +253,13 @@ export function registerViaMxTools(server: McpServer, actor: ToolActor) {
           listMapEvents(userId, map_id, 10),
           readThreadUrlForUser(userId, map_id),
         ]);
-        return { ...snapshot, map: presentMap(snapshot.map), ai_events: aiEvents, ai_thread_url: thread };
+        return {
+          ...snapshot,
+          map: presentMap(snapshot.map),
+          places: snapshot.places.map((place) => presentPlace(place, snapshot.map)),
+          ai_events: aiEvents,
+          ai_thread_url: thread,
+        };
       }),
   );
 
@@ -225,7 +268,7 @@ export function registerViaMxTools(server: McpServer, actor: ToolActor) {
     {
       title: "List places",
       description:
-        "List saved places on a map, including icon, tags, and price_level. Optional tags use AND: a place is returned only when it has every tag. Optional list_id limits the result to one list.",
+        "List saved places on a map, including icon, tags, price_level, composition (eighths, source default|ai|user), and the localized pin. Optional tags use AND. Optional list_id limits the result to one list.",
       inputSchema: {
         map_id: z.string(),
         list_id: z.string().optional(),
@@ -234,9 +277,11 @@ export function registerViaMxTools(server: McpServer, actor: ToolActor) {
       annotations: { readOnlyHint: true },
     },
     async (input) =>
-      run(async () =>
-        listPlaces(repo, userId, { mapId: input.map_id, listId: input.list_id, tags: input.tags }),
-      ),
+      run(async () => {
+        const snapshot = await loadSnapshot(repo, userId, input.map_id);
+        const places = await listPlaces(repo, userId, { mapId: input.map_id, listId: input.list_id, tags: input.tags });
+        return places.map((place) => presentPlace(place, snapshot.map));
+      }),
   );
 
   server.registerTool(
@@ -443,8 +488,8 @@ export function registerViaMxTools(server: McpServer, actor: ToolActor) {
       annotations: { readOnlyHint: true },
     },
     async (input) =>
-      run(() =>
-        searchPlaces({
+      run(async () => {
+        const found = await searchPlaces({
           query: input.query,
           lat: input.lat,
           lng: input.lng,
@@ -453,8 +498,9 @@ export function registerViaMxTools(server: McpServer, actor: ToolActor) {
           includedType: input.included_type,
           openNow: input.open_now,
           maxResults: input.max_results,
-        }),
-      ),
+        });
+        return { ...found, results: found.results.map(presentSearch) };
+      }),
   );
 
   server.registerTool(
@@ -474,10 +520,14 @@ export function registerViaMxTools(server: McpServer, actor: ToolActor) {
         if (!input.place_id && !input.google_place_id) {
           throw new Error("Provide place_id or google_place_id.");
         }
-        if (input.place_id) return getOwnedPlace(repo, userId, input.place_id);
+        if (input.place_id) {
+          const place = await getOwnedPlace(repo, userId, input.place_id);
+          const map = await repo.getMapById(place.mapId);
+          return presentPlace(place, map ?? { centerLat: place.lat, centerLng: place.lng, countryCode: null });
+        }
         const details = await lookupExternalPlace(input.google_place_id!);
         if (!details) throw new Error("That place could not be found.");
-        return details;
+        return presentSearch(details);
       }),
   );
 
@@ -651,7 +701,35 @@ export function registerViaMxTools(server: McpServer, actor: ToolActor) {
           phone: input.phone,
         });
         await note("update_place", place.mapId, `Updated ${place.name}`, { place_id: place.id });
-        return place;
+        const map = await repo.getMapById(place.mapId);
+        return presentPlace(place, map ?? { centerLat: place.lat, centerLng: place.lng, countryCode: null });
+      }),
+  );
+
+  server.registerTool(
+    "set_place_composition",
+    {
+      title: "Set place composition",
+      description:
+        "Set the pin pie for a saved place. Pass 1–3 slices of {key, weight}. Keys are icon slugs. Weights are eighths from 1 to 8 and must add up to 8. This overrides the suggested mix and is marked source ai. Include a one-line rationale.",
+      inputSchema: {
+        place_id: z.string(),
+        slices: z
+          .array(z.object({ key: z.string(), weight: z.number().int().min(1).max(8) }))
+          .min(1)
+          .max(3),
+        rationale: z.string().optional().describe("One line on why these slices."),
+      },
+    },
+    async (input) =>
+      run(async () => {
+        const place = await setPlaceComposition(repo, userId, input.place_id, input.slices, input.rationale);
+        const map = await repo.getMapById(place.mapId);
+        await note("set_place_composition", place.mapId, input.rationale?.trim() || `Set the pin mix for ${place.name}`, {
+          place_id: place.id,
+          slices: input.slices,
+        });
+        return presentPlace(place, map ?? { centerLat: place.lat, centerLng: place.lng, countryCode: null });
       }),
   );
 

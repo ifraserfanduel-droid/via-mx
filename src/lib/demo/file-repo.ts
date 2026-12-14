@@ -10,6 +10,8 @@ import { createMemoryRepository } from "@/lib/demo/memory-repo";
 import { buildSeed, type DemoDb } from "@/lib/demo/seed";
 import type { AtlasRepository } from "@/lib/domain/repository";
 import type { UserProfile } from "@/lib/domain/types";
+import { parseComposition } from "@/lib/places/composition";
+import { countryFromLatLng } from "@/lib/places/locale";
 import { normalizeIcon, normalizeTags, toPriceLevel } from "@/lib/places/taxonomy";
 import { emptyProfile, normalizeProfile, normalizeTripBrief } from "@/lib/profile/model";
 
@@ -106,11 +108,15 @@ const DEMO_TAG_OVERLAY: Record<string, { icon: string; tags: string[] }> = {
   "demo:hendersons": { icon: "vegan", tags: ["vegan", "great-cocktails", "dinner", "restaurant"] },
   "demo:witchery": { icon: "steak", tags: ["steak", "great-cocktails", "dinner", "date-night"] },
   "demo:el-cartel": { icon: "mexican", tags: ["mexican", "restaurant", "bar", "great-cocktails", "dinner"] },
+  "demo:burrito-amor": { icon: "mexican", tags: ["mexican", "restaurant", "lunch"] },
 };
 
 function normalizeDemo(db: DemoDb): void {
   db.profile = db.profile ? normalizeProfile(db.profile) : emptyProfile();
-  for (const map of db.maps) map.tripBrief = normalizeTripBrief(map.tripBrief);
+  for (const map of db.maps) {
+    map.tripBrief = normalizeTripBrief(map.tripBrief);
+    if (!map.countryCode) map.countryCode = countryFromLatLng(map.centerLat, map.centerLng);
+  }
   if (!Array.isArray(db.aiEvents)) db.aiEvents = [];
   if (!db.aiThreads || typeof db.aiThreads !== "object") db.aiThreads = {};
   if (!Array.isArray(db.members)) db.members = [];
@@ -150,6 +156,8 @@ function normalizeDemo(db: DemoDb): void {
     place.tags = normalizeTags([...(overlay?.tags ?? []), ...(raw.tags ?? [])]);
     place.addedBy = place.googlePlaceId === "demo:hartwood" ? DEMO_MAYA_ID : raw.addedBy ?? null;
     place.photoRefs = Array.isArray(place.photoRefs) ? place.photoRefs : null;
+    const stored = parseComposition(place.composition);
+    place.composition = stored && stored.source !== "default" ? stored : null;
   }
 }
 

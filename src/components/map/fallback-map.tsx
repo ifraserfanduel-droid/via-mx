@@ -6,7 +6,7 @@ import { EmojiPin } from "@/components/map/emoji-pin";
 import { PersonAvatar } from "@/components/map/person-pin";
 import { RecenterButton } from "@/components/map/recenter-button";
 import type { PersonPin } from "@/lib/collab/model";
-import { placePinEmoji } from "@/lib/places/taxonomy";
+import { pinProps } from "@/lib/places/pin-view";
 import type { MapRoute } from "@/lib/trips/route";
 import type { ListRecord, PlaceRecord } from "@/lib/domain/types";
 import { focusFrame, type MapPlaceFocus } from "@/lib/maps/focus";
@@ -24,6 +24,7 @@ export function FallbackMap({
   route = null,
   cameraKey = "map",
   focus = null,
+  countryCode = null,
 }: {
   places: PlaceRecord[];
   lists: ListRecord[];
@@ -37,6 +38,7 @@ export function FallbackMap({
   route?: MapRoute | null;
   cameraKey?: string;
   focus?: MapPlaceFocus | null;
+  countryCode?: string | null;
 }) {
   const [frame, setFrame] = useState(() => boundsFor(pinPoints(places, route), center));
   const [zoom, setZoom] = useState(1);
@@ -175,7 +177,7 @@ export function FallbackMap({
                 data-pin={place.name}
               >
                 <EmojiPin
-                  emoji={placePinEmoji(place, list)}
+                  {...pinProps(place, list, countryCode)}
                   color={list?.color ?? "#0e6b63"}
                   visited={place.visited}
                   selected={place.id === selectedId}

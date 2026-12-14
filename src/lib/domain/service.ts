@@ -19,6 +19,8 @@ import {
   slugify,
   todayIso,
 } from "@/lib/domain/text";
+import { tagsFromSignals, validateCompositionSlices, type PlaceComposition, type PlaceServiceSignals } from "@/lib/places/composition";
+import { countryFromLatLng } from "@/lib/places/locale";
 import { normalizeIcon, normalizeTags, toPriceLevel } from "@/lib/places/taxonomy";
 import type {
   ApiKeyPublic,
@@ -85,6 +87,15 @@ export interface AddPlaceInput {
   personalNotes?: string | null;
   icon?: string | null;
   tags?: string[];
+  primaryType?: string | null;
+  servesBeer?: boolean;
+  servesWine?: boolean;
+  servesBreakfast?: boolean;
+  servesLunch?: boolean;
+  servesDinner?: boolean;
+  servesBrunch?: boolean;
+  servesVegetarianFood?: boolean;
+  servesCocktails?: boolean;
 }
 
 export interface UpdatePlaceInput {
@@ -101,6 +112,7 @@ export interface UpdatePlaceInput {
   weekdayHours?: string[];
   website?: string | null;
   phone?: string | null;
+  composition?: PlaceComposition | null;
 }
 
 function toClientMap(map: MapRecord): ClientMap {
@@ -118,6 +130,7 @@ function toClientMap(map: MapRecord): ClientMap {
     shareScope: map.shareScope,
     centerLat: map.centerLat,
     centerLng: map.centerLng,
+    countryCode: map.countryCode,
     tripBrief: map.tripBrief ?? {},
     createdAt: map.createdAt,
     updatedAt: map.updatedAt,
@@ -326,6 +339,7 @@ export async function createMap(
     shareScope: "all",
     centerLat: lat,
     centerLng: lng,
+    countryCode: countryFromLatLng(lat, lng),
     tripBrief: input.tripBrief ?? {},
     createdAt: stamp,
     updatedAt: stamp,
@@ -366,6 +380,7 @@ export async function updateMap(
     coverEmoji: input.coverEmoji === undefined ? current.coverEmoji : cleanEmoji(input.coverEmoji, current.coverEmoji),
     centerLat,
     centerLng,
+    countryCode: countryFromLatLng(centerLat, centerLng),
     updatedAt: nowIso(),
   });
   if (!updated) throw new DomainError("NOT_FOUND", "Map not found.");
@@ -402,6 +417,7 @@ export async function saveMapRoute(
     coverEmoji: cleanEmoji(input.coverEmoji, current.coverEmoji),
     centerLat,
     centerLng,
+    countryCode: countryFromLatLng(centerLat, centerLng),
     tripBrief: input.tripBrief,
     updatedAt: nowIso(),
   });
@@ -482,6 +498,21 @@ export async function deleteOwnedList(repo: AtlasRepository, ownerId: string, li
   await touchMap(repo, ownerId, list.mapId);
 }
 
+function serviceSignals(input: AddPlaceInput, external: PlaceSearchResult | null): PlaceServiceSignals {
+  return {
+    primaryType: input.primaryType ?? external?.primaryType,
+    types: external?.types,
+    servesBeer: input.servesBeer || external?.servesBeer || undefined,
+    servesWine: input.servesWine || external?.servesWine || undefined,
+    servesBreakfast: input.servesBreakfast || external?.servesBreakfast || undefined,
+    servesLunch: input.servesLunch || external?.servesLunch || undefined,
+    servesDinner: input.servesDinner || external?.servesDinner || undefined,
+    servesBrunch: input.servesBrunch || external?.servesBrunch || undefined,
+    servesVegetarianFood: input.servesVegetarianFood || external?.servesVegetarianFood || undefined,
+    servesCocktails: input.servesCocktails || external?.servesCocktails || undefined,
+  };
+}
+
 export async function addPlace(
   repo: AtlasRepository,
   ownerId: string,
@@ -528,18 +559,24 @@ export async function addPlace(
     researchNotes: cleanOptionalText(input.researchNotes, 4000, "Research notes"),
     personalNotes: cleanOptionalText(input.personalNotes, 4000, "Personal notes"),
     icon: normalizeIcon(input.icon),
-    tags: cleanTags(input.tags ?? external?.types ?? []),
+    tags: cleanTags([...(input.tags ?? external?.types ?? []), ...tagsFromSignals(serviceSignals(input, external))]),
     visited: false,
     visitedOn: null,
     isFavorite: false,
     addedBy: ownerId,
     photoRefs: null,
+    composition: null,
     createdAt: stamp,
     updatedAt: stamp,
   };
   await repo.insertPlace(place);
   if (map.centerLat === 0 && map.centerLng === 0) {
-    const moved = await repo.patchMap(ownerId, map.id, { centerLat: lat, centerLng: lng, updatedAt: stamp });
+    const moved = await repo.patchMap(ownerId, map.id, {
+      centerLat: lat,
+      centerLng: lng,
+      countryCode: countryFromLatLng(lat, lng),
+      updatedAt: stamp,
+    });
     if (!moved) await touchSharedMap(map.id, { centerLat: lat, centerLng: lng });
   } else {
     await touchMap(repo, ownerId, map.id);
@@ -635,6 +672,41 @@ export async function updatePlace(
     weekdayHours: input.weekdayHours === undefined ? place.weekdayHours : input.weekdayHours,
     website: input.website === undefined ? place.website : cleanOptionalText(input.website, 300, "Website"),
     phone: input.phone === undefined ? place.phone : cleanOptionalText(input.phone, 40, "Phone"),
+    ...(input.composition !== undefined
+      ? {
+          composition: input.composition
+            ? {
+                slices: validateCompositionSlices(input.composition.slices),
+                source: input.composition.source === "ai" ? "ai" : "user",
+                ...(input.composition.note ? { note: input.composition.note } : {}),
+              }
+            : null,
+        }
+      : {}),
+    updatedAt: nowIso(),
+  });
+  if (!updated) throw new DomainError("NOT_FOUND", "Place not found.");
+  await touchMap(repo, ownerId, place.mapId);
+  return updated;
+}
+
+export async function setPlaceComposition(
+  repo: AtlasRepository,
+  ownerId: string,
+  placeId: string,
+  slices: { key: string; weight: number }[],
+  note?: string | null,
+): Promise<PlaceRecord> {
+  const { place } = await requirePlace(repo, ownerId, placeId, "edit");
+  const clean = validateCompositionSlices(slices);
+  const trimmed = note?.trim().slice(0, 240);
+  const updated = await repo.patchPlace(place.id, {
+    composition: {
+      slices: clean,
+      source: "ai",
+      ...(trimmed ? { note: trimmed } : {}),
+      ...(place.composition?.signals ? { signals: place.composition.signals } : {}),
+    },
     updatedAt: nowIso(),
   });
   if (!updated) throw new DomainError("NOT_FOUND", "Place not found.");

@@ -12,6 +12,7 @@ import type {
   StopPatch,
 } from "@/lib/domain/repository";
 import { photoRefsFromJson } from "@/lib/google/photo-refs";
+import { parseComposition } from "@/lib/places/composition";
 import { normalizeIcon, normalizeTags, toPriceLevel } from "@/lib/places/taxonomy";
 import { normalizeTripBrief } from "@/lib/profile/model";
 import type {
@@ -62,6 +63,7 @@ function mapFromRow(row: Row): MapRecord {
     shareScope: row.share_scope === "visited" ? "visited" : "all",
     centerLat: num(row.center_lat) ?? 0,
     centerLng: num(row.center_lng) ?? 0,
+    countryCode: text(row.country_code),
     tripBrief: normalizeTripBrief(row.trip_brief),
     createdAt: String(row.created_at),
     updatedAt: String(row.updated_at),
@@ -108,6 +110,7 @@ function placeFromRow(row: Row): PlaceRecord {
     isFavorite: bool(row.is_favorite),
     addedBy: text(row.added_by),
     photoRefs: photoRefsFromJson(row.photo_refs),
+    composition: parseComposition(row.composition),
     createdAt: String(row.created_at),
     updatedAt: String(row.updated_at),
   };
@@ -486,6 +489,7 @@ function placeToRow(place: PlaceRecord): Row {
     is_favorite: place.isFavorite,
     added_by: place.addedBy,
     ...(place.photoRefs != null ? { photo_refs: place.photoRefs } : {}),
+    ...(place.composition != null ? { composition: place.composition } : {}),
     created_at: place.createdAt,
     updated_at: place.updatedAt,
   };
@@ -515,6 +519,7 @@ function placePatchToRow(patch: PlacePatch): Row {
   assign(row, "visited_on", patch.visitedOn, "visitedOn" in patch);
   assign(row, "is_favorite", patch.isFavorite, "isFavorite" in patch);
   assign(row, "photo_refs", patch.photoRefs, "photoRefs" in patch);
+  assign(row, "composition", patch.composition, "composition" in patch);
   assign(row, "updated_at", patch.updatedAt, "updatedAt" in patch);
   return row;
 }

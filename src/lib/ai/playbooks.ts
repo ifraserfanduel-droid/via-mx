@@ -52,7 +52,8 @@ function standards(): string {
 1. Call \`get_user_profile\` and \`get_map\` before you add anything. Obey dietary needs, drink preferences, budget, pace, companions, and dealbreakers. Skip a place the map already has.
 2. Call \`search_places\` before every \`add_place\` or \`bulk_add_places\`. Save the Google place id, coordinates, address, rating, and hours. Never invent a venue, a star, or a coordinate.
 3. Set one primary \`icon\` slug and every tag that is true. \`price_level\` is 1–4 (£–££££). A cuisine flag can be the icon while \`restaurant\`, \`bar\`, and \`great-cocktails\` stay on the tags.
-4. Write \`research_notes\` in a few practical sentences: why it fits this person, what to order, and whether to book or walk in.`;
+4. Write \`research_notes\` in a few practical sentences: why it fits this person, what to order, and whether to book or walk in.
+5. When a place is more than one thing, call \`set_place_composition\` with at most 3 slices whose weights are eighths and add up to 8, plus a one-line \`rationale\`. That overrides the suggested mix. A taproom that also serves food is 7 \`pub\` and 1 \`restaurant\`. A fully vegan cuisine is 4 and 4. A national flag is the icon slug even at home; the map hides that flag when the cuisine is local.`;
 }
 
 function cuisineIcon(slug: string | undefined) {
@@ -132,7 +133,7 @@ export const PLAYBOOKS: Playbook[] = [
 
 1. Search separately for a traditional pub, a wine bar, a craft-beer taproom, a whisky or spirits bar, a rooftop or late-night bar, and a live-music bar. Confirm every name with \`search_places\`.
 2. Choose the icon from the room, not from a generic bar: \`pub\` for a pub, \`wine-bar\` for wine, \`cocktail-bar\` only when cocktails are the point of the room, \`rooftop\` for a rooftop, \`nightlife\` for late-night or live music.
-3. Always set tags \`bar\` and \`drinks\`. Add every other tag that is true: \`pub\`, \`wine-bar\`, \`natural-wine\`, \`craft-beer\`, \`great-cocktails\`, \`rooftop\`, \`late-night\`, \`lively\`, \`local-favourite\`, \`walk-in-friendly\`. A neighbourhood pub is \`icon: "pub"\` with \`pub\` and \`bar\`, not \`cocktail-bar\`.
+3. Always set tags \`bar\` and \`drinks\`. Add every other tag that is true: \`pub\`, \`wine-bar\`, \`natural-wine\`, \`craft-beer\`, \`great-cocktails\`, \`rooftop\`, \`late-night\`, \`lively\`, \`local-favourite\`, \`walk-in-friendly\`. A neighbourhood pub is \`icon: "pub"\` with \`pub\` and \`bar\`, not \`cocktail-bar\`. A taproom or brewery that also serves lunch or dinner is \`set_place_composition\` slices \`[{key:"pub",weight:7},{key:"restaurant",weight:1}]\` with a one-line rationale. A plain taproom with no food stays a full beer pin.
 4. In \`research_notes\`, say what to order, whether locals actually drink there, and whether to walk in or book. Name the kind of bar in the first sentence.
 5. Save 6–8 bars that cover more than one kind of room. Drop hotel chains, airport bars, and anywhere the only reason to go is the view.`,
         params,
@@ -162,7 +163,7 @@ export const PLAYBOOKS: Playbook[] = [
 
 1. ${cuisine ? `The cuisine is \`${cuisine.id}\`.` : "No cuisine was passed. Ask, then call this playbook again with \`cuisine\`."} Search for dedicated restaurants first, then a strong bar that cooks the same cuisine.
 2. ${iconLine} ${tagLine} Also add \`restaurant\` and, when the room pours, \`bar\` and \`great-cocktails\`. Add \`dinner\` or \`lunch\` for the meal they are known for.
-3. A Mexican spot in Edinburgh is \`icon: "mexican"\` and \`tags: ["mexican", "restaurant", "bar", "great-cocktails", "dinner"]\` when all of that is true. Do the same for whichever cuisine this run is.
+3. A Mexican spot in Edinburgh is \`icon: "mexican"\` and \`tags: ["mexican", "restaurant", "bar", "great-cocktails", "dinner"]\` when all of that is true. Do the same for whichever cuisine this run is. Still set the flag slug at home; the map shows a restaurant or dish emoji instead of the flag when that cuisine is local. If it is fully vegan, call \`set_place_composition\` with 4 of the cuisine and 4 \`vegan\`. If vegan is only part of the menu, use 6 cuisine and 2 \`vegan\`.
 4. Save 5–7 places. Note what to order and whether it is a restaurant, a bar, or both.`,
         params,
       );
@@ -246,7 +247,7 @@ export const PLAYBOOKS: Playbook[] = [
 
 1. If the profile is vegetarian or vegan, do not add a place that would make them negotiate. Search dedicated vegan rooms first.
 2. Set \`icon: "vegan"\`. Tags: \`vegan\` and \`vegetarian\`, plus \`restaurant\` or \`cafe\`. Add \`great-cocktails\`, \`dinner\`, \`brunch\`, or \`date-night\` when they are true.
-3. A vegan spot with serious cocktails is \`icon: "vegan"\` and \`tags: ["vegan", "vegetarian", "great-cocktails", "dinner"]\`.
+3. A vegan spot with serious cocktails is \`icon: "vegan"\` and \`tags: ["vegan", "vegetarian", "great-cocktails", "dinner"]\`. Call \`set_place_composition\` so a fully vegan cuisine is half cuisine and half \`vegan\` (4 and 4). When vegan is a feature of another restaurant, give \`vegan\` 2 eighths and keep the rest on the cuisine. Say which in the rationale.
 4. Save 5–7. Note the dish to order and whether the drinks list is an afterthought.
 5. Confirm the place is still open and still plant-based with \`search_places\`.`,
         params,

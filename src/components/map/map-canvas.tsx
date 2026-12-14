@@ -30,6 +30,7 @@ export function MapCanvas({
   route = null,
   cameraKey,
   focus = null,
+  countryCode = null,
 }: {
   apiKey: string | null;
   mapId: string;
@@ -46,6 +47,7 @@ export function MapCanvas({
   route?: MapRoute | null;
   cameraKey: string;
   focus?: MapPlaceFocus | null;
+  countryCode?: string | null;
 }) {
   if (!apiKey) {
     return (
@@ -62,6 +64,7 @@ export function MapCanvas({
         route={route}
         cameraKey={cameraKey}
         focus={focus}
+        countryCode={countryCode}
       />
     );
   }
@@ -79,6 +82,7 @@ export function MapCanvas({
       route={route}
       cameraKey={cameraKey}
       focus={focus}
+      countryCode={countryCode}
     />
   );
 
@@ -100,6 +104,7 @@ export function MapCanvas({
         cameraKey={cameraKey}
         focus={focus}
         layout={layout}
+        countryCode={countryCode}
       />
     </MapGoogleBoundary>
   );

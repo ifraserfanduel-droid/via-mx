@@ -28,6 +28,15 @@ interface GooglePlace {
   currentOpeningHours?: { openNow?: boolean };
   googleMapsUri?: string;
   types?: string[];
+  primaryType?: string;
+  servesBeer?: boolean;
+  servesWine?: boolean;
+  servesBreakfast?: boolean;
+  servesLunch?: boolean;
+  servesDinner?: boolean;
+  servesBrunch?: boolean;
+  servesVegetarianFood?: boolean;
+  servesCocktails?: boolean;
   websiteUri?: string;
   nationalPhoneNumber?: string;
 }
@@ -44,6 +53,15 @@ const SEARCH_MASK = [
   "places.currentOpeningHours",
   "places.googleMapsUri",
   "places.types",
+  "places.primaryType",
+  "places.servesBeer",
+  "places.servesWine",
+  "places.servesBreakfast",
+  "places.servesLunch",
+  "places.servesDinner",
+  "places.servesBrunch",
+  "places.servesVegetarianFood",
+  "places.servesCocktails",
   "places.websiteUri",
   "places.nationalPhoneNumber",
 ].join(",");
@@ -217,6 +235,15 @@ function mapGooglePlace(place: GooglePlace): PlaceSearchResult | null {
     phone: place.nationalPhoneNumber ?? null,
     googleMapsUrl: place.googleMapsUri ?? null,
     types: place.types ?? [],
+    primaryType: place.primaryType ?? null,
+    servesBeer: place.servesBeer || undefined,
+    servesWine: place.servesWine || undefined,
+    servesBreakfast: place.servesBreakfast || undefined,
+    servesLunch: place.servesLunch || undefined,
+    servesDinner: place.servesDinner || undefined,
+    servesBrunch: place.servesBrunch || undefined,
+    servesVegetarianFood: place.servesVegetarianFood || undefined,
+    servesCocktails: place.servesCocktails || undefined,
     source: "google",
   };
 }

@@ -23,6 +23,7 @@ import {
 import { withDemoDb } from "@/lib/demo/file-repo";
 import { DomainError } from "@/lib/domain/errors";
 import type { MapRecord } from "@/lib/domain/types";
+import { countryFromLatLng } from "@/lib/places/locale";
 import { isServiceRoleConfigured, isSupabaseConfigured } from "@/lib/env";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -141,6 +142,9 @@ export async function writeSharedMap(
       if (patch.coverEmoji != null) map.coverEmoji = patch.coverEmoji;
       if (patch.centerLat != null) map.centerLat = patch.centerLat;
       if (patch.centerLng != null) map.centerLng = patch.centerLng;
+      if (patch.centerLat != null || patch.centerLng != null) {
+        map.countryCode = countryFromLatLng(map.centerLat, map.centerLng);
+      }
       if (patch.tripBrief) map.tripBrief = patch.tripBrief;
       map.updatedAt = stamp;
     });
@@ -404,6 +408,7 @@ async function mapById(mapId: string): Promise<MapRecord | null> {
     shareScope: data.share_scope === "visited" ? "visited" : "all",
     centerLat: Number(data.center_lat ?? 0),
     centerLng: Number(data.center_lng ?? 0),
+    countryCode: typeof data.country_code === "string" ? data.country_code : null,
     tripBrief: {},
     createdAt: String(data.created_at),
     updatedAt: String(data.updated_at),

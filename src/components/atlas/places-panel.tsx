@@ -14,9 +14,11 @@ import {
 } from "@/lib/actions/atlas";
 import { LIST_COLORS } from "@/lib/demo/constants";
 import { activeFilterCount, visiblePlaces, type MapFilters } from "@/lib/domain/filters";
-import type { AtlasBundle, AtlasSnapshot, PlaceSearchResult } from "@/lib/domain/types";
+import type { AtlasBundle, AtlasSnapshot, ListRecord, PlaceRecord, PlaceSearchResult } from "@/lib/domain/types";
 import type { PreferredAi } from "@/lib/ai/launch";
-import { placePinEmoji, toPriceLevel } from "@/lib/places/taxonomy";
+import { mapEmojiContext } from "@/lib/places/locale";
+import { placePinView } from "@/lib/places/pin-view";
+import { toPriceLevel } from "@/lib/places/taxonomy";
 
 export function PlacesPanel({
   snapshot,
@@ -308,7 +310,7 @@ export function PlacesPanel({
                       <button type="button" data-place-row={place.name} className="flex w-full items-center justify-between gap-3 rounded-xl px-2 py-2 text-left hover:bg-paper" onClick={() => onSelect(place.id)}>
                         <span>
                           <span className="block text-sm font-medium">
-                            {placePinEmoji(place, list)} {place.name}
+                            {rowMark(place, list, snapshot.map)} {place.name}
                           </span>
                           <span className="block text-xs text-muted">
                             {place.visited ? "Visited" : "Not yet"}
@@ -393,6 +395,12 @@ function listOpenSnapshot(mapId: string, lists: { id: string }[]) {
   }
   listOpenMemory.set(mapId, value);
   return value;
+}
+
+function rowMark(place: PlaceRecord, list: ListRecord, map: AtlasSnapshot["map"]) {
+  const view = placePinView(place, list, mapEmojiContext(map));
+  const marks = view.slices.filter((slice) => slice.weight >= 2).map((slice) => slice.emoji);
+  return marks.join("") || view.emoji;
 }
 
 function writeListOpen(mapId: string, value: Record<string, boolean>) {

@@ -20,6 +20,7 @@ import { TripHandoff } from "@/components/atlas/trip-handoff";
 import { RouteBar } from "@/components/atlas/route-bar";
 import { VisitedPanel } from "@/components/atlas/visited-panel";
 import { MapCanvas } from "@/components/map/map-canvas";
+import { mapEmojiContext } from "@/lib/places/locale";
 import { Button, Field, Modal, NavTab, Wordmark, controlClass } from "@/components/ui";
 import {
   createMapAction,
@@ -276,6 +277,7 @@ export function AtlasApp({
                 route={view === "discover" ? null : tripRoute}
                 cameraKey={snapshot.map.id}
                 focus={mapFocus}
+                countryCode={mapEmojiContext(snapshot.map).countryCode}
               />
             ) : (
               <div className="grid h-full place-items-center chart-surface p-6 text-center">
@@ -697,6 +699,7 @@ function Journal({
             key={selected.id}
             place={selected}
             list={list}
+            map={snapshot.map}
             pending={pending}
             onBack={onBack}
             onCommit={onCommit}

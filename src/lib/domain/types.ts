@@ -1,3 +1,5 @@
+import type { PlaceComposition, PlaceServiceSignals } from "@/lib/places/composition";
+
 export type MapKind = "trip" | "hometown";
 export type ShareScope = "all" | "visited";
 export type TravelMode = "walking" | "driving" | "transit";
@@ -86,6 +88,8 @@ export interface MapRecord {
   shareScope: ShareScope;
   centerLat: number;
   centerLng: number;
+  /** ISO alpha-2. Null falls back to the map centre when choosing cuisine flags. */
+  countryCode: string | null;
   tripBrief: TripBrief;
   createdAt: string;
   updatedAt: string;
@@ -145,6 +149,8 @@ export interface PlaceRecord {
   addedBy: string | null;
   /** Null until Places photos have been fetched. An empty list means there are none. */
   photoRefs: PlacePhotoRef[] | null;
+  /** Null means a single emoji, derived from the icon. An AI or user mix overrides that. */
+  composition: PlaceComposition | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -226,8 +232,19 @@ export interface PlaceSearchResult {
   phone: string | null;
   googleMapsUrl: string | null;
   types: string[];
+  primaryType?: string | null;
+  servesBeer?: boolean;
+  servesWine?: boolean;
+  servesBreakfast?: boolean;
+  servesLunch?: boolean;
+  servesDinner?: boolean;
+  servesBrunch?: boolean;
+  servesVegetarianFood?: boolean;
+  servesCocktails?: boolean;
   source: PlaceSource;
 }
+
+export type { PlaceServiceSignals };
 
 export interface ItineraryStopView {
   id: string;

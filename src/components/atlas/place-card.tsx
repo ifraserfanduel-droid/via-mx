@@ -2,18 +2,23 @@
 
 import { useState } from "react";
 
+import { CompositionEditor } from "@/components/atlas/composition-editor";
 import { PlaceActions } from "@/components/atlas/place-actions";
+import { EmojiPin } from "@/components/map/emoji-pin";
 import { PinIconPicker, PricePicker, TagPicker } from "@/components/atlas/place-attributes";
 import { PlacePhotos } from "@/components/atlas/place-photos";
 import { Button, controlClass } from "@/components/ui";
 import { deletePlaceAction, markVisitedAction, updatePlaceAction, type ActionResult } from "@/lib/actions/atlas";
 import { formatReviewCount, hoursForToday, priceLabel, todayIso } from "@/lib/domain/text";
 import type { AtlasBundle, ListRecord, PlaceRecord } from "@/lib/domain/types";
-import { placePinEmoji, tagLabel } from "@/lib/places/taxonomy";
+import { mapEmojiContext } from "@/lib/places/locale";
+import { pinProps } from "@/lib/places/pin-view";
+import { tagLabel } from "@/lib/places/taxonomy";
 
 export function PlaceCard({
   place,
   list,
+  map,
   readOnly,
   pending,
   onBack,
@@ -24,6 +29,7 @@ export function PlaceCard({
 }: {
   place: PlaceRecord;
   list: ListRecord | undefined;
+  map: { countryCode?: string | null; centerLat: number; centerLng: number };
   readOnly?: boolean;
   pending?: boolean;
   onBack: () => void;
@@ -37,6 +43,7 @@ export function PlaceCard({
   const [icon, setIcon] = useState(place.icon);
   const [tags, setTags] = useState(place.tags);
   const [priceLevel, setPriceLevel] = useState(place.priceLevel);
+  const pin = pinProps(place, list, mapEmojiContext(map).countryCode);
   const hours = hoursForToday(place.weekdayHours);
   const reviews = formatReviewCount(place.userRatingsTotal);
   const price = priceLabel(place.priceLevel);
@@ -47,8 +54,8 @@ export function PlaceCard({
         Back to list
       </button>
       <div className="flex items-start gap-3">
-        <span className="grid h-12 w-12 place-items-center rounded-full text-xl" style={{ background: list?.color ?? "#e6dfd0" }}>
-          {placePinEmoji(place, list)}
+        <span className="origin-top-left scale-110">
+          <EmojiPin emoji={pin.emoji} art={pin.art} recipe={pin.recipe} color={list?.color ?? "#e6dfd0"} visited={false} selected={false} />
         </span>
         <div>
           <p className="text-xs font-medium uppercase tracking-wide text-muted">{list?.name ?? "Place"}</p>
@@ -56,6 +63,7 @@ export function PlaceCard({
           {authorName ? <p className="text-xs text-muted">Added by {authorName}</p> : null}
         </div>
       </div>
+      <CompositionEditor place={place} context={mapEmojiContext(map)} readOnly={readOnly} pending={pending} onCommit={onCommit} />
       <PlacePhotos place={place} />
       <PlaceActions place={place} origin={viewer} onShowOnMap={onShowOnMap} />
       <p className="text-sm text-ink">

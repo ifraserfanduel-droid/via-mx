@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 
 import { addSuggestedPlacesAction } from "@/lib/actions/atlas";
 import type { AtlasBundle, ClientMap } from "@/lib/domain/types";
-import { iconEmoji } from "@/lib/places/taxonomy";
+import { mapEmojiContext, resolveEmoji } from "@/lib/places/locale";
 import { pillLabel, routePoints, shortTripDate } from "@/lib/trips/route";
 
 interface Suggestion {
@@ -160,7 +160,7 @@ export function RouteBar({
                 {group.suggestions.map((item) => (
                   <div key={item.name} data-suggestion={item.name} className="w-44 shrink-0 rounded-xl bg-paper px-2 py-2">
                     <p className="truncate text-sm font-medium">
-                      {iconEmoji(item.icon) ?? "📍"} {item.name}
+                      {resolveEmoji(item.icon, mapEmojiContext(map), { name: item.name, tags: item.tags }).emoji} {item.name}
                     </p>
                     <p className="line-clamp-2 text-xs text-muted">{item.summary}</p>
                     <button

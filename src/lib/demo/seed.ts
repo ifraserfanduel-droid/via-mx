@@ -85,6 +85,7 @@ export function buildSeed(demoToken: string): DemoDb {
       shareScope: "all",
       centerLat: 20.2,
       centerLng: -87.45,
+      countryCode: "MX",
       tripBrief: {},
       createdAt: STAMP,
       updatedAt: STAMP,
@@ -104,6 +105,7 @@ export function buildSeed(demoToken: string): DemoDb {
       shareScope: "visited",
       centerLat: 55.9533,
       centerLng: -3.1883,
+      countryCode: "GB",
       tripBrief: {},
       createdAt: STAMP,
       updatedAt: STAMP,
@@ -273,6 +275,7 @@ function placeFromSource(id: string, mapId: string, listId: string, source: Demo
     isFavorite: source.isFavorite ?? false,
     addedBy: source.key === "demo:hartwood" ? DEMO_MAYA_ID : null,
     photoRefs: null,
+    composition: null,
     createdAt: STAMP,
     updatedAt: STAMP,
   };

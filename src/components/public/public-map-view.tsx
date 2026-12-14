@@ -6,8 +6,10 @@ import { PlaceCard } from "@/components/atlas/place-card";
 import { MapCanvas } from "@/components/map/map-canvas";
 import { Wordmark } from "@/components/ui";
 import { emptyFilters, visiblePlaces, type MapFilters } from "@/lib/domain/filters";
-import type { PublicAtlas } from "@/lib/domain/types";
+import type { ListRecord, PlaceRecord, PublicAtlas } from "@/lib/domain/types";
 import type { MapPlaceFocus } from "@/lib/maps/focus";
+import { mapEmojiContext } from "@/lib/places/locale";
+import { placePinView } from "@/lib/places/pin-view";
 
 export function PublicMapView({
   atlas,
@@ -47,6 +49,7 @@ export function PublicMapView({
             <PlaceCard
               place={selected}
               list={list}
+              map={atlas.map}
               readOnly
               onBack={() => setSelectedId(null)}
               onShowOnMap={() =>
@@ -73,7 +76,7 @@ export function PublicMapView({
                       .map((place) => (
                         <li key={place.id}>
                           <button type="button" className="w-full rounded-xl px-2 py-2 text-left hover:bg-paper" onClick={() => setSelectedId(place.id)}>
-                            <span className="block text-sm font-medium">{place.name}</span>
+                            <span className="block text-sm font-medium">{rowEmoji(place, item, atlas.map)} {place.name}</span>
                             <span className="text-xs text-muted">{place.visited ? "Visited" : "Saved"}</span>
                           </button>
                         </li>
@@ -124,6 +127,7 @@ export function PublicMapView({
           layout="public"
           cameraKey={atlas.map.id}
           focus={focus}
+          countryCode={mapEmojiContext(atlas.map).countryCode}
         />
         <div className="absolute left-3 right-3 top-3 z-20 flex flex-nowrap gap-2 overflow-x-auto">
           <button type="button" className="h-10 shrink-0 rounded-full bg-card px-3 text-sm shadow-sm" onClick={() => setFilters(emptyFilters)}>
@@ -143,4 +147,14 @@ export function PublicMapView({
       </div>
     </div>
   );
+}
+
+function rowEmoji(
+  place: PlaceRecord,
+  list: ListRecord,
+  map: { countryCode?: string | null; centerLat: number; centerLng: number },
+) {
+  const view = placePinView(place, list, mapEmojiContext(map));
+  const marks = view.slices.filter((slice) => slice.weight >= 2).map((slice) => slice.emoji);
+  return marks.join("") || view.emoji;
 }

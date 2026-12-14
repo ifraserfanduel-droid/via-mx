@@ -31,6 +31,7 @@ const expectedTools = [
   "reorder_itinerary_stops",
   "search_places",
   "set_map_sharing",
+  "set_place_composition",
   "update_list",
   "update_map",
   "update_place",
