@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { APIProvider, AdvancedMarker, Map as GoogleMap, useMap } from "@vis.gl/react-google-maps";
 
 import { EmojiPin } from "@/components/map/emoji-pin";
 import { PersonAvatar } from "@/components/map/person-pin";
+import { RecenterButton } from "@/components/map/recenter-button";
 import type { PersonPin } from "@/lib/collab/model";
 import { placePinEmoji } from "@/lib/places/taxonomy";
 import type { MapRoute } from "@/lib/trips/route";
@@ -23,6 +24,8 @@ export function GoogleAtlas({
   selectedPersonId = null,
   onSelectPerson,
   route = null,
+  cameraKey,
+  layout = "app",
 }: {
   apiKey: string;
   mapId: string;
@@ -36,11 +39,14 @@ export function GoogleAtlas({
   selectedPersonId?: string | null;
   onSelectPerson?: (userId: string) => void;
   route?: MapRoute | null;
+  cameraKey: string;
+  layout?: "app" | "public";
 }) {
   const listById = useMemo(() => new globalThis.Map(lists.map((list) => [list.id, list])), [lists]);
   const unset = isUnsetCenter(center) && places.length === 0;
   return (
     <APIProvider apiKey={apiKey}>
+      <div className="relative h-full w-full">
       <GoogleMap
         defaultCenter={center}
         defaultZoom={unset ? 2 : 12}
@@ -52,7 +58,10 @@ export function GoogleAtlas({
         clickableIcons={false}
         style={{ width: "100%", height: "100%" }}
       >
-        <FitAndFollow places={places} selectedId={selectedId} center={center} placeQuery={placeQuery} route={route} />
+        <FitAndFollow places={places} selectedId={selectedId} center={center} placeQuery={placeQuery} route={route} cameraKey={cameraKey} />
+        <div className={`absolute right-3 z-10 ${layout === "app" ? "top-[7.75rem]" : "top-[10.75rem]"}`}>
+          <MapRecenter places={places} route={route} />
+        </div>
         <RouteLine route={route} />
         {places.map((place) => {
           const list = listById.get(place.listId);
@@ -96,7 +105,23 @@ export function GoogleAtlas({
           </AdvancedMarker>
         ))}
       </GoogleMap>
+      </div>
     </APIProvider>
+  );
+}
+
+function MapRecenter({ places, route }: { places: PlaceRecord[]; route: MapRoute | null }) {
+  const map = useMap();
+  return (
+    <RecenterButton
+      onFit={() => {
+        if (map) moveToPoints(map, pinPoints(places, route), true);
+      }}
+      onLocate={(point) => {
+        if (!map) return;
+        moveToPoints(map, [point], false);
+      }}
+    />
   );
 }
 
@@ -106,85 +131,161 @@ function FitAndFollow({
   center,
   placeQuery,
   route,
+  cameraKey,
 }: {
   places: PlaceRecord[];
   selectedId: string | null;
   center: { lat: number; lng: number };
   placeQuery?: string | null;
   route: MapRoute | null;
+  cameraKey: string;
 }) {
   const map = useMap();
-  const placeKey = places.map((place) => place.id).join("|");
-  const routeKey = route?.line.map((point) => `${point.lat},${point.lng}`).join("|") ?? "";
-  const focusLat = route?.focus?.lat ?? null;
-  const focusLng = route?.focus?.lng ?? null;
-  const centerLat = center.lat;
-  const centerLng = center.lng;
+  const placesRef = useRef(places);
+  const routeRef = useRef(route);
+  const centerRef = useRef(center);
+  const queryRef = useRef(placeQuery);
+  const userHasInteracted = useRef(false);
+  const moving = useRef(false);
+  const moveGeneration = useRef(0);
+  const fittedFor = useRef<string | null>(null);
+  const selectedRef = useRef(selectedId);
+  const seenSelected = useRef(selectedId);
   useEffect(() => {
-    if (!map) return;
-    if (focusLat != null && focusLng != null) {
-      map.panTo({ lat: focusLat, lng: focusLng });
-      map.setZoom(12);
-      return;
-    }
-    const points = [
-      ...(route?.line ?? []),
-      ...places.map((place) => ({ lat: place.lat, lng: place.lng })),
-    ];
-    if (points.length === 0) return;
-    if (points.length === 1) {
-      map.setCenter(points[0]);
-      map.setZoom(13);
-      return;
-    }
-    if (typeof google === "undefined" || !google.maps?.LatLngBounds) return;
-    const bounds = new google.maps.LatLngBounds();
-    for (const point of points) bounds.extend(point);
-    map.fitBounds(bounds, { top: 140, right: 48, bottom: 128, left: 48 });
-  }, [map, placeKey, places, route, routeKey, focusLat, focusLng]);
+    placesRef.current = places;
+    routeRef.current = route;
+    centerRef.current = center;
+    queryRef.current = placeQuery;
+    selectedRef.current = selectedId;
+  }, [places, route, center, placeQuery, selectedId]);
+  const seenFocus = useRef<string | null>(route ? route.focusKey : null);
+  const focusKey = route ? route.focusKey : null;
 
   useEffect(() => {
-    if (!map || places.length > 0 || (route?.line.length ?? 0) > 0) return;
-    const point = { lat: centerLat, lng: centerLng };
-    if (!isUnsetCenter(point)) {
-      map.setCenter(point);
-      map.setZoom(12);
+    if (!map) return;
+    const mark = () => {
+      if (!moving.current) userHasInteracted.current = true;
+    };
+    const drag = map.addListener("dragstart", mark);
+    const zoom = map.addListener("zoom_changed", mark);
+    return () => {
+      drag.remove();
+      zoom.remove();
+    };
+  }, [map]);
+
+  useEffect(() => {
+    userHasInteracted.current = false;
+    fittedFor.current = null;
+    seenSelected.current = selectedRef.current;
+    seenFocus.current = routeRef.current ? routeRef.current.focusKey : null;
+  }, [cameraKey]);
+
+  useEffect(() => {
+    if (!map || fittedFor.current === cameraKey || userHasInteracted.current) return;
+    const currentPlaces = placesRef.current;
+    const currentRoute = routeRef.current;
+    const points = pinPoints(currentPlaces, currentRoute);
+    if (points.length > 0) {
+      moveToPoints(map, points, true, moving, 13, moveGeneration);
+      fittedFor.current = cameraKey;
       return;
     }
-    map.setCenter({ lat: 0, lng: 0 });
-    map.setZoom(2);
-    const query = placeQuery?.trim();
-    if (!query) return;
+    const point = centerRef.current;
+    if (!isUnsetCenter(point)) {
+      moveToPoints(map, [point], false, moving, 13, moveGeneration);
+      fittedFor.current = cameraKey;
+      return;
+    }
+    moveToPoints(map, [{ lat: 0, lng: 0 }], false, moving, 2, moveGeneration);
+    fittedFor.current = cameraKey;
+    const query = queryRef.current?.trim();
+    if (!query || typeof google === "undefined" || !google.maps?.Geocoder) return;
     let cancelled = false;
-    if (typeof google === "undefined" || !google.maps?.Geocoder) return;
     const geocoder = new google.maps.Geocoder();
     void geocoder.geocode({ address: query }, (results, status) => {
-      if (cancelled || status !== "OK" || !results?.[0]?.geometry.location) return;
+      if (cancelled || userHasInteracted.current || status !== "OK" || !results?.[0]?.geometry.location) return;
       const location = results[0].geometry.location;
-      map.setCenter({ lat: location.lat(), lng: location.lng() });
-      map.setZoom(11);
+      moveToPoints(map, [{ lat: location.lat(), lng: location.lng() }], false, moving, 11, moveGeneration);
     });
     return () => {
       cancelled = true;
     };
-  }, [map, places.length, centerLat, centerLng, placeQuery, route]);
+  }, [map, cameraKey]);
 
   useEffect(() => {
-    if (!map || !selectedId) return;
-    const place = places.find((item) => item.id === selectedId);
-    if (place) map.panTo({ lat: place.lat, lng: place.lng });
-  }, [map, places, selectedId]);
+    if (!map || seenSelected.current === selectedId) return;
+    seenSelected.current = selectedId;
+    if (!selectedId) return;
+    const place = placesRef.current.find((item) => item.id === selectedId);
+    if (!place) return;
+    moveToPoints(map, [{ lat: place.lat, lng: place.lng }], false, moving, 14, moveGeneration);
+  }, [map, selectedId]);
+
+  useEffect(() => {
+    if (!map || seenFocus.current === focusKey) return;
+    const previous = seenFocus.current;
+    seenFocus.current = focusKey;
+    const currentRoute = routeRef.current;
+    if (previous == null || focusKey == null || !currentRoute) return;
+    if (currentRoute.focus) {
+      moveToPoints(map, [currentRoute.focus], false, moving, 12, moveGeneration);
+      return;
+    }
+    moveToPoints(map, pinPoints(placesRef.current, currentRoute), true, moving, 13, moveGeneration);
+  }, [map, focusKey]);
 
   return null;
 }
 
+function pinPoints(places: PlaceRecord[], route: MapRoute | null) {
+  return [...places.map((place) => ({ lat: place.lat, lng: place.lng })), ...(route?.line ?? [])];
+}
+
+function moveToPoints(
+  map: google.maps.Map,
+  points: { lat: number; lng: number }[],
+  fit: boolean,
+  moving?: { current: boolean },
+  zoom = 13,
+  generation?: { current: number },
+) {
+  if (points.length === 0) return;
+  const token = generation ? ++generation.current : 0;
+  if (moving) moving.current = true;
+  const finish = () => {
+    if (generation && generation.current !== token) return;
+    if (moving) moving.current = false;
+  };
+  if (moving) {
+    const idle = map.addListener("idle", () => {
+      idle.remove();
+      finish();
+    });
+    window.setTimeout(finish, 800);
+  }
+  if (fit && points.length > 1 && typeof google !== "undefined" && google.maps?.LatLngBounds) {
+    const bounds = new google.maps.LatLngBounds();
+    for (const point of points) bounds.extend(point);
+    map.fitBounds(bounds, { top: 140, right: 48, bottom: 128, left: 48 });
+    return;
+  }
+  map.setCenter(points[0]);
+  map.setZoom(points.length === 1 && fit ? 13 : zoom);
+}
+
 function RouteLine({ route }: { route: MapRoute | null }) {
   const map = useMap();
+  const routeRef = useRef(route);
   const routeKey = route?.line.map((point) => `${point.lat},${point.lng}`).join("|") ?? "";
   useEffect(() => {
-    if (!map || !route || route.line.length < 2) return;
+    routeRef.current = route;
+  }, [route]);
+  useEffect(() => {
+    const current = routeRef.current;
+    if (!map || !current || current.line.length < 2) return;
     const line = new google.maps.Polyline({
-      path: route.line,
+      path: current.line,
       strokeOpacity: 0,
       icons: [
         {
@@ -196,7 +297,7 @@ function RouteLine({ route }: { route: MapRoute | null }) {
       map,
     });
     return () => line.setMap(null);
-  }, [map, route, routeKey]);
+  }, [map, routeKey]);
   return null;
 }
 

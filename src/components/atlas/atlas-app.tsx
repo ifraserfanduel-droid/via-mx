@@ -305,6 +305,7 @@ export function AtlasApp({
                 center={{ lat: snapshot.map.centerLat, lng: snapshot.map.centerLng }}
                 placeQuery={snapshot.map.destination || snapshot.map.title}
                 route={view === "discover" ? null : tripRoute}
+                cameraKey={snapshot.map.id}
               />
             ) : (
               <div className="grid h-full place-items-center chart-surface p-6 text-center">

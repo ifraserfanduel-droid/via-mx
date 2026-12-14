@@ -1,9 +1,10 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useRef, useState } from "react";
 
 import { EmojiPin } from "@/components/map/emoji-pin";
 import { PersonAvatar } from "@/components/map/person-pin";
+import { RecenterButton } from "@/components/map/recenter-button";
 import type { PersonPin } from "@/lib/collab/model";
 import { placePinEmoji } from "@/lib/places/taxonomy";
 import type { MapRoute } from "@/lib/trips/route";
@@ -20,6 +21,7 @@ export function FallbackMap({
   onSelectPerson,
   layout = "app",
   route = null,
+  cameraKey = "map",
 }: {
   places: PlaceRecord[];
   lists: ListRecord[];
@@ -31,26 +33,58 @@ export function FallbackMap({
   onSelectPerson?: (userId: string) => void;
   layout?: "app" | "public";
   route?: MapRoute | null;
+  cameraKey?: string;
 }) {
-  const bounds = useMemo(() => {
-    if (route?.focus) return boundsFor([route.focus], route.focus);
-    return boundsFor(
-      [...places, ...people.map((person) => ({ lat: person.lat, lng: person.lng })), ...(route?.line ?? [])],
-      center,
-    );
-  }, [places, people, center, route]);
+  const [frame, setFrame] = useState(() => boundsFor(pinPoints(places, route), center));
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
+  const [trackedCamera, setTrackedCamera] = useState(cameraKey);
+  const [trackedSelected, setTrackedSelected] = useState(selectedId);
+  const focusKey = route ? route.focusKey : null;
+  const [trackedFocus, setTrackedFocus] = useState<string | null>(focusKey);
+  const [userHasInteracted, setUserHasInteracted] = useState(false);
   const drag = useRef<{ x: number; y: number; panX: number; panY: number } | null>(null);
+  function markInteracted() {
+    setUserHasInteracted(true);
+  }
+  function resetView(next: ReturnType<typeof boundsFor>) {
+    setFrame(next);
+    setPan({ x: 0, y: 0 });
+    setZoom(1);
+  }
+  if (cameraKey !== trackedCamera) {
+    setTrackedCamera(cameraKey);
+    setTrackedSelected(selectedId);
+    setTrackedFocus(focusKey);
+    setUserHasInteracted(false);
+    resetView(boundsFor(pinPoints(places, route), center));
+  } else if (selectedId !== trackedSelected) {
+    setTrackedSelected(selectedId);
+    const place = selectedId ? places.find((item) => item.id === selectedId) : null;
+    if (place) resetView(boundsFor([place], place));
+  } else if (focusKey !== trackedFocus) {
+    const previous = trackedFocus;
+    setTrackedFocus(focusKey);
+    if (previous != null && focusKey != null && route) {
+      if (route.focus) resetView(boundsFor([route.focus], route.focus));
+      else resetView(boundsFor(pinPoints(places, route), center));
+    }
+  }
   const listById = new Map(lists.map((list) => [list.id, list]));
 
   return (
-    <div className="relative h-full w-full overflow-hidden chart-surface">
+    <div className="relative h-full w-full overflow-hidden chart-surface" data-map-stage data-user-interacted={userHasInteracted ? "true" : "false"}>
       <div
         className="absolute inset-0 cursor-grab chart-grid active:cursor-grabbing"
         onPointerDown={(event) => {
+          markInteracted();
           drag.current = { x: event.clientX, y: event.clientY, panX: pan.x, panY: pan.y };
           event.currentTarget.setPointerCapture(event.pointerId);
+        }}
+        onWheel={(event) => {
+          markInteracted();
+          const step = event.deltaY > 0 ? -0.08 : 0.08;
+          setZoom((value) => Math.min(2.4, Math.max(0.8, value + step)));
         }}
         onPointerMove={(event) => {
           if (!drag.current) return;
@@ -69,6 +103,7 @@ export function FallbackMap({
               ? "absolute left-4 right-16 top-[13.5rem] bottom-[52dvh] lg:inset-8"
               : "absolute inset-x-4 top-16 bottom-16"
           }
+          data-map-camera
           style={{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`, transformOrigin: "center" }}
         >
           {route && route.line.length >= 2 ? (
@@ -76,7 +111,7 @@ export function FallbackMap({
               <polyline
                 points={route.line
                   .map((point) => {
-                    const projected = project(point.lat, point.lng, bounds);
+                    const projected = project(point.lat, point.lng, frame);
                     return `${projected.x},${projected.y}`;
                   })
                   .join(" ")}
@@ -89,7 +124,7 @@ export function FallbackMap({
             </svg>
           ) : null}
           {route?.markers.map((marker) => {
-            const point = project(marker.lat, marker.lng, bounds);
+            const point = project(marker.lat, marker.lng, frame);
             return (
               <div
                 key={marker.key}
@@ -105,7 +140,7 @@ export function FallbackMap({
           })}
           {places.map((place) => {
             const list = listById.get(place.listId);
-            const point = project(place.lat, place.lng, bounds);
+            const point = project(place.lat, place.lng, frame);
             return (
               <button
                 key={place.id}
@@ -127,7 +162,7 @@ export function FallbackMap({
             );
           })}
           {people.map((person) => {
-            const point = project(person.lat, person.lng, bounds);
+            const point = project(person.lat, person.lng, frame);
             return (
               <button
                 key={person.userId}
@@ -158,15 +193,47 @@ export function FallbackMap({
         Chart preview. Add a Google Maps key for the live map.
       </div>
       <div className={`absolute right-3 z-10 flex flex-col gap-2 ${layout === "app" ? "top-3" : "top-16"}`}>
-        <button type="button" className="grid h-11 w-11 place-items-center rounded-full bg-card shadow-md" onClick={() => setZoom((value) => Math.min(2.4, value + 0.2))} aria-label="Zoom in">
+        <button
+          type="button"
+          className="grid h-11 w-11 place-items-center rounded-full bg-card shadow-md"
+          onClick={() => {
+            markInteracted();
+            setZoom((value) => Math.min(2.4, value + 0.2));
+          }}
+          aria-label="Zoom in"
+        >
           +
         </button>
-        <button type="button" className="grid h-11 w-11 place-items-center rounded-full bg-card shadow-md" onClick={() => setZoom((value) => Math.max(0.8, value - 0.2))} aria-label="Zoom out">
+        <button
+          type="button"
+          className="grid h-11 w-11 place-items-center rounded-full bg-card shadow-md"
+          onClick={() => {
+            markInteracted();
+            setZoom((value) => Math.max(0.8, value - 0.2));
+          }}
+          aria-label="Zoom out"
+        >
           −
         </button>
+        <RecenterButton
+          onFit={() => {
+            setFrame(boundsFor(pinPoints(places, route), center));
+            setPan({ x: 0, y: 0 });
+            setZoom(1);
+          }}
+          onLocate={(point) => {
+            setFrame(boundsFor([point], point));
+            setPan({ x: 0, y: 0 });
+            setZoom(1);
+          }}
+        />
       </div>
     </div>
   );
+}
+
+function pinPoints(places: { lat: number; lng: number }[], route: MapRoute | null) {
+  return [...places.map((place) => ({ lat: place.lat, lng: place.lng })), ...(route?.line ?? [])];
 }
 
 function boundsFor(places: { lat: number; lng: number }[], center: { lat: number; lng: number }) {

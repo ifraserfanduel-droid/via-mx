@@ -106,6 +106,7 @@ export function PublicMapView({
           center={{ lat: atlas.map.centerLat, lng: atlas.map.centerLng }}
           placeQuery={atlas.map.destination || atlas.map.title}
           layout="public"
+          cameraKey={atlas.map.id}
         />
         <div className="absolute left-3 right-3 top-3 z-20 flex flex-nowrap gap-2 overflow-x-auto">
           <button type="button" className="h-10 shrink-0 rounded-full bg-card px-3 text-sm shadow-sm" onClick={() => setFilters(emptyFilters)}>

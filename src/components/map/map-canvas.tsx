@@ -27,6 +27,7 @@ export function MapCanvas({
   onSelectPerson,
   layout = "app",
   route = null,
+  cameraKey,
 }: {
   apiKey: string | null;
   mapId: string;
@@ -41,11 +42,11 @@ export function MapCanvas({
   onSelectPerson?: (userId: string) => void;
   layout?: "app" | "public";
   route?: MapRoute | null;
+  cameraKey: string;
 }) {
   if (!apiKey) {
     return (
       <FallbackMap
-        key={route?.focusKey ?? "map"}
         places={places}
         lists={lists}
         selectedId={selectedId}
@@ -56,6 +57,7 @@ export function MapCanvas({
         onSelectPerson={onSelectPerson}
         layout={layout}
         route={route}
+        cameraKey={cameraKey}
       />
     );
   }
@@ -71,6 +73,7 @@ export function MapCanvas({
       onSelectPerson={onSelectPerson}
       layout={layout}
       route={route}
+      cameraKey={cameraKey}
     />
   );
 
@@ -89,6 +92,8 @@ export function MapCanvas({
         selectedPersonId={selectedPersonId}
         onSelectPerson={onSelectPerson}
         route={route}
+        cameraKey={cameraKey}
+        layout={layout}
       />
     </MapGoogleBoundary>
   );
