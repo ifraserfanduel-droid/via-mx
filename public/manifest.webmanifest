@@ -1,0 +1,12 @@
+{
+  "name": "Via-MX",
+  "short_name": "Via-MX",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f0f7fa",
+  "theme_color": "#f0f7fa",
+  "icons": [
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "/apple-touch-icon.png", "sizes": "180x180", "type": "image/png", "purpose": "any" }
+  ]
+}
