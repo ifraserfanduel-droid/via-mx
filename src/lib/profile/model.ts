@@ -44,6 +44,10 @@ export const TRIP_VIBES = [
 export const TRAVEL_PARTIES = ["Solo", "Couple", "Friends", "Family"] as const;
 export const TRIP_TYPES = ["city", "beach", "multi-stop", "food-wine", "family", "adventure", "weekend"] as const;
 
+export const INTERESTS = ["Beaches", "Culture", "Nightlife", "Nature", "Shopping", "Wellness", "Adventure"] as const;
+
+export const PRIVATE_FIELDS = ["notes", "dealbreakers", "mustHaves", "companions"] as const;
+
 export function emptyTaste(): TasteProfile {
   return {
     dietary: [],
@@ -52,8 +56,11 @@ export function emptyTaste(): TasteProfile {
     budget: "",
     pace: "",
     companions: [],
+    interests: [],
+    mustHaves: "",
     dealbreakers: "",
     notes: "",
+    privateFields: [],
   };
 }
 
@@ -101,9 +108,26 @@ export function normalizeTaste(value: unknown): TasteProfile {
     budget: pickOne(raw.budget, BUDGETS),
     pace: pickOne(raw.pace, PACES),
     companions: pickStrings(raw.companions, COMPANIONS, COMPANIONS.length),
+    interests: pickStrings(raw.interests, INTERESTS, INTERESTS.length),
+    mustHaves: clip(raw.mustHaves, 500),
     dealbreakers: clip(raw.dealbreakers, 500),
     notes: clip(raw.notes, 500),
+    privateFields: pickStrings(raw.privateFields, PRIVATE_FIELDS, PRIVATE_FIELDS.length),
   };
+}
+
+/** Hard dietary needs for a map: every member's list, plus a trip override. "None" never cancels someone else's diet. */
+export function unionDietary(lists: readonly (readonly string[])[], override?: readonly string[]): string[] {
+  const chosen: string[] = [];
+  const add = (item: string) => {
+    if (!item || item === "None" || chosen.includes(item)) return;
+    chosen.push(item);
+  };
+  for (const list of lists) {
+    for (const item of list) add(item);
+  }
+  for (const item of override ?? []) add(item);
+  return chosen;
 }
 
 export function normalizeProfile(value: unknown): UserProfile {

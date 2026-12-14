@@ -32,11 +32,13 @@ export interface CompositionInput {
   name?: string | null;
   icon?: string | null;
   tags?: string[] | null;
+  notes?: string | null;
   signals?: PlaceServiceSignals | null;
 }
 
 const DRINK_KEYS = new Set(["pub", "wine-bar", "cocktail-bar", "coffee"]);
-const MEAT_TAGS = new Set(["steak", "seafood"]);
+const OPTION_PHRASE = /vegan options|vegan menu|plant-based|plant based|vegetarian options|vegetarian menu/i;
+const FULL_PHRASE = /fully vegan|100% vegan|entirely vegan|all[- ]vegan|vegan only|exclusively vegan|completely vegan/i;
 
 const TYPE_TO_KEY: Record<string, string> = {
   brewery: "pub",
@@ -170,20 +172,16 @@ export function defaultComposition(input: CompositionInput): PlaceComposition | 
   if (DRINK_KEYS.has(primary) && meal) give(weights, primary, "restaurant", 1);
 
   const cuisine = cuisineKey(primary, tags);
-  const fullyVegan =
-    primary === "vegan" ||
-    /\bvegan\b/i.test(input.name ?? "") ||
-    (signals.primaryType ?? "").toLowerCase() === "vegan_restaurant" ||
-    (signals.types ?? []).some((type) => type.toLowerCase() === "vegan_restaurant");
-  if (tags.has("vegan") || primary === "vegan") {
-    const share = fullyVegan || primary === "vegan" ? 4 : 2;
+  const degree = veganDegree({ ...input, tags: [...tags], signals });
+  if (degree || primary === "vegan") {
+    const share = degree === "full" || primary === "vegan" ? 4 : 2;
     if (cuisine && cuisine !== "vegan" && cuisine !== primary && primary === "vegan") {
       weights.clear();
       weights.set("vegan", share);
       weights.set(cuisine, 8 - share);
     } else if (cuisine && cuisine !== primary) {
       give(weights, primary, "vegan", share);
-    } else if (primary !== "vegan" && !MEAT_TAGS.has(primary)) {
+    } else if (primary !== "vegan") {
       give(weights, primary, "vegan", share);
     }
   }
@@ -210,18 +208,53 @@ export function effectiveComposition(place: {
   name?: string | null;
   icon?: string | null;
   tags?: string[] | null;
+  researchNotes?: string | null;
+  personalNotes?: string | null;
   composition?: PlaceComposition | null;
 }): PlaceComposition | null {
   const stored = place.composition;
   if (stored && (stored.source === "ai" || stored.source === "user")) return stored;
+  const notes = [place.researchNotes, place.personalNotes].filter((note) => note?.trim()).join("\n");
   return (
     defaultComposition({
       name: place.name,
       icon: place.icon,
       tags: place.tags,
+      notes,
       signals: stored?.signals,
     }) ?? (stored?.source === "default" ? stored : null)
   );
+}
+
+/** Vegan options are a quarter of the pin. A dedicated vegan place is half when it also has a cuisine. */
+export function veganDegree(input: CompositionInput): "full" | "options" | null {
+  const tags = new Set(normalizeTags(input.tags ?? []));
+  const notes = input.notes ?? "";
+  const name = input.name ?? "";
+  const types = new Set(
+    [input.signals?.primaryType, ...(input.signals?.types ?? []), ...tags]
+      .filter((item): item is string => Boolean(item))
+      .map((item) => item.toLowerCase().replace(/-/g, "_")),
+  );
+  const full =
+    types.has("vegan_restaurant") ||
+    FULL_PHRASE.test(notes) ||
+    FULL_PHRASE.test(name) ||
+    (/\bvegan\b/i.test(name) && !OPTION_PHRASE.test(name));
+  if (full) return "full";
+  if (
+    tags.has("vegan") ||
+    tags.has("vegan-options") ||
+    tags.has("vegetarian") ||
+    tags.has("vegetarian-options") ||
+    types.has("vegetarian_restaurant") ||
+    input.signals?.servesVegetarianFood === true ||
+    OPTION_PHRASE.test(notes) ||
+    OPTION_PHRASE.test(name)
+  ) {
+    return "options";
+  }
+  return null;
 }
 
 function donorAtLeast(weights: Map<string, number>, amount: number): boolean {
@@ -230,7 +263,7 @@ function donorAtLeast(weights: Map<string, number>, amount: number): boolean {
 
 export function tagsFromSignals(signals: PlaceServiceSignals | null | undefined): string[] {
   if (!signals) return [];
-  const tags: string[] = [];
+  const tags: string[] = [...dietaryTagsFromSignals(signals)];
   if (signals.servesBreakfast) tags.push("breakfast");
   if (signals.servesBrunch) tags.push("brunch");
   if (signals.servesLunch) tags.push("lunch");
@@ -239,6 +272,43 @@ export function tagsFromSignals(signals: PlaceServiceSignals | null | undefined)
   if (signals.servesBeer) tags.push("craft-beer");
   if (signals.servesWine) tags.push("wine-bar");
   return tags;
+}
+
+export function dietaryTagsFromSignals(signals: PlaceServiceSignals | null | undefined): string[] {
+  if (!signals) return [];
+  const types = [signals.primaryType, ...(signals.types ?? [])]
+    .filter((item): item is string => Boolean(item))
+    .map((item) => item.toLowerCase().replace(/-/g, "_"));
+  if (types.includes("vegan_restaurant")) return ["vegan"];
+  if (types.includes("vegetarian_restaurant") || signals.servesVegetarianFood) return ["vegetarian-options"];
+  return [];
+}
+
+export function dietaryTagsFromNotes(...notes: Array<string | null | undefined>): string[] {
+  const text = notes.filter((note) => note?.trim()).join("\n");
+  if (!text) return [];
+  if (FULL_PHRASE.test(text)) return ["vegan"];
+  if (OPTION_PHRASE.test(text)) return ["vegan-options"];
+  return [];
+}
+
+export function derivedDietaryTags(place: {
+  tags?: string[] | null;
+  researchNotes?: string | null;
+  personalNotes?: string | null;
+  composition?: PlaceComposition | null;
+}): string[] {
+  const typeTags = (place.tags ?? []).flatMap((tag) => {
+    const slug = tag.toLowerCase().replace(/-/g, "_");
+    if (slug === "vegan_restaurant") return ["vegan"];
+    if (slug === "vegetarian_restaurant") return ["vegetarian-options"];
+    return [];
+  });
+  return normalizeTags([
+    ...dietaryTagsFromSignals(place.composition?.signals),
+    ...dietaryTagsFromNotes(place.researchNotes, place.personalNotes),
+    ...typeTags,
+  ]);
 }
 
 export function bumpSlice(slices: CompositionSlice[], key: string, delta: 1 | -1): CompositionSlice[] {

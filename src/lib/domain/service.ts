@@ -13,15 +13,21 @@ import {
   cleanDate,
   cleanEmoji,
   cleanOptionalText,
-  cleanTags,
   nowIso,
   requireText,
   slugify,
   todayIso,
 } from "@/lib/domain/text";
-import { tagsFromSignals, validateCompositionSlices, type PlaceComposition, type PlaceServiceSignals } from "@/lib/places/composition";
+import {
+  derivedDietaryTags,
+  dietaryTagsFromNotes,
+  tagsFromSignals,
+  validateCompositionSlices,
+  type PlaceComposition,
+  type PlaceServiceSignals,
+} from "@/lib/places/composition";
 import { countryFromLatLng } from "@/lib/places/locale";
-import { normalizeIcon, normalizeTags, toPriceLevel } from "@/lib/places/taxonomy";
+import { mergePlaceTags, normalizeIcon, normalizeTags, toPriceLevel } from "@/lib/places/taxonomy";
 import type {
   ApiKeyPublic,
   AtlasBundle,
@@ -87,6 +93,7 @@ export interface AddPlaceInput {
   personalNotes?: string | null;
   icon?: string | null;
   tags?: string[];
+  forMembers?: string[];
   primaryType?: string | null;
   servesBeer?: boolean;
   servesWine?: boolean;
@@ -105,6 +112,7 @@ export interface UpdatePlaceInput {
   researchNotes?: string | null;
   personalNotes?: string | null;
   tags?: string[];
+  forMembers?: string[];
   icon?: string | null;
   rating?: number | null;
   userRatingsTotal?: number | null;
@@ -521,14 +529,19 @@ export async function addPlace(
   const { list, map } = await requireList(repo, ownerId, input.listId, "edit");
   let external: PlaceSearchResult | null = null;
   const needsLookup = Boolean(input.googlePlaceId) && (input.name == null || input.lat == null || input.lng == null);
-  if (needsLookup && input.googlePlaceId) {
+  const needsDietary = Boolean(input.googlePlaceId) && input.servesVegetarianFood === undefined && !input.primaryType;
+  if (input.googlePlaceId && (needsLookup || needsDietary)) {
     try {
       external = await lookupExternalPlace(input.googlePlaceId);
     } catch (error) {
-      const message = error instanceof Error ? error.message : "Place lookup failed.";
-      throw new DomainError("PLACES", message);
+      if (!needsLookup) {
+        external = null;
+      } else {
+        const message = error instanceof Error ? error.message : "Place lookup failed.";
+        throw new DomainError("PLACES", message);
+      }
     }
-    if (!external) throw new DomainError("NOT_FOUND", "That place could not be found.");
+    if (needsLookup && !external) throw new DomainError("NOT_FOUND", "That place could not be found.");
   }
   const name = requireText(input.name ?? external?.name, 120, "Place name");
   const lat = input.lat ?? external?.lat;
@@ -559,7 +572,14 @@ export async function addPlace(
     researchNotes: cleanOptionalText(input.researchNotes, 4000, "Research notes"),
     personalNotes: cleanOptionalText(input.personalNotes, 4000, "Personal notes"),
     icon: normalizeIcon(input.icon),
-    tags: cleanTags([...(input.tags ?? external?.types ?? []), ...tagsFromSignals(serviceSignals(input, external))]),
+    tags: mergePlaceTags(
+      [
+        ...(input.tags ?? external?.types ?? []),
+        ...tagsFromSignals(serviceSignals(input, external)),
+        ...dietaryTagsFromNotes(input.researchNotes, input.personalNotes),
+      ],
+      input.forMembers,
+    ),
     visited: false,
     visitedOn: null,
     isFavorite: false,
@@ -652,20 +672,34 @@ export async function updatePlace(
     }
     listId = next.list.id;
   }
+  const researchNotes =
+    input.researchNotes === undefined
+      ? place.researchNotes
+      : cleanOptionalText(input.researchNotes, 4000, "Research notes");
+  const personalNotes =
+    input.personalNotes === undefined
+      ? place.personalNotes
+      : cleanOptionalText(input.personalNotes, 4000, "Personal notes");
+  const submitted = input.tags === undefined ? place.tags : input.tags;
   const updated = await repo.patchPlace(placeId, {
     listId,
     name: input.name == null ? place.name : requireText(input.name, 120, "Place name"),
     address: input.address === undefined ? place.address : cleanOptionalText(input.address, 200, "Address"),
-    researchNotes:
-      input.researchNotes === undefined
-        ? place.researchNotes
-        : cleanOptionalText(input.researchNotes, 4000, "Research notes"),
-    personalNotes:
-      input.personalNotes === undefined
-        ? place.personalNotes
-        : cleanOptionalText(input.personalNotes, 4000, "Personal notes"),
+    researchNotes,
+    personalNotes,
     icon: input.icon === undefined ? place.icon : normalizeIcon(input.icon),
-    tags: input.tags === undefined ? place.tags : cleanTags(input.tags),
+    tags: mergePlaceTags(
+      [
+        ...submitted,
+        ...derivedDietaryTags({
+          tags: submitted,
+          researchNotes,
+          personalNotes,
+          composition: place.composition,
+        }),
+      ],
+      input.forMembers,
+    ),
     rating: input.rating === undefined ? place.rating : input.rating,
     userRatingsTotal: input.userRatingsTotal === undefined ? place.userRatingsTotal : input.userRatingsTotal,
     priceLevel: input.priceLevel === undefined ? place.priceLevel : toPriceLevel(input.priceLevel),
@@ -712,6 +746,27 @@ export async function setPlaceComposition(
   if (!updated) throw new DomainError("NOT_FOUND", "Place not found.");
   await touchMap(repo, ownerId, place.mapId);
   return updated;
+}
+
+/** Re-tag vegan and vegetarian options from notes and stored Google signals. Does not refetch and does not change an ai or user pie. */
+export async function backfillDietarySignals(
+  repo: AtlasRepository,
+  ownerId: string,
+  mapId: string,
+): Promise<PlaceRecord[]> {
+  const snapshot = await loadSnapshot(repo, ownerId, mapId);
+  const changed: PlaceRecord[] = [];
+  for (const place of snapshot.places) {
+    const extra = derivedDietaryTags(place).filter((tag) => !place.tags.includes(tag));
+    if (extra.length === 0) continue;
+    const updated = await repo.patchPlace(place.id, {
+      tags: mergePlaceTags([...place.tags, ...extra]),
+      updatedAt: nowIso(),
+    });
+    if (updated) changed.push(updated);
+  }
+  if (changed.length > 0) await touchMap(repo, ownerId, mapId);
+  return changed;
 }
 
 export async function listPlaces(

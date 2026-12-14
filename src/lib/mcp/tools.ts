@@ -22,6 +22,7 @@ import {
   removeItineraryStop,
   reorderItineraryStops,
   setMapSharing,
+  backfillDietarySignals,
   setPlaceComposition,
   updateList,
   updateMap,
@@ -32,6 +33,8 @@ import type { AtlasRepository } from "@/lib/domain/repository";
 import type { ClientMap, PlaceRecord, PlaceSearchResult, TasteProfile, TravelMode } from "@/lib/domain/types";
 import { defaultComposition, effectiveComposition } from "@/lib/places/composition";
 import { localizeComposition, mapEmojiContext } from "@/lib/places/locale";
+import { forMembersFromTags } from "@/lib/places/taxonomy";
+import { getGroupPreferences } from "@/lib/profile/group";
 import { listMapEvents, readThreadUrlForUser, recordMcpAction } from "@/lib/ai/activity";
 import { VIA_MX_AI_GUIDE_MD } from "@/lib/ai/guide";
 import { listPlaybookSummaries, renderPlaybook } from "@/lib/ai/playbooks";
@@ -70,6 +73,7 @@ function presentPlace(place: PlaceRecord, map: { countryCode?: string | null; ce
       ? { slices: composition.slices, source: composition.source, note: composition.note ?? null }
       : null,
     pin: pin.map((slice) => ({ key: slice.key, weight: slice.weight, emoji: slice.emoji })),
+    for_members: forMembersFromTags(place.tags),
   };
 }
 
@@ -182,7 +186,8 @@ export function registerViaMxTools(server: McpServer, actor: ToolActor) {
     "get_user_profile",
     {
       title: "Get taste profile",
-      description: "Read the traveler's home city and taste profile: dietary needs, food and drink vibes, budget, pace, companions, and dealbreakers.",
+      description:
+        "Read the signed-in traveler's own taste profile: dietary, food and drink vibes, interests, must-haves, budget, pace, companions, dealbreakers, and notes. For other people on a shared map, call get_group_preferences instead.",
       inputSchema: {},
       annotations: { readOnlyHint: true },
     },
@@ -211,8 +216,14 @@ export function registerViaMxTools(server: McpServer, actor: ToolActor) {
         budget: z.string().optional(),
         pace: z.string().optional(),
         companions: z.array(z.string()).optional(),
+        interests: z.array(z.string()).optional().describe("Beaches, Culture, Nightlife, Nature, Shopping, Wellness, Adventure."),
+        must_haves: z.string().optional(),
         dealbreakers: z.string().optional(),
         notes: z.string().optional(),
+        private_fields: z
+          .array(z.string())
+          .optional()
+          .describe("notes, dealbreakers, mustHaves, or companions. Dietary is always shared with the group."),
       },
     },
     async (input) =>
@@ -224,8 +235,11 @@ export function registerViaMxTools(server: McpServer, actor: ToolActor) {
         if (input.budget !== undefined) patch.budget = input.budget;
         if (input.pace !== undefined) patch.pace = input.pace;
         if (input.companions !== undefined) patch.companions = input.companions;
+        if (input.interests !== undefined) patch.interests = input.interests;
+        if (input.must_haves !== undefined) patch.mustHaves = input.must_haves;
         if (input.dealbreakers !== undefined) patch.dealbreakers = input.dealbreakers;
         if (input.notes !== undefined) patch.notes = input.notes;
+        if (input.private_fields !== undefined) patch.privateFields = input.private_fields;
         const profile = await mergeUserTaste(userId, patch, input.home_city);
         await note("update_user_profile", null, "Updated Taste Profile");
         return {
@@ -242,7 +256,7 @@ export function registerViaMxTools(server: McpServer, actor: ToolActor) {
     {
       title: "Get map",
       description:
-        "Load one map with its lists, saved places, trip days, itinerary stops, trip_brief (trip_type, arrival, departure, and ordered stops with dates), and the last 10 AI events so a fresh chat can see the whole route.",
+        "Load one map with its lists, saved places, trip days, itinerary stops, trip_brief (including dietaryOverride), member count, and the last 10 AI events. When member_count is more than 1, call get_group_preferences before planning.",
       inputSchema: { map_id: z.string().describe("Via-MX map id.") },
       annotations: { readOnlyHint: true },
     },
@@ -261,6 +275,18 @@ export function registerViaMxTools(server: McpServer, actor: ToolActor) {
           ai_thread_url: thread,
         };
       }),
+  );
+
+  server.registerTool(
+    "get_group_preferences",
+    {
+      title: "Get group preferences",
+      description:
+        "Planning view for every member of a map. Returns display name and taste profile only (dietary, vibes, interests, must-haves, budget, pace, companions, dealbreakers, notes). Fields a member marked private are omitted. Dietary is always included. The top-level dietary array is the hard union of every member's dietary list and trip_brief.dietaryOverride. None does not cancel another person's diet. Other tastes are soft. Map members only.",
+      inputSchema: { map_id: z.string().describe("Via-MX map id.") },
+      annotations: { readOnlyHint: true },
+    },
+    async ({ map_id }) => run(async () => getGroupPreferences({ userId, repo, displayName: null }, map_id)),
   );
 
   server.registerTool(
@@ -553,9 +579,12 @@ export function registerViaMxTools(server: McpServer, actor: ToolActor) {
         website: z.string().optional(),
         phone: z.string().optional(),
         google_maps_url: z.string().optional(),
-        research_notes: z.string().optional().describe("Why this place fits the trip or guide."),
+        research_notes: z.string().optional().describe("Why this place fits the trip or guide. Start with 'For {name}:' when the pick is mainly for one member."),
         personal_notes: z.string().optional(),
         tags: z.array(z.string()).optional(),
+        for_members: z.array(z.string()).optional().describe("Display names this place is mainly for. Stored as for-{name} tags."),
+        primary_type: z.string().optional().describe("Google primary type, such as vegan_restaurant."),
+        serves_vegetarian_food: z.boolean().optional(),
       },
     },
     async (input) =>
@@ -579,6 +608,9 @@ export function registerViaMxTools(server: McpServer, actor: ToolActor) {
           researchNotes: input.research_notes,
           personalNotes: input.personal_notes,
           tags: input.tags,
+          forMembers: input.for_members,
+          primaryType: input.primary_type,
+          servesVegetarianFood: input.serves_vegetarian_food,
         });
         const list = await repo.getList(place.listId);
         await note("add_place", place.mapId, `Added ${place.name} to ${list?.name ?? "a list"}`, {
@@ -586,6 +618,27 @@ export function registerViaMxTools(server: McpServer, actor: ToolActor) {
           list_id: place.listId,
         });
         return place;
+      }),
+  );
+
+  server.registerTool(
+    "backfill_dietary_signals",
+    {
+      title: "Backfill dietary signals",
+      description:
+        "Re-tag existing places from stored Google signals, type tags, and clear note phrases such as vegan options, vegan menu, or plant-based. A question like 'check which tacos are vegan' is not a confirmation. Does not call Google again and does not change an ai or user pin pie. Returns the places whose tags changed.",
+      inputSchema: { map_id: z.string().describe("Via-MX map id.") },
+    },
+    async ({ map_id }) =>
+      run(async () => {
+        const places = await backfillDietarySignals(repo, userId, map_id);
+        const map = await repo.getMapById(map_id);
+        await note("backfill_dietary_signals", map_id, `Tagged dietary options on ${places.length} places`);
+        return {
+          updated: places.map((place) =>
+            presentPlace(place, map ?? { centerLat: place.lat, centerLng: place.lng, countryCode: null }),
+          ),
+        };
       }),
   );
 
@@ -617,6 +670,9 @@ export function registerViaMxTools(server: McpServer, actor: ToolActor) {
               personal_notes: z.string().optional(),
               icon: z.string().nullable().optional(),
               tags: z.array(z.string()).optional(),
+              for_members: z.array(z.string()).optional(),
+              primary_type: z.string().optional(),
+              serves_vegetarian_food: z.boolean().optional(),
             }),
           )
           .min(1)
@@ -647,6 +703,9 @@ export function registerViaMxTools(server: McpServer, actor: ToolActor) {
             personalNotes: place.personal_notes,
             icon: place.icon,
             tags: place.tags,
+            forMembers: place.for_members,
+            primaryType: place.primary_type,
+            servesVegetarianFood: place.serves_vegetarian_food,
           })),
         );
         const list = places[0] ? await repo.getList(places[0].listId) : null;
@@ -674,6 +733,7 @@ export function registerViaMxTools(server: McpServer, actor: ToolActor) {
         research_notes: z.string().nullable().optional(),
         personal_notes: z.string().nullable().optional(),
         tags: z.array(z.string()).optional(),
+        for_members: z.array(z.string()).optional().describe("Display names this place is mainly for. Replaces any existing for- tags."),
         icon: z.string().nullable().optional().describe("Primary pin icon slug. Null clears it."),
         rating: z.number().nullable().optional(),
         user_ratings_total: z.number().int().nullable().optional(),
@@ -692,6 +752,7 @@ export function registerViaMxTools(server: McpServer, actor: ToolActor) {
           researchNotes: input.research_notes,
           personalNotes: input.personal_notes,
           tags: input.tags,
+          forMembers: input.for_members,
           icon: input.icon,
           rating: input.rating,
           userRatingsTotal: input.user_ratings_total,

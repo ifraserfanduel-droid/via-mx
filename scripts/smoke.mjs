@@ -1,13 +1,15 @@
 import { createHash } from "node:crypto";
 import { playbookPrompt } from "../src/lib/ai/launch.ts";
 import { buildViaMxPrompt } from "../src/lib/ai/prompt-builder.ts";
-import { emptyProfile } from "../src/lib/profile/model.ts";
+import { defaultComposition } from "../src/lib/places/composition.ts";
+import { emptyProfile, unionDietary } from "../src/lib/profile/model.ts";
 
 const base = process.env.BASE_URL ?? "http://127.0.0.1:3000";
 
 const expectedTools = [
   "add_itinerary_stop",
   "add_place",
+  "backfill_dietary_signals",
   "bulk_add_places",
   "create_list",
   "create_map",
@@ -15,6 +17,7 @@ const expectedTools = [
   "delete_place",
   "get_ai_guide",
   "get_day_route_url",
+  "get_group_preferences",
   "get_itinerary",
   "get_map",
   "get_map_activity",
@@ -92,8 +95,43 @@ function argumentsMap() {
   };
 }
 
+function slicesOf(input) {
+  const composition = defaultComposition(input);
+  return Object.fromEntries((composition?.slices ?? []).map((slice) => [slice.key, slice.weight]));
+}
+
+function checkDietaryPins() {
+  const paz = slicesOf({ name: "Paz Taqueria", tags: ["mexican", "restaurant", "vegan"] });
+  assert(paz.mexican === 6 && paz.vegan === 2, `vegan tag on a taqueria should be 6/2, got ${JSON.stringify(paz)}`);
+  const question = slicesOf({
+    name: "Paz Taqueria",
+    tags: ["mexican", "restaurant"],
+    notes: "check which tacos are vegan",
+  });
+  assert(!question.vegan, "a question about vegan tacos is not a vegan slice");
+  const options = slicesOf({ name: "Paz Taqueria", tags: ["mexican", "restaurant"], notes: "vegan options on the taco menu" });
+  assert(options.mexican === 6 && options.vegan === 2, "vegan options is a 2/8 slice");
+  const plant = slicesOf({ name: "Paz Taqueria", tags: ["mexican"], notes: "plant-based fillings" });
+  assert(plant.vegan === 2, "plant-based is a vegan slice");
+  const google = slicesOf({
+    name: "Paz Taqueria",
+    tags: ["mexican", "restaurant"],
+    signals: { servesVegetarianFood: true, primaryType: "mexican_restaurant" },
+  });
+  assert(google.vegan === 2, "servesVegetarianFood is a 2/8 vegan slice");
+  const full = slicesOf({ name: "Vegan Mexican", tags: ["mexican", "restaurant"], signals: { primaryType: "vegan_restaurant" } });
+  assert(full.vegan === 4 && full.mexican === 4, `fully vegan cuisine should be 4/4, got ${JSON.stringify(full)}`);
+  const hendersons = slicesOf({ name: "Hendersons", icon: "vegan", tags: ["great-cocktails"] });
+  assert(hendersons.vegan === 6 && hendersons["cocktail-bar"] === 2, "a vegan bar keeps the cocktail slice");
+  assert(
+    unionDietary([["Vegan"], ["None"], ["Gluten-free"]], ["Vegetarian"]).join(",") === "Vegan,Gluten-free,Vegetarian",
+    "dietary union keeps every real need and drops None",
+  );
+}
+
 async function main() {
   checkPrompt();
+  checkDietaryPins();
   const home = await fetch(`${base}/`);
   const html = await home.text();
   assert(home.ok, `home status ${home.status}`);

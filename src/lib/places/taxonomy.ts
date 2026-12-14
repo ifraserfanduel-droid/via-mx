@@ -161,7 +161,49 @@ export function normalizeIcon(value: string | null | undefined): string | null {
 }
 
 export function tagLabel(id: string): string {
+  if (id.startsWith("for-") && id.length > 4) {
+    const name = id
+      .slice(4)
+      .replace(/-/g, " ")
+      .replace(/\b\w/g, (letter) => letter.toUpperCase());
+    return `For ${name}`;
+  }
   return tagById.get(id)?.label ?? id.replace(/-/g, " ");
+}
+
+export function forMemberTags(names: readonly string[] | undefined): string[] {
+  const tags: string[] = [];
+  for (const name of names ?? []) {
+    const slug = normalizeTagSlug(name.replace(/^for-/i, ""));
+    if (!slug) continue;
+    const tag = `for-${slug}`;
+    if (tags.includes(tag)) continue;
+    tags.push(tag);
+    if (tags.length >= 4) break;
+  }
+  return tags;
+}
+
+/** Filter tags stay within the usual 16. "For {name}" tags sit beside them and do not use those slots. */
+export function mergePlaceTags(tags: readonly string[] | undefined, forMembers?: readonly string[]): string[] {
+  const base = normalizeTags((tags ?? []).filter((tag) => !(normalizeTagSlug(tag) ?? "").startsWith("for-")));
+  if (forMembers !== undefined) return [...base, ...forMemberTags(forMembers)];
+  const embedded = (tags ?? [])
+    .map((tag) => normalizeTagSlug(tag))
+    .filter((tag): tag is string => Boolean(tag?.startsWith("for-")))
+    .map((tag) => tag.slice(4));
+  return [...base, ...forMemberTags(embedded)];
+}
+
+export function forMembersFromTags(tags: readonly string[] | undefined): string[] {
+  return (tags ?? [])
+    .filter((tag) => tag.startsWith("for-") && tag.length > 4)
+    .map((tag) =>
+      tag
+        .slice(4)
+        .replace(/-/g, " ")
+        .replace(/\b\w/g, (letter) => letter.toUpperCase()),
+    );
 }
 
 export function iconLabel(id: string | null | undefined): string {

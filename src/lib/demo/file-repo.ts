@@ -171,7 +171,7 @@ export async function withDemoDb<T>(work: (db: DemoDb) => Promise<T> | T): Promi
 }
 
 export async function readDemoProfile(): Promise<UserProfile> {
-  return withDemoDb((db) => db.profile);
+  return withDemoDb((db) => normalizeProfile(db.profile));
 }
 
 export async function writeDemoProfile(profile: UserProfile): Promise<UserProfile> {

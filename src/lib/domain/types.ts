@@ -12,8 +12,12 @@ export interface TasteProfile {
   budget: string;
   pace: string;
   companions: string[];
+  interests: string[];
+  mustHaves: string;
   dealbreakers: string;
   notes: string;
+  /** Planning fields this person does not want other trip members' assistants to see. Dietary is always shared. */
+  privateFields: string[];
 }
 
 export type TripType = "city" | "beach" | "multi-stop" | "food-wine" | "family" | "adventure" | "weekend";

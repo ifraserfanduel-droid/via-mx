@@ -12,6 +12,7 @@ import { MapControlRail } from "@/components/atlas/map-control-rail";
 import { PeopleButton, PeopleSheet } from "@/components/atlas/people-sheet";
 import { useTripCollab } from "@/components/atlas/use-trip-collab";
 import { PersonCard } from "@/components/map/person-pin";
+import { initials } from "@/lib/collab/model";
 import { PlaceCard } from "@/components/atlas/place-card";
 import { PlacesPanel } from "@/components/atlas/places-panel";
 import { TasteSurvey } from "@/components/atlas/taste-survey";
@@ -62,6 +63,11 @@ export function AtlasApp({
   const [view, setView] = useState<AtlasView>("local");
   const [profile, setProfile] = useState<UserProfile>(boot.profile);
   const [tasteOpen, setTasteOpen] = useState(!boot.profile.onboardingCompleted && !startOnPaste);
+  const [tasteMode, setTasteMode] = useState<"onboarding" | "edit">("onboarding");
+  function openProfile(mode: "onboarding" | "edit") {
+    setTasteMode(mode);
+    setTasteOpen(true);
+  }
   const [tripOpen, setTripOpen] = useState(false);
   const [routeOpen, setRouteOpen] = useState(false);
   const [ideasOpen, setIdeasOpen] = useState(false);
@@ -233,7 +239,8 @@ export function AtlasApp({
                 if (home && snapshot?.map.id !== home.id) openMap(home.id);
               }
             }}
-            onTaste={() => setTasteOpen(true)}
+            onTaste={() => openProfile("onboarding")}
+            onProfile={() => openProfile("edit")}
             onPlanTrip={() => setTripOpen(true)}
             filters={filters}
             tab={tab}
@@ -289,11 +296,18 @@ export function AtlasApp({
             <div className="pointer-events-auto">
               <Wordmark tone="map" />
             </div>
-            {snapshot ? (
-              <div className="pointer-events-auto">
-                <PeopleButton floating members={collab.members} onClick={() => setDialog("share")} />
-              </div>
-            ) : null}
+            <div className="pointer-events-auto flex items-center gap-2">
+              <button
+                type="button"
+                aria-label="Profile"
+                data-profile
+                className="grid h-10 w-10 place-items-center rounded-full bg-card text-sm font-semibold shadow-[var(--shadow)]"
+                onClick={() => openProfile("edit")}
+              >
+                {initials(boot.displayName || "You")}
+              </button>
+              {snapshot ? <PeopleButton floating members={collab.members} onClick={() => setDialog("share")} /> : null}
+            </div>
           </div>
           {snapshot && tripRoute && view !== "discover" ? (
             <RouteBar
@@ -367,7 +381,8 @@ export function AtlasApp({
                     if (home && snapshot?.map.id !== home.id) openMap(home.id);
                   }
                 }}
-                onTaste={() => setTasteOpen(true)}
+                onTaste={() => openProfile("onboarding")}
+            onProfile={() => openProfile("edit")}
                 onPlanTrip={() => setTripOpen(true)}
                 filters={filters}
                 tab={tab}
@@ -453,11 +468,14 @@ export function AtlasApp({
         <TasteSurvey
           initialCity={maps.find((map) => map.kind === "hometown")?.destination || maps.find((map) => map.kind === "hometown")?.title || ""}
           profile={profile}
+          mode={tasteMode}
           onClose={() => setTasteOpen(false)}
           onSaved={(result) => {
             setProfile(result.profile);
-            apply(result.bundle);
-            setView("local");
+            if (tasteMode === "onboarding") {
+              apply(result.bundle);
+              setView("local");
+            }
           }}
         />
       ) : null}
@@ -494,6 +512,16 @@ export function AtlasApp({
               ? "This is the local demo atlas. Connect Supabase to keep your own maps."
               : boot.email}
           </p>
+          <Button
+            className="mt-4 w-full"
+            onClick={() => {
+              setDialog(null);
+              openProfile("edit");
+            }}
+          >
+            Profile
+          </Button>
+          <p className="mt-2 text-sm text-muted">Dietary, food and drink, trip style, pace, and what stays private on a group trip.</p>
           {boot.mode === "supabase" ? (
             <form action={signOutAction} className="mt-4">
               <Button type="submit" variant="line">
@@ -533,6 +561,7 @@ function Journal({
   profile,
   onView,
   onTaste,
+  onProfile,
   onPlanTrip,
   filters,
   tab,
@@ -561,6 +590,7 @@ function Journal({
   profile: UserProfile;
   onView: (view: AtlasView) => void;
   onTaste: () => void;
+  onProfile: () => void;
   onPlanTrip: () => void;
   filters: MapFilters;
   tab: Tab;
@@ -607,8 +637,8 @@ function Journal({
               {item === "local" ? "Local" : item === "trips" ? "Trips" : "Discover"}
             </NavTab>
           ))}
-          <button type="button" className="link-btn text-rose text-sm" onClick={onTaste}>
-            Taste profile
+          <button type="button" className="link-btn text-rose text-sm" onClick={onProfile}>
+            Profile
           </button>
         </div>
         <div className="flex items-start gap-2">

@@ -1,3 +1,4 @@
+import { GROUP_RULE, VEGAN_RULE } from "@/lib/ai/planning-rules";
 import { PIN_ICONS, normalizeTags, tagLabel, toPriceLevel } from "@/lib/places/taxonomy";
 
 export type PlaybookScope = "all" | "city" | "trip";
@@ -49,7 +50,7 @@ function city(params?: PlaybookParams): string {
 function standards(): string {
   return `## How to save a place
 
-1. Call \`get_user_profile\` and \`get_map\` before you add anything. Obey dietary needs, drink preferences, budget, pace, companions, and dealbreakers. Skip a place the map already has.
+1. Call \`get_user_profile\` and \`get_map\` before you add anything. ${GROUP_RULE} ${VEGAN_RULE} Skip a place the map already has.
 2. Call \`search_places\` before every \`add_place\` or \`bulk_add_places\`. Save the Google place id, coordinates, address, rating, and hours. Never invent a venue, a star, or a coordinate.
 3. Set one primary \`icon\` slug and every tag that is true. \`price_level\` is 1–4 (£–££££). A cuisine flag can be the icon while \`restaurant\`, \`bar\`, and \`great-cocktails\` stay on the tags.
 4. Write \`research_notes\` in a few practical sentences: why it fits this person, what to order, and whether to book or walk in.
@@ -247,7 +248,7 @@ export const PLAYBOOKS: Playbook[] = [
 
 1. If the profile is vegetarian or vegan, do not add a place that would make them negotiate. Search dedicated vegan rooms first.
 2. Set \`icon: "vegan"\`. Tags: \`vegan\` and \`vegetarian\`, plus \`restaurant\` or \`cafe\`. Add \`great-cocktails\`, \`dinner\`, \`brunch\`, or \`date-night\` when they are true.
-3. A vegan spot with serious cocktails is \`icon: "vegan"\` and \`tags: ["vegan", "vegetarian", "great-cocktails", "dinner"]\`. Call \`set_place_composition\` so a fully vegan cuisine is half cuisine and half \`vegan\` (4 and 4). When vegan is a feature of another restaurant, give \`vegan\` 2 eighths and keep the rest on the cuisine. Say which in the rationale.
+3. A vegan spot with serious cocktails is \`icon: "vegan"\` and \`tags: ["vegan", "vegetarian", "great-cocktails", "dinner"]\`. Call \`set_place_composition\` so a fully vegan cuisine is half cuisine and half \`vegan\` (4 and 4). When vegan is a feature of another restaurant, tag \`vegan-options\` and give \`vegan\` 2 eighths, keeping the rest on the cuisine. Say which dishes are vegan in the rationale.
 4. Save 5–7. Note the dish to order and whether the drinks list is an afterthought.
 5. Confirm the place is still open and still plant-based with \`search_places\`.`,
         params,
