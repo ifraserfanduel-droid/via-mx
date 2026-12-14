@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, useTransition, type PointerEvent } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 
 import { AskAi } from "@/components/atlas/ask-ai";
+import { BottomSheet, type SheetSnap } from "@/components/atlas/bottom-sheet";
 import { DaysPanel } from "@/components/atlas/days-panel";
 import { DiscoverPanel } from "@/components/atlas/discover-panel";
 import { ConnectDialog } from "@/components/atlas/dialogs";
@@ -65,9 +66,7 @@ export function AtlasApp({
   const [routeFocus, setRouteFocus] = useState("all");
   const [handoffMapId, setHandoffMapId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [sheet, setSheet] = useState<0 | 1 | 2>(1);
-  const [dragHeight, setDragHeight] = useState<number | null>(null);
-  const sheetDrag = useRef<{ y: number; height: number; latest: number; moved: boolean } | null>(null);
+  const [sheet, setSheet] = useState<SheetSnap>("peek");
   const [pending, startTransition] = useTransition();
   const [activityTick, setActivityTick] = useState(0);
   const [askOpen, setAskOpen] = useState(false);
@@ -166,59 +165,6 @@ export function AtlasApp({
 
   const selected = snapshot?.places.find((place) => place.id === selectedId) ?? null;
   const shown = snapshot ? visiblePlaces(snapshot, filters) : [];
-  const heights = ["6.75rem", "48dvh", "88dvh"];
-
-  function sheetSnaps() {
-    const viewport = window.innerHeight;
-    return [108, Math.round(viewport * 0.48), Math.round(viewport * 0.88)];
-  }
-
-  function onSheetPointerDown(event: PointerEvent<HTMLButtonElement>) {
-    const current = event.currentTarget.parentElement?.getBoundingClientRect().height ?? sheetSnaps()[sheet];
-    sheetDrag.current = { y: event.clientY, height: current, latest: current, moved: false };
-    event.currentTarget.setPointerCapture(event.pointerId);
-  }
-
-  function onSheetPointerMove(event: PointerEvent<HTMLButtonElement>) {
-    const drag = sheetDrag.current;
-    if (!drag) return;
-    if (Math.abs(event.clientY - drag.y) > 6) drag.moved = true;
-    const [min, , max] = sheetSnaps();
-    const next = Math.min(max, Math.max(min, drag.height + (drag.y - event.clientY)));
-    drag.latest = next;
-    setDragHeight(next);
-  }
-
-  function onSheetPointerUp() {
-    const drag = sheetDrag.current;
-    sheetDrag.current = null;
-    if (!drag) return;
-    if (!drag.moved) {
-      setDragHeight(null);
-      setSheet((value) => (value === 2 ? 0 : ((value + 1) as 0 | 1 | 2)));
-      return;
-    }
-    const points = sheetSnaps();
-    const nearestIndex = (height: number) => {
-      let nearest = 0;
-      let best = Number.POSITIVE_INFINITY;
-      points.forEach((point, index) => {
-        const distance = Math.abs(point - height);
-        if (distance < best) {
-          best = distance;
-          nearest = index;
-        }
-      });
-      return nearest;
-    };
-    let index = nearestIndex(drag.latest);
-    const startIndex = nearestIndex(drag.height);
-    if (index === startIndex && Math.abs(drag.latest - drag.height) > 72) {
-      index = drag.latest < drag.height ? Math.max(0, startIndex - 1) : Math.min(points.length - 1, startIndex + 1);
-    }
-    setSheet(index as 0 | 1 | 2);
-    setDragHeight(null);
-  }
 
   const tripRoute = useMemo<MapRoute | null>(() => {
     if (!snapshot || !hasTripRoute(snapshot.map)) return null;
@@ -294,7 +240,7 @@ export function AtlasApp({
                 onSelect={(id) => {
                   setSelectedId(id);
                   setPersonId(null);
-                  setSheet((value) => (value === 0 ? 1 : value));
+                  setSheet("full");
                 }}
                 people={collab.pins}
                 selectedPersonId={personId}
@@ -345,27 +291,18 @@ export function AtlasApp({
               onDismiss={() => setHandoffMapId(null)}
             />
           ) : null}
-          <section
-            className="absolute inset-x-0 bottom-0 z-30 flex flex-col rounded-t-3xl border border-line bg-card/95 shadow-[var(--shadow)] backdrop-blur lg:hidden"
-            style={{ height: dragHeight == null ? heights[sheet] : `${dragHeight}px` }}
+          <BottomSheet
+            sheet={sheet}
+            onSheet={setSheet}
+            header={
+              snapshot && view !== "discover" ? (
+                <div className="border-b border-line bg-card">
+                  <FilterBar snapshot={snapshot} filters={filters} onChange={setFilters} />
+                </div>
+              ) : null
+            }
           >
-            <button
-              type="button"
-              className="flex h-8 w-full touch-none items-center justify-center"
-              aria-label={sheet === 2 ? "Collapse panel" : "Expand panel"}
-              onPointerDown={onSheetPointerDown}
-              onPointerMove={onSheetPointerMove}
-              onPointerUp={onSheetPointerUp}
-              onPointerCancel={onSheetPointerUp}
-            >
-              <span className="h-1.5 w-12 rounded-full bg-ink/20" />
-            </button>
-            {snapshot && view !== "discover" ? (
-              <div className="shrink-0 border-b border-line bg-card">
-                <FilterBar snapshot={snapshot} filters={filters} onChange={setFilters} />
-              </div>
-            ) : null}
-            <div className="min-h-0 flex-1 overflow-y-auto">
+            <div className="min-h-full">
               <Journal
                 boot={boot}
                 maps={maps}
@@ -400,12 +337,11 @@ export function AtlasApp({
                 compact
               />
             </div>
-          </section>
+          </BottomSheet>
           {selectedPerson ? <PersonCard pin={selectedPerson} onClose={() => setPersonId(null)} /> : null}
           {snapshot && view !== "discover" ? (
             <MapControlRail
-              tucked={sheet === 2}
-              raised={sheet === 0}
+              tucked={sheet === "full"}
               covered={handoffMapId === snapshot.map.id}
               showPing={shared}
               pingBusy={collab.busy}
@@ -591,12 +527,14 @@ function Journal({
 }) {
   const selected = snapshot?.places.find((place) => place.id === selectedId);
   const list = snapshot?.lists.find((item) => item.id === selected?.listId);
+  const root = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    scroller.current?.scrollTo({ top: 0 });
-  }, [tab, selectedId]);
+    const node = compact ? root.current?.closest("[data-sheet-scroll]") : scroller.current;
+    node?.scrollTo({ top: 0 });
+  }, [tab, selectedId, compact]);
   return (
-    <div className="flex h-full min-h-0 flex-col bg-card">
+    <div ref={root} className={`flex min-h-0 flex-col bg-card ${compact ? "min-h-full" : "h-full"}`}>
       <header className={`space-y-3 border-b border-line px-4 py-3 ${compact ? "pt-1" : ""}`}>
         {compact ? null : (
           <div className="flex items-center justify-between">
@@ -707,7 +645,7 @@ function Journal({
           <Button onClick={() => onDialog("new")}>Create a map</Button>
         </div>
       ) : selected ? (
-        <div className="min-h-0 flex-1 overflow-y-auto">
+        <div className={compact ? "" : "min-h-0 flex-1 overflow-y-auto"}>
           <PlaceCard
             key={selected.id}
             place={selected}
@@ -727,7 +665,7 @@ function Journal({
             ) : null}
             <TabButton active={tab === "visited"} onClick={() => onTab("visited")}>Visited</TabButton>
           </div>
-          <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto">
+          <div ref={scroller} className={compact ? "" : "min-h-0 flex-1 overflow-y-auto"}>
             {tab === "places" ? (
               <PlacesPanel
                 snapshot={snapshot}

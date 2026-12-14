@@ -1,0 +1,33 @@
+import { getActor } from "@/lib/auth/context";
+import { placePhotos } from "@/lib/google/photos";
+import { isSupabaseConfigured } from "@/lib/env";
+import { createSupabaseRepository } from "@/lib/supabase/repository";
+import { createClient } from "@/lib/supabase/server";
+import type { AtlasRepository } from "@/lib/domain/repository";
+import type { PlaceRecord } from "@/lib/domain/types";
+
+export async function GET(_request: Request, context: { params: Promise<{ placeId: string }> }) {
+  const { placeId } = await context.params;
+  const found = await readablePlace(placeId);
+  if (!found) return Response.json({ error: "Place not found." }, { status: 404 });
+  const photos = await placePhotos(found.repo, found.place);
+  return Response.json(
+    { photos },
+    { headers: { "Cache-Control": "private, max-age=3600" } },
+  );
+}
+
+async function readablePlace(placeId: string): Promise<{ repo: AtlasRepository; place: PlaceRecord } | null> {
+  const actor = await getActor();
+  if (actor) {
+    const place = await actor.repo.getPlace(placeId);
+    return place ? { repo: actor.repo, place } : null;
+  }
+  if (!isSupabaseConfigured()) return null;
+  const repo = createSupabaseRepository(await createClient());
+  const place = await repo.getPlace(placeId);
+  if (!place) return null;
+  const map = await repo.getMapById(place.mapId);
+  if (!map?.isPublic) return null;
+  return { repo, place };
+}

@@ -59,6 +59,7 @@
 html,
 body {
   height: 100%;
+  overscroll-behavior: none;
 }
 
 body {
@@ -66,6 +67,30 @@ body {
   background: var(--paper);
   color: var(--ink);
   font-family: var(--font-sans);
+}
+
+[data-sheet-header] {
+  touch-action: none;
+}
+
+[data-sheet-header] [data-filter-summary] {
+  touch-action: pan-x;
+  overscroll-behavior: none;
+}
+
+[data-sheet-scroll] {
+  overscroll-behavior: none;
+}
+
+[data-sheet-state="peek"] [data-sheet-scroll] {
+  overflow: hidden;
+  touch-action: none;
+}
+
+[data-sheet-state="full"] [data-sheet-scroll] {
+  overflow-y: auto;
+  touch-action: pan-y;
+  -webkit-overflow-scrolling: touch;
 }
 
 button,

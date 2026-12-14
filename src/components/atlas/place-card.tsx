@@ -3,6 +3,7 @@
 import { useState } from "react";
 
 import { PinIconPicker, PricePicker, TagPicker } from "@/components/atlas/place-attributes";
+import { PlacePhotos } from "@/components/atlas/place-photos";
 import { Button, controlClass } from "@/components/ui";
 import { deletePlaceAction, markVisitedAction, updatePlaceAction, type ActionResult } from "@/lib/actions/atlas";
 import { formatReviewCount, googlePlaceUrl, hoursForToday, priceLabel, todayIso } from "@/lib/domain/text";
@@ -50,6 +51,7 @@ export function PlaceCard({
           {authorName ? <p className="text-xs text-muted">Added by {authorName}</p> : null}
         </div>
       </div>
+      <PlacePhotos place={place} />
       <p className="text-sm text-ink">
         {place.rating != null ? <span className="font-semibold">{place.rating.toFixed(1)}</span> : "No rating yet"}
         {reviews ? <span className="text-muted"> · {reviews}</span> : null}

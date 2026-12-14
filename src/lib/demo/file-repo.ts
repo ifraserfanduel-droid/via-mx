@@ -149,6 +149,7 @@ function normalizeDemo(db: DemoDb): void {
     place.icon = normalizeIcon(overlay?.icon ?? raw.icon);
     place.tags = normalizeTags([...(overlay?.tags ?? []), ...(raw.tags ?? [])]);
     place.addedBy = place.googlePlaceId === "demo:hartwood" ? DEMO_MAYA_ID : raw.addedBy ?? null;
+    place.photoRefs = Array.isArray(place.photoRefs) ? place.photoRefs : null;
   }
 }
 

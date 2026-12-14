@@ -187,7 +187,7 @@ export function FallbackMap({
       </div>
       <div
         className={`pointer-events-none absolute left-3 z-10 max-w-[12.5rem] rounded-2xl bg-card/90 px-3 py-2 text-xs text-muted shadow-sm backdrop-blur ${
-          layout === "app" ? (route ? "bottom-[calc(48dvh+0.5rem)] lg:bottom-4" : "top-[5.5rem] lg:top-auto lg:bottom-4") : "bottom-3"
+          layout === "app" ? (route ? "bottom-[calc(7.5rem+0.5rem)] lg:bottom-4" : "top-[5.5rem] lg:top-auto lg:bottom-4") : "bottom-3"
         }`}
       >
         Chart preview. Add a Google Maps key for the live map.

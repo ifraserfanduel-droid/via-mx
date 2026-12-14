@@ -93,14 +93,12 @@ function PeopleIcon() {
 export function LiveLocationPill({
   mode,
   busy,
-  raised,
   tucked,
   onPing,
   onOpen,
 }: {
   mode: ShareWindow;
   busy: boolean;
-  raised: boolean;
   tucked: boolean;
   onPing: () => void;
   onOpen: () => void;
@@ -108,7 +106,7 @@ export function LiveLocationPill({
   const label = mode === "off" ? "Share location" : mode === "open" ? "Live · while open" : mode === "1h" ? "Live · 1 hr" : "Live · 4 hrs";
   return (
     <div
-      className={`pointer-events-auto absolute left-3 z-40 lg:bottom-5 ${tucked ? "max-lg:hidden" : raised ? "bottom-28" : "bottom-[calc(48dvh+0.75rem)]"}`}
+      className={`pointer-events-auto absolute left-3 z-40 lg:bottom-5 ${tucked ? "max-lg:hidden" : "bottom-[calc(7.5rem+0.75rem)]"}`}
       data-location-mode={mode}
     >
       <div className="flex items-center gap-1 rounded-full bg-card/95 p-1 shadow-md">

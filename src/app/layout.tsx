@@ -15,6 +15,9 @@ const lora = Lora({
 
 export const viewport: Viewport = {
   themeColor: "#f0f7fa",
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
 };
 
 export const metadata: Metadata = {

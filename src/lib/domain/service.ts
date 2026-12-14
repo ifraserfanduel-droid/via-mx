@@ -533,6 +533,7 @@ export async function addPlace(
     visitedOn: null,
     isFavorite: false,
     addedBy: ownerId,
+    photoRefs: null,
     createdAt: stamp,
     updatedAt: stamp,
   };

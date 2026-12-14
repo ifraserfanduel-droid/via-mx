@@ -11,6 +11,7 @@ import type {
   PlacePatch,
   StopPatch,
 } from "@/lib/domain/repository";
+import { photoRefsFromJson } from "@/lib/google/photo-refs";
 import { normalizeIcon, normalizeTags, toPriceLevel } from "@/lib/places/taxonomy";
 import { normalizeTripBrief } from "@/lib/profile/model";
 import type {
@@ -106,6 +107,7 @@ function placeFromRow(row: Row): PlaceRecord {
     visitedOn: text(row.visited_on),
     isFavorite: bool(row.is_favorite),
     addedBy: text(row.added_by),
+    photoRefs: photoRefsFromJson(row.photo_refs),
     createdAt: String(row.created_at),
     updatedAt: String(row.updated_at),
   };
@@ -483,6 +485,7 @@ function placeToRow(place: PlaceRecord): Row {
     visited_on: place.visitedOn,
     is_favorite: place.isFavorite,
     added_by: place.addedBy,
+    ...(place.photoRefs != null ? { photo_refs: place.photoRefs } : {}),
     created_at: place.createdAt,
     updated_at: place.updatedAt,
   };
@@ -511,6 +514,7 @@ function placePatchToRow(patch: PlacePatch): Row {
   assign(row, "visited", patch.visited, "visited" in patch);
   assign(row, "visited_on", patch.visitedOn, "visitedOn" in patch);
   assign(row, "is_favorite", patch.isFavorite, "isFavorite" in patch);
+  assign(row, "photo_refs", patch.photoRefs, "photoRefs" in patch);
   assign(row, "updated_at", patch.updatedAt, "updatedAt" in patch);
   return row;
 }

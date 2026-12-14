@@ -272,6 +272,7 @@ function placeFromSource(id: string, mapId: string, listId: string, source: Demo
     visitedOn: source.visitedOn ?? null,
     isFavorite: source.isFavorite ?? false,
     addedBy: source.key === "demo:hartwood" ? DEMO_MAYA_ID : null,
+    photoRefs: null,
     createdAt: STAMP,
     updatedAt: STAMP,
   };

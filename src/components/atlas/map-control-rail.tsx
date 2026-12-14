@@ -10,7 +10,6 @@ export function MapControlRail({
   showPing,
   pingBusy,
   tucked,
-  raised,
   covered = false,
   preferredAi = null,
 }: {
@@ -20,15 +19,10 @@ export function MapControlRail({
   showPing: boolean;
   pingBusy?: boolean;
   tucked: boolean;
-  raised: boolean;
   covered?: boolean;
   preferredAi?: PreferredAi | null;
 }) {
-  const bottomClass = tucked
-    ? "max-lg:hidden"
-    : raised
-      ? "bottom-[calc(6.75rem+0.75rem)]"
-      : "bottom-[calc(48dvh+0.75rem)] lg:bottom-5";
+  const bottomClass = tucked ? "max-lg:hidden" : "bottom-[calc(7.5rem+0.75rem)] lg:bottom-5";
 
   return (
     <div

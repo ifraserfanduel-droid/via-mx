@@ -107,6 +107,17 @@ export interface ListRecord {
   createdAt: string;
 }
 
+export interface PlacePhotoAttribution {
+  displayName: string;
+  uri: string | null;
+  photoUri: string | null;
+}
+
+export interface PlacePhotoRef {
+  name: string;
+  attributions: PlacePhotoAttribution[];
+}
+
 export interface PlaceRecord {
   id: string;
   mapId: string;
@@ -132,6 +143,8 @@ export interface PlaceRecord {
   visitedOn: string | null;
   isFavorite: boolean;
   addedBy: string | null;
+  /** Null until Places photos have been fetched. An empty list means there are none. */
+  photoRefs: PlacePhotoRef[] | null;
   createdAt: string;
   updatedAt: string;
 }
