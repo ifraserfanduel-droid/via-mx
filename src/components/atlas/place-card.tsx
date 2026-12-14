@@ -2,11 +2,12 @@
 
 import { useState } from "react";
 
+import { PlaceActions } from "@/components/atlas/place-actions";
 import { PinIconPicker, PricePicker, TagPicker } from "@/components/atlas/place-attributes";
 import { PlacePhotos } from "@/components/atlas/place-photos";
 import { Button, controlClass } from "@/components/ui";
 import { deletePlaceAction, markVisitedAction, updatePlaceAction, type ActionResult } from "@/lib/actions/atlas";
-import { formatReviewCount, googlePlaceUrl, hoursForToday, priceLabel, todayIso } from "@/lib/domain/text";
+import { formatReviewCount, hoursForToday, priceLabel, todayIso } from "@/lib/domain/text";
 import type { AtlasBundle, ListRecord, PlaceRecord } from "@/lib/domain/types";
 import { placePinEmoji, tagLabel } from "@/lib/places/taxonomy";
 
@@ -17,6 +18,8 @@ export function PlaceCard({
   pending,
   onBack,
   onCommit,
+  onShowOnMap,
+  viewer,
   authorName,
 }: {
   place: PlaceRecord;
@@ -25,6 +28,8 @@ export function PlaceCard({
   pending?: boolean;
   onBack: () => void;
   onCommit?: (result: Promise<ActionResult<AtlasBundle>>) => void;
+  onShowOnMap?: () => void;
+  viewer?: { lat: number; lng: number } | null;
   authorName?: string | null;
 }) {
   const [notes, setNotes] = useState(place.personalNotes ?? "");
@@ -52,6 +57,7 @@ export function PlaceCard({
         </div>
       </div>
       <PlacePhotos place={place} />
+      <PlaceActions place={place} origin={viewer} onShowOnMap={onShowOnMap} />
       <p className="text-sm text-ink">
         {place.rating != null ? <span className="font-semibold">{place.rating.toFixed(1)}</span> : "No rating yet"}
         {reviews ? <span className="text-muted"> · {reviews}</span> : null}
@@ -106,9 +112,6 @@ export function PlaceCard({
           </ul>
         </details>
       ) : null}
-      <a className="text-sm font-medium text-sea underline-offset-2 hover:underline" href={googlePlaceUrl(place)} target="_blank" rel="noreferrer">
-        Open in Google Maps
-      </a>
       {place.tags.length > 0 ? (
         <ul className="flex flex-wrap gap-2">
           {place.tags.map((tag) => (

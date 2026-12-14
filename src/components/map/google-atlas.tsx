@@ -10,6 +10,7 @@ import type { PersonPin } from "@/lib/collab/model";
 import { placePinEmoji } from "@/lib/places/taxonomy";
 import type { MapRoute } from "@/lib/trips/route";
 import type { ListRecord, PlaceRecord } from "@/lib/domain/types";
+import type { MapPlaceFocus } from "@/lib/maps/focus";
 
 export function GoogleAtlas({
   apiKey,
@@ -25,6 +26,7 @@ export function GoogleAtlas({
   onSelectPerson,
   route = null,
   cameraKey,
+  focus = null,
   layout = "app",
 }: {
   apiKey: string;
@@ -40,6 +42,7 @@ export function GoogleAtlas({
   onSelectPerson?: (userId: string) => void;
   route?: MapRoute | null;
   cameraKey: string;
+  focus?: MapPlaceFocus | null;
   layout?: "app" | "public";
 }) {
   const listById = useMemo(() => new globalThis.Map(lists.map((list) => [list.id, list])), [lists]);
@@ -58,7 +61,7 @@ export function GoogleAtlas({
         clickableIcons={false}
         style={{ width: "100%", height: "100%" }}
       >
-        <FitAndFollow places={places} selectedId={selectedId} center={center} placeQuery={placeQuery} route={route} cameraKey={cameraKey} />
+        <FitAndFollow places={places} selectedId={selectedId} center={center} placeQuery={placeQuery} route={route} cameraKey={cameraKey} focus={focus} />
         <div className={`absolute right-3 z-10 ${layout === "app" ? "top-[7.75rem]" : "top-[10.75rem]"}`}>
           <MapRecenter places={places} route={route} />
         </div>
@@ -77,6 +80,8 @@ export function GoogleAtlas({
                 color={list?.color ?? "#0e6b63"}
                 visited={place.visited}
                 selected={place.id === selectedId}
+                pulse={focus?.placeId === place.id}
+                label={focus?.placeId === place.id ? place.name : null}
               />
             </AdvancedMarker>
           );
@@ -132,6 +137,7 @@ function FitAndFollow({
   placeQuery,
   route,
   cameraKey,
+  focus,
 }: {
   places: PlaceRecord[];
   selectedId: string | null;
@@ -139,6 +145,7 @@ function FitAndFollow({
   placeQuery?: string | null;
   route: MapRoute | null;
   cameraKey: string;
+  focus: MapPlaceFocus | null;
 }) {
   const map = useMap();
   const placesRef = useRef(places);
@@ -151,6 +158,7 @@ function FitAndFollow({
   const fittedFor = useRef<string | null>(null);
   const selectedRef = useRef(selectedId);
   const seenSelected = useRef(selectedId);
+  const seenPlaceFocus = useRef<number | null>(null);
   useEffect(() => {
     placesRef.current = places;
     routeRef.current = route;
@@ -223,6 +231,13 @@ function FitAndFollow({
   }, [map, selectedId]);
 
   useEffect(() => {
+    if (!map || !focus || seenPlaceFocus.current === focus.nonce) return;
+    seenPlaceFocus.current = focus.nonce;
+    seenSelected.current = focus.placeId;
+    focusOnPlace(map, focus, moving, moveGeneration);
+  }, [map, focus]);
+
+  useEffect(() => {
     if (!map || seenFocus.current === focusKey) return;
     const previous = seenFocus.current;
     seenFocus.current = focusKey;
@@ -236,6 +251,34 @@ function FitAndFollow({
   }, [map, focusKey]);
 
   return null;
+}
+
+function focusOnPlace(
+  map: google.maps.Map,
+  place: { lat: number; lng: number },
+  moving: { current: boolean },
+  generation: { current: number },
+) {
+  const token = ++generation.current;
+  moving.current = true;
+  const finish = () => {
+    if (generation.current !== token) return;
+    moving.current = false;
+  };
+  const idle = map.addListener("idle", () => {
+    idle.remove();
+    finish();
+  });
+  window.setTimeout(finish, 900);
+  map.setCenter(place);
+  map.setZoom(16);
+  const offset = window.matchMedia("(max-width: 1023px)").matches ? 60 : 0;
+  if (offset > 0) {
+    window.requestAnimationFrame(() => {
+      if (generation.current !== token) return;
+      map.panBy(0, offset);
+    });
+  }
 }
 
 function pinPoints(places: PlaceRecord[], route: MapRoute | null) {

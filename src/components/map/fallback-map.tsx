@@ -9,6 +9,7 @@ import type { PersonPin } from "@/lib/collab/model";
 import { placePinEmoji } from "@/lib/places/taxonomy";
 import type { MapRoute } from "@/lib/trips/route";
 import type { ListRecord, PlaceRecord } from "@/lib/domain/types";
+import { focusFrame, type MapPlaceFocus } from "@/lib/maps/focus";
 
 export function FallbackMap({
   places,
@@ -22,6 +23,7 @@ export function FallbackMap({
   layout = "app",
   route = null,
   cameraKey = "map",
+  focus = null,
 }: {
   places: PlaceRecord[];
   lists: ListRecord[];
@@ -34,6 +36,7 @@ export function FallbackMap({
   layout?: "app" | "public";
   route?: MapRoute | null;
   cameraKey?: string;
+  focus?: MapPlaceFocus | null;
 }) {
   const [frame, setFrame] = useState(() => boundsFor(pinPoints(places, route), center));
   const [zoom, setZoom] = useState(1);
@@ -42,6 +45,8 @@ export function FallbackMap({
   const [trackedSelected, setTrackedSelected] = useState(selectedId);
   const focusKey = route ? route.focusKey : null;
   const [trackedFocus, setTrackedFocus] = useState<string | null>(focusKey);
+  const [trackedPlaceFocus, setTrackedPlaceFocus] = useState<number | null>(null);
+  const [focusedId, setFocusedId] = useState<string | null>(null);
   const [userHasInteracted, setUserHasInteracted] = useState(false);
   const drag = useRef<{ x: number; y: number; panX: number; panY: number } | null>(null);
   function markInteracted() {
@@ -56,10 +61,20 @@ export function FallbackMap({
     setTrackedCamera(cameraKey);
     setTrackedSelected(selectedId);
     setTrackedFocus(focusKey);
+    setTrackedPlaceFocus(focus?.nonce ?? null);
+    setFocusedId(null);
     setUserHasInteracted(false);
     resetView(boundsFor(pinPoints(places, route), center));
+  } else if (focus && focus.nonce !== trackedPlaceFocus) {
+    setTrackedPlaceFocus(focus.nonce);
+    setTrackedSelected(focus.placeId);
+    setFocusedId(focus.placeId);
+    setFrame(focusFrame(focus));
+    setPan({ x: 0, y: 0 });
+    setZoom(1);
   } else if (selectedId !== trackedSelected) {
     setTrackedSelected(selectedId);
+    setFocusedId(null);
     const place = selectedId ? places.find((item) => item.id === selectedId) : null;
     if (place) resetView(boundsFor([place], place));
   } else if (focusKey !== trackedFocus) {
@@ -73,7 +88,12 @@ export function FallbackMap({
   const listById = new Map(lists.map((list) => [list.id, list]));
 
   return (
-    <div className="relative h-full w-full overflow-hidden chart-surface" data-map-stage data-user-interacted={userHasInteracted ? "true" : "false"}>
+    <div
+      className="relative h-full w-full overflow-hidden chart-surface"
+      data-map-stage
+      data-user-interacted={userHasInteracted ? "true" : "false"}
+      data-map-focus={focusedId ?? ""}
+    >
       <div
         className="absolute inset-0 cursor-grab chart-grid active:cursor-grabbing"
         onPointerDown={(event) => {
@@ -100,7 +120,9 @@ export function FallbackMap({
         <div
           className={
             layout === "app"
-              ? "absolute left-4 right-16 top-[13.5rem] bottom-[52dvh] lg:inset-8"
+              ? focusedId
+                ? "absolute left-4 right-16 top-24 bottom-[calc(7.5rem+1rem)] lg:inset-8"
+                : "absolute left-4 right-16 top-[13.5rem] bottom-[52dvh] lg:inset-8"
               : "absolute inset-x-4 top-16 bottom-16"
           }
           data-map-camera
@@ -157,6 +179,8 @@ export function FallbackMap({
                   color={list?.color ?? "#0e6b63"}
                   visited={place.visited}
                   selected={place.id === selectedId}
+                  pulse={place.id === focusedId}
+                  label={place.id === focusedId ? place.name : null}
                 />
               </button>
             );

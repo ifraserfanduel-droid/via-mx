@@ -33,6 +33,7 @@ import { guessPlatform, type AiPlatformId } from "@/lib/ai/platforms";
 import { subscribeMapChanges } from "@/lib/collab/realtime";
 import type { CollabMember } from "@/lib/collab/model";
 import type { AtlasBundle, AtlasSnapshot, BootPayload, ClientMap, OwnerStats, UserProfile } from "@/lib/domain/types";
+import type { MapPlaceFocus } from "@/lib/maps/focus";
 import { hasTripRoute, routable, routePoints, type MapRoute } from "@/lib/trips/route";
 
 type Dialog = "share" | "connect" | "account" | "new" | null;
@@ -67,6 +68,7 @@ export function AtlasApp({
   const [handoffMapId, setHandoffMapId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [sheet, setSheet] = useState<SheetSnap>("peek");
+  const [mapFocus, setMapFocus] = useState<MapPlaceFocus | null>(null);
   const [pending, startTransition] = useTransition();
   const [activityTick, setActivityTick] = useState(0);
   const [askOpen, setAskOpen] = useState(false);
@@ -147,6 +149,7 @@ export function AtlasApp({
     setRouteFocus("all");
     setIdeasOpen(false);
     setHandoffMapId(null);
+    setMapFocus(null);
     const chosen = maps.find((map) => map.id === mapId);
     if (chosen) setView(chosen.kind === "hometown" ? "local" : "trips");
     startTransition(async () => {
@@ -160,6 +163,24 @@ export function AtlasApp({
       setSelectedId(null);
       setFilters(emptyFilters);
       setTab("places");
+    });
+  }
+
+  const youId = collab.members.find((member) => member.isYou)?.userId ?? null;
+  const viewer = collab.pins.find((pin) => pin.userId === youId) ?? null;
+
+  function showOnMap(placeId: string) {
+    const place = snapshot?.places.find((item) => item.id === placeId);
+    if (!place) return;
+    setSelectedId(place.id);
+    setPersonId(null);
+    setSheet("peek");
+    setMapFocus({
+      nonce: Date.now(),
+      placeId: place.id,
+      name: place.name,
+      lat: place.lat,
+      lng: place.lng,
     });
   }
 
@@ -226,6 +247,8 @@ export function AtlasApp({
             onCommit={commit}
             onDialog={setDialog}
             onEditRoute={() => setRouteOpen(true)}
+            onShowOnMap={showOnMap}
+            viewer={viewer}
           />
         </aside>
         <div className="relative min-h-0 flex-1">
@@ -252,6 +275,7 @@ export function AtlasApp({
                 placeQuery={snapshot.map.destination || snapshot.map.title}
                 route={view === "discover" ? null : tripRoute}
                 cameraKey={snapshot.map.id}
+                focus={mapFocus}
               />
             ) : (
               <div className="grid h-full place-items-center chart-surface p-6 text-center">
@@ -334,6 +358,8 @@ export function AtlasApp({
                 onCommit={commit}
                 onDialog={setDialog}
                 onEditRoute={() => setRouteOpen(true)}
+                onShowOnMap={showOnMap}
+                viewer={viewer}
                 compact
               />
             </div>
@@ -497,6 +523,8 @@ function Journal({
   onCommit,
   onDialog,
   onEditRoute,
+  onShowOnMap,
+  viewer,
   compact = false,
 }: {
   boot: BootPayload;
@@ -523,6 +551,8 @@ function Journal({
   onCommit: (result: Promise<ActionResult<AtlasBundle | null>>) => void;
   onDialog: (dialog: Dialog) => void;
   onEditRoute: () => void;
+  onShowOnMap: (placeId: string) => void;
+  viewer: { lat: number; lng: number } | null;
   compact?: boolean;
 }) {
   const selected = snapshot?.places.find((place) => place.id === selectedId);
@@ -557,60 +587,53 @@ function Journal({
             Taste profile
           </button>
         </div>
-        <div className="flex items-center gap-2">
-          <label className="min-w-0 flex-1 text-sm">
-            <span className="sr-only">Current map</span>
-            <select
-              className={controlClass}
-              value={snapshot?.map.id ?? ""}
-              onChange={(event) => {
-                if (event.target.value === "new") onDialog("new");
-                else onOpenMap(event.target.value);
-              }}
-            >
-              {maps.map((map) => (
-                <option key={map.id} value={map.id}>
-                  {map.coverEmoji} {map.title}
-                </option>
-              ))}
-              <option value="new">New map</option>
-            </select>
-          </label>
+        <div className="flex items-start gap-2">
+          <div className="min-w-0 flex-1">
+            {snapshot ? (
+              <p className="text-xs font-semibold uppercase tracking-wide text-lilac">
+                {snapshot.map.kind === "trip" ? "Trip" : "City guide"}
+                {snapshot.map.destination ? ` · ${snapshot.map.destination}` : ""}
+              </p>
+            ) : null}
+            <MapSwitcher
+              title={snapshot?.map.title ?? "Choose a map"}
+              maps={maps}
+              currentId={snapshot?.map.id ?? null}
+              onOpenMap={onOpenMap}
+              onNewMap={() => onDialog("new")}
+              onNewTrip={onPlanTrip}
+            />
+            {snapshot ? (
+              <>
+                {(snapshot.map.memberCount ?? 1) > 1 ? (
+                  <p className="text-xs text-muted">Shared · {snapshot.map.memberCount} people</p>
+                ) : null}
+                <p className="text-sm text-muted">
+                  {snapshot.places.length} places · {snapshot.places.filter((place) => place.visited).length} visited
+                  {snapshot.map.kind === "trip" ? ` · ${snapshot.days.length} days` : ""}
+                </p>
+                <div className="flex gap-3">
+                  {snapshot.map.kind === "trip" ? (
+                    <button type="button" className="text-sm text-sea" data-edit-route onClick={onEditRoute}>
+                      Edit route
+                    </button>
+                  ) : null}
+                  <button
+                    type="button"
+                    className="text-sm text-danger"
+                    onClick={() => {
+                      if (!window.confirm(`Delete ${snapshot.map.title}?`)) return;
+                      onCommit(deleteMapAction(snapshot.map.id));
+                    }}
+                  >
+                    Delete map
+                  </button>
+                </div>
+              </>
+            ) : null}
+          </div>
           {compact || !snapshot ? null : <PeopleButton members={members} className="h-11" onClick={() => onDialog("share")} />}
         </div>
-        {snapshot ? (
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-wide text-lilac">
-              {snapshot.map.kind === "trip" ? "Trip" : "City guide"}
-              {snapshot.map.destination ? ` · ${snapshot.map.destination}` : ""}
-            </p>
-            <h1 className="font-serif text-3xl tracking-tight">{snapshot.map.title}</h1>
-            {(snapshot.map.memberCount ?? 1) > 1 ? (
-              <p className="text-xs text-muted">Shared · {snapshot.map.memberCount} people</p>
-            ) : null}
-            <p className="text-sm text-muted">
-              {snapshot.places.length} places · {snapshot.places.filter((place) => place.visited).length} visited
-              {snapshot.map.kind === "trip" ? ` · ${snapshot.days.length} days` : ""}
-            </p>
-            <div className="flex gap-3">
-              {snapshot.map.kind === "trip" ? (
-                <button type="button" className="text-sm text-sea" data-edit-route onClick={onEditRoute}>
-                  Edit route
-                </button>
-              ) : null}
-              <button
-                type="button"
-                className="text-sm text-danger"
-                onClick={() => {
-                  if (!window.confirm(`Delete ${snapshot.map.title}?`)) return;
-                  onCommit(deleteMapAction(snapshot.map.id));
-                }}
-              >
-                Delete map
-              </button>
-            </div>
-          </div>
-        ) : null}
       </header>
       {error ? <p className="bg-[#f8e8e4] px-4 py-2 text-sm text-danger">{error}</p> : null}
       {view === "discover" ? <DiscoverPanel homeCity={profile.homeCity} /> : null}
@@ -653,6 +676,8 @@ function Journal({
             pending={pending}
             onBack={onBack}
             onCommit={onCommit}
+            onShowOnMap={() => onShowOnMap(selected.id)}
+            viewer={viewer}
             authorName={selected.addedBy ? authors[selected.addedBy] : null}
           />
         </div>
@@ -686,6 +711,124 @@ function Journal({
         </>
       )}
     </div>
+  );
+}
+
+function MapSwitcher({
+  title,
+  maps,
+  currentId,
+  onOpenMap,
+  onNewMap,
+  onNewTrip,
+}: {
+  title: string;
+  maps: ClientMap[];
+  currentId: string | null;
+  onOpenMap: (id: string) => void;
+  onNewMap: () => void;
+  onNewTrip: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const guides = maps.filter((map) => map.kind !== "trip");
+  const trips = maps.filter((map) => map.kind === "trip");
+
+  function pick(id: string) {
+    setOpen(false);
+    onOpenMap(id);
+  }
+
+  return (
+    <>
+      <button
+        type="button"
+        data-map-switcher
+        className="flex w-full min-w-0 items-center gap-2 py-0.5 text-left"
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        aria-label={`Switch map, ${title}`}
+        onClick={() => setOpen(true)}
+      >
+        <span className="min-w-0 truncate font-serif text-3xl tracking-tight">{title}</span>
+        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-ink/25 bg-paper-2 text-ink" aria-hidden>
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+            <path d="M3.2 6.1 8 10.6l4.8-4.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </span>
+      </button>
+      {open ? (
+        <div
+          className="fixed inset-0 z-[60] flex items-end justify-center bg-ink/40 sm:items-center sm:p-6"
+          role="presentation"
+          onMouseDown={() => setOpen(false)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Your maps"
+            data-map-picker
+            className="max-h-[80dvh] w-full overflow-y-auto rounded-t-3xl border border-line bg-card p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-[var(--shadow)] sm:max-w-md sm:rounded-3xl"
+            onMouseDown={(event) => event.stopPropagation()}
+          >
+            <div className="mb-3 flex items-center justify-between">
+              <h2 className="font-serif text-2xl tracking-tight">Your maps</h2>
+              <button type="button" className="text-sm font-semibold text-muted" onClick={() => setOpen(false)}>
+                Close
+              </button>
+            </div>
+            <MapSwitchGroup label="Maps" maps={guides} currentId={currentId} onPick={pick} />
+            <MapSwitchGroup label="Trips" maps={trips} currentId={currentId} onPick={pick} />
+            <div className="mt-3 grid grid-cols-2 gap-2 border-t border-line pt-3">
+              <button type="button" data-new-map className="h-11 rounded-full border border-line bg-card text-sm font-semibold" onClick={() => { setOpen(false); onNewMap(); }}>
+                New map
+              </button>
+              <button type="button" data-new-trip className="h-11 rounded-full bg-[#E54877] text-sm font-semibold text-white" onClick={() => { setOpen(false); onNewTrip(); }}>
+                New trip
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+    </>
+  );
+}
+
+function MapSwitchGroup({
+  label,
+  maps,
+  currentId,
+  onPick,
+}: {
+  label: string;
+  maps: ClientMap[];
+  currentId: string | null;
+  onPick: (id: string) => void;
+}) {
+  return (
+    <section className="mt-2">
+      <h3 className="px-2 text-xs font-semibold uppercase tracking-wide text-muted">{label}</h3>
+      {maps.length === 0 ? <p className="px-2 py-2 text-sm text-muted">None yet</p> : null}
+      <ul>
+        {maps.map((map) => {
+          const current = map.id === currentId;
+          return (
+            <li key={map.id}>
+              <button
+                type="button"
+                data-map-option={map.id}
+                aria-current={current ? "true" : undefined}
+                className="flex w-full items-center gap-2 rounded-xl px-2 py-2.5 text-left hover:bg-paper"
+                onClick={() => onPick(map.id)}
+              >
+                <span aria-hidden>{map.coverEmoji}</span>
+                <span className="min-w-0 flex-1 truncate text-sm font-medium">{map.title}</span>
+                {current ? <span className="text-sm font-semibold text-[#E54877]">✓</span> : <span className="w-4" />}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }
 

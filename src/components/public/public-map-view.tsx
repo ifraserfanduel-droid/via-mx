@@ -7,6 +7,7 @@ import { MapCanvas } from "@/components/map/map-canvas";
 import { Wordmark } from "@/components/ui";
 import { emptyFilters, visiblePlaces, type MapFilters } from "@/lib/domain/filters";
 import type { PublicAtlas } from "@/lib/domain/types";
+import type { MapPlaceFocus } from "@/lib/maps/focus";
 
 export function PublicMapView({
   atlas,
@@ -19,6 +20,7 @@ export function PublicMapView({
 }) {
   const [filters, setFilters] = useState<MapFilters>(emptyFilters);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [focus, setFocus] = useState<MapPlaceFocus | null>(null);
   const [dayId, setDayId] = useState(atlas.days[0]?.id ?? "");
   const shown = visiblePlaces(atlas, filters);
   const selected = atlas.places.find((place) => place.id === selectedId);
@@ -42,7 +44,21 @@ export function PublicMapView({
         </header>
         <div className="min-h-0 flex-1 overflow-y-auto">
           {selected ? (
-            <PlaceCard place={selected} list={list} readOnly onBack={() => setSelectedId(null)} />
+            <PlaceCard
+              place={selected}
+              list={list}
+              readOnly
+              onBack={() => setSelectedId(null)}
+              onShowOnMap={() =>
+                setFocus({
+                  nonce: Date.now(),
+                  placeId: selected.id,
+                  name: selected.name,
+                  lat: selected.lat,
+                  lng: selected.lng,
+                })
+              }
+            />
           ) : (
             <div className="space-y-4 p-4">
               {atlas.lists.map((item) => (
@@ -107,6 +123,7 @@ export function PublicMapView({
           placeQuery={atlas.map.destination || atlas.map.title}
           layout="public"
           cameraKey={atlas.map.id}
+          focus={focus}
         />
         <div className="absolute left-3 right-3 top-3 z-20 flex flex-nowrap gap-2 overflow-x-auto">
           <button type="button" className="h-10 shrink-0 rounded-full bg-card px-3 text-sm shadow-sm" onClick={() => setFilters(emptyFilters)}>

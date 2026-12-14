@@ -1,4 +1,5 @@
 import { DomainError } from "@/lib/domain/errors";
+import { distanceMeters } from "@/lib/domain/text";
 import type { TravelMode } from "@/lib/domain/types";
 
 export function googleDirectionsUrl(
@@ -35,4 +36,42 @@ export function googleDirectionsUrl(
     truncated: middle.length > waypoints.length,
     stopCount: points.length,
   };
+}
+
+export function googlePlaceDirectionsUrl(
+  place: { lat: number; lng: number; googlePlaceId: string | null },
+  mode: TravelMode,
+): string {
+  const params = new URLSearchParams({
+    api: "1",
+    destination: `${place.lat},${place.lng}`,
+    travelmode: mode,
+  });
+  if (place.googlePlaceId && !place.googlePlaceId.startsWith("demo:")) {
+    params.set("destination_place_id", place.googlePlaceId);
+  }
+  return `https://www.google.com/maps/dir/?${params.toString()}`;
+}
+
+export function applePlaceDirectionsUrl(place: { lat: number; lng: number }, mode: TravelMode): string {
+  const flag = mode === "walking" ? "w" : mode === "transit" ? "r" : "d";
+  return `https://maps.apple.com/?daddr=${place.lat},${place.lng}&dirflg=${flag}`;
+}
+
+const WALKING_METERS = 1500;
+
+export function defaultTravelMode(
+  place: { lat: number; lng: number },
+  origin: { lat: number; lng: number } | null,
+): TravelMode {
+  if (!origin) return "driving";
+  return distanceMeters(origin, place) <= WALKING_METERS ? "walking" : "driving";
+}
+
+export function offerAppleMapsChoice(): boolean {
+  if (typeof navigator === "undefined") return false;
+  const ua = navigator.userAgent;
+  const iOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const safari = /Safari/i.test(ua) && !/Chrome|CriOS|FxiOS|EdgiOS|Android/i.test(ua);
+  return iOS || safari;
 }

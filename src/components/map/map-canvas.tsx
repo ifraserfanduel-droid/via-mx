@@ -7,6 +7,7 @@ import { MapGoogleBoundary } from "@/components/map/map-google-boundary";
 import type { PersonPin } from "@/lib/collab/model";
 import type { MapRoute } from "@/lib/trips/route";
 import type { ListRecord, PlaceRecord } from "@/lib/domain/types";
+import type { MapPlaceFocus } from "@/lib/maps/focus";
 
 const GoogleAtlas = dynamic(() => import("@/components/map/google-atlas").then((mod) => mod.GoogleAtlas), {
   ssr: false,
@@ -28,6 +29,7 @@ export function MapCanvas({
   layout = "app",
   route = null,
   cameraKey,
+  focus = null,
 }: {
   apiKey: string | null;
   mapId: string;
@@ -43,6 +45,7 @@ export function MapCanvas({
   layout?: "app" | "public";
   route?: MapRoute | null;
   cameraKey: string;
+  focus?: MapPlaceFocus | null;
 }) {
   if (!apiKey) {
     return (
@@ -58,6 +61,7 @@ export function MapCanvas({
         layout={layout}
         route={route}
         cameraKey={cameraKey}
+        focus={focus}
       />
     );
   }
@@ -74,6 +78,7 @@ export function MapCanvas({
       layout={layout}
       route={route}
       cameraKey={cameraKey}
+      focus={focus}
     />
   );
 
@@ -93,6 +98,7 @@ export function MapCanvas({
         onSelectPerson={onSelectPerson}
         route={route}
         cameraKey={cameraKey}
+        focus={focus}
         layout={layout}
       />
     </MapGoogleBoundary>
