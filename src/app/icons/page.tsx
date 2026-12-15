@@ -88,6 +88,11 @@ const ICON_EMOJI = {
   candle: "🕯️",
   search: "🔎",
   walk: "🚶",
+  camera: "📷",
+  note: "🎵",
+  play: "▶️",
+  bird: "🐦",
+  chat: "💬",
 } as const satisfies Record<IconName, string>;
 
 const POOL: IconName[] = ["pin", "museum", "beach", "coffee"];
