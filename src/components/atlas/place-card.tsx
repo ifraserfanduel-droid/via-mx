@@ -9,15 +9,17 @@ import { PinIconPicker, PricePicker, TagPicker } from "@/components/atlas/place-
 import { PlacePhotos } from "@/components/atlas/place-photos";
 import { Button, controlClass } from "@/components/ui";
 import { SourceChips } from "@/components/atlas/source-chips";
+import { CredibleCreatorQuotes } from "@/components/atlas/source-verdict";
 import { HeardFrom, emptyHeard, heardSource, type HeardFromValue } from "@/components/atlas/heard-from";
 import { PasteLink } from "@/components/atlas/paste-link";
 import { addPlaceSourceAction, addStopAction, deletePlaceAction, markVisitedAction, updatePlaceAction, type ActionResult } from "@/lib/actions/atlas";
 import { formatReviewCount, hoursForToday, priceLabel, todayIso } from "@/lib/domain/text";
-import type { AtlasBundle, ItineraryStopRecord, ListRecord, NoteSourceLink, PlaceNoteRecord, PlaceRecord, PlaceSourceRecord, TripDayRecord } from "@/lib/domain/types";
+import type { AtlasBundle, ItineraryStopRecord, ListRecord, NoteSourceLink, PlaceNoteRecord, PlaceRecord, PlaceSourceRecord, PlanSettings, TripDayRecord } from "@/lib/domain/types";
 import { notesForPlace } from "@/lib/sources/present";
 import { mapEmojiContext } from "@/lib/places/locale";
 import { pinProps } from "@/lib/places/pin-view";
 import { tagLabel } from "@/lib/places/taxonomy";
+import type { SourceVerdictRecord } from "@/lib/verdicts/types";
 
 export function PlaceCard({
   place,
@@ -33,10 +35,13 @@ export function PlaceCard({
   sources = [],
   placeNotes = [],
   noteLinks = [],
+  verdicts = [],
+  planSettings,
   days = [],
   stops = [],
   lists = [],
   publicMap = false,
+  onAskRefresh,
 }: {
   place: PlaceRecord;
   list: ListRecord | undefined;
@@ -51,10 +56,13 @@ export function PlaceCard({
   sources?: PlaceSourceRecord[];
   placeNotes?: PlaceNoteRecord[];
   noteLinks?: NoteSourceLink[];
+  verdicts?: SourceVerdictRecord[];
+  planSettings?: PlanSettings | null;
   days?: TripDayRecord[];
   stops?: ItineraryStopRecord[];
   lists?: ListRecord[];
   publicMap?: boolean;
+  onAskRefresh?: (prompt: string) => void;
 }) {
   const [notes, setNotes] = useState(place.personalNotes ?? "");
   const [visitedOn, setVisitedOn] = useState(place.visitedOn ?? todayIso());
@@ -66,6 +74,7 @@ export function PlaceCard({
   const [pasting, setPasting] = useState(false);
   const [dayId, setDayId] = useState(days[0]?.id ?? "");
   const placeSources = sources.filter((source) => source.placeId === place.id);
+  const placeVerdicts = verdicts.filter((verdict) => verdict.placeId === place.id);
   const recorded = notesForPlace(place.id, placeNotes, sources, noteLinks);
   const pin = pinProps(place, list, mapEmojiContext(map).countryCode);
   const hours = hoursForToday(place.weekdayHours);
@@ -155,11 +164,35 @@ export function PlaceCard({
       ) : null}
       <section className="space-y-2">
         <h3 className="text-xs font-semibold uppercase tracking-wide text-gold">Where we heard about it</h3>
-        {placeSources.length > 0 ? <SourceChips sources={placeSources} publicMap={publicMap} /> : <p className="text-sm text-muted">No source recorded yet.</p>}
+        {placeSources.length > 0 ? (
+          <SourceChips
+            sources={placeSources}
+            publicMap={publicMap}
+            verdicts={placeVerdicts}
+            settings={planSettings}
+            showVerdicts={!publicMap}
+            onAskRefresh={onAskRefresh}
+          />
+        ) : (
+          <p className="text-sm text-muted">No source recorded yet.</p>
+        )}
         {recorded.map(({ note, sources: attached, missing }) => (
           <div key={note.id} className="rounded-2xl bg-paper px-3 py-2">
             <p className="text-sm leading-6">{note.body}</p>
-            {missing ? <p className="mt-1 text-xs text-muted">Source not recorded</p> : <div className="mt-2"><SourceChips sources={attached} publicMap={publicMap} /></div>}
+            {missing ? (
+              <p className="mt-1 text-xs text-muted">Source not recorded</p>
+            ) : (
+              <div className="mt-2">
+                <SourceChips
+                  sources={attached}
+                  publicMap={publicMap}
+                  verdicts={placeVerdicts}
+                  settings={planSettings}
+                  showVerdicts={!publicMap}
+                  onAskRefresh={onAskRefresh}
+                />
+              </div>
+            )}
           </div>
         ))}
         {place.researchNotes && !recorded.some((item) => item.note.body === place.researchNotes?.trim()) ? (
@@ -169,6 +202,9 @@ export function PlaceCard({
           </div>
         ) : null}
       </section>
+      {!publicMap ? (
+        <CredibleCreatorQuotes sources={placeSources} verdicts={placeVerdicts} settings={planSettings} />
+      ) : null}
       {!readOnly && onCommit ? (
         <div className="space-y-3">
           {days.length > 0 ? (

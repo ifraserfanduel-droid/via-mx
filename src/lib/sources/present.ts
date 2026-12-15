@@ -1,5 +1,6 @@
 import type { IconName } from "@/lib/icons/catalog";
-import type { NoteSourceLink, PlaceNoteRecord, PlaceSourceRecord, SourceType } from "@/lib/domain/types";
+import type { NoteSourceLink, PlaceNoteRecord, PlaceSourceRecord, PlanSettings, SourceType } from "@/lib/domain/types";
+import { isCredibleForRanking, sourceCredibilityInput } from "@/lib/credibility/filter";
 
 import { friendLabel, sourceLabel } from "@/lib/sources/link";
 
@@ -53,9 +54,13 @@ export function sourceChip(source: PlaceSourceRecord): SourceChip {
   };
 }
 
-export function independentSourceCount(sources: PlaceSourceRecord[]): number {
+export function independentSourceCount(
+  sources: PlaceSourceRecord[],
+  settings?: PlanSettings | null,
+): number {
   const keys = new Set<string>();
   for (const source of sources) {
+    if (settings && !isCredibleForRanking(sourceCredibilityInput(source), settings)) continue;
     if (source.canonicalUrl) keys.add(source.canonicalUrl);
     else if (source.authorHandle) keys.add(`${source.sourceType}:${source.authorHandle.toLowerCase()}`);
     else keys.add(source.id);
@@ -63,14 +68,26 @@ export function independentSourceCount(sources: PlaceSourceRecord[]): number {
   return keys.size;
 }
 
-export function strongestSource(sources: PlaceSourceRecord[]): PlaceSourceRecord | null {
+export function strongestSource(
+  sources: PlaceSourceRecord[],
+  settings?: PlanSettings | null,
+): PlaceSourceRecord | null {
+  const eligible = settings
+    ? sources.filter((source) => isCredibleForRanking(sourceCredibilityInput(source), settings))
+    : sources;
   const rank: SourceType[] = ["tiktok", "instagram", "youtube", "reddit", "x", "blog", "friend", "ai_client", "google"];
-  const sorted = [...sources].sort((a, b) => rank.indexOf(a.sourceType) - rank.indexOf(b.sourceType));
+  const sorted = [...eligible].sort((a, b) => rank.indexOf(a.sourceType) - rank.indexOf(b.sourceType));
   return sorted[0] ?? null;
 }
 
-export function badgeForSources(sources: PlaceSourceRecord[]): string | null {
-  const best = strongestSource(sources.filter((source) => source.sourceType !== "google"));
+export function badgeForSources(
+  sources: PlaceSourceRecord[],
+  settings?: PlanSettings | null,
+): string | null {
+  const best = strongestSource(
+    sources.filter((source) => source.sourceType !== "google"),
+    settings,
+  );
   if (!best) return sources.length > 0 ? "Google" : null;
   if (best.sourceType === "friend") {
     const name = friendLabel(best.authorName);

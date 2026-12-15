@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import type { AtlasRepository } from "@/lib/domain/repository";
 import type { PlaceRecord, SourceDraft } from "@/lib/domain/types";
 
+import { emptyEngagement } from "@/lib/sources/engagement";
 import { canonicalSourceUrl, classifyLink } from "@/lib/sources/link";
 
 export async function attachSources(
@@ -58,6 +59,13 @@ export async function attachSources(
       aiClientName: draft.aiClientName ?? null,
       metadata: draft.metadata ?? {},
       createdAt: stamp,
+      ...emptyEngagement(),
+      views: draft.views ?? null,
+      likes: draft.likes ?? null,
+      comments: draft.comments ?? null,
+      shares: draft.shares ?? null,
+      followers: draft.followers ?? null,
+      creatorFollowers: draft.creatorFollowers ?? null,
     };
     await repo.insertSource(saved);
     existing.push(saved);

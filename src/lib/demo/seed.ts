@@ -18,6 +18,12 @@ import type {
   TripDayRecord,
   UserProfile,
 } from "@/lib/domain/types";
+import type {
+  DiscoveryCandidateRecord,
+  DiscoveryMentionRecord,
+  DiscoveryRunRecord,
+} from "@/lib/discovery/types";
+import type { SourceVerdictRecord } from "@/lib/verdicts/types";
 
 export interface DemoAiEvent {
   id: string;
@@ -46,6 +52,10 @@ export interface DemoDb {
   placeSources: PlaceSourceRecord[];
   placeNotes: PlaceNoteRecord[];
   noteLinks: NoteSourceLink[];
+  sourceVerdicts: SourceVerdictRecord[];
+  discoveryRuns: DiscoveryRunRecord[];
+  discoveryCandidates: DiscoveryCandidateRecord[];
+  discoveryMentions: DiscoveryMentionRecord[];
   routeLegs: RouteLegRecord[];
   proposals: PlanProposalRecord[];
   invites: StoredInvite[];
@@ -258,6 +268,10 @@ export function buildSeed(demoToken: string): DemoDb {
     placeSources: [],
     placeNotes: [],
     noteLinks: [],
+    sourceVerdicts: [],
+    discoveryRuns: [],
+    discoveryCandidates: [],
+    discoveryMentions: [],
     routeLegs: [],
     proposals: [],
   };

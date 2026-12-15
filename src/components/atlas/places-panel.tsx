@@ -126,8 +126,24 @@ export function PlacesPanel({
     setNotice(result.data.notice ?? null);
   }
 
+  const reviewedSourceIds = new Set(
+    (snapshot.verdicts ?? [])
+      .slice()
+      .sort((a, b) => b.checkedAt.localeCompare(a.checkedAt))
+      .reduce((ids, verdict) => {
+        if (!ids.has(verdict.sourceId)) ids.add(verdict.sourceId);
+        return ids;
+      }, new Set<string>()),
+  );
+  const unreviewed = snapshot.sources.filter((source) => !reviewedSourceIds.has(source.id)).length;
+
   return (
     <div className="space-y-4 p-4">
+      {unreviewed > 0 ? (
+        <p className="rounded-2xl bg-paper px-3 py-2 text-sm text-muted">
+          {unreviewed} source{unreviewed === 1 ? "" : "s"} not reviewed yet. Ask AI to work through list_sources_needing_review and add_source_verdict.
+        </p>
+      ) : null}
       <form
         className="flex gap-2"
         onSubmit={(event) => {

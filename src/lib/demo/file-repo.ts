@@ -159,9 +159,21 @@ function normalizeDemo(db: DemoDb): void {
   if (!Array.isArray(db.placeSources)) db.placeSources = [];
   for (const source of db.placeSources) {
     if (source.authorHandle) source.authorHandle = source.authorHandle.replace(/^@+/, "");
+    if (source.views === undefined) source.views = null;
+    if (source.likes === undefined) source.likes = null;
+    if (source.comments === undefined) source.comments = null;
+    if (source.shares === undefined) source.shares = null;
+    if (source.followers === undefined) source.followers = null;
+    if (source.creatorFollowers === undefined) source.creatorFollowers = null;
+    if (source.metricsProvider === undefined) source.metricsProvider = null;
+    if (source.metricsCheckedAt === undefined) source.metricsCheckedAt = null;
   }
   if (!Array.isArray(db.placeNotes)) db.placeNotes = [];
   if (!Array.isArray(db.noteLinks)) db.noteLinks = [];
+  if (!Array.isArray(db.sourceVerdicts)) db.sourceVerdicts = [];
+  if (!Array.isArray(db.discoveryRuns)) db.discoveryRuns = [];
+  if (!Array.isArray(db.discoveryCandidates)) db.discoveryCandidates = [];
+  if (!Array.isArray(db.discoveryMentions)) db.discoveryMentions = [];
   if (!Array.isArray(db.routeLegs)) db.routeLegs = [];
   if (!Array.isArray(db.proposals)) db.proposals = [];
   for (const map of db.maps) {
@@ -244,6 +256,40 @@ function normalizeDemo(db: DemoDb): void {
       aiClientName: null,
       metadata: {},
       createdAt: "2026-03-20T15:00:00.000Z",
+      views: 120_000,
+      likes: 8_400,
+      comments: 210,
+      shares: 90,
+      followers: null,
+      creatorFollowers: 45_000,
+      metricsProvider: "seed",
+      metricsCheckedAt: "2026-03-20T15:00:00.000Z",
+    });
+  }
+  if (
+    burrito &&
+    db.placeSources.some((source) => source.id === "src-burrito-tiktok") &&
+    !db.sourceVerdicts.some((verdict) => verdict.sourceId === "src-burrito-tiktok")
+  ) {
+    db.sourceVerdicts.push({
+      id: "verdict-burrito-tiktok",
+      mapId: burrito.mapId,
+      placeId: burrito.id,
+      sourceId: "src-burrito-tiktok",
+      sentiment: "positive",
+      summary: "Calls out the jackfruit burrito as the one to get and says it never disappoints.",
+      highlights: ["jackfruit burrito", "worth the wait"],
+      warnings: ["busy at lunch"],
+      confidence: "high",
+      evidence: ["caption"],
+      status: "reviewed",
+      googleRating: null,
+      googleReviewCount: null,
+      checkedAt: "2026-12-10T12:00:00.000Z",
+      checkedBy: null,
+      checkedVia: "mcp",
+      aiClientName: "Claude",
+      createdAt: "2026-12-10T12:00:00.000Z",
     });
   }
 }

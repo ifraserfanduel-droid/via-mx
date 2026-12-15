@@ -91,5 +91,13 @@ function source(id: string, url: string, type: PlaceSourceRecord["sourceType"], 
     aiClientName: null,
     metadata: {},
     createdAt: "2026-12-15T00:00:00.000Z",
+    views: null,
+    likes: null,
+    comments: null,
+    shares: null,
+    followers: null,
+    creatorFollowers: null,
+    metricsProvider: null,
+    metricsCheckedAt: null,
   };
 }

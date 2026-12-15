@@ -1008,6 +1008,8 @@ function Journal({
             sources={snapshot.sources}
             placeNotes={snapshot.notes}
             noteLinks={snapshot.noteLinks}
+            verdicts={snapshot.verdicts ?? []}
+            planSettings={snapshot.map.planSettings}
             days={snapshot.days}
             stops={snapshot.stops}
             lists={snapshot.lists}

@@ -43,9 +43,21 @@ export function normalizePlanSettings(value: unknown): PlanSettings {
   if (mustSeePlaceIds) settings.mustSeePlaceIds = mustSeePlaceIds;
   if (raw.rankBySources === false) settings.rankBySources = false;
   if (raw.rankBySources === true) settings.rankBySources = true;
+  if (raw.rankByVerdicts === false) settings.rankByVerdicts = false;
+  if (raw.rankByVerdicts === true) settings.rankByVerdicts = true;
+  if (typeof raw.credibleMinFollowers === "number" && Number.isFinite(raw.credibleMinFollowers)) {
+    settings.credibleMinFollowers = Math.max(0, Math.floor(raw.credibleMinFollowers));
+  }
+  if (typeof raw.credibleMinViews === "number" && Number.isFinite(raw.credibleMinViews)) {
+    settings.credibleMinViews = Math.max(0, Math.floor(raw.credibleMinViews));
+  }
   return settings;
 }
 
 export function rankSourcesEnabled(settings: PlanSettings | null | undefined): boolean {
   return settings?.rankBySources !== false;
+}
+
+export function rankVerdictsEnabled(settings: PlanSettings | null | undefined): boolean {
+  return rankSourcesEnabled(settings) && settings?.rankByVerdicts !== false;
 }

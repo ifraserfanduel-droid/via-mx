@@ -21,6 +21,8 @@ import { bestSlot, buildProposal, swapOptions, type PlannerDay, type PlannerPlac
 import { unionDietary } from "@/lib/profile/model";
 import { badgeForSources, independentSourceCount } from "@/lib/sources/present";
 import { toPriceLevel } from "@/lib/places/taxonomy";
+import { placeRankingSignals } from "@/lib/verdicts/present";
+import type { SourceVerdictRecord } from "@/lib/verdicts/types";
 
 const HOUR = 60 * 60 * 1000;
 const HOURS_TTL = 30 * 24 * HOUR;
@@ -317,21 +319,24 @@ interface PlanningBundle {
   stops: Awaited<ReturnType<AtlasRepository["stopsForMap"]>>;
   lists: Awaited<ReturnType<AtlasRepository["listsForMap"]>>;
   sources: Awaited<ReturnType<AtlasRepository["sourcesForMap"]>>;
+  verdicts: SourceVerdictRecord[];
+  settings: MapRecord["planSettings"];
   dietary: string[];
 }
 
 async function loadPlanning(repo: AtlasRepository, map: MapRecord): Promise<PlanningBundle> {
-  const [places, days, stops, lists, sources, people] = await Promise.all([
+  const [places, days, stops, lists, sources, verdicts, people] = await Promise.all([
     repo.placesForMap(map.id),
     repo.daysForMap(map.id),
     repo.stopsForMap(map.id),
     repo.listsForMap(map.id),
     repo.sourcesForMap(map.id),
+    repo.verdictsForMap(map.id),
     memberIds(repo, map),
   ]);
   const diets = await dietaryLists(people);
   const dietary = unionDietary([map.planSettings.dietary ?? [], ...diets], map.tripBrief.dietaryOverride);
-  return { places, days, stops, lists, sources, dietary };
+  return { places, days, stops, lists, sources, verdicts, settings: map.planSettings, dietary };
 }
 
 async function memberIds(repo: AtlasRepository, map: MapRecord): Promise<string[]> {
@@ -435,6 +440,8 @@ function toPlannerPlaces(bundle: PlanningBundle): PlannerPlace[] {
   const lists = new Map(bundle.lists.map((list) => [list.id, list.name]));
   return bundle.places.map((place) => {
     const sources = bundle.sources.filter((source) => source.placeId === place.id);
+    const verdicts = bundle.verdicts.filter((verdict) => verdict.placeId === place.id);
+    const ranking = placeRankingSignals(sources, verdicts, bundle.settings);
     return {
       id: place.id,
       name: place.name,
@@ -449,8 +456,11 @@ function toPlannerPlaces(bundle: PlanningBundle): PlannerPlace[] {
       weekdayHours: place.weekdayHours,
       isFavorite: place.isFavorite,
       visited: place.visited,
-      independentSources: independentSourceCount(sources),
-      sourceBadge: badgeForSources(sources),
+      independentSources: independentSourceCount(sources, bundle.settings),
+      sourceBadge: ranking.sourceBadge ?? badgeForSources(sources, bundle.settings),
+      verdictScore: ranking.verdictScore,
+      engagementScore: ranking.engagementScore,
+      verdictWarnings: ranking.verdictWarnings,
     };
   });
 }

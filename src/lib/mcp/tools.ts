@@ -598,8 +598,24 @@ export function registerViaMxTools(server: McpServer, actor: ToolActor) {
         if (input.place_id) {
           const place = await getOwnedPlace(repo, userId, input.place_id);
           const map = await repo.getMapById(place.mapId);
-          const [sources, notes] = await Promise.all([repo.sourcesForMap(place.mapId), repo.notesForMap(place.mapId)]);
-          return presentPlace(place, map ?? { centerLat: place.lat, centerLng: place.lng, countryCode: null }, { sources, notes });
+          const [sources, notes, verdicts] = await Promise.all([
+            repo.sourcesForMap(place.mapId),
+            repo.notesForMap(place.mapId),
+            repo.verdictsForMap(place.mapId),
+          ]);
+          const presented = presentPlace(place, map ?? { centerLat: place.lat, centerLng: place.lng, countryCode: null }, { sources, notes });
+          const current = new Map<string, (typeof verdicts)[number]>();
+          for (const verdict of [...verdicts].sort((a, b) => b.checkedAt.localeCompare(a.checkedAt))) {
+            if (verdict.placeId === place.id && !current.has(verdict.sourceId)) current.set(verdict.sourceId, verdict);
+          }
+          return {
+            ...presented,
+            sources: (presented.sources as typeof sources).map((source) => ({
+              ...source,
+              current_verdict: current.get(source.id) ?? null,
+            })),
+            verdicts: [...current.values()],
+          };
         }
         const details = await lookupExternalPlace(input.google_place_id!);
         if (!details) throw new Error("That place could not be found.");
@@ -1136,14 +1152,23 @@ export function registerViaMxTools(server: McpServer, actor: ToolActor) {
     async ({ place_id }) =>
       run(async () => {
         const place = await getOwnedPlace(repo, userId, place_id);
-        const [sources, notes, links] = await Promise.all([
+        const [sources, notes, links, verdicts] = await Promise.all([
           repo.sourcesForMap(place.mapId),
           repo.notesForMap(place.mapId),
           repo.noteLinksForMap(place.mapId),
+          repo.verdictsForMap(place.mapId),
         ]);
+        const placeSources = sources.filter((source) => source.placeId === place.id);
+        const current = new Map<string, (typeof verdicts)[number]>();
+        for (const verdict of [...verdicts].sort((a, b) => b.checkedAt.localeCompare(a.checkedAt))) {
+          if (verdict.placeId === place.id && !current.has(verdict.sourceId)) current.set(verdict.sourceId, verdict);
+        }
         return {
           place_id: place.id,
-          sources: sources.filter((source) => source.placeId === place.id),
+          sources: placeSources.map((source) => ({
+            ...source,
+            current_verdict: current.get(source.id) ?? null,
+          })),
           notes: notes.filter((item) => item.placeId === place.id),
           note_links: links,
         };
@@ -1246,5 +1271,343 @@ export function registerViaMxTools(server: McpServer, actor: ToolActor) {
     },
     async (input) =>
       run(() => getDayRouteUrl(repo, userId, input.day_id, (input.travel_mode ?? "walking") as TravelMode)),
+  );
+
+  const verdictEvidence = z.enum([
+    "caption",
+    "transcript",
+    "article_text",
+    "google_reviews",
+    "saved_snippet",
+    "pasted_text",
+    "none",
+  ]);
+
+  server.registerTool(
+    "add_source_verdict",
+    {
+      title: "Add source verdict",
+      description:
+        "Save a short structured verdict for a place_sources row after you have read the post, article, or Google reviews. Store your own 1–2 line summary (not the full caption or review text). Editors on a shared map can use this.",
+      inputSchema: {
+        source_id: z.string().describe("A place_sources.id from list_place_sources or list_sources_needing_review."),
+        sentiment: z.enum(["positive", "mixed", "neutral", "negative"]),
+        summary: z.string().min(1).max(240).describe("1–2 lines in your own words."),
+        highlights: z.array(z.string().max(60)).max(5).optional(),
+        warnings: z.array(z.string().max(60)).max(5).optional().describe("e.g. cash only, long queue"),
+        confidence: z.enum(["high", "medium", "low"]),
+        evidence: z.array(verdictEvidence).optional(),
+        status: z.enum(["reviewed", "unreadable"]).optional(),
+        google_rating: z.number().min(1).max(5).optional(),
+        google_review_count: z.number().int().min(0).optional(),
+      },
+    },
+    async (input) =>
+      run(async () => {
+        const { addSourceVerdict } = await import("@/lib/verdicts/service");
+        const result = await addSourceVerdict(
+          repo,
+          userId,
+          {
+            sourceId: input.source_id,
+            sentiment: input.sentiment,
+            summary: input.summary,
+            highlights: input.highlights,
+            warnings: input.warnings,
+            confidence: input.confidence,
+            evidence: input.evidence,
+            status: input.status,
+            googleRating: input.google_rating,
+            googleReviewCount: input.google_review_count,
+          },
+          provider,
+        );
+        await note("add_source_verdict", result.verdict.mapId, `Saved a verdict for a source`, {
+          source_id: input.source_id,
+          place_id: result.verdict.placeId,
+        });
+        return {
+          verdict: result.verdict,
+          badge: result.badge,
+          verdict_score: result.verdictScore,
+        };
+      }),
+  );
+
+  server.registerTool(
+    "list_sources_needing_review",
+    {
+      title: "List sources needing review",
+      description:
+        "Queue of saved sources missing a verdict, or with a stale verdict (default older than 90 days). Work through this list: read each URL (or call get_place_reviews for Google), then add_source_verdict.",
+      inputSchema: {
+        map_id: z.string(),
+        place_id: z.string().optional(),
+        include: z.enum(["missing", "stale", "all"]).optional(),
+        stale_days: z.number().int().min(1).max(365).optional(),
+        limit: z.number().int().min(1).max(100).optional(),
+      },
+      annotations: { readOnlyHint: true },
+    },
+    async (input) =>
+      run(async () => {
+        const { listSourcesNeedingReview } = await import("@/lib/verdicts/service");
+        const rows = await listSourcesNeedingReview(repo, input.map_id, {
+          placeId: input.place_id,
+          include: input.include,
+          staleDays: input.stale_days,
+          limit: input.limit,
+        });
+        return {
+          sources: rows.map((row) => ({
+            source_id: row.source.id,
+            place_id: row.source.placeId,
+            place_name: row.placeName,
+            source_type: row.source.sourceType,
+            url: row.source.url,
+            title: row.source.title,
+            snippet: row.source.snippet,
+            author: row.source.authorHandle ?? row.source.authorName,
+            captured_at: row.source.capturedAt,
+            rating: row.source.sourceType === "google" ? row.rating : null,
+            user_ratings_total: row.source.sourceType === "google" ? row.userRatingsTotal : null,
+            current_verdict: row.currentVerdict,
+            age_days: row.ageDays,
+          })),
+        };
+      }),
+  );
+
+  server.registerTool(
+    "get_place_reviews",
+    {
+      title: "Get place reviews",
+      description:
+        "Read-only. Fetches up to 5 live Google reviews for a saved place (rating, text, relative time, author). Nothing is stored. Read them, then call add_source_verdict on the place's google source.",
+      inputSchema: { place_id: z.string() },
+      annotations: { readOnlyHint: true },
+    },
+    async ({ place_id }) =>
+      run(async () => {
+        const place = await getOwnedPlace(repo, userId, place_id);
+        if (!place.googlePlaceId) throw new Error("That place has no Google place id.");
+        const { fetchPlaceReviews } = await import("@/lib/google/reviews");
+        const reviews = await fetchPlaceReviews(place.googlePlaceId);
+        if (!reviews) throw new Error("No Google reviews available for that place.");
+        const sources = await repo.sourcesForMap(place.mapId);
+        const googleSource = sources.find((source) => source.placeId === place.id && source.sourceType === "google");
+        return { ...reviews, google_source_id: googleSource?.id ?? null, place_id: place.id };
+      }),
+  );
+
+  const discoveryGuide =
+    "Phase A AI-search discovery: use your own web search to find TikTok, Instagram, YouTube, Google, blog and Reddit mentions for the area. For each find, match it to a Google Place (place_id via search_places), then call add_discovery_mention with the post URL, platform, creator handle, creator_followers, views/likes/comments when visible, and a short summary of what the creator says. Candidates stay suggested until decide_discovery_candidates accepts them.";
+
+  server.registerTool(
+    "start_area_discovery",
+    {
+      title: "Start area discovery",
+      description: `Start a discovery run for a map and area. ${discoveryGuide} Returns a run id. Spend stops at budget_usd (default $10). ScrapeCreators (Phase B) stays off unless SCRAPECREATORS_API_KEY is set, and still makes no paid calls in this build.`,
+      inputSchema: {
+        map_id: z.string(),
+        area_query: z.string().min(1).max(160).describe("e.g. Roma Norte, Mexico City"),
+        area_lat: z.number().optional(),
+        area_lng: z.number().optional(),
+        radius_m: z.number().int().min(100).max(50000).optional(),
+        categories: z.array(z.string()).optional().describe("e.g. tacos, coffee, bars"),
+        providers: z.array(z.string()).optional(),
+        max_candidates: z.number().int().min(1).max(1000).optional(),
+        budget_usd: z.number().min(0).optional(),
+      },
+    },
+    async (input) =>
+      run(async () => {
+        const { startAreaDiscovery } = await import("@/lib/discovery/service");
+        const run = await startAreaDiscovery(repo, userId, {
+          mapId: input.map_id,
+          areaQuery: input.area_query,
+          areaLat: input.area_lat,
+          areaLng: input.area_lng,
+          radiusM: input.radius_m,
+          categories: input.categories,
+          providers: input.providers,
+          maxCandidates: input.max_candidates,
+          budgetUsd: input.budget_usd,
+        });
+        await note("start_area_discovery", input.map_id, `Started discovery for ${input.area_query}`, { run_id: run.id });
+        return { run, how_to: discoveryGuide };
+      }),
+  );
+
+  server.registerTool(
+    "get_discovery_run",
+    {
+      title: "Get discovery run",
+      description: "Read-only. Status, counts per provider, spend, and errors for a discovery run.",
+      inputSchema: { run_id: z.string() },
+      annotations: { readOnlyHint: true },
+    },
+    async ({ run_id }) =>
+      run(async () => {
+        const discoveryRun = await repo.getDiscoveryRun(run_id);
+        if (!discoveryRun) throw new Error("Discovery run not found.");
+        const [candidates, mentions] = await Promise.all([
+          repo.discoveryCandidatesForRun(run_id),
+          repo.discoveryMentionsForRun(run_id),
+        ]);
+        return {
+          run: discoveryRun,
+          candidate_count: candidates.length,
+          mention_count: mentions.length,
+          by_status: Object.fromEntries(
+            ["suggested", "accepted", "dismissed", "duplicate", "unmatched"].map((status) => [
+              status,
+              candidates.filter((item) => item.status === status).length,
+            ]),
+          ),
+        };
+      }),
+  );
+
+  server.registerTool(
+    "list_discovery_candidates",
+    {
+      title: "List discovery candidates",
+      description:
+        "Read-only. Candidates with Google rating and review count, mention count, platforms found on, match confidence, and the posts behind each.",
+      inputSchema: {
+        run_id: z.string(),
+        status: z.enum(["suggested", "accepted", "dismissed", "duplicate", "unmatched"]).optional(),
+      },
+      annotations: { readOnlyHint: true },
+    },
+    async (input) =>
+      run(async () => {
+        const candidates = await repo.discoveryCandidatesForRun(input.run_id);
+        const mentions = await repo.discoveryMentionsForRun(input.run_id);
+        const filtered = input.status ? candidates.filter((item) => item.status === input.status) : candidates;
+        return {
+          candidates: filtered.map((candidate) => ({
+            ...candidate,
+            mentions: mentions.filter((mention) => mention.candidateId === candidate.id),
+          })),
+        };
+      }),
+  );
+
+  server.registerTool(
+    "decide_discovery_candidates",
+    {
+      title: "Decide discovery candidates",
+      description:
+        "Accept or dismiss candidates. Accepting saves the place (if needed) and its posts as place_sources with engagement. Suggestions only — nothing is added until you accept.",
+      inputSchema: {
+        run_id: z.string(),
+        accept_ids: z.array(z.string()).optional(),
+        dismiss_ids: z.array(z.string()).optional(),
+        list_id: z.string().optional(),
+      },
+    },
+    async (input) =>
+      run(async () => {
+        const { decideDiscoveryCandidates } = await import("@/lib/discovery/service");
+        const result = await decideDiscoveryCandidates(repo, userId, {
+          runId: input.run_id,
+          acceptIds: input.accept_ids,
+          dismissIds: input.dismiss_ids,
+          listId: input.list_id,
+        });
+        const runRow = await repo.getDiscoveryRun(input.run_id);
+        await note("decide_discovery_candidates", runRow?.mapId ?? null, `Accepted ${result.accepted.length}, dismissed ${result.dismissed.length}`, {
+          run_id: input.run_id,
+        });
+        return result;
+      }),
+  );
+
+  server.registerTool(
+    "add_discovery_mention",
+    {
+      title: "Add discovery mention",
+      description: `Record a post or review you found with your own web search. ${discoveryGuide} Prefer matching google_place_id via search_places first.`,
+      inputSchema: {
+        run_id: z.string(),
+        url: z.string().url(),
+        platform: z.enum(["tiktok", "instagram", "youtube", "google", "blog", "reddit"]),
+        author_handle: z.string().optional(),
+        caption: z.string().max(500).optional(),
+        summary: z.string().max(240).optional().describe("Short verdict of what the creator says about the place."),
+        location_tag: z.string().optional(),
+        views: z.number().int().min(0).optional(),
+        likes: z.number().int().min(0).optional(),
+        comments: z.number().int().min(0).optional(),
+        shares: z.number().int().min(0).optional(),
+        followers: z.number().int().min(0).optional(),
+        creator_followers: z.number().int().min(0).optional(),
+        google_place_id: z.string().optional(),
+        place_name: z.string().optional(),
+        address: z.string().optional(),
+        lat: z.number().optional(),
+        lng: z.number().optional(),
+        rating: z.number().optional(),
+        user_ratings_total: z.number().int().optional(),
+        match_confidence: z.enum(["high", "medium", "low"]).optional(),
+        candidate_id: z.string().optional(),
+      },
+    },
+    async (input) =>
+      run(async () => {
+        const { addDiscoveryMention } = await import("@/lib/discovery/service");
+        const result = await addDiscoveryMention(repo, userId, {
+          runId: input.run_id,
+          url: input.url,
+          platform: input.platform,
+          authorHandle: input.author_handle,
+          caption: input.caption,
+          summary: input.summary,
+          locationTag: input.location_tag,
+          views: input.views,
+          likes: input.likes,
+          comments: input.comments,
+          shares: input.shares,
+          followers: input.followers,
+          creatorFollowers: input.creator_followers,
+          googlePlaceId: input.google_place_id,
+          placeName: input.place_name,
+          address: input.address,
+          lat: input.lat,
+          lng: input.lng,
+          rating: input.rating,
+          userRatingsTotal: input.user_ratings_total,
+          matchConfidence: input.match_confidence,
+          candidateId: input.candidate_id,
+        });
+        const runRow = await repo.getDiscoveryRun(input.run_id);
+        await note("add_discovery_mention", runRow?.mapId ?? null, `Recorded a ${input.platform} mention`, {
+          run_id: input.run_id,
+          candidate_id: result.candidate?.id ?? null,
+        });
+        return result;
+      }),
+  );
+
+  server.registerTool(
+    "refresh_source_metrics",
+    {
+      title: "Refresh source metrics",
+      description:
+        "Updates views, likes, comments and shares on saved social sources when a Phase B provider is enabled. With no SCRAPECREATORS_API_KEY this returns a no-op note (no paid calls).",
+      inputSchema: {
+        map_id: z.string(),
+        source_ids: z.array(z.string()).optional(),
+      },
+    },
+    async (input) =>
+      run(async () => {
+        const { refreshSourceMetrics } = await import("@/lib/discovery/service");
+        const result = await refreshSourceMetrics(repo, input.map_id, input.source_ids);
+        await note("refresh_source_metrics", input.map_id, result.note);
+        return result;
+      }),
   );
 }

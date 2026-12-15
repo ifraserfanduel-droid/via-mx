@@ -196,6 +196,8 @@ function PlanSetup({
   const [transport, setTransport] = useState<PlanTransport>(settings.transport ?? "walk_taxi");
   const [dietary, setDietary] = useState((settings.dietary ?? []).join(", "));
   const [rankBySources, setRankBySources] = useState(settings.rankBySources !== false);
+  const [credibleMinFollowers, setCredibleMinFollowers] = useState(String(settings.credibleMinFollowers ?? 10_000));
+  const [credibleMinViews, setCredibleMinViews] = useState(String(settings.credibleMinViews ?? 50_000));
   const [baseName, setBaseName] = useState(snapshot.map.tripBrief?.stayName ?? "");
   const dates = span === "one" && startDate ? [startDate] : expandDates(startDate, endDate || startDate);
   const outside = snapshot.days.filter((day) => startDate && (endDate || startDate) && dayIsOutside(day, startDate, endDate || startDate));
@@ -214,6 +216,8 @@ function PlanSetup({
           transport,
           dietary: dietary.split(",").map((item) => item.trim()).filter(Boolean),
           rankBySources,
+          credibleMinFollowers: Math.max(0, Math.floor(Number(credibleMinFollowers) || 10_000)),
+          credibleMinViews: Math.max(0, Math.floor(Number(credibleMinViews) || 50_000)),
         };
         onCommit(
           setupPlanAction(snapshot.map.id, {
@@ -292,6 +296,36 @@ function PlanSetup({
       >
         Rank places seen in more places
       </button>
+      <div>
+        <p className="text-xs font-semibold uppercase tracking-wide text-muted">Credible creators</p>
+        <p className="mt-1 text-xs text-muted">
+          Social mentions count fully when the creator has at least this many followers or the post has at least this many views. Unknown counts stay as unverified at lower weight.
+        </p>
+        <div className="mt-2 grid grid-cols-2 gap-2">
+          <label className="text-sm">
+            Min followers
+            <input
+              className={controlClass}
+              type="number"
+              min={0}
+              step={1000}
+              value={credibleMinFollowers}
+              onChange={(event) => setCredibleMinFollowers(event.target.value)}
+            />
+          </label>
+          <label className="text-sm">
+            Min views
+            <input
+              className={controlClass}
+              type="number"
+              min={0}
+              step={1000}
+              value={credibleMinViews}
+              onChange={(event) => setCredibleMinViews(event.target.value)}
+            />
+          </label>
+        </div>
+      </div>
       <div>
         <p className="text-xs font-semibold uppercase tracking-wide text-muted">Getting around</p>
         <div className="mt-2 flex flex-wrap gap-2">
@@ -588,6 +622,9 @@ function ProposalCard({
                     {stop.locked ? " · Locked" : ""}
                     {stop.suggested ? " · Suggested" : ""}
                     {stop.sourceBadge ? ` · ${stop.sourceBadge}` : ""}
+                    {stop.verdictWarnings && stop.verdictWarnings.length > 0 ? (
+                      <span className="block text-xs text-muted">{stop.verdictWarnings.join(" · ")}</span>
+                    ) : null}
                   </li>
                 ))}
               </ol>
@@ -644,6 +681,9 @@ function AlternativeRow({ alternative }: { alternative: SwapAlternative }) {
         {alternative.reason}
         {alternative.sourceBadge ? ` · ${alternative.sourceBadge}` : ""}
       </p>
+      {alternative.verdictWarnings && alternative.verdictWarnings.length > 0 ? (
+        <p className="text-xs text-muted">{alternative.verdictWarnings.join(" · ")}</p>
+      ) : null}
     </div>
   );
 }

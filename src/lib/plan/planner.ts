@@ -12,7 +12,7 @@ import type {
 
 import { clockFromMinutes, hoursAt, minutesFromClock, parseWeekdayHours, type HoursTable } from "@/lib/plan/hours";
 import { estimateLeg } from "@/lib/plan/estimate";
-import { rankSourcesEnabled } from "@/lib/plan/settings";
+import { rankSourcesEnabled, rankVerdictsEnabled } from "@/lib/plan/settings";
 
 export interface PlannerPlace {
   id: string;
@@ -30,6 +30,11 @@ export interface PlannerPlace {
   visited: boolean;
   independentSources: number;
   sourceBadge: string | null;
+  /** Precomputed verdict term V (0 when none). */
+  verdictScore?: number;
+  /** Precomputed engagement term E (0 when none). */
+  engagementScore?: number;
+  verdictWarnings?: string[];
 }
 
 export interface PlannerLock {
@@ -226,7 +231,13 @@ function scorePlace(
   if (place.rating != null) score += place.rating * Math.log10((place.userRatingsTotal ?? 0) + 10);
   const max = budgetMax(settings.budget);
   if (max != null && place.priceLevel != null) score += place.priceLevel <= max ? 3 : -6;
-  if (rank) score += place.independentSources * 5;
+  if (rank) {
+    score += place.independentSources * 5;
+    if (rankVerdictsEnabled(settings)) {
+      score += place.verdictScore ?? 0;
+      score += place.engagementScore ?? 0;
+    }
+  }
   for (const interest of settings.interests ?? []) {
     if (haystack(place).includes(interest.toLowerCase())) score += 4;
   }
@@ -271,6 +282,8 @@ function stopFromPlace(
     locked: Boolean(locked),
     suggested: Boolean(suggestion),
     sourceBadge: place?.sourceBadge ?? suggestion?.sourceBadge ?? null,
+    verdictScore: place?.verdictScore ?? null,
+    verdictWarnings: place?.verdictWarnings ?? [],
     plannedStart: null,
     hoursStatus: "unknown",
   };
@@ -532,6 +545,8 @@ export function swapOptions(input: {
     reason: `${Math.max(1, Math.round(item.meters / 80))} min away · ${item.place.sourceBadge ?? input.slot}`,
     meters: item.meters,
     sourceBadge: item.place.sourceBadge,
+    verdictScore: item.place.verdictScore ?? null,
+    verdictWarnings: item.place.verdictWarnings ?? [],
     suggested: false,
     hoursStatus: hoursFor(item.place, input.day.date, input.slot),
     slot: input.slot,

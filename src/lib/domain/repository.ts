@@ -12,6 +12,12 @@ import type {
   StoredApiKey,
   TripDayRecord,
 } from "@/lib/domain/types";
+import type {
+  DiscoveryCandidateRecord,
+  DiscoveryMentionRecord,
+  DiscoveryRunRecord,
+} from "@/lib/discovery/types";
+import type { SourceVerdictRecord } from "@/lib/verdicts/types";
 
 export type MapPatch = Partial<Omit<MapRecord, "id" | "ownerId" | "createdAt">>;
 export type ListPatch = Partial<Omit<ListRecord, "id" | "mapId" | "createdAt">>;
@@ -65,7 +71,24 @@ export interface AtlasRepository {
   touchApiKey(id: string, lastUsedAt: string): Promise<void>;
 
   sourcesForMap(mapId: string): Promise<PlaceSourceRecord[]>;
+  getSource(sourceId: string): Promise<PlaceSourceRecord | null>;
   insertSource(source: PlaceSourceRecord): Promise<void>;
+  patchSource(
+    sourceId: string,
+    patch: Partial<
+      Pick<
+        PlaceSourceRecord,
+        | "views"
+        | "likes"
+        | "comments"
+        | "shares"
+        | "followers"
+        | "creatorFollowers"
+        | "metricsProvider"
+        | "metricsCheckedAt"
+      >
+    >,
+  ): Promise<PlaceSourceRecord | null>;
   deleteSource(sourceId: string): Promise<boolean>;
 
   notesForMap(mapId: string): Promise<PlaceNoteRecord[]>;
@@ -74,6 +97,45 @@ export interface AtlasRepository {
 
   noteLinksForMap(mapId: string): Promise<NoteSourceLink[]>;
   linkNoteSource(link: NoteSourceLink): Promise<void>;
+
+  verdictsForMap(mapId: string): Promise<SourceVerdictRecord[]>;
+  insertVerdict(verdict: SourceVerdictRecord): Promise<void>;
+
+  discoveryRunsForMap(mapId: string): Promise<DiscoveryRunRecord[]>;
+  getDiscoveryRun(runId: string): Promise<DiscoveryRunRecord | null>;
+  insertDiscoveryRun(run: DiscoveryRunRecord): Promise<void>;
+  patchDiscoveryRun(
+    runId: string,
+    patch: Partial<
+      Pick<DiscoveryRunRecord, "status" | "spendUsd" | "stats" | "error" | "startedAt" | "finishedAt" | "providers">
+    >,
+  ): Promise<DiscoveryRunRecord | null>;
+
+  discoveryCandidatesForRun(runId: string): Promise<DiscoveryCandidateRecord[]>;
+  insertDiscoveryCandidate(candidate: DiscoveryCandidateRecord): Promise<void>;
+  patchDiscoveryCandidate(
+    candidateId: string,
+    patch: Partial<
+      Pick<
+        DiscoveryCandidateRecord,
+        | "status"
+        | "placeId"
+        | "decidedAt"
+        | "mentionCount"
+        | "foundVia"
+        | "googlePlaceId"
+        | "matchConfidence"
+        | "rating"
+        | "userRatingsTotal"
+        | "address"
+        | "lat"
+        | "lng"
+      >
+    >,
+  ): Promise<DiscoveryCandidateRecord | null>;
+
+  discoveryMentionsForRun(runId: string): Promise<DiscoveryMentionRecord[]>;
+  insertDiscoveryMention(mention: DiscoveryMentionRecord): Promise<void>;
 
   legsForMap(mapId: string): Promise<RouteLegRecord[]>;
   upsertLeg(leg: RouteLegRecord): Promise<void>;

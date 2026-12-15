@@ -1,5 +1,6 @@
 import type { IconMode } from "@/lib/icons/mode";
 import type { PlaceComposition, PlaceServiceSignals } from "@/lib/places/composition";
+import type { SourceVerdictRecord } from "@/lib/verdicts/types";
 
 export type MapKind = "trip" | "hometown";
 export type ShareScope = "all" | "visited";
@@ -26,6 +27,12 @@ export interface PlanSettings {
   mustSeePlaceIds?: string[];
   /** Independent place_sources raise a place in generated plans. Omitted means on. */
   rankBySources?: boolean;
+  /** Verdict term in ranking. Omitted means on (when rankBySources is on). */
+  rankByVerdicts?: boolean;
+  /** Minimum creator followers for a social mention to count as credible. Default 10_000. */
+  credibleMinFollowers?: number;
+  /** Minimum post views for a social mention to count as credible. Default 50_000. OR with followers. */
+  credibleMinViews?: number;
 }
 
 export type SourceType = "google" | "x" | "reddit" | "instagram" | "tiktok" | "youtube" | "blog" | "friend" | "ai_client";
@@ -42,6 +49,12 @@ export interface SourceDraft {
   addedVia?: SourceVia;
   aiClientName?: string | null;
   metadata?: Record<string, unknown>;
+  views?: number | null;
+  likes?: number | null;
+  comments?: number | null;
+  shares?: number | null;
+  followers?: number | null;
+  creatorFollowers?: number | null;
 }
 
 export interface TasteProfile {
@@ -254,6 +267,14 @@ export interface PlaceSourceRecord {
   aiClientName: string | null;
   metadata: Record<string, unknown>;
   createdAt: string;
+  views: number | null;
+  likes: number | null;
+  comments: number | null;
+  shares: number | null;
+  followers: number | null;
+  creatorFollowers: number | null;
+  metricsProvider: string | null;
+  metricsCheckedAt: string | null;
 }
 
 export interface PlaceNoteRecord {
@@ -325,6 +346,8 @@ export interface ProposalStop {
   locked: boolean;
   suggested: boolean;
   sourceBadge: string | null;
+  verdictScore?: number | null;
+  verdictWarnings?: string[];
   plannedStart: string | null;
   hoursStatus: HoursStatus;
 }
@@ -346,6 +369,8 @@ export interface SwapAlternative {
   reason: string;
   meters: number;
   sourceBadge: string | null;
+  verdictScore?: number | null;
+  verdictWarnings?: string[];
   suggested: boolean;
   hoursStatus: HoursStatus;
   slot: StopSlot;
@@ -387,6 +412,8 @@ export interface AtlasSnapshot {
   sources: PlaceSourceRecord[];
   notes: PlaceNoteRecord[];
   noteLinks: NoteSourceLink[];
+  /** Current verdict per source (newest checked_at). Empty in older clients. */
+  verdicts: SourceVerdictRecord[];
   legs: RouteLegRecord[];
   pendingProposal: PlanProposalRecord | null;
 }
