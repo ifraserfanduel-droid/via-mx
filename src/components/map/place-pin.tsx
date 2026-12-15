@@ -108,8 +108,8 @@ function SingleDisc({
         <circle cx="28" cy="28" r="23" fill="none" stroke="#fff" strokeWidth="3" />
         {selected ? <circle cx="28" cy="28" r="26" fill="none" stroke="#E54877" strokeWidth="2.5" /> : null}
       </svg>
-      <span className="absolute inset-0 grid place-items-center" style={{ color: family.ink }}>
-        <ViaIcon name={icon} size={Math.round(26 * scale)} />
+      <span className="absolute inset-0 grid place-items-center" style={{ color: family.ink }} title={iconLabel(icon)}>
+        <ViaIcon name={icon} size={Math.round(26 * scale)} title={iconLabel(icon)} />
       </span>
     </span>
   );
@@ -161,13 +161,15 @@ function SplitDisc({
         const y = ((28 + Math.sin(mid) * distance) / BOX) * 100;
         const iconSize = Math.round((wedge.sweep < 1.35 ? 13 : wedge.sweep < 2.4 ? 16 : 22) * scale);
         const name = resolveIconKey(wedge.slice.key);
+        const label = iconLabel(name);
         return (
           <span
             key={`${wedge.slice.key}-icon`}
             className="absolute grid -translate-x-1/2 -translate-y-1/2 place-items-center"
             style={{ left: `${x}%`, top: `${y}%`, color: wedge.family.ink }}
+            title={label}
           >
-            <ViaIcon name={name} size={Math.max(11, iconSize)} />
+            <ViaIcon name={name} size={Math.max(11, iconSize)} title={label} />
           </span>
         );
       })}

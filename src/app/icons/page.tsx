@@ -39,7 +39,7 @@ const ICON_EMOJI = {
   rooftop: "🌇",
   nightlife: "🪩",
   beach: "🏖️",
-  park: "🌿",
+  park: "🌳",
   viewpoint: "🌅",
   museum: "🏛️",
   shopping: "🛍️",
@@ -78,7 +78,7 @@ const ICON_EMOJI = {
   luggage: "🧳",
   family: "🧸",
   mountain: "⛰️",
-  weekend: "✨",
+  weekend: "☀️",
   wave: "🌊",
   neighborhood: "🏘️",
   map: "🗺️",
@@ -229,6 +229,16 @@ function PinRow({ mode }: { mode: "coloured" | "mono" }) {
             visited
           />
           <figcaption className="text-center text-[11px] text-ink">visited</figcaption>
+        </figure>
+        <figure className="grid justify-items-center gap-1" id={mode === "coloured" ? "black-rabbit-pin" : undefined}>
+          <PlacePin
+            slices={[
+              { key: "vegan", weight: 4 },
+              { key: "bakery", weight: 4 },
+            ]}
+            name="Black Rabbit"
+          />
+          <figcaption className="text-center text-[11px] text-ink">Black Rabbit</figcaption>
         </figure>
         <figure className="grid justify-items-center gap-1">
           <PlacePin slices={[{ key: "beach", weight: 8 }]} name="Beach" />

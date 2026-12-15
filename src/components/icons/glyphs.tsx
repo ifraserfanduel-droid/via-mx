@@ -100,10 +100,10 @@ function cocktailBar() {
 function vegan() {
   return (
     <>
-      <P d="M12 20.6V12.2" stroke="green" sw={1.9} />
-      <P d="M12 16.2C7.2 15.6 4.6 11.4 5.8 7.6 9.2 8.6 11.2 12 12 16.2Z" fill="green" stroke="outline" sw={1.2} />
-      <P d="M12 13.4C16.6 12.2 20.4 8.2 18.8 4.6 15.2 5.8 13 9.4 12 13.4Z" fill="green" stroke="outline" sw={1.2} />
-      <P d="M8.2 12.4c1.6-1.2 2.8-1.2 3.6.2M14.2 9.2c1.4-1.2 2.6-1 3.2.4" stroke="cream" sw={1} />
+      <P d="M12 20.8V11.6" stroke="green" sw={2.15} />
+      <P d="M12 15.8C6.8 15 4.2 10.6 5.6 6.6 9.4 7.8 11.2 11.6 12 15.8Z" fill="green" stroke="outline" sw={1.3} />
+      <P d="M12 12.8C17.2 11.4 21.2 7.2 19.4 3.6 15.4 5 13 8.8 12 12.8Z" fill="green" stroke="outline" sw={1.3} />
+      <P d="M8 12.2c1.8-1.4 3.2-1.2 4 .4M14.4 8.6c1.6-1.4 3-.9 3.6.6" stroke="cream" sw={1.2} />
     </>
   );
 }
@@ -111,10 +111,10 @@ function vegan() {
 function coffee() {
   return (
     <>
-      <P d="M4.2 8.4h12.2v6.2a4.6 4.6 0 0 1-4.6 4.6H8.8a4.6 4.6 0 0 1-4.6-4.6Z" fill="cream" stroke="outline" sw={1.4} />
-      <P d="M5.2 11.2h10.2v2.2H5.2Z" fill="ochre" />
-      <P d="M16.2 10.2h1.6a2.6 2.6 0 0 1 0 5.2h-1.6" stroke="outline" sw={1.5} />
-      <P d="M8 4.2c-.2 1.4-.2 2.2.8 3.2M12 4.2c-.2 1.4-.2 2.2.8 3.2" stroke="blue" sw={1.35} />
+      <P d="M3.8 8.2h12.6v6.6a5 5 0 0 1-5 5H8.8a5 5 0 0 1-5-5Z" fill="cream" stroke="outline" sw={1.45} />
+      <P d="M5 11.4h10.2v2.6H5Z" fill="ochre" />
+      <P d="M16.4 10h2a2.9 2.9 0 0 1 0 5.8h-2" stroke="outline" sw={1.65} />
+      <P d="M7.6 3.6c-.1 1.6 0 2.6 1.1 3.6M12.2 3.6c-.1 1.6 0 2.6 1.1 3.6" stroke="blue" sw={1.7} />
     </>
   );
 }
@@ -200,11 +200,12 @@ function ramen() {
 function brunch() {
   return (
     <>
-      <P d="M4.6 17.4c0 1.5 3.3 2.6 7.4 2.6s7.4-1.1 7.4-2.6-3.3-2.4-7.4-2.4-7.4.9-7.4 2.4Z" fill="ochre" stroke="outline" sw={1.15} />
-      <P d="M5.2 14.2c0 1.35 3 2.3 6.8 2.3s6.8-1 6.8-2.3-3-2.1-6.8-2.1-6.8.8-6.8 2.1Z" fill="ochre" stroke="outline" sw={1.15} />
-      <P d="M5.8 11.2c0 1.2 2.8 2.1 6.2 2.1s6.2-.9 6.2-2.1-2.8-1.9-6.2-1.9-6.2.7-6.2 1.9Z" fill="ochre" stroke="outline" sw={1.15} />
-      <P d="M10.2 7.2h3.6v2.3h-3.6Z" fill="cream" stroke="outline" sw={0.9} />
-      <P d="M17.2 13.2c.8 1.6.4 3.2-.2 4.4" stroke="terracotta" sw={1.3} />
+      <P d="M4.2 18c0 1.6 3.5 2.8 7.8 2.8s7.8-1.2 7.8-2.8-3.5-2.6-7.8-2.6-7.8 1-7.8 2.6Z" fill="ochre" stroke="outline" sw={1.25} />
+      <P d="M4.8 14.4c0 1.45 3.2 2.5 7.2 2.5s7.2-1.05 7.2-2.5-3.2-2.3-7.2-2.3-7.2.9-7.2 2.3Z" fill="ochre" stroke="outline" sw={1.25} />
+      <P d="M5.4 11c0 1.3 2.9 2.25 6.6 2.25s6.6-1 6.6-2.25-2.9-2.05-6.6-2.05S5.4 9.7 5.4 11Z" fill="ochre" stroke="outline" sw={1.25} />
+      <P d="M9.6 6.6h4.8v2.8H9.6Z" fill="cream" stroke="outline" sw={1.05} />
+      <P d="M17.4 12.6c1 2 .4 3.8-.4 5.2" stroke="terracotta" sw={1.7} />
+      <C cx={17.6} cy={12.2} r={1.15} fill="terracotta" stroke="outline" sw={0.7} />
     </>
   );
 }
@@ -212,9 +213,10 @@ function brunch() {
 function bakery() {
   return (
     <>
-      <P d="M6.2 6.4C10.4 3.6 16.8 4.8 19.4 9 16.2 8.4 14.4 10.6 16.2 14.2 12.8 12 9 13 6.4 17.2 3.6 13.2 3.8 8.8 6.2 6.4Z" fill="ochre" stroke="outline" sw={1.35} />
-      <P d="M8 8.6c2.8-.6 5.4.6 6.6 2.8" stroke="terracotta" sw={1.3} />
-      <P d="M7.2 11.4c2.8-1 5.4.2 6.8 2.8" stroke="cream" sw={1.25} />
+      <P d="M5 17C2.6 13 5.2 6.6 11 5c4.6-1.2 9.4 1.6 9.8 6.2.4 3.4-1.8 6.8-5.2 7.6" stroke="outline" sw={6.6} />
+      <P d="M5 17C2.6 13 5.2 6.6 11 5c4.6-1.2 9.4 1.6 9.8 6.2.4 3.4-1.8 6.8-5.2 7.6" stroke="ochre" sw={4.8} />
+      <P d="M7.6 14.4C6.2 11.4 8 7.8 11.6 6.6c3.2-1 6.4 1.4 6.8 4.4" stroke="terracotta" sw={1.5} />
+      <P d="M8.4 12.8C7.4 10.6 9 8.2 12 7.2c2.4-.8 4.8 1 5.2 3.2" stroke="cream" sw={1.4} />
     </>
   );
 }
@@ -222,10 +224,11 @@ function bakery() {
 function dessert() {
   return (
     <>
-      <P d="M7.4 13.4h9.2l-1 5.2a3.6 1.8 0 0 1-7.2 0Z" fill="cream" stroke="outline" sw={1.2} />
-      <C cx={12} cy={11.2} r={3.7} fill="ochre" stroke="outline" sw={1.15} />
-      <C cx={12} cy={6.2} r={1.45} fill="terracotta" stroke="outline" sw={0.8} />
-      <P d="M12 7.4v1.8" stroke="green" sw={1.15} />
+      <P d="M8.2 14.2h7.6L14.2 20.6H9.8Z" fill="cream" stroke="outline" sw={1.3} />
+      <P d="M8.6 14.4h6.8l-.6 2.4H9.2Z" fill="ochre" />
+      <C cx={12} cy={11} r={4.2} fill="ochre" stroke="outline" sw={1.25} />
+      <C cx={12} cy={5.6} r={1.7} fill="terracotta" stroke="outline" sw={0.9} />
+      <P d="M12 7.2v1.6" stroke="green" sw={1.35} />
     </>
   );
 }
@@ -233,10 +236,10 @@ function dessert() {
 function streetFood() {
   return (
     <>
-      <P d="M5 19.2 19.2 5" stroke="outline" sw={1.6} />
-      <C cx={8.2} cy={16} r={2.15} fill="terracotta" stroke="outline" sw={1.05} />
-      <C cx={12.2} cy={12} r={2.15} fill="ochre" stroke="outline" sw={1.05} />
-      <C cx={16.2} cy={8} r={2.15} fill="green" stroke="outline" sw={1.05} />
+      <P d="M4.6 19.6 19.6 4.6" stroke="outline" sw={2.1} />
+      <C cx={7.8} cy={16.4} r={2.55} fill="terracotta" stroke="outline" sw={1.15} />
+      <C cx={12} cy={12} r={2.55} fill="ochre" stroke="outline" sw={1.15} />
+      <C cx={16.2} cy={7.6} r={2.55} fill="green" stroke="outline" sw={1.15} />
     </>
   );
 }
@@ -255,9 +258,10 @@ function wineBar() {
 function pub() {
   return (
     <>
-      <P d="M5.2 9.2h10.4v6.4a4.4 4.4 0 0 1-4.4 4.4H9.6a4.4 4.4 0 0 1-4.4-4.4Z" fill="ochre" stroke="outline" sw={1.3} />
-      <P d="M4.4 6.2h12.2c.8 1.6.2 3-.4 3.2H4.6C3.8 9 3.6 7.6 4.4 6.2Z" fill="cream" stroke="outline" sw={1.15} />
-      <P d="M15.6 11.2h1.8a2.5 2.5 0 0 1 0 5H15.6" stroke="outline" sw={1.5} />
+      <P d="M4.8 10h10.8v6.2a4.6 4.6 0 0 1-4.6 4.6H9.4a4.6 4.6 0 0 1-4.6-4.6Z" fill="ochre" stroke="outline" sw={1.35} />
+      <P d="M3.8 5.6h13c1 2 .2 3.6-.6 3.8H4.4C3.4 9.2 3 7.4 3.8 5.6Z" fill="cream" stroke="outline" sw={1.25} />
+      <P d="M6.2 6.4c1.2-1.4 2.6-1.4 3.8 0 1.2-1.4 2.6-1.4 3.8 0" stroke="outline" sw={1.15} />
+      <P d="M15.8 11.4h2.1a2.7 2.7 0 0 1 0 5.4h-2.1" stroke="outline" sw={1.6} />
     </>
   );
 }
@@ -265,9 +269,11 @@ function pub() {
 function mezcal() {
   return (
     <>
-      <P d="M7.2 5.2h9.6l-1.3 13.2H8.5Z" fill="cream" stroke="outline" sw={1.35} />
-      <P d="M7.8 10.4h8.4l-.7 7.2H8.6Z" fill="ochre" />
-      <P d="M9.4 8.2h5.2" stroke="blue" sw={1.15} />
+      <P d="M9.2 3.6h5.6v2.4H9.2Z" fill="cream" stroke="outline" sw={1.2} />
+      <P d="M8.4 6h7.2l1.2 3.2H7.2Z" fill="cream" stroke="outline" sw={1.25} />
+      <P d="M6.8 9.2h10.4l-1.2 10.4H8Z" fill="cream" stroke="outline" sw={1.4} />
+      <P d="M7.6 12.4h8.8l-.8 6.4H8.4Z" fill="ochre" />
+      <P d="M9.6 10.6h4.8" stroke="blue" sw={1.35} />
     </>
   );
 }
@@ -297,11 +303,11 @@ function nightlife() {
 function park() {
   return (
     <>
-      <P d="M12 20.6V5.2" stroke="green" sw={1.55} />
-      <P d="M12 16.4C8.2 16 6 13.2 6.6 10.4 9.6 11.2 11.2 13.6 12 16.4Z" fill="green" stroke="outline" sw={1.05} />
-      <P d="M12 14.2C15.8 13.6 18.4 10.8 17.6 8 14.6 8.8 13 11.4 12 14.2Z" fill="green" stroke="outline" sw={1.05} />
-      <P d="M12 11.2C8.8 10.2 7.2 7.4 8.4 5.2 11 6.2 11.8 8.6 12 11.2Z" fill="green" stroke="outline" sw={1} />
-      <P d="M12 9.2C15.2 8 17.2 5.6 16.2 3.6 13.6 4.6 12.6 6.8 12 9.2Z" fill="green" stroke="outline" sw={1} />
+      <P d="M12 21V13.2" stroke="outline" sw={2.2} />
+      <P d="M7.2 14.6c0-4.2 2.2-7.4 4.8-8.6 2.6 1.2 4.8 4.4 4.8 8.6Z" fill="green" stroke="outline" sw={1.3} />
+      <C cx={12} cy={9.2} r={5.4} fill="green" stroke="outline" sw={1.3} />
+      <C cx={9.2} cy={10.6} r={3.2} fill="green" stroke="outline" sw={1.05} />
+      <C cx={14.8} cy={10.6} r={3.2} fill="green" stroke="outline" sw={1.05} />
     </>
   );
 }
@@ -418,8 +424,8 @@ function transit() {
 function mexican() {
   return (
     <Flag dir="v" stops={[{ paint: "green", share: 1 }, { paint: "cream", share: 1 }, { paint: "terracotta", share: 1 }]}>
-      <P d="M9 14.2 10.7 10.2 12 12.6 13.3 10.2 15 14.2 12.7 13.2 12 16.4 11.3 13.2Z" fill="outline" />
-      <C cx={13.7} cy={10.5} r={0.85} fill="outline" />
+      <C cx={12} cy={12} r={3.4} fill="ochre" stroke="outline" sw={0.9} />
+      <P d="M12 9.2 13.1 11.6h2.5l-2 1.6.8 2.6L12 14.4l-2.4 1.4.8-2.6-2-1.6h2.5Z" fill="outline" />
     </Flag>
   );
 }
@@ -700,7 +706,12 @@ function mountain() {
 }
 
 function weekend() {
-  return sparkles(false);
+  return (
+    <>
+      <C cx={12} cy={11.2} r={4.6} fill="ochre" stroke="outline" sw={1.3} />
+      <P d="M12 3.2v2.2M12 17v2.2M3.2 11.2h2.2M18.6 11.2h2.2M5.6 5.6l1.6 1.6M16.8 15.2l1.6 1.6M18.4 5.6l-1.6 1.6M7.2 15.2l-1.6 1.6" stroke="terracotta" sw={1.55} />
+    </>
+  );
 }
 
 function wave() {
