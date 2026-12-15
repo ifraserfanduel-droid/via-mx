@@ -121,6 +121,9 @@ export function PublicMapView({
           apiKey={mapsKey}
           mapId={googleMapId}
           places={shown}
+          legendPlaces={atlas.places}
+          filters={filters}
+          onFiltersChange={setFilters}
           lists={atlas.lists}
           selectedId={selectedId}
           onSelect={setSelectedId}

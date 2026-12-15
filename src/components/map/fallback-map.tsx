@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 
-import { MapLegend } from "@/components/map/map-legend";
+import { MapLegend, mapLegendSlotClass } from "@/components/map/map-legend";
+import type { MapFilters } from "@/lib/domain/filters";
 import { ClusterBubble, PlacePin, RouteStopMark, pinAccessibleName } from "@/components/map/place-pin";
 import { PersonAvatar } from "@/components/map/person-pin";
 import { RecenterButton } from "@/components/map/recenter-button";
@@ -32,6 +33,9 @@ export function FallbackMap({
   onPickPoint,
   draft = null,
   quietId = null,
+  legendPlaces,
+  filters,
+  onFiltersChange,
 }: {
   places: PlaceRecord[];
   lists: ListRecord[];
@@ -51,6 +55,9 @@ export function FallbackMap({
   onPickPoint?: (point: { lat: number; lng: number }) => void;
   draft?: { lat: number; lng: number } | null;
   quietId?: string | null;
+  legendPlaces?: PlaceRecord[];
+  filters?: MapFilters;
+  onFiltersChange?: (filters: MapFilters) => void;
 }) {
   const [frame, setFrame] = useState(() => boundsFor(pinPoints(places, route), center));
   const [zoom, setZoom] = useState(1);
@@ -337,11 +344,17 @@ export function FallbackMap({
           })}
         </div>
       </div>
-      <div className={`absolute left-3 z-10 flex flex-col items-start gap-2 ${layout === "app" ? "bottom-[calc(52dvh+0.75rem)] lg:bottom-4" : "bottom-3"}`}>
-        <MapLegend places={places} lists={lists} countryCode={countryCode} />
-        <div className="pointer-events-none max-w-[12.5rem] rounded-2xl bg-card/90 px-3 py-2 text-xs text-muted shadow-sm backdrop-blur">
+      <div className={`${mapLegendSlotClass(layout)} flex flex-col items-start gap-2`}>
+        <div className="pointer-events-none max-w-[9.5rem] rounded-2xl bg-card/90 px-3 py-2 text-xs text-muted shadow-sm backdrop-blur">
           Chart preview. Add a Google Maps key for the live map.
         </div>
+        <MapLegend
+          places={legendPlaces ?? places}
+          lists={lists}
+          countryCode={countryCode}
+          filters={filters}
+          onFiltersChange={onFiltersChange}
+        />
       </div>
       <div className={`absolute right-3 z-10 flex flex-col gap-2 ${layout === "app" ? "top-3" : "top-16"}`}>
         <button

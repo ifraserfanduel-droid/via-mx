@@ -3,7 +3,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { APIProvider, AdvancedMarker, Map as GoogleMap, useMap } from "@vis.gl/react-google-maps";
 
-import { MapLegend } from "@/components/map/map-legend";
+import { MapLegend, mapLegendSlotClass } from "@/components/map/map-legend";
+import type { MapFilters } from "@/lib/domain/filters";
 import { ClusterBubble, PlacePin, RouteStopMark, pinAccessibleName } from "@/components/map/place-pin";
 import { PersonAvatar } from "@/components/map/person-pin";
 import { RecenterButton } from "@/components/map/recenter-button";
@@ -35,6 +36,9 @@ export function GoogleAtlas({
   onPickPoint,
   draft = null,
   quietId = null,
+  legendPlaces,
+  filters,
+  onFiltersChange,
 }: {
   apiKey: string;
   mapId: string;
@@ -56,6 +60,9 @@ export function GoogleAtlas({
   onPickPoint?: (point: { lat: number; lng: number }) => void;
   draft?: { lat: number; lng: number } | null;
   quietId?: string | null;
+  legendPlaces?: PlaceRecord[];
+  filters?: MapFilters;
+  onFiltersChange?: (filters: MapFilters) => void;
 }) {
   const ignoreMapClick = useRef(false);
   const unset = isUnsetCenter(center) && places.length === 0;
@@ -90,9 +97,6 @@ export function GoogleAtlas({
         <HoldToDrop onPickPoint={onPickPoint} />
         <div className={`absolute right-3 z-10 ${layout === "app" ? "top-[7.75rem]" : "top-[10.75rem]"}`}>
           <MapRecenter places={places} route={route} />
-        </div>
-        <div className={`pointer-events-none absolute left-3 z-10 ${layout === "app" ? "bottom-4 max-lg:bottom-[calc(52dvh+0.75rem)]" : "bottom-3"}`}>
-          <MapLegend places={places} lists={lists} countryCode={countryCode} />
         </div>
         <RouteLine route={route} />
         <ClusteredPlaces
@@ -140,6 +144,15 @@ export function GoogleAtlas({
           </AdvancedMarker>
         ))}
       </GoogleMap>
+      <div className={mapLegendSlotClass(layout)}>
+        <MapLegend
+          places={legendPlaces ?? places}
+          lists={lists}
+          countryCode={countryCode}
+          filters={filters}
+          onFiltersChange={onFiltersChange}
+        />
+      </div>
       </div>
     </APIProvider>
   );
