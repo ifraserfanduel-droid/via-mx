@@ -15,7 +15,7 @@ const GROUPS: IconGroup[] = ["Food", "Drinks", "Places & Activities", "Stay & Pr
 const SIZES = [14, 16, 24, 48] as const;
 
 /**
- * The Noto emoji each icon is redrawn from. Flags are drawn from the flag design itself.
+ * The Noto emoji each icon is redrawn from. Flags come from Noto's waved region flags.
  * Route has no clean emoji; its glyph follows the motorway emoji's composition.
  */
 const ICON_EMOJI = {
