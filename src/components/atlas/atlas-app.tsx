@@ -17,6 +17,8 @@ import { AddFromMap, type MapPick } from "@/components/atlas/add-from-map";
 import { PlaceCard } from "@/components/atlas/place-card";
 import { PlaceSearchBox } from "@/components/atlas/place-search-box";
 import { PlacesPanel } from "@/components/atlas/places-panel";
+import { PlanPanel } from "@/components/atlas/plan-panel";
+import { TodayPanel } from "@/components/atlas/today-panel";
 import { TasteSurvey } from "@/components/atlas/taste-survey";
 import { EditRoute, TripSurvey } from "@/components/atlas/trip-survey";
 import { TripHandoff } from "@/components/atlas/trip-handoff";
@@ -29,6 +31,7 @@ import { mapEmojiContext } from "@/lib/places/locale";
 import { Button, Field, Modal, NavTab, Wordmark, controlClass } from "@/components/ui";
 import {
   addPlaceAction,
+  addPlaceSourceAction,
   createListAction,
   createMapAction,
   deleteMapAction,
@@ -45,13 +48,15 @@ import { subscribeMapChanges } from "@/lib/collab/realtime";
 import type { CollabMember } from "@/lib/collab/model";
 import { LIST_COLORS } from "@/lib/demo/constants";
 import { demoMapPois } from "@/lib/demo/catalog";
-import type { AtlasBundle, AtlasSnapshot, BootPayload, ClientMap, OwnerStats, PlaceRecord, PlaceSearchResult, UserProfile } from "@/lib/domain/types";
+import type { AtlasBundle, AtlasSnapshot, BootPayload, ClientMap, OwnerStats, PlaceRecord, PlaceSearchResult, SourceDraft, UserProfile } from "@/lib/domain/types";
+import { choosePlanDay, tripTodayIso } from "@/lib/plan/dates";
+import { planMapRoute } from "@/lib/plan/map-route";
 import { suggestedIcon } from "@/lib/places/composition";
 import type { MapPlaceFocus } from "@/lib/maps/focus";
 import { hasTripRoute, routable, routePoints, type MapRoute } from "@/lib/trips/route";
 
 type Dialog = "share" | "connect" | "account" | "new" | null;
-type Tab = "places" | "days" | "visited";
+type Tab = "places" | "days" | "plan" | "today" | "visited";
 type AtlasView = "local" | "trips" | "discover";
 
 export function AtlasApp({
@@ -71,6 +76,7 @@ export function AtlasApp({
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [filters, setFilters] = useState<MapFilters>(emptyFilters);
   const [tab, setTab] = useState<Tab>("places");
+  const [planDayId, setPlanDayId] = useState("");
   const [dialog, setDialog] = useState<Dialog>(startOnPaste ? "connect" : null);
   const [view, setView] = useState<AtlasView>("local");
   const [profile, setProfile] = useState<UserProfile>(boot.profile);
@@ -256,7 +262,7 @@ export function AtlasApp({
     });
   }
 
-  function savePick(input: { listId: string; notes: string; newListName: string }) {
+  function savePick(input: { listId: string; notes: string; newListName: string; sources?: SourceDraft[] }) {
     if (!snapshot || pick?.status !== "ready") return;
     const current = snapshot;
     const ready = pick;
@@ -295,9 +301,18 @@ export function AtlasApp({
           setError(moved.error);
           return;
         }
+        if (input.sources?.length) {
+          const sourced = await addPlaceSourceAction(current.map.id, existing.id, input.sources, notes || null);
+          if (!sourced.ok) {
+            setError(sourced.error);
+            return;
+          }
+          apply(sourced.data, existing.id);
+        } else {
+          apply(moved.data, existing.id);
+        }
         setError(null);
         setQuietId(existing.id);
-        apply(moved.data, existing.id);
         setPick(null);
         return;
       }
@@ -318,6 +333,7 @@ export function AtlasApp({
         phone: ready.place.phone,
         googleMapsUrl: ready.place.googleMapsUrl,
         personalNotes: input.notes.trim() || null,
+        sources: input.sources,
         icon: suggestedIcon({
           name: ready.place.name,
           tags: ready.place.types,
@@ -395,6 +411,26 @@ export function AtlasApp({
     };
   }, [snapshot, routeFocus]);
 
+  const showingPlan = (tab === "plan" || tab === "today") && snapshot?.map.kind === "trip";
+  const planOverlay = useMemo(() => {
+    if (!snapshot || !showingPlan) return null;
+    const active =
+      tab === "today"
+        ? choosePlanDay(snapshot.days, tripTodayIso(snapshot.map.centerLng)).day?.id ?? "all"
+        : planDayId === "all"
+          ? "all"
+          : snapshot.days.some((day) => day.id === planDayId)
+            ? planDayId
+            : snapshot.days[0]?.id ?? "all";
+    return planMapRoute({
+      days: snapshot.days,
+      stops: snapshot.stops,
+      places: snapshot.places,
+      activeDayId: active,
+    });
+  }, [snapshot, showingPlan, tab, planDayId]);
+  const mapRoute = planOverlay && planOverlay.route.line.length >= 2 ? planOverlay.route : tripRoute;
+
   return (
     <div className="flex h-dvh flex-col" data-demo-key={boot.demoKey ?? ""}>
       {boot.missing.length > 0 ? <SetupBanner missing={boot.missing} mode={boot.mode} /> : null}
@@ -440,6 +476,8 @@ export function AtlasApp({
             onChoosePlace={openPlace}
             onClosePick={() => setPick(null)}
             onSavePick={savePick}
+            planDayId={planDayId}
+            onPlanDay={setPlanDayId}
           />
         </aside>
         <div className="relative min-h-0 flex-1">
@@ -460,7 +498,8 @@ export function AtlasApp({
                 }}
                 center={{ lat: snapshot.map.centerLat, lng: snapshot.map.centerLng }}
                 placeQuery={snapshot.map.destination || snapshot.map.title}
-                route={view === "discover" ? null : tripRoute}
+                route={view === "discover" ? null : mapRoute}
+                stopOrders={planOverlay?.badges}
                 cameraKey={snapshot.map.id}
                 focus={mapFocus}
                 countryCode={mapEmojiContext(snapshot.map).countryCode}
@@ -589,6 +628,8 @@ export function AtlasApp({
                 onChoosePlace={openPlace}
                 onClosePick={() => setPick(null)}
                 onSavePick={savePick}
+                planDayId={planDayId}
+                onPlanDay={setPlanDayId}
                 compact
               />
             </div>
@@ -776,6 +817,8 @@ function Journal({
   onChoosePlace,
   onClosePick,
   onSavePick,
+  planDayId,
+  onPlanDay,
   compact = false,
 }: {
   boot: BootPayload;
@@ -810,7 +853,9 @@ function Journal({
   savedPick?: PlaceRecord | null;
   onChoosePlace?: (placeId: string) => void;
   onClosePick?: () => void;
-  onSavePick?: (input: { listId: string; notes: string; newListName: string }) => void;
+  onSavePick?: (input: { listId: string; notes: string; newListName: string; sources?: SourceDraft[] }) => void;
+  planDayId: string;
+  onPlanDay: (id: string) => void;
   compact?: boolean;
 }) {
   const selected = snapshot?.places.find((place) => place.id === selectedId);
@@ -957,6 +1002,12 @@ function Journal({
             onShowOnMap={() => onShowOnMap(selected.id)}
             viewer={viewer}
             authorName={selected.addedBy ? authors[selected.addedBy] : null}
+            sources={snapshot.sources}
+            placeNotes={snapshot.notes}
+            noteLinks={snapshot.noteLinks}
+            days={snapshot.days}
+            stops={snapshot.stops}
+            lists={snapshot.lists}
           />
         </div>
       ) : (
@@ -965,6 +1016,12 @@ function Journal({
             <TabButton active={tab === "places"} onClick={() => onTab("places")}>Places</TabButton>
             {snapshot.map.kind === "trip" ? (
               <TabButton active={tab === "days"} onClick={() => onTab("days")}>Days</TabButton>
+            ) : null}
+            {snapshot.map.kind === "trip" ? (
+              <TabButton active={tab === "plan"} onClick={() => onTab("plan")}>Plan</TabButton>
+            ) : null}
+            {snapshot.map.kind === "trip" ? (
+              <TabButton active={tab === "today"} onClick={() => onTab("today")}>Today</TabButton>
             ) : null}
             <TabButton active={tab === "visited"} onClick={() => onTab("visited")}>Visited</TabButton>
           </div>
@@ -982,6 +1039,20 @@ function Journal({
             ) : null}
             {tab === "days" && snapshot.map.kind === "trip" ? (
               <DaysPanel snapshot={snapshot} pending={pending} onCommit={onCommit} onSelect={onSelect} />
+            ) : null}
+            {tab === "plan" && snapshot.map.kind === "trip" ? (
+              <PlanPanel
+                snapshot={snapshot}
+                pending={pending}
+                dayId={planDayId}
+                onDay={onPlanDay}
+                onCommit={onCommit}
+                onSelect={onSelect}
+                canEdit={canAdd}
+              />
+            ) : null}
+            {tab === "today" && snapshot.map.kind === "trip" ? (
+              <TodayPanel snapshot={snapshot} pending={pending} canEdit={canAdd} onCommit={onCommit} onSelect={onSelect} />
             ) : null}
             {tab === "visited" ? <VisitedPanel snapshot={snapshot} stats={stats} onSelect={onSelect} /> : null}
           </div>
@@ -1111,7 +1182,7 @@ function MapSwitchGroup({
 
 function TabButton({ active, onClick, children }: { active: boolean; onClick: () => void; children: string }) {
   return (
-    <button type="button" className="nav-tab flex-1 text-center text-sm" data-active={active ? "true" : undefined} onClick={onClick}>
+    <button type="button" className="nav-tab min-h-11 flex-1 text-center text-sm" data-active={active ? "true" : undefined} onClick={onClick}>
       {children}
     </button>
   );

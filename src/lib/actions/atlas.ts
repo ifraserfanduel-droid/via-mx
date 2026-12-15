@@ -7,6 +7,12 @@ import { DomainError } from "@/lib/domain/errors";
 import {
   addItineraryStop,
   addPlace,
+  addPlaceSource,
+  moveStopToDay,
+  refreshLegs,
+  saveImportedLink,
+  setupPlan,
+  updateStopPlan,
   addSuggestedPlaces,
   type SuggestedPlaceInput,
   createList,
@@ -33,7 +39,7 @@ import {
   type AddPlaceInput,
   type CreateMapInput,
 } from "@/lib/domain/service";
-import type { AtlasBundle, AtlasSnapshot, TravelMode } from "@/lib/domain/types";
+import type { AtlasBundle, AtlasSnapshot, PlanSettings, SourceDraft, TravelMode } from "@/lib/domain/types";
 import { loadProfile, preferredMapId } from "@/lib/profile/service";
 import { googleMapId, mapsBrowserKey, missingEnv } from "@/lib/env";
 import { autocompletePlaces, nearbyPlace, previewPlace, searchPlaces, type PlaceSearchInput } from "@/lib/google/places";
@@ -239,7 +245,7 @@ export async function deleteDayAction(mapId: string, dayId: string): Promise<Act
 
 export async function addStopAction(
   mapId: string,
-  input: { dayId: string; placeId: string; timeLabel?: string | null; notes?: string | null },
+  input: { dayId: string; placeId: string; timeLabel?: string | null; notes?: string | null; confirmDuplicate?: boolean },
 ): Promise<ActionResult<AtlasBundle>> {
   return act(async (actor) => {
     await addItineraryStop(actor.repo, actor.userId, input);
@@ -284,5 +290,76 @@ export async function revokeKeyAction(keyId: string) {
   return act(async (actor) => {
     await revokePersonalApiKey(actor.repo, actor.userId, keyId);
     return listApiKeys(actor.repo, actor.userId);
+  });
+}
+
+export async function setupPlanAction(
+  mapId: string,
+  input: { startDate: string; endDate: string; bases?: { date: string; name?: string | null; placeId?: string | null; lat?: number | null; lng?: number | null }[]; settings?: PlanSettings },
+) {
+  return act(async (actor) => {
+    await setupPlan(actor.repo, actor.userId, mapId, input);
+    await refreshLegs(actor.repo, actor.userId, mapId);
+    return bundle(actor, mapId);
+  });
+}
+
+export async function refreshLegsAction(mapId: string, dayId?: string | null) {
+  return act(async (actor) => {
+    await refreshLegs(actor.repo, actor.userId, mapId, dayId);
+    return bundle(actor, mapId);
+  });
+}
+
+export async function updateStopPlanAction(
+  mapId: string,
+  stopId: string,
+  patch: { locked?: boolean; durationMin?: number | null },
+) {
+  return act(async (actor) => {
+    await updateStopPlan(actor.repo, actor.userId, stopId, patch);
+    return bundle(actor, mapId);
+  });
+}
+
+export async function moveStopToDayAction(mapId: string, stopId: string, targetDayId: string, confirmDuplicate = false) {
+  return act(async (actor) => {
+    await moveStopToDay(actor.repo, actor.userId, stopId, targetDayId, confirmDuplicate);
+    await refreshLegs(actor.repo, actor.userId, mapId);
+    return bundle(actor, mapId);
+  });
+}
+
+export async function addPlaceSourceAction(mapId: string, placeId: string, sources: SourceDraft[], note?: string | null) {
+  return act(async (actor) => {
+    await addPlaceSource(actor.repo, actor.userId, placeId, sources, note?.trim() ? { kind: "personal", body: note.trim() } : null);
+    return bundle(actor, mapId);
+  });
+}
+
+export async function previewLinkAction(url: string) {
+  return act(async () => {
+    const { previewImportedLink } = await import("@/lib/sources/import");
+    return previewImportedLink(url);
+  });
+}
+
+export async function saveImportedLinkAction(
+  mapId: string,
+  input: {
+    source: SourceDraft;
+    placeId?: string | null;
+    googlePlaceId?: string | null;
+    name?: string | null;
+    listId?: string | null;
+    lat?: number | null;
+    lng?: number | null;
+    address?: string | null;
+    note?: string | null;
+  },
+) {
+  return act(async (actor) => {
+    await saveImportedLink(actor.repo, actor.userId, { mapId, ...input });
+    return bundle(actor, mapId);
   });
 }

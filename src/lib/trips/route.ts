@@ -105,9 +105,19 @@ export function hasTripRoute(map: ClientMap): boolean {
   return Boolean(brief.arrival?.place || brief.departure?.place || (brief.stops && brief.stops.length > 0));
 }
 
+export interface MapStroke {
+  key: string;
+  points: { lat: number; lng: number }[];
+  color: string;
+  dashed: boolean;
+  dasharray?: string;
+}
+
 export interface MapRoute {
   line: { lat: number; lng: number }[];
   markers: { key: string; name: string; lat: number; lng: number; label: string; glyph?: "plane" | "home" | null }[];
   focus: { lat: number; lng: number } | null;
   focusKey: string;
+  /** Day routes. When set, these are drawn as well as any single trip line. */
+  strokes?: MapStroke[];
 }

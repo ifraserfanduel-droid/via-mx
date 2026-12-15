@@ -53,6 +53,10 @@ export function PublicMapView({
               list={list}
               map={atlas.map}
               readOnly
+              publicMap
+              sources={atlas.sources}
+              placeNotes={atlas.notes}
+              noteLinks={atlas.noteLinks}
               onBack={() => setSelectedId(null)}
               onShowOnMap={() =>
                 setFocus({

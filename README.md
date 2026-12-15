@@ -26,7 +26,7 @@ Copy `.env.example` to `.env.local`. `NEXT_PUBLIC_*` values are read at build ti
 | `SUPABASE_SERVICE_ROLE_KEY` | MCP with real accounts | Server-only key used to resolve a Bearer token to a user. Bypasses RLS, so the domain layer always scopes queries by that user. |
 | `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` | Live map | Maps JavaScript API key, referrer-restricted. |
 | `NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID` | Advanced emoji markers | Map ID with vector map enabled. Defaults to `DEMO_MAP_ID` for local trials. |
-| `GOOGLE_PLACES_API_KEY` | Live place search | Places API (New). Optional when the Maps key already has Places enabled. |
+| `GOOGLE_PLACES_API_KEY` | Live place search and travel times | Places API (New), and the Routes API when it is enabled on the same key. Travel times fall back to straight-line estimates when Routes is off or the key is missing. |
 | `NEXT_PUBLIC_APP_URL` | Magic-link redirects | Public origin, such as `http://localhost:3000`. |
 
 ## Supabase
@@ -34,6 +34,8 @@ Copy `.env.example` to `.env.local`. `NEXT_PUBLIC_*` values are read at build ti
 1. Create a project and run the SQL in `supabase/migrations/20261212230000_fieldnote_init.sql` (Supabase SQL editor or `supabase db push`).
 2. In Authentication, enable email/password. For magic links, set the site URL and add `/auth/callback` to the redirect allow list.
 3. Put the project URL, anon key, and service role key in `.env.local`.
+
+Plan and sources add two migrations, applied in order: `supabase/migrations/20261215140000_plan_columns_and_route_legs.sql` and `supabase/migrations/20261215141000_place_sources_and_notes.sql`. They add columns on the existing trip tables, a `route_legs` cache, and `place_sources` / `place_notes` / `note_sources`. Existing research and personal notes are copied into `place_notes`. Do not drop the old note columns.
 
 Row level security is on for every table. Owners can read and write their rows. Anonymous visitors can read a map only when it is public. If the map's share scope is `visited`, anonymous reads include only places marked visited, the lists that contain them, and itinerary stops for those places. API key hashes are owner-only. A trigger refuses changes to the hash, prefix, or owner.
 

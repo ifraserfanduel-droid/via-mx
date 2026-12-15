@@ -28,6 +28,7 @@ export function MapCanvas({
   onSelectPerson,
   layout = "app",
   route = null,
+  stopOrders = {},
   cameraKey,
   focus = null,
   countryCode = null,
@@ -50,6 +51,7 @@ export function MapCanvas({
   onSelectPerson?: (userId: string) => void;
   layout?: "app" | "public";
   route?: MapRoute | null;
+  stopOrders?: Record<string, { n: number; color: string }>;
   cameraKey: string;
   focus?: MapPlaceFocus | null;
   countryCode?: string | null;
@@ -72,6 +74,7 @@ export function MapCanvas({
         onSelectPerson={onSelectPerson}
         layout={layout}
         route={route}
+        stopOrders={stopOrders}
         cameraKey={cameraKey}
         focus={focus}
         countryCode={countryCode}
@@ -95,6 +98,7 @@ export function MapCanvas({
       onSelectPerson={onSelectPerson}
       layout={layout}
       route={route}
+      stopOrders={stopOrders}
       cameraKey={cameraKey}
       focus={focus}
       countryCode={countryCode}
@@ -121,6 +125,7 @@ export function MapCanvas({
         selectedPersonId={selectedPersonId}
         onSelectPerson={onSelectPerson}
         route={route}
+        stopOrders={stopOrders}
         cameraKey={cameraKey}
         focus={focus}
         layout={layout}

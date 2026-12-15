@@ -3,6 +3,7 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 
 import { EmptyFilterAsk } from "@/components/atlas/empty-filter-ask";
+import { HeardFrom, emptyHeard, heardSource, type HeardFromValue } from "@/components/atlas/heard-from";
 import { ListEmojiPicker, PinIconPicker, PricePicker, TagPicker } from "@/components/atlas/place-attributes";
 import { Button, controlClass } from "@/components/ui";
 import {
@@ -50,6 +51,8 @@ export function PlacesPanel({
   const [color, setColor] = useState<string>(LIST_COLORS[0].value);
   const [searchError, setSearchError] = useState<string | null>(null);
   const [draftIcon, setDraftIcon] = useState<string | null>(null);
+  const [heard, setHeard] = useState<HeardFromValue>(emptyHeard);
+  const [nudge, setNudge] = useState(false);
   const [draftTags, setDraftTags] = useState<string[]>([]);
   const [draftPrice, setDraftPrice] = useState<number | null>(null);
   const [editingListId, setEditingListId] = useState<string | null>(null);
@@ -165,6 +168,7 @@ export function PlacesPanel({
               <PricePicker value={draftPrice} onChange={setDraftPrice} />
             </div>
           </details>
+          <HeardFrom value={heard} onChange={setHeard} nudge={nudge} />
           <ul className="space-y-2">
             {results.map((place) => (
               <li key={place.googlePlaceId} className="flex items-start justify-between gap-3">
@@ -179,7 +183,12 @@ export function PlacesPanel({
                   variant="line"
                   className="h-9 px-3"
                   disabled={pending || !listId}
-                  onClick={() =>
+                  onClick={() => {
+                    const source = heardSource(heard);
+                    if (!source && !nudge) {
+                      setNudge(true);
+                      return;
+                    }
                     onCommit(
                       addPlaceAction(snapshot.map.id, {
                         listId,
@@ -198,9 +207,10 @@ export function PlacesPanel({
                         website: place.website,
                         phone: place.phone,
                         googleMapsUrl: place.googleMapsUrl,
+                        sources: source ? [source] : undefined,
                       }),
-                    )
-                  }
+                    );
+                  }}
                 >
                   Add
                 </Button>

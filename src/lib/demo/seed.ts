@@ -8,7 +8,11 @@ import type {
   ItineraryStopRecord,
   ListRecord,
   MapRecord,
+  NoteSourceLink,
+  PlaceNoteRecord,
   PlaceRecord,
+  PlaceSourceRecord,
+  RouteLegRecord,
   StoredApiKey,
   TripDayRecord,
   UserProfile,
@@ -38,6 +42,10 @@ export interface DemoDb {
   aiEvents: DemoAiEvent[];
   aiThreads: Record<string, string>;
   members: StoredMember[];
+  placeSources: PlaceSourceRecord[];
+  placeNotes: PlaceNoteRecord[];
+  noteLinks: NoteSourceLink[];
+  routeLegs: RouteLegRecord[];
   invites: StoredInvite[];
   locations: StoredLocation[];
 }
@@ -78,15 +86,23 @@ export function buildSeed(demoToken: string): DemoDb {
       kind: "trip",
       destination: "Tulum",
       description: "Four days on the beach road and in town. Ruins at opening, one serious dinner, and no second beach club.",
-      startDate: "2026-03-16",
-      endDate: "2026-03-19",
+      startDate: "2026-12-16",
+      endDate: "2026-12-19",
       coverEmoji: "wave",
       isPublic: true,
       shareScope: "all",
       centerLat: 20.2,
       centerLng: -87.45,
       countryCode: "MX",
-      tripBrief: {},
+      tripBrief: {
+        tripType: "weekend",
+        stayName: "Hotel in Tulum Centro",
+        stayLat: 20.211,
+        stayLng: -87.465,
+        pace: "Balanced",
+        budget: "$$",
+      },
+      planSettings: { pace: "Balanced", budget: "$$", transport: "walk_taxi", dayStart: "08:30", dayEnd: "22:00" },
       createdAt: STAMP,
       updatedAt: STAMP,
     },
@@ -107,6 +123,7 @@ export function buildSeed(demoToken: string): DemoDb {
       centerLng: -3.1883,
       countryCode: "GB",
       tripBrief: {},
+      planSettings: {},
       createdAt: STAMP,
       updatedAt: STAMP,
     },
@@ -148,10 +165,10 @@ export function buildSeed(demoToken: string): DemoDb {
   }
 
   const days: TripDayRecord[] = [
-    day(nextId("40000001", dayCount++), tulumId, 1, "2026-03-16", "Ruins, then the sea", "Be on the cliff path at opening."),
-    day(nextId("40000001", dayCount++), tulumId, 2, "2026-03-17", "Cenote and town", "Leave the cenote before it feels crowded."),
-    day(nextId("40000001", dayCount++), tulumId, 3, "2026-03-18", "One beach afternoon", "The club is the plan. Do not add a second."),
-    day(nextId("40000001", dayCount++), tulumId, 4, "2026-03-19", "Slow exit", "Lunch in town, then the road."),
+    day(nextId("40000001", dayCount++), tulumId, 1, "2026-12-16", "Ruins, then the sea", "Be on the cliff path at opening."),
+    day(nextId("40000001", dayCount++), tulumId, 2, "2026-12-17", "Cenote and town", "Leave the cenote before it feels crowded."),
+    day(nextId("40000001", dayCount++), tulumId, 3, "2026-12-18", "One beach afternoon", "The club is the plan. Do not add a second."),
+    day(nextId("40000001", dayCount++), tulumId, 4, "2026-12-19", "Slow exit", "Lunch in town, then the road."),
   ];
 
   const stopPlan: Array<[number, string, string]> = [
@@ -174,6 +191,14 @@ export function buildSeed(demoToken: string): DemoDb {
     sortOrder: stopPlan.slice(0, index).filter(([candidate]) => candidate === dayIndex).length,
     timeLabel,
     notes: null,
+    locked: false,
+    durationMin: null,
+    slot: null,
+    plannedStart: null,
+    travelFromPrevMin: null,
+    travelMode: null,
+    source: "manual",
+    hoursStatus: null,
   }));
 
   const apiKeys: StoredApiKey[] = [
@@ -228,6 +253,10 @@ export function buildSeed(demoToken: string): DemoDb {
     members,
     invites: [],
     locations,
+    placeSources: [],
+    placeNotes: [],
+    noteLinks: [],
+    routeLegs: [],
   };
 }
 
@@ -239,7 +268,20 @@ function day(
   title: string,
   notes: string,
 ): TripDayRecord {
-  return { id, mapId, dayNumber, date, title, notes };
+  return {
+    id,
+    mapId,
+    dayNumber,
+    date,
+    title,
+    notes,
+    baseName: "Hotel in Tulum Centro",
+    basePlaceId: null,
+    baseLat: 20.211,
+    baseLng: -87.465,
+    dayStart: "08:30",
+    dayEnd: "22:00",
+  };
 }
 
 function requiredPlaceId(placeIds: Map<string, string>, key: string): string {
@@ -276,6 +318,8 @@ function placeFromSource(id: string, mapId: string, listId: string, source: Demo
     addedBy: source.key === "demo:hartwood" ? DEMO_MAYA_ID : null,
     photoRefs: null,
     composition: null,
+    openingPeriods: null,
+    hoursFetchedAt: null,
     createdAt: STAMP,
     updatedAt: STAMP,
   };

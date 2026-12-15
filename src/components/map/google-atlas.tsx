@@ -27,6 +27,7 @@ export function GoogleAtlas({
   selectedPersonId = null,
   onSelectPerson,
   route = null,
+  stopOrders = {},
   cameraKey,
   focus = null,
   layout = "app",
@@ -48,6 +49,7 @@ export function GoogleAtlas({
   selectedPersonId?: string | null;
   onSelectPerson?: (userId: string) => void;
   route?: MapRoute | null;
+  stopOrders?: Record<string, { n: number; color: string }>;
   cameraKey: string;
   focus?: MapPlaceFocus | null;
   layout?: "app" | "public";
@@ -100,6 +102,7 @@ export function GoogleAtlas({
           lists={lists}
           selectedId={selectedId}
           countryCode={countryCode}
+          stopOrders={stopOrders}
           focusId={focus?.placeId ?? null}
           onSelect={(id) => {
             ignoreMapClick.current = true;
@@ -150,6 +153,7 @@ function ClusteredPlaces({
   lists,
   selectedId,
   countryCode,
+  stopOrders = {},
   focusId,
   onSelect,
 }: {
@@ -157,6 +161,7 @@ function ClusteredPlaces({
   lists: ListRecord[];
   selectedId: string | null;
   countryCode: string | null;
+  stopOrders?: Record<string, { n: number; color: string }>;
   focusId: string | null;
   onSelect: (id: string) => void;
 }) {
@@ -219,6 +224,7 @@ function ClusteredPlaces({
                   selected={place.id === selectedId}
                   pulse={focused}
                   label={focused ? place.name : null}
+                  order={stopOrders[place.id] ?? null}
                 />
               </span>
             </AdvancedMarker>
@@ -448,26 +454,30 @@ function moveToPoints(
 function RouteLine({ route }: { route: MapRoute | null }) {
   const map = useMap();
   const routeRef = useRef(route);
-  const routeKey = route?.line.map((point) => `${point.lat},${point.lng}`).join("|") ?? "";
+  const routeKey = route?.focusKey || route?.line.map((point) => `${point.lat},${point.lng}`).join("|") || "";
   useEffect(() => {
     routeRef.current = route;
   }, [route]);
   useEffect(() => {
     const current = routeRef.current;
     if (!map || !current || current.line.length < 2) return;
-    const line = new google.maps.Polyline({
-      path: current.line,
-      strokeOpacity: 0,
-      icons: [
-        {
-          icon: { path: "M 0,-1 0,1", strokeOpacity: 1, strokeColor: "#0e6b63", scale: 3 },
-          offset: "0",
-          repeat: "14px",
-        },
-      ],
-      map,
-    });
-    return () => line.setMap(null);
+    const strokes = current.strokes?.length
+      ? current.strokes
+      : [{ key: "trip", points: current.line, color: "#0e6b63", dashed: true, dasharray: "6 5" }];
+    const lines = strokes.map(
+      (stroke) =>
+        new google.maps.Polyline({
+          path: stroke.points,
+          strokeColor: stroke.color,
+          strokeOpacity: stroke.dashed ? 0 : 0.9,
+          strokeWeight: 3,
+          icons: stroke.dashed
+            ? [{ icon: { path: "M 0,-1 0,1", strokeOpacity: 1, strokeColor: stroke.color, scale: 3 }, offset: "0", repeat: "14px" }]
+            : undefined,
+          map,
+        }),
+    );
+    return () => lines.forEach((line) => line.setMap(null));
   }, [map, routeKey]);
   return null;
 }

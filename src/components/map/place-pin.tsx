@@ -7,7 +7,7 @@ const BOX = 56;
 export function pinAccessibleName(
   name: string | null | undefined,
   slices: readonly WeightedSlice[],
-  state: { visited?: boolean; selected?: boolean },
+  state: { visited?: boolean; selected?: boolean; order?: number | null },
 ): string {
   const shown = presentSlices(slices);
   const mix = shown.map((slice) => iconLabel(resolveIconKey(slice.key))).filter(Boolean);
@@ -15,6 +15,7 @@ export function pinAccessibleName(
   if (mix.length > 0) parts.push(mix.join(" and "));
   if (state.visited) parts.push("visited");
   if (state.selected) parts.push("selected");
+  if (state.order) parts.push(`stop ${state.order}`);
   return parts.join(", ");
 }
 
@@ -27,6 +28,7 @@ export function PlacePin({
   name,
   size = BOX,
   recipe,
+  order = null,
 }: {
   slices: readonly WeightedSlice[];
   visited?: boolean;
@@ -36,10 +38,11 @@ export function PlacePin({
   name?: string | null;
   size?: number;
   recipe?: string;
+  order?: { n: number; color: string } | null;
 }) {
   const shown = presentSlices(slices);
   const focus = selected || pulse;
-  const accessible = pinAccessibleName(name, shown, { visited, selected: focus });
+  const accessible = pinAccessibleName(name, shown, { visited, selected: focus, order: order?.n });
   return (
     <span
       className={`relative block ${focus ? "z-10 scale-110" : ""}`}
@@ -61,6 +64,16 @@ export function PlacePin({
       ) : (
         <SingleDisc icon={resolveIconKey(shown[0]?.key)} size={size} selected={focus} pulse={pulse} />
       )}
+      {order ? (
+        <span
+          className="absolute -bottom-0.5 -left-0.5 grid h-5 min-w-5 place-items-center rounded-full px-1 text-[11px] font-semibold text-white shadow"
+          style={{ background: order.color }}
+          data-stop-order={order.n}
+          aria-hidden
+        >
+          {order.n}
+        </span>
+      ) : null}
       {visited ? (
         <span
           className="absolute -right-0.5 -top-0.5 grid h-4 w-4 place-items-center rounded-full shadow"

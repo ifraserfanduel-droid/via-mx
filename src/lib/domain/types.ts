@@ -6,6 +6,42 @@ export type ShareScope = "all" | "visited";
 export type TravelMode = "walking" | "driving" | "transit";
 export type PlaceSource = "google" | "demo";
 
+export type PlanPace = "Relaxed" | "Balanced" | "Packed";
+export type PlanBudget = "$" | "$$" | "$$$" | "Mix";
+export type PlanTransport = "walk_taxi" | "bike" | "car";
+export type PlanTravelMode = "walking" | "driving" | "transit" | "cycling";
+export type StopSlot = "breakfast" | "coffee" | "morning" | "lunch" | "afternoon" | "dinner" | "evening";
+export type StopOrigin = "manual" | "generated" | "swapped" | "mcp";
+export type HoursStatus = "open" | "closed" | "unknown";
+
+/** One plan per trip map. Phase 2 generation reads this and writes a proposal before changing stops. */
+export interface PlanSettings {
+  pace?: PlanPace;
+  budget?: PlanBudget;
+  dietary?: string[];
+  interests?: string[];
+  transport?: PlanTransport;
+  dayStart?: string;
+  dayEnd?: string;
+  mustSeePlaceIds?: string[];
+}
+
+export type SourceType = "google" | "x" | "reddit" | "instagram" | "tiktok" | "youtube" | "blog" | "friend" | "ai_client";
+export type SourceVia = "app" | "paste_link" | "mcp" | "discovery" | "import";
+
+export interface SourceDraft {
+  type: SourceType;
+  url?: string | null;
+  authorName?: string | null;
+  authorHandle?: string | null;
+  title?: string | null;
+  snippet?: string | null;
+  externalId?: string | null;
+  addedVia?: SourceVia;
+  aiClientName?: string | null;
+  metadata?: Record<string, unknown>;
+}
+
 export interface TasteProfile {
   dietary: string[];
   foodVibe: string[];
@@ -97,6 +133,7 @@ export interface MapRecord {
   /** ISO alpha-2. Null falls back to the map centre when choosing cuisine flags. */
   countryCode: string | null;
   tripBrief: TripBrief;
+  planSettings: PlanSettings;
   createdAt: string;
   updatedAt: string;
 }
@@ -157,6 +194,9 @@ export interface PlaceRecord {
   photoRefs: PlacePhotoRef[] | null;
   /** Null means a single icon, derived from the place icon. An AI or user mix overrides that. */
   composition: PlaceComposition | null;
+  /** Parsed from weekdayHours. Null until Plan has read the text. */
+  openingPeriods: unknown | null;
+  hoursFetchedAt: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -168,6 +208,12 @@ export interface TripDayRecord {
   date: string | null;
   title: string | null;
   notes: string | null;
+  baseName: string | null;
+  basePlaceId: string | null;
+  baseLat: number | null;
+  baseLng: number | null;
+  dayStart: string | null;
+  dayEnd: string | null;
 }
 
 export interface ItineraryStopRecord {
@@ -177,6 +223,63 @@ export interface ItineraryStopRecord {
   sortOrder: number;
   timeLabel: string | null;
   notes: string | null;
+  locked: boolean;
+  durationMin: number | null;
+  slot: StopSlot | null;
+  plannedStart: string | null;
+  travelFromPrevMin: number | null;
+  travelMode: PlanTravelMode | null;
+  source: StopOrigin;
+  hoursStatus: HoursStatus | null;
+}
+
+export interface PlaceSourceRecord {
+  id: string;
+  mapId: string;
+  placeId: string;
+  sourceType: SourceType;
+  url: string | null;
+  canonicalUrl: string | null;
+  externalId: string | null;
+  authorName: string | null;
+  authorHandle: string | null;
+  title: string | null;
+  snippet: string | null;
+  publishedAt: string | null;
+  capturedAt: string;
+  addedBy: string | null;
+  addedVia: SourceVia;
+  aiClientName: string | null;
+  metadata: Record<string, unknown>;
+  createdAt: string;
+}
+
+export interface PlaceNoteRecord {
+  id: string;
+  placeId: string;
+  kind: "research" | "personal";
+  body: string;
+  addedBy: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface NoteSourceLink {
+  noteId: string;
+  sourceId: string;
+}
+
+export interface RouteLegRecord {
+  id: string;
+  mapId: string;
+  originKey: string;
+  destKey: string;
+  travelMode: PlanTravelMode;
+  durationS: number;
+  distanceM: number;
+  polyline: string | null;
+  source: "google" | "estimate";
+  fetchedAt: string;
 }
 
 export interface ApiKeyPublic {
@@ -199,6 +302,10 @@ export interface AtlasSnapshot {
   places: PlaceRecord[];
   days: TripDayRecord[];
   stops: ItineraryStopRecord[];
+  sources: PlaceSourceRecord[];
+  notes: PlaceNoteRecord[];
+  noteLinks: NoteSourceLink[];
+  legs: RouteLegRecord[];
 }
 
 export interface OwnerStats {
@@ -221,6 +328,9 @@ export interface PublicAtlas {
   places: PlaceRecord[];
   days: TripDayRecord[];
   stops: ItineraryStopRecord[];
+  sources: PlaceSourceRecord[];
+  notes: PlaceNoteRecord[];
+  noteLinks: NoteSourceLink[];
 }
 
 export interface PlaceSearchResult {
@@ -257,6 +367,14 @@ export interface ItineraryStopView {
   sortOrder: number;
   timeLabel: string | null;
   notes: string | null;
+  locked: boolean;
+  durationMin: number | null;
+  slot: StopSlot | null;
+  plannedStart: string | null;
+  travelFromPrevMin: number | null;
+  travelMode: PlanTravelMode | null;
+  source: StopOrigin;
+  hoursStatus: HoursStatus | null;
   place: {
     id: string;
     name: string;
@@ -275,6 +393,12 @@ export interface ItineraryDayView {
   date: string | null;
   title: string | null;
   notes: string | null;
+  baseName: string | null;
+  basePlaceId: string | null;
+  baseLat: number | null;
+  baseLng: number | null;
+  dayStart: string | null;
+  dayEnd: string | null;
   stops: ItineraryStopView[];
 }
 

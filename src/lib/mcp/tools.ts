@@ -26,11 +26,13 @@ import {
   setPlaceComposition,
   updateList,
   updateMap,
+  addPlaceSource,
+  saveImportedLink,
   updatePlace,
   upsertTripDay,
 } from "@/lib/domain/service";
 import type { AtlasRepository } from "@/lib/domain/repository";
-import type { ClientMap, PlaceRecord, PlaceSearchResult, TasteProfile, TravelMode } from "@/lib/domain/types";
+import type { ClientMap, PlaceNoteRecord, PlaceRecord, PlaceSearchResult, PlaceSourceRecord, SourceDraft, TasteProfile, TravelMode } from "@/lib/domain/types";
 import { defaultComposition, effectiveComposition } from "@/lib/places/composition";
 import { localizeComposition, mapEmojiContext } from "@/lib/places/locale";
 import { forMembersFromTags } from "@/lib/places/taxonomy";
@@ -39,6 +41,8 @@ import { listMapEvents, readThreadUrlForUser, recordMcpAction } from "@/lib/ai/a
 import { VIA_MX_AI_GUIDE_MD } from "@/lib/ai/guide";
 import { listPlaybookSummaries, renderPlaybook } from "@/lib/ai/playbooks";
 import { lookupExternalPlace, searchPlaces } from "@/lib/google/places";
+import { previewImportedLink } from "@/lib/sources/import";
+import { resolveProvenance } from "@/lib/sources/policy";
 import { loadProfileForUser, mergeUserTaste } from "@/lib/profile/service";
 
 interface ToolActor {
@@ -63,7 +67,11 @@ function presentMap(map: ClientMap) {
   };
 }
 
-function presentPlace(place: PlaceRecord, map: { countryCode?: string | null; centerLat: number; centerLng: number }) {
+function presentPlace(
+  place: PlaceRecord,
+  map: { countryCode?: string | null; centerLat: number; centerLng: number },
+  atlas?: { sources?: PlaceSourceRecord[]; notes?: PlaceNoteRecord[] },
+) {
   const context = mapEmojiContext(map);
   const composition = effectiveComposition(place);
   const pin = localizeComposition(composition, place, context);
@@ -74,6 +82,8 @@ function presentPlace(place: PlaceRecord, map: { countryCode?: string | null; ce
       : null,
     pin: pin.map((slice) => ({ key: slice.key, weight: slice.weight, label: slice.labelKey })),
     for_members: forMembersFromTags(place.tags),
+    sources: (atlas?.sources ?? []).filter((source) => source.placeId === place.id),
+    notes: (atlas?.notes ?? []).filter((note) => note.placeId === place.id),
   };
 }
 
@@ -98,6 +108,17 @@ function presentSearch(result: PlaceSearchResult) {
 
 const priceLevelInput = z.union([z.number().int().min(1).max(4), z.string()]);
 
+const sourceInput = z.object({
+  type: z.enum(["google", "x", "reddit", "instagram", "tiktok", "youtube", "blog", "friend", "ai_client"]),
+  url: z.string().optional(),
+  author_name: z.string().optional(),
+  author_handle: z.string().optional(),
+  title: z.string().optional(),
+  snippet: z.string().optional(),
+});
+
+const provenanceInput = z.enum(["own_knowledge", "friend_tip"]).optional();
+
 function ok(data: unknown) {
   return { content: [{ type: "text" as const, text: JSON.stringify(data, null, 2) }] };
 }
@@ -120,6 +141,32 @@ export function registerViaMxTools(server: McpServer, actor: ToolActor) {
 
   async function note(toolName: string, mapId: string | null, summary: string, metadata: Record<string, unknown> = {}) {
     await recordMcpAction({ userId, provider, mapId, toolName, summary, metadata });
+  }
+
+  function citedSources(
+    input: {
+      sources?: Array<{ type: SourceDraft["type"]; url?: string; author_name?: string; author_handle?: string; title?: string; snippet?: string }>;
+      provenance?: "own_knowledge" | "friend_tip";
+      friend_name?: string;
+    },
+    noteText?: string | null,
+  ): SourceDraft[] {
+    return resolveProvenance({
+      sources: (input.sources ?? []).map((source) => ({
+        type: source.type,
+        url: source.url,
+        authorName: source.author_name,
+        authorHandle: source.author_handle,
+        title: source.title,
+        snippet: source.snippet,
+        addedVia: "mcp",
+      })),
+      provenance: input.provenance,
+      friendName: input.friend_name,
+      note: noteText,
+      via: "mcp",
+      aiClientName: provider,
+    });
   }
 
   server.registerTool(
@@ -258,7 +305,7 @@ export function registerViaMxTools(server: McpServer, actor: ToolActor) {
     {
       title: "Get map",
       description:
-        "Load one map with its lists, saved places, trip days, itinerary stops, trip_brief (including dietaryOverride), member count, and the last 10 AI events. When member_count is more than 1, call get_group_preferences before planning.",
+        "Load one map with its lists, saved places (each with sources and notes), trip days, itinerary stops, trip_brief (including dietaryOverride), member count, and the last 10 AI events. When member_count is more than 1, call get_group_preferences before planning.",
       inputSchema: { map_id: z.string().describe("Via-MX map id.") },
       annotations: { readOnlyHint: true },
     },
@@ -272,7 +319,7 @@ export function registerViaMxTools(server: McpServer, actor: ToolActor) {
         return {
           ...snapshot,
           map: presentMap(snapshot.map),
-          places: snapshot.places.map((place) => presentPlace(place, snapshot.map)),
+          places: snapshot.places.map((place) => presentPlace(place, snapshot.map, snapshot)),
           ai_events: aiEvents,
           ai_thread_url: thread,
         };
@@ -296,7 +343,7 @@ export function registerViaMxTools(server: McpServer, actor: ToolActor) {
     {
       title: "List places",
       description:
-        "List saved places on a map, including icon, tags, price_level, composition (eighths, source default|ai|user), and the localized pin. Optional tags use AND. Optional list_id limits the result to one list.",
+        "List saved places on a map, including icon, tags, price_level, composition (eighths, source default|ai|user), the localized pin, and each place's sources and notes. Optional tags use AND. Optional list_id limits the result to one list.",
       inputSchema: {
         map_id: z.string(),
         list_id: z.string().optional(),
@@ -308,7 +355,7 @@ export function registerViaMxTools(server: McpServer, actor: ToolActor) {
       run(async () => {
         const snapshot = await loadSnapshot(repo, userId, input.map_id);
         const places = await listPlaces(repo, userId, { mapId: input.map_id, listId: input.list_id, tags: input.tags });
-        return places.map((place) => presentPlace(place, snapshot.map));
+        return places.map((place) => presentPlace(place, snapshot.map, snapshot));
       }),
   );
 
@@ -551,7 +598,8 @@ export function registerViaMxTools(server: McpServer, actor: ToolActor) {
         if (input.place_id) {
           const place = await getOwnedPlace(repo, userId, input.place_id);
           const map = await repo.getMapById(place.mapId);
-          return presentPlace(place, map ?? { centerLat: place.lat, centerLng: place.lng, countryCode: null });
+          const [sources, notes] = await Promise.all([repo.sourcesForMap(place.mapId), repo.notesForMap(place.mapId)]);
+          return presentPlace(place, map ?? { centerLat: place.lat, centerLng: place.lng, countryCode: null }, { sources, notes });
         }
         const details = await lookupExternalPlace(input.google_place_id!);
         if (!details) throw new Error("That place could not be found.");
@@ -564,7 +612,7 @@ export function registerViaMxTools(server: McpServer, actor: ToolActor) {
     {
       title: "Add place",
       description:
-        "Save a place onto a list. Pass google_place_id from search_places to copy rating, hours, and coordinates. Always set the best primary icon slug and multi-faceted tags from the AI guide, plus price_level 1–4. You can also pass name, lat, and lng directly.",
+        "Save a place onto a list. Pass google_place_id from search_places to copy rating, hours, and coordinates. Always set the best primary icon slug and multi-faceted tags from the AI guide, plus price_level 1–4. Pass sources for each link you used. If this is the traveler's own knowledge, set provenance to own_knowledge. If a friend recommended it, set provenance to friend_tip and friend_name. A place or a note is not saved without one of those.",
       inputSchema: {
         list_id: z.string(),
         google_place_id: z.string().optional(),
@@ -581,8 +629,11 @@ export function registerViaMxTools(server: McpServer, actor: ToolActor) {
         website: z.string().optional(),
         phone: z.string().optional(),
         google_maps_url: z.string().optional(),
-        research_notes: z.string().optional().describe("Why this place fits the trip or guide. Start with 'For {name}:' when the pick is mainly for one member."),
+        research_notes: z.string().optional().describe("Why this place fits the trip or guide. Start with 'For {name}:' when the pick is mainly for one member. Cite sources unless provenance is own_knowledge or a named friend_tip."),
         personal_notes: z.string().optional(),
+        sources: z.array(sourceInput).optional().describe("Links this place came from. Required unless provenance is set."),
+        provenance: provenanceInput.describe('own_knowledge or friend_tip. Required when sources is empty.'),
+        friend_name: z.string().optional().describe("First name, required when provenance is friend_tip."),
         tags: z.array(z.string()).optional(),
         for_members: z.array(z.string()).optional().describe("Display names this place is mainly for. Stored as for-{name} tags."),
         primary_type: z.string().optional().describe("Google primary type, such as vegan_restaurant."),
@@ -591,8 +642,10 @@ export function registerViaMxTools(server: McpServer, actor: ToolActor) {
     },
     async (input) =>
       run(async () => {
+        const sources = citedSources(input, [input.research_notes, input.personal_notes].filter(Boolean).join("\n"));
         const place = await addPlace(repo, userId, {
           listId: input.list_id,
+          sources,
           googlePlaceId: input.google_place_id,
           name: input.name,
           address: input.address,
@@ -649,7 +702,7 @@ export function registerViaMxTools(server: McpServer, actor: ToolActor) {
     {
       title: "Bulk add places",
       description:
-        "Save up to 20 places. Each place needs a list_id and either a google_place_id or name, lat, and lng. Set icon, tags, and price_level on every place.",
+        "Save up to 20 places. Each place needs a list_id, either a google_place_id or name, lat, and lng, and sources or a provenance of own_knowledge or friend_tip. Set icon, tags, and price_level on every place.",
       inputSchema: {
         places: z
           .array(
@@ -670,6 +723,9 @@ export function registerViaMxTools(server: McpServer, actor: ToolActor) {
               google_maps_url: z.string().optional(),
               research_notes: z.string().optional(),
               personal_notes: z.string().optional(),
+              sources: z.array(sourceInput).optional(),
+              provenance: provenanceInput,
+              friend_name: z.string().optional(),
               icon: z.string().nullable().optional(),
               tags: z.array(z.string()).optional(),
               for_members: z.array(z.string()).optional(),
@@ -688,6 +744,7 @@ export function registerViaMxTools(server: McpServer, actor: ToolActor) {
           userId,
           input.places.map((place) => ({
             listId: place.list_id,
+            sources: citedSources(place, [place.research_notes, place.personal_notes].filter(Boolean).join("\n")),
             googlePlaceId: place.google_place_id,
             name: place.name,
             address: place.address,
@@ -726,7 +783,7 @@ export function registerViaMxTools(server: McpServer, actor: ToolActor) {
     "update_place",
     {
       title: "Update place",
-      description: "Edit a saved place's list, name, notes, icon, tags, price level, or contact details.",
+      description: "Edit a saved place's list, name, notes, icon, tags, price level, or contact details. Notes, including research_notes, need sources or provenance own_knowledge or a named friend_tip.",
       inputSchema: {
         place_id: z.string(),
         list_id: z.string().optional(),
@@ -734,6 +791,9 @@ export function registerViaMxTools(server: McpServer, actor: ToolActor) {
         address: z.string().nullable().optional(),
         research_notes: z.string().nullable().optional(),
         personal_notes: z.string().nullable().optional(),
+        sources: z.array(sourceInput).optional(),
+        provenance: provenanceInput,
+        friend_name: z.string().optional(),
         tags: z.array(z.string()).optional(),
         for_members: z.array(z.string()).optional().describe("Display names this place is mainly for. Replaces any existing for- tags."),
         icon: z.string().nullable().optional().describe("Primary pin icon slug. Null clears it."),
@@ -747,6 +807,8 @@ export function registerViaMxTools(server: McpServer, actor: ToolActor) {
     },
     async (input) =>
       run(async () => {
+        const noteText = [input.research_notes, input.personal_notes].filter((value): value is string => typeof value === "string" && value.trim().length > 0).join("\n");
+        const sources = noteText || input.sources?.length || input.provenance ? citedSources(input, noteText) : [];
         const place = await updatePlace(repo, userId, input.place_id, {
           listId: input.list_id,
           name: input.name,
@@ -763,9 +825,13 @@ export function registerViaMxTools(server: McpServer, actor: ToolActor) {
           website: input.website,
           phone: input.phone,
         });
+        if (sources.length > 0) {
+          await addPlaceSource(repo, userId, place.id, sources, noteText ? { kind: "research", body: noteText } : null);
+        }
         await note("update_place", place.mapId, `Updated ${place.name}`, { place_id: place.id });
         const map = await repo.getMapById(place.mapId);
-        return presentPlace(place, map ?? { centerLat: place.lat, centerLng: place.lng, countryCode: null });
+        const [placeSources, placeNotes] = await Promise.all([repo.sourcesForMap(place.mapId), repo.notesForMap(place.mapId)]);
+        return presentPlace(place, map ?? { centerLat: place.lat, centerLng: place.lng, countryCode: null }, { sources: placeSources, notes: placeNotes });
       }),
   );
 
@@ -961,6 +1027,135 @@ export function registerViaMxTools(server: McpServer, actor: ToolActor) {
       run(async () => {
         await removeItineraryStop(repo, userId, stop_id);
         return { deleted: true, stop_id };
+      }),
+  );
+
+  server.registerTool(
+    "add_place_source",
+    {
+      title: "Add place source",
+      description: "Attach one or more sources to a saved place. Pass sources, or provenance own_knowledge, or provenance friend_tip with friend_name.",
+      inputSchema: {
+        place_id: z.string(),
+        sources: z.array(sourceInput).optional(),
+        provenance: provenanceInput,
+        friend_name: z.string().optional(),
+        note: z.string().optional().describe("Optional note saved with these sources."),
+      },
+    },
+    async (input) =>
+      run(async () => {
+        const sources = citedSources(input, input.note);
+        const place = await addPlaceSource(repo, userId, input.place_id, sources, input.note ? { kind: "personal", body: input.note } : null);
+        await note("add_place_source", place.mapId, `Added a source for ${place.name}`, { place_id: place.id });
+        return { place_id: place.id, sources };
+      }),
+  );
+
+  server.registerTool(
+    "list_place_sources",
+    {
+      title: "List place sources",
+      description: "List the sources and notes recorded for one saved place.",
+      inputSchema: { place_id: z.string() },
+      annotations: { readOnlyHint: true },
+    },
+    async ({ place_id }) =>
+      run(async () => {
+        const place = await getOwnedPlace(repo, userId, place_id);
+        const [sources, notes, links] = await Promise.all([
+          repo.sourcesForMap(place.mapId),
+          repo.notesForMap(place.mapId),
+          repo.noteLinksForMap(place.mapId),
+        ]);
+        return {
+          place_id: place.id,
+          sources: sources.filter((source) => source.placeId === place.id),
+          notes: notes.filter((item) => item.placeId === place.id),
+          note_links: links,
+        };
+      }),
+  );
+
+  server.registerTool(
+    "add_place_note",
+    {
+      title: "Add place note",
+      description: "Add a research or personal note. Cite sources, or set provenance to own_knowledge, or friend_tip with friend_name. A note is not saved without one of those.",
+      inputSchema: {
+        place_id: z.string(),
+        body: z.string(),
+        kind: z.enum(["research", "personal"]).optional(),
+        sources: z.array(sourceInput).optional(),
+        provenance: provenanceInput,
+        friend_name: z.string().optional(),
+      },
+    },
+    async (input) =>
+      run(async () => {
+        const sources = citedSources(input, input.body);
+        const place = await addPlaceSource(
+          repo,
+          userId,
+          input.place_id,
+          sources,
+          { kind: input.kind ?? "personal", body: input.body },
+        );
+        await note("add_place_note", place.mapId, `Added a note on ${place.name}`, { place_id: place.id });
+        return { place_id: place.id };
+      }),
+  );
+
+  server.registerTool(
+    "import_link",
+    {
+      title: "Import a link",
+      description:
+        "Read public metadata for an Instagram, TikTok, YouTube, or article link and suggest Google place matches. Without place_id or google_place_id, nothing is saved. With a place id, or a google_place_id that already exists on the map, the link is added as a source instead of a duplicate place.",
+      inputSchema: {
+        map_id: z.string(),
+        url: z.string(),
+        place_id: z.string().optional(),
+        google_place_id: z.string().optional(),
+        list_id: z.string().optional().describe("Required only when saving a new place from a chosen Google match."),
+        note: z.string().optional(),
+      },
+    },
+    async (input) =>
+      run(async () => {
+        const preview = await previewImportedLink(input.url);
+        if (!input.place_id && !input.google_place_id) {
+          return {
+            saved: false,
+            preview: preview.preview,
+            query: preview.query,
+            matches: preview.results.map(presentSearch),
+          };
+        }
+        const match = input.google_place_id
+          ? preview.results.find((result) => result.googlePlaceId === input.google_place_id) ?? null
+          : null;
+        const saved = await saveImportedLink(repo, userId, {
+          mapId: input.map_id,
+          source: {
+            type: preview.preview.type,
+            url: preview.preview.finalUrl,
+            title: preview.preview.title,
+            snippet: preview.preview.snippet,
+            authorName: preview.preview.authorName,
+            addedVia: "mcp",
+          },
+          placeId: input.place_id,
+          googlePlaceId: input.google_place_id,
+          name: match?.name,
+          listId: input.list_id,
+          lat: match?.lat,
+          lng: match?.lng,
+          address: match?.address,
+          note: input.note ?? preview.preview.snippet,
+        });
+        await note("import_link", input.map_id, `Imported a link for ${saved.place.name}`, { place_id: saved.place.id });
+        return { saved: true, added_source: saved.addedSource, place_id: saved.place.id };
       }),
   );
 

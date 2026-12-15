@@ -764,6 +764,55 @@ function walk() {
   );
 }
 
+function camera() {
+  return (
+    <>
+      <P d="M4 8.2h3.2l1.2-2h7.2l1.2 2H20v10.2H4Z" fill="cream" stroke="outline" sw={1.35} />
+      <C cx={12} cy={13.2} r={3.1} fill="blue" stroke="outline" sw={1.2} />
+      <C cx={12} cy={13.2} r={1.2} fill="ochre" />
+    </>
+  );
+}
+
+function note() {
+  return (
+    <>
+      <P d="M9 4.2v15.2" stroke="outline" sw={1.5} />
+      <P d="M9 6.2c3.2-2 6.2-1 8.2.4v8.4c-2-1.4-5-2.4-8.2-.4" fill="terracotta" stroke="outline" sw={1.2} />
+      <P d="M15.2 5.2c.4 1.6.2 3.2-.6 4.4" stroke="ochre" sw={1.2} />
+    </>
+  );
+}
+
+function play() {
+  return (
+    <>
+      <C cx={12} cy={12} r={8} fill="cream" stroke="outline" sw={1.35} />
+      <P d="M10.2 8.4 16.4 12 10.2 15.6Z" fill="terracotta" stroke="outline" sw={1.1} />
+    </>
+  );
+}
+
+function bird() {
+  return (
+    <>
+      <P d="M4.2 14.2c2.2-4.6 5.4-7 9.4-7.4 1.6 1.8 2.2 3.6 1.8 5.4-2 .2-3.8-.2-5.4-1.2-1.6 2.2-2.2 4-1.6 5.6-2.4-.6-4.2-1.6-5.4-3" fill="blue" stroke="outline" sw={1.2} />
+      <P d="M14.2 7.2c1.6-.8 3.2-.8 4.8 0" stroke="ochre" sw={1.2} />
+    </>
+  );
+}
+
+function chat() {
+  return (
+    <>
+      <P d="M5 6.2h14v9.2H9.2L5 18.2Z" fill="cream" stroke="outline" sw={1.35} />
+      <C cx={9} cy={10.6} r={1} fill="terracotta" />
+      <C cx={12} cy={10.6} r={1} fill="ochre" />
+      <C cx={15} cy={10.6} r={1} fill="green" />
+    </>
+  );
+}
+
 export const GLYPHS: Record<IconName, () => ReactNode> = {
   tacos,
   "cocktail-bar": cocktailBar,
@@ -834,4 +883,9 @@ export const GLYPHS: Record<IconName, () => ReactNode> = {
   candle,
   search,
   walk,
+  camera,
+  note,
+  play,
+  bird,
+  chat,
 };
