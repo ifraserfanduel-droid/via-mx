@@ -2,18 +2,84 @@
 
 Via-MX includes material from the following third-party projects.
 
-## Noto Emoji — bakery map icon
+## Noto Emoji — map icons
 
-- **Used in:** `bakery()` in `src/components/icons/glyphs.tsx` (the croissant map icon).
-- **Source:** Noto Emoji, U+1F950 croissant, `2D/svg/emoji_u1f950.svg`, https://github.com/googlefonts/noto-emoji
+- **Used in:** the map icon glyphs in `src/components/icons/glyphs.tsx`. Each derived glyph names its source emoji in a comment.
+- **Source:** Noto Emoji, https://github.com/googlefonts/noto-emoji, image files under `2D/svg/` (table below).
 - **Copyright:** Copyright 2013 Google Inc. All Rights Reserved.
 - **Licence:** Apache License, Version 2.0 (full text below). The image resources in Noto Emoji are under Apache 2.0; the fonts are under the SIL Open Font License, which does not apply here.
-- **Changes made by Via-MX:**
-  - The gradients, highlights and cream accents were removed.
-  - The body and underside shapes were merged into one flat shape.
+- **Changes made by Via-MX** (all derived glyphs):
+  - Gradients, highlights and shading were removed and each image was reduced to two or three flat colours.
+  - Colours were mapped onto the Via-MX icon paint tokens, so every glyph follows the app's colour and mono icon modes.
+  - Overlapping shapes were cut apart so no two regions stack, and small fragments were dropped.
+  - Bold dark detail lines were added along the main internal edges.
   - The art was rescaled from the 128-unit canvas to Via-MX's 24-unit icon grid.
-  - Five original segment grooves were added.
-  - It was recoloured through the Via-MX icon paint tokens (`bake`, `deep`), so it follows the app's colour and mono icon modes.
+  - The croissant (`bakery`) also had its body and underside merged into one shape and five segment grooves added.
+
+| Glyph | Source emoji | Noto file |
+| --- | --- | --- |
+| `tacos` | U+1F32E 🌮 | `2D/svg/emoji_u1f32e.svg` |
+| `cocktail-bar` | U+1F378 🍸 | `2D/svg/emoji_u1f378.svg` |
+| `vegan` | U+1F331 🌱 | `2D/svg/emoji_u1f331.svg` |
+| `coffee` | U+2615 ☕ | `2D/svg/emoji_u2615.svg` |
+| `seafood` | U+1F99E 🦞 | `2D/svg/emoji_u1f99e.svg` |
+| `beach` | U+1F3D6 🏖 | `2D/svg/emoji_u1f3d6.svg` |
+| `restaurant` | U+1F37D 🍽 | `2D/svg/emoji_u1f37d.svg` |
+| `fine-dining` | U+1F6CE 🛎 | `2D/svg/emoji_u1f6ce.svg` |
+| `steak` | U+1F969 🥩 | `2D/svg/emoji_u1f969.svg` |
+| `pizza` | U+1F355 🍕 | `2D/svg/emoji_u1f355.svg` |
+| `ramen` | U+1F35C 🍜 | `2D/svg/emoji_u1f35c.svg` |
+| `brunch` | U+1F95E 🥞 | `2D/svg/emoji_u1f95e.svg` |
+| `bakery` | U+1F950 🥐 | `2D/svg/emoji_u1f950.svg` |
+| `dessert` | U+1F370 🍰 | `2D/svg/emoji_u1f370.svg` |
+| `street-food` | U+1F362 🍢 | `2D/svg/emoji_u1f362.svg` |
+| `wine-bar` | U+1F377 🍷 | `2D/svg/emoji_u1f377.svg` |
+| `pub` | U+1F37A 🍺 | `2D/svg/emoji_u1f37a.svg` |
+| `mezcal` | U+1F943 🥃 | `2D/svg/emoji_u1f943.svg` |
+| `rooftop` | U+1F307 🌇 | `2D/svg/emoji_u1f307.svg` |
+| `nightlife` | U+1FAA9 🪩 | `2D/svg/emoji_u1faa9.svg` |
+| `park` | U+1F333 🌳 | `2D/svg/emoji_u1f333.svg` |
+| `viewpoint` | U+1F52D 🔭 | `2D/svg/emoji_u1f52d.svg` |
+| `museum` | U+1F3DB 🏛 | `2D/svg/emoji_u1f3db.svg` |
+| `shopping` | U+1F6CD 🛍 | `2D/svg/emoji_u1f6cd.svg` |
+| `spa` | U+2668 ♨ | `2D/svg/emoji_u2668.svg` |
+| `activity` | U+1F3AF 🎯 | `2D/svg/emoji_u1f3af.svg` |
+| `hidden-gem` | U+1F48E 💎 | `2D/svg/emoji_u1f48e.svg` |
+| `book` | U+1F4DA 📚 | `2D/svg/emoji_u1f4da.svg` |
+| `boot` | U+1F97E 🥾 | `2D/svg/emoji_u1f97e.svg` |
+| `hotel` | U+1F6CF 🛏 | `2D/svg/emoji_u1f6cf.svg` |
+| `transit` | U+1F683 🚃 | `2D/svg/emoji_u1f683.svg` |
+| `ai` | U+2728 ✨ | `2D/svg/emoji_u2728.svg` |
+| `plane` | U+2708 ✈ | `2D/svg/emoji_u2708.svg` |
+| `home` | U+1F3E0 🏠 | `2D/svg/emoji_u1f3e0.svg` |
+| `pin` | U+1F4CD 📍 | `2D/svg/emoji_u1f4cd.svg` |
+| `check` | U+2714 ✔ | `2D/svg/emoji_u2714.svg` |
+| `city` | U+1F3D9 🏙 | `2D/svg/emoji_u1f3d9.svg` |
+| `luggage` | U+1F9F3 🧳 | `2D/svg/emoji_u1f9f3.svg` |
+| `family` | U+1F9F8 🧸 | `2D/svg/emoji_u1f9f8.svg` |
+| `mountain` | U+1F3D4 🏔 | `2D/svg/emoji_u1f3d4.svg` |
+| `weekend` | U+2600 ☀ | `2D/svg/emoji_u2600.svg` |
+| `wave` | U+1F30A 🌊 | `2D/svg/emoji_u1f30a.svg` |
+| `neighborhood` | U+1F3D8 🏘 | `2D/svg/emoji_u1f3d8.svg` |
+| `map` | U+1F5FA 🗺 | `2D/svg/emoji_u1f5fa.svg` |
+| `calendar` | U+1F5D3 🗓 | `2D/svg/emoji_u1f5d3.svg` |
+| `rain` | U+1F327 🌧 | `2D/svg/emoji_u1f327.svg` |
+| `compass` | U+1F9ED 🧭 | `2D/svg/emoji_u1f9ed.svg` |
+| `candle` | U+1F56F 🕯 | `2D/svg/emoji_u1f56f.svg` |
+| `search` | U+1F50E 🔎 | `2D/svg/emoji_u1f50e.svg` |
+| `walk` | U+1F6B6 🚶 | `2D/svg/emoji_u1f6b6.svg` |
+| `camera` | U+1F4F7 📷 | `2D/svg/emoji_u1f4f7.svg` |
+| `note` | U+1F3B5 🎵 | `2D/svg/emoji_u1f3b5.svg` |
+| `play` | U+25B6 ▶ | `2D/svg/emoji_u25b6.svg` |
+| `bird` | U+1F426 🐦 | `2D/svg/emoji_u1f426.svg` |
+| `chat` | U+1F4AC 💬 | `2D/svg/emoji_u1f4ac.svg` |
+
+Not derived from Noto artwork:
+
+- `route` is an original drawing; its composition (a road running to the horizon between verges) follows U+1F6E3 motorway.
+- The eighteen cuisine flags are original waved-cloth drawings of the national flag designs, which are public domain. No Noto flag artwork is used.
+
+No Twemoji or OpenMoji artwork is used.
 
 ### Apache License 2.0
 
