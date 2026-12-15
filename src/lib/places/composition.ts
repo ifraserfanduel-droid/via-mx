@@ -134,6 +134,11 @@ export function isKnownIcon(key: string): boolean {
   return iconEmoji(key) != null;
 }
 
+/** The same primary icon the pin pie would choose from a name, Google type, or tags. */
+export function suggestedIcon(input: CompositionInput): string | null {
+  return primaryKey(input, new Set(normalizeTags(input.tags ?? [])));
+}
+
 export function parseComposition(value: unknown): PlaceComposition | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const record = value as { slices?: unknown; source?: unknown; note?: unknown; signals?: unknown };

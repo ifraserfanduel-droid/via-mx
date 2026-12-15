@@ -25,6 +25,11 @@ export function FallbackMap({
   cameraKey = "map",
   focus = null,
   countryCode = null,
+  pois = [],
+  onPickPlace,
+  onPickPoint,
+  draft = null,
+  quietId = null,
 }: {
   places: PlaceRecord[];
   lists: ListRecord[];
@@ -39,6 +44,11 @@ export function FallbackMap({
   cameraKey?: string;
   focus?: MapPlaceFocus | null;
   countryCode?: string | null;
+  pois?: { id: string; name: string; lat: number; lng: number }[];
+  onPickPlace?: (placeId: string) => void;
+  onPickPoint?: (point: { lat: number; lng: number }) => void;
+  draft?: { lat: number; lng: number } | null;
+  quietId?: string | null;
 }) {
   const [frame, setFrame] = useState(() => boundsFor(pinPoints(places, route), center));
   const [zoom, setZoom] = useState(1);
@@ -51,6 +61,8 @@ export function FallbackMap({
   const [focusedId, setFocusedId] = useState<string | null>(null);
   const [userHasInteracted, setUserHasInteracted] = useState(false);
   const drag = useRef<{ x: number; y: number; panX: number; panY: number } | null>(null);
+  const press = useRef<{ x: number; y: number; moved: boolean; timer: number } | null>(null);
+  const cameraRef = useRef<HTMLDivElement>(null);
   function markInteracted() {
     setUserHasInteracted(true);
   }
@@ -77,8 +89,12 @@ export function FallbackMap({
   } else if (selectedId !== trackedSelected) {
     setTrackedSelected(selectedId);
     setFocusedId(null);
-    const place = selectedId ? places.find((item) => item.id === selectedId) : null;
-    if (place) resetView(boundsFor([place], place));
+    if (selectedId && selectedId === quietId) {
+      setFocusedId(null);
+    } else {
+      const place = selectedId ? places.find((item) => item.id === selectedId) : null;
+      if (place) resetView(boundsFor([place], place));
+    }
   } else if (focusKey !== trackedFocus) {
     const previous = trackedFocus;
     setTrackedFocus(focusKey);
@@ -86,6 +102,17 @@ export function FallbackMap({
       if (route.focus) resetView(boundsFor([route.focus], route.focus));
       else resetView(boundsFor(pinPoints(places, route), center));
     }
+  }
+  function dropAt(clientX: number, clientY: number) {
+    const node = cameraRef.current;
+    if (!node || !onPickPoint) return;
+    const rect = node.getBoundingClientRect();
+    if (rect.width < 1 || rect.height < 1) return;
+    const x = (clientX - rect.left) / rect.width;
+    const y = (clientY - rect.top) / rect.height;
+    const lat = frame.north - y * (frame.north - frame.south);
+    const lng = frame.west + x * (frame.east - frame.west);
+    onPickPoint({ lat, lng });
   }
   const listById = new Map(lists.map((list) => [list.id, list]));
 
@@ -99,7 +126,15 @@ export function FallbackMap({
       <div
         className="absolute inset-0 cursor-grab chart-grid active:cursor-grabbing"
         onPointerDown={(event) => {
+          const target = event.target as Element;
+          if (target.closest("[data-pin], [data-poi], [data-draft-pin], button")) return;
           markInteracted();
+          const timer = window.setTimeout(() => {
+            if (!press.current || press.current.moved) return;
+            press.current.moved = true;
+            dropAt(event.clientX, event.clientY);
+          }, 480);
+          press.current = { x: event.clientX, y: event.clientY, moved: false, timer };
           drag.current = { x: event.clientX, y: event.clientY, panX: pan.x, panY: pan.y };
           event.currentTarget.setPointerCapture(event.pointerId);
         }}
@@ -109,13 +144,28 @@ export function FallbackMap({
           setZoom((value) => Math.min(2.4, Math.max(0.8, value + step)));
         }}
         onPointerMove={(event) => {
-          if (!drag.current) return;
+          if (!drag.current || !press.current) return;
+          const dx = event.clientX - press.current.x;
+          const dy = event.clientY - press.current.y;
+          if (Math.hypot(dx, dy) <= 8) return;
+          press.current.moved = true;
+          window.clearTimeout(press.current.timer);
           setPan({
             x: drag.current.panX + event.clientX - drag.current.x,
             y: drag.current.panY + event.clientY - drag.current.y,
           });
         }}
-        onPointerUp={() => {
+        onPointerUp={(event) => {
+          const info = press.current;
+          press.current = null;
+          drag.current = null;
+          if (!info || !onPickPoint) return;
+          window.clearTimeout(info.timer);
+          if (!info.moved) dropAt(event.clientX, event.clientY);
+        }}
+        onPointerCancel={() => {
+          if (press.current) window.clearTimeout(press.current.timer);
+          press.current = null;
           drag.current = null;
         }}
       >
@@ -128,6 +178,7 @@ export function FallbackMap({
               : "absolute inset-x-4 top-16 bottom-16"
           }
           data-map-camera
+          ref={cameraRef}
           style={{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`, transformOrigin: "center" }}
         >
           {route && route.line.length >= 2 ? (
@@ -187,6 +238,34 @@ export function FallbackMap({
               </button>
             );
           })}
+          {pois.map((poi) => {
+            const point = project(poi.lat, poi.lng, frame);
+            return (
+              <button
+                key={poi.id}
+                type="button"
+                data-poi={poi.name}
+                aria-label={poi.name}
+                className="absolute grid h-11 w-11 -translate-x-1/2 -translate-y-1/2 place-items-center"
+                style={{ left: `${point.x}%`, top: `${point.y}%` }}
+                onPointerDown={(event) => event.stopPropagation()}
+                onClick={() => onPickPlace?.(poi.id)}
+              >
+                <span className="h-3.5 w-3.5 rounded-full border-2 border-white bg-[#E54877] shadow" />
+              </button>
+            );
+          })}
+          {draft ? (
+            <div
+              data-draft-pin
+              className="pointer-events-none absolute -translate-x-1/2 -translate-y-full"
+              style={{ left: `${project(draft.lat, draft.lng, frame).x}%`, top: `${project(draft.lat, draft.lng, frame).y}%` }}
+            >
+              <span className="grid h-11 w-11 place-items-center">
+                <span className="h-4 w-4 rounded-full border-2 border-white bg-ink shadow" />
+              </span>
+            </div>
+          ) : null}
           {people.map((person) => {
             const point = project(person.lat, person.lng, frame);
             return (

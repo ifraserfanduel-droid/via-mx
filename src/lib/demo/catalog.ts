@@ -566,6 +566,26 @@ export function findDemoPlace(key: string): DemoPlace | undefined {
   return DEMO_PLACES.find((place) => place.key === key);
 }
 
+export function nearestDemoPlace(lat: number, lng: number, radiusMeters: number): PlaceSearchResult | null {
+  let best: { place: DemoPlace; distance: number } | null = null;
+  for (const place of DEMO_PLACES) {
+    const distance = distanceMeters({ lat, lng }, place);
+    if (distance > radiusMeters) continue;
+    if (!best || distance < best.distance) best = { place, distance };
+  }
+  return best ? toSearchResult(best.place) : null;
+}
+
+/** Unsaved catalog spots drawn as base-map POIs when Google Maps is not configured. */
+export function demoMapPois(
+  center: { lat: number; lng: number },
+  savedIds: ReadonlySet<string>,
+): { id: string; name: string; lat: number; lng: number }[] {
+  return DEMO_PLACES.filter((place) => !place.saved && !savedIds.has(place.key) && distanceMeters(center, place) <= 40000)
+    .slice(0, 8)
+    .map((place) => ({ id: place.key, name: place.name, lat: place.lat, lng: place.lng }));
+}
+
 export function searchDemoCatalog(input: {
   query: string;
   lat?: number;

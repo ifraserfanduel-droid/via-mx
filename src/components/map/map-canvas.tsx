@@ -31,6 +31,11 @@ export function MapCanvas({
   cameraKey,
   focus = null,
   countryCode = null,
+  pois = [],
+  onPickPlace,
+  onPickPoint,
+  draft = null,
+  quietId = null,
 }: {
   apiKey: string | null;
   mapId: string;
@@ -48,6 +53,11 @@ export function MapCanvas({
   cameraKey: string;
   focus?: MapPlaceFocus | null;
   countryCode?: string | null;
+  pois?: { id: string; name: string; lat: number; lng: number }[];
+  onPickPlace?: (placeId: string) => void;
+  onPickPoint?: (point: { lat: number; lng: number }) => void;
+  draft?: { lat: number; lng: number } | null;
+  quietId?: string | null;
 }) {
   if (!apiKey) {
     return (
@@ -65,6 +75,11 @@ export function MapCanvas({
         cameraKey={cameraKey}
         focus={focus}
         countryCode={countryCode}
+        pois={pois}
+        onPickPlace={onPickPlace}
+        onPickPoint={onPickPoint}
+        draft={draft}
+        quietId={quietId}
       />
     );
   }
@@ -83,6 +98,11 @@ export function MapCanvas({
       cameraKey={cameraKey}
       focus={focus}
       countryCode={countryCode}
+      pois={pois}
+      onPickPlace={onPickPlace}
+      onPickPoint={onPickPoint}
+      draft={draft}
+      quietId={quietId}
     />
   );
 
@@ -105,6 +125,10 @@ export function MapCanvas({
         focus={focus}
         layout={layout}
         countryCode={countryCode}
+        onPickPlace={onPickPlace}
+        onPickPoint={onPickPoint}
+        draft={draft}
+        quietId={quietId}
       />
     </MapGoogleBoundary>
   );

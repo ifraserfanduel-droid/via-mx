@@ -29,6 +29,10 @@ export function GoogleAtlas({
   focus = null,
   layout = "app",
   countryCode = null,
+  onPickPlace,
+  onPickPoint,
+  draft = null,
+  quietId = null,
 }: {
   apiKey: string;
   mapId: string;
@@ -46,8 +50,13 @@ export function GoogleAtlas({
   focus?: MapPlaceFocus | null;
   layout?: "app" | "public";
   countryCode?: string | null;
+  onPickPlace?: (placeId: string) => void;
+  onPickPoint?: (point: { lat: number; lng: number }) => void;
+  draft?: { lat: number; lng: number } | null;
+  quietId?: string | null;
 }) {
   const listById = useMemo(() => new globalThis.Map(lists.map((list) => [list.id, list])), [lists]);
+  const ignoreMapClick = useRef(false);
   const unset = isUnsetCenter(center) && places.length === 0;
   return (
     <APIProvider apiKey={apiKey}>
@@ -60,10 +69,24 @@ export function GoogleAtlas({
         disableDefaultUI
         zoomControl
         zoomControlOptions={{ position: 7 }}
-        clickableIcons={false}
+        clickableIcons={Boolean(onPickPlace)}
+        onClick={(event) => {
+          if (ignoreMapClick.current) {
+            ignoreMapClick.current = false;
+            if (event.detail.placeId) event.stop();
+            return;
+          }
+          if (event.detail.placeId && onPickPlace) {
+            event.stop();
+            onPickPlace(event.detail.placeId);
+            return;
+          }
+          if (event.detail.latLng && onPickPoint) onPickPoint(event.detail.latLng);
+        }}
         style={{ width: "100%", height: "100%" }}
       >
-        <FitAndFollow places={places} selectedId={selectedId} center={center} placeQuery={placeQuery} route={route} cameraKey={cameraKey} focus={focus} />
+        <FitAndFollow places={places} selectedId={selectedId} center={center} placeQuery={placeQuery} route={route} cameraKey={cameraKey} focus={focus} quietId={quietId} />
+        <HoldToDrop onPickPoint={onPickPoint} />
         <div className={`absolute right-3 z-10 ${layout === "app" ? "top-[7.75rem]" : "top-[10.75rem]"}`}>
           <MapRecenter places={places} route={route} />
         </div>
@@ -74,7 +97,10 @@ export function GoogleAtlas({
             <AdvancedMarker
               key={place.id}
               position={{ lat: place.lat, lng: place.lng }}
-              onClick={() => onSelect(place.id)}
+              onClick={() => {
+                ignoreMapClick.current = true;
+                onSelect(place.id);
+              }}
               title={place.name}
             >
               <EmojiPin
@@ -95,11 +121,21 @@ export function GoogleAtlas({
             </span>
           </AdvancedMarker>
         ))}
+        {draft ? (
+          <AdvancedMarker position={draft}>
+            <span data-draft-pin className="grid h-11 w-11 place-items-center">
+              <span className="h-4 w-4 rounded-full border-2 border-white bg-[#E54877] shadow" />
+            </span>
+          </AdvancedMarker>
+        ) : null}
         {people.map((person) => (
           <AdvancedMarker
             key={person.userId}
             position={{ lat: person.lat, lng: person.lng }}
-            onClick={() => onSelectPerson?.(person.userId)}
+            onClick={() => {
+              ignoreMapClick.current = true;
+              onSelectPerson?.(person.userId);
+            }}
             title={person.name}
           >
             <PersonAvatar
@@ -140,6 +176,7 @@ function FitAndFollow({
   route,
   cameraKey,
   focus,
+  quietId,
 }: {
   places: PlaceRecord[];
   selectedId: string | null;
@@ -148,6 +185,7 @@ function FitAndFollow({
   route: MapRoute | null;
   cameraKey: string;
   focus: MapPlaceFocus | null;
+  quietId: string | null;
 }) {
   const map = useMap();
   const placesRef = useRef(places);
@@ -226,11 +264,11 @@ function FitAndFollow({
   useEffect(() => {
     if (!map || seenSelected.current === selectedId) return;
     seenSelected.current = selectedId;
-    if (!selectedId) return;
+    if (!selectedId || selectedId === quietId) return;
     const place = placesRef.current.find((item) => item.id === selectedId);
     if (!place) return;
     moveToPoints(map, [{ lat: place.lat, lng: place.lng }], false, moving, 14, moveGeneration);
-  }, [map, selectedId]);
+  }, [map, selectedId, quietId]);
 
   useEffect(() => {
     if (!map || !focus || seenPlaceFocus.current === focus.nonce) return;
@@ -343,6 +381,76 @@ function RouteLine({ route }: { route: MapRoute | null }) {
     });
     return () => line.setMap(null);
   }, [map, routeKey]);
+  return null;
+}
+
+function HoldToDrop({ onPickPoint }: { onPickPoint?: (point: { lat: number; lng: number }) => void }) {
+  const map = useMap();
+  const onPickRef = useRef(onPickPoint);
+  const canDrop = Boolean(onPickPoint);
+  useEffect(() => {
+    onPickRef.current = onPickPoint;
+  }, [onPickPoint]);
+  useEffect(() => {
+    if (!map || !canDrop) return;
+    const node = map.getDiv();
+    const overlay = new google.maps.OverlayView();
+    overlay.onAdd = () => {};
+    overlay.draw = () => {};
+    overlay.setMap(map);
+    let timer = 0;
+    let startX = 0;
+    let startY = 0;
+    let held = false;
+    function pointFrom(event: PointerEvent) {
+      const projection = overlay.getProjection();
+      if (!projection) return null;
+      const rect = node.getBoundingClientRect();
+      const latLng = projection.fromContainerPixelToLatLng(
+        new google.maps.Point(event.clientX - rect.left, event.clientY - rect.top),
+      );
+      return latLng ? { lat: latLng.lat(), lng: latLng.lng() } : null;
+    }
+    function onDown(event: PointerEvent) {
+      if (!onPickRef.current) return;
+      const target = event.target as Element | null;
+      if (target?.closest("[data-pin], [data-draft-pin], button")) return;
+      startX = event.clientX;
+      startY = event.clientY;
+      held = false;
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        held = true;
+        const point = pointFrom(event);
+        if (point) onPickRef.current?.(point);
+      }, 480);
+    }
+    function onMove(event: PointerEvent) {
+      if (Math.hypot(event.clientX - startX, event.clientY - startY) > 10) window.clearTimeout(timer);
+    }
+    function onUp() {
+      window.clearTimeout(timer);
+      if (held) {
+        const stop = (event: Event) => {
+          event.stopPropagation();
+          node.removeEventListener("click", stop, true);
+        };
+        node.addEventListener("click", stop, true);
+      }
+    }
+    node.addEventListener("pointerdown", onDown);
+    node.addEventListener("pointermove", onMove);
+    node.addEventListener("pointerup", onUp);
+    node.addEventListener("pointercancel", onUp);
+    return () => {
+      window.clearTimeout(timer);
+      overlay.setMap(null);
+      node.removeEventListener("pointerdown", onDown);
+      node.removeEventListener("pointermove", onMove);
+      node.removeEventListener("pointerup", onUp);
+      node.removeEventListener("pointercancel", onUp);
+    };
+  }, [map, canDrop]);
   return null;
 }
 

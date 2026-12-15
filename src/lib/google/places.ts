@@ -1,9 +1,10 @@
 import "server-only";
 
-import { findDemoPlace, searchDemoCatalog, toSearchResult } from "@/lib/demo/catalog";
+import { findDemoPlace, nearestDemoPlace, searchDemoCatalog, toSearchResult } from "@/lib/demo/catalog";
 import { distanceMeters } from "@/lib/domain/text";
-import type { PlaceSearchResult } from "@/lib/domain/types";
+import type { PlacePhotoRef, PlaceSearchResult } from "@/lib/domain/types";
 import { placesApiKey } from "@/lib/env";
+import { photoRefsFromJson } from "@/lib/google/photo-refs";
 
 export interface PlaceSearchInput {
   query: string;
@@ -39,6 +40,18 @@ interface GooglePlace {
   servesCocktails?: boolean;
   websiteUri?: string;
   nationalPhoneNumber?: string;
+  photos?: { name?: string; authorAttributions?: { displayName?: string; uri?: string; photoUri?: string }[] }[];
+}
+
+export interface PlaceSuggestion {
+  placeId: string;
+  label: string;
+  detail: string;
+}
+
+export interface PlacePreview {
+  place: PlaceSearchResult;
+  photos: PlacePhotoRef[];
 }
 
 const SEARCH_MASK = [
@@ -66,7 +79,7 @@ const SEARCH_MASK = [
   "places.nationalPhoneNumber",
 ].join(",");
 
-const DETAIL_MASK = SEARCH_MASK.replaceAll("places.", "");
+const DETAIL_MASK = `${SEARCH_MASK.replaceAll("places.", "")},photos`;
 
 function placesReferer(): string {
   return process.env.NEXT_PUBLIC_APP_URL || "https://via-mx.vercel.app/";
@@ -114,6 +127,168 @@ export async function lookupExternalPlace(googlePlaceId: string): Promise<PlaceS
   }
   const place = (await response.json()) as GooglePlace;
   return mapGooglePlace(place);
+}
+
+export async function previewPlace(googlePlaceId: string): Promise<PlacePreview | null> {
+  const demo = findDemoPlace(googlePlaceId);
+  if (demo) return { place: toSearchResult(demo), photos: [] };
+  const place = await lookupExternalPlace(googlePlaceId);
+  if (!place) return null;
+  const key = placesApiKey();
+  if (!key) return { place, photos: [] };
+  const response = await fetch(`https://places.googleapis.com/v1/places/${encodeURIComponent(googlePlaceId)}`, {
+    headers: placesHeaders(key, "photos"),
+  });
+  if (!response.ok) return { place, photos: [] };
+  const payload = (await response.json()) as GooglePlace;
+  return { place, photos: photosFromGoogle(payload.photos) };
+}
+
+export async function autocompletePlaces(input: {
+  input: string;
+  lat?: number;
+  lng?: number;
+}): Promise<PlaceSuggestion[]> {
+  const text = input.input.trim();
+  if (text.length < 2) return [];
+  const key = placesApiKey();
+  if (!key) {
+    return searchDemoCatalog({
+      query: text,
+      lat: input.lat,
+      lng: input.lng,
+      maxResults: 6,
+    }).map((place) => ({
+      placeId: place.googlePlaceId,
+      label: place.name,
+      detail: place.address ?? "",
+    }));
+  }
+  const body: Record<string, unknown> = { input: text };
+  if (input.lat != null && input.lng != null) {
+    body.locationBias = {
+      circle: {
+        center: { latitude: input.lat, longitude: input.lng },
+        radius: 8000,
+      },
+    };
+  }
+  const response = await fetch("https://places.googleapis.com/v1/places:autocomplete", {
+    method: "POST",
+    headers: placesHeaders(key, "suggestions.placePrediction.placeId,suggestions.placePrediction.text,suggestions.placePrediction.structuredFormat", true),
+    body: JSON.stringify(body),
+  });
+  if (!response.ok) {
+    const detail = await response.text();
+    throw new Error(`Google Places returned ${response.status}: ${detail.slice(0, 240)}`);
+  }
+  const payload = (await response.json()) as {
+    suggestions?: {
+      placePrediction?: {
+        placeId?: string;
+        text?: { text?: string };
+        structuredFormat?: { mainText?: { text?: string }; secondaryText?: { text?: string } };
+      };
+    }[];
+  };
+  const suggestions: PlaceSuggestion[] = [];
+  for (const item of payload.suggestions ?? []) {
+    const prediction = item.placePrediction;
+    const placeId = prediction?.placeId;
+    const label = prediction?.structuredFormat?.mainText?.text || prediction?.text?.text;
+    if (!placeId || !label) continue;
+    suggestions.push({
+      placeId,
+      label,
+      detail: prediction?.structuredFormat?.secondaryText?.text ?? "",
+    });
+    if (suggestions.length >= 6) break;
+  }
+  return suggestions;
+}
+
+export async function nearbyPlace(lat: number, lng: number): Promise<PlacePreview> {
+  const key = placesApiKey();
+  if (!key) {
+    return { place: nearestDemoPlace(lat, lng, 120) ?? droppedPin(lat, lng, null, "demo"), photos: [] };
+  }
+  const response = await fetch("https://places.googleapis.com/v1/places:searchNearby", {
+    method: "POST",
+    headers: placesHeaders(key, `${SEARCH_MASK},places.photos`, true),
+    body: JSON.stringify({
+      maxResultCount: 1,
+      rankPreference: "DISTANCE",
+      locationRestriction: {
+        circle: {
+          center: { latitude: lat, longitude: lng },
+          radius: 80,
+        },
+      },
+    }),
+  });
+  if (response.ok) {
+    const payload = (await response.json()) as { places?: GooglePlace[] };
+    const raw = payload.places?.[0];
+    const place = raw ? mapGooglePlace(raw) : null;
+    if (place && distanceMeters({ lat, lng }, place) <= 80) {
+      return { place, photos: photosFromGoogle(raw?.photos) };
+    }
+  }
+  return { place: droppedPin(lat, lng, await reverseLabel(lat, lng), "google"), photos: [] };
+}
+
+async function reverseLabel(lat: number, lng: number): Promise<string | null> {
+  try {
+    const url = new URL("https://nominatim.openstreetmap.org/reverse");
+    url.searchParams.set("format", "jsonv2");
+    url.searchParams.set("lat", String(lat));
+    url.searchParams.set("lon", String(lng));
+    const response = await fetch(url, {
+      headers: { "User-Agent": "Via-MX/1.0", Accept: "application/json" },
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!response.ok) return null;
+    const payload = (await response.json()) as { display_name?: string };
+    return payload.display_name?.trim() || null;
+  } catch {
+    return null;
+  }
+}
+
+function droppedPin(lat: number, lng: number, address: string | null, source: "google" | "demo"): PlaceSearchResult {
+  const label = address?.split(",")[0]?.trim();
+  return {
+    googlePlaceId: `geo:${lat.toFixed(5)},${lng.toFixed(5)}`,
+    name: label || "Dropped pin",
+    address,
+    lat,
+    lng,
+    rating: null,
+    userRatingsTotal: null,
+    priceLevel: null,
+    weekdayHours: [],
+    openNow: null,
+    website: null,
+    phone: null,
+    googleMapsUrl: null,
+    types: [],
+    source,
+  };
+}
+
+function photosFromGoogle(photos: GooglePlace["photos"]): PlacePhotoRef[] {
+  return (
+    photoRefsFromJson(
+      (photos ?? []).map((photo) => ({
+        name: photo.name,
+        attributions: (photo.authorAttributions ?? []).map((author) => ({
+          displayName: author.displayName,
+          uri: author.uri,
+          photoUri: author.photoUri,
+        })),
+      })),
+    ) ?? []
+  );
 }
 
 async function searchGoogle(key: string, input: PlaceSearchInput): Promise<PlaceSearchResult[]> {

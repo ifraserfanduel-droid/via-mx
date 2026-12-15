@@ -38,6 +38,7 @@ import type {
   MapKind,
   MapRecord,
   OwnerStats,
+  PlacePhotoRef,
   PlaceRecord,
   PlaceSearchResult,
   PublicAtlas,
@@ -103,6 +104,7 @@ export interface AddPlaceInput {
   servesBrunch?: boolean;
   servesVegetarianFood?: boolean;
   servesCocktails?: boolean;
+  photoRefs?: PlacePhotoRef[] | null;
 }
 
 export interface UpdatePlaceInput {
@@ -584,7 +586,7 @@ export async function addPlace(
     visitedOn: null,
     isFavorite: false,
     addedBy: ownerId,
-    photoRefs: null,
+    photoRefs: input.photoRefs && input.photoRefs.length > 0 ? input.photoRefs.slice(0, 2) : null,
     composition: null,
     createdAt: stamp,
     updatedAt: stamp,

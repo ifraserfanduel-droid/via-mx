@@ -36,7 +36,7 @@ import {
 import type { AtlasBundle, AtlasSnapshot, TravelMode } from "@/lib/domain/types";
 import { loadProfile, preferredMapId } from "@/lib/profile/service";
 import { googleMapId, mapsBrowserKey, missingEnv } from "@/lib/env";
-import { searchPlaces, type PlaceSearchInput } from "@/lib/google/places";
+import { autocompletePlaces, nearbyPlace, previewPlace, searchPlaces, type PlaceSearchInput } from "@/lib/google/places";
 import type { BootPayload } from "@/lib/domain/types";
 
 export type ActionResult<T> = { ok: true; data: T } | { ok: false; error: string };
@@ -157,6 +157,22 @@ export async function deleteListAction(mapId: string, listId: string): Promise<A
 
 export async function searchPlacesAction(input: PlaceSearchInput) {
   return act(async () => searchPlaces(input));
+}
+
+export async function lookupPlaceAction(placeId: string) {
+  return act(async () => {
+    const preview = await previewPlace(placeId);
+    if (!preview) throw new DomainError("NOT_FOUND", "That place could not be found.");
+    return preview;
+  });
+}
+
+export async function nearbyPlaceAction(point: { lat: number; lng: number }) {
+  return act(async () => nearbyPlace(point.lat, point.lng));
+}
+
+export async function autocompletePlacesAction(input: { input: string; lat?: number; lng?: number }) {
+  return act(async () => autocompletePlaces(input));
 }
 
 export async function addPlaceAction(mapId: string, input: AddPlaceInput): Promise<ActionResult<AtlasBundle>> {

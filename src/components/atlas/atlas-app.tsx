@@ -13,7 +13,9 @@ import { PeopleButton, PeopleSheet } from "@/components/atlas/people-sheet";
 import { useTripCollab } from "@/components/atlas/use-trip-collab";
 import { PersonCard } from "@/components/map/person-pin";
 import { initials } from "@/lib/collab/model";
+import { AddFromMap, type MapPick } from "@/components/atlas/add-from-map";
 import { PlaceCard } from "@/components/atlas/place-card";
+import { PlaceSearchBox } from "@/components/atlas/place-search-box";
 import { PlacesPanel } from "@/components/atlas/places-panel";
 import { TasteSurvey } from "@/components/atlas/taste-survey";
 import { EditRoute, TripSurvey } from "@/components/atlas/trip-survey";
@@ -24,9 +26,14 @@ import { MapCanvas } from "@/components/map/map-canvas";
 import { mapEmojiContext } from "@/lib/places/locale";
 import { Button, Field, Modal, NavTab, Wordmark, controlClass } from "@/components/ui";
 import {
+  addPlaceAction,
+  createListAction,
   createMapAction,
   deleteMapAction,
   loadMapAction,
+  lookupPlaceAction,
+  nearbyPlaceAction,
+  updatePlaceAction,
   type ActionResult,
 } from "@/lib/actions/atlas";
 import { signOutAction } from "@/lib/actions/auth";
@@ -34,7 +41,10 @@ import { emptyFilters, visiblePlaces, type MapFilters } from "@/lib/domain/filte
 import { guessPlatform, type AiPlatformId } from "@/lib/ai/platforms";
 import { subscribeMapChanges } from "@/lib/collab/realtime";
 import type { CollabMember } from "@/lib/collab/model";
-import type { AtlasBundle, AtlasSnapshot, BootPayload, ClientMap, OwnerStats, UserProfile } from "@/lib/domain/types";
+import { LIST_COLORS } from "@/lib/demo/constants";
+import { demoMapPois } from "@/lib/demo/catalog";
+import type { AtlasBundle, AtlasSnapshot, BootPayload, ClientMap, OwnerStats, PlaceRecord, PlaceSearchResult, UserProfile } from "@/lib/domain/types";
+import { suggestedIcon } from "@/lib/places/composition";
 import type { MapPlaceFocus } from "@/lib/maps/focus";
 import { hasTripRoute, routable, routePoints, type MapRoute } from "@/lib/trips/route";
 
@@ -75,6 +85,8 @@ export function AtlasApp({
   const [handoffMapId, setHandoffMapId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [sheet, setSheet] = useState<SheetSnap>("peek");
+  const [pick, setPick] = useState<MapPick | null>(null);
+  const [quietId, setQuietId] = useState<string | null>(null);
   const [mapFocus, setMapFocus] = useState<MapPlaceFocus | null>(null);
   const [pending, startTransition] = useTransition();
   const [activityTick, setActivityTick] = useState(0);
@@ -127,11 +139,14 @@ export function AtlasApp({
     };
   }, [activeMapId]);
 
-  function apply(data: AtlasBundle) {
+  function apply(data: AtlasBundle, selectId?: string) {
     setSnapshot(data.snapshot);
     setMaps(data.maps);
     setStats(data.stats);
-    setSelectedId((current) => (current && data.snapshot.places.some((place) => place.id === current) ? current : null));
+    setSelectedId((current) => {
+      const next = selectId ?? current;
+      return next && data.snapshot.places.some((place) => place.id === next) ? next : null;
+    });
   }
 
   function commit(result: Promise<ActionResult<AtlasBundle | null>>) {
@@ -157,6 +172,8 @@ export function AtlasApp({
     setIdeasOpen(false);
     setHandoffMapId(null);
     setMapFocus(null);
+    setPick(null);
+    setQuietId(null);
     const chosen = maps.find((map) => map.id === mapId);
     if (chosen) setView(chosen.kind === "hometown" ? "local" : "trips");
     startTransition(async () => {
@@ -190,6 +207,159 @@ export function AtlasApp({
       lng: place.lng,
     });
   }
+
+  function selectPlace(id: string) {
+    setPick(null);
+    setQuietId(null);
+    setSelectedId(id);
+    setPersonId(null);
+    setSheet("full");
+  }
+
+  function openPlace(placeId: string) {
+    setSelectedId(null);
+    setPersonId(null);
+    setSheet("full");
+    setPick({ status: "loading", label: "Looking up this place", point: null });
+    startTransition(async () => {
+      const result = await lookupPlaceAction(placeId);
+      if (!result.ok) {
+        setPick({ status: "error", message: result.error, point: null });
+        setError(result.error);
+        return;
+      }
+      setError(null);
+      setPick({ status: "ready", place: result.data.place, photos: result.data.photos, point: null });
+    });
+  }
+
+  function openPoint(point: { lat: number; lng: number }) {
+    setSelectedId(null);
+    setPersonId(null);
+    setSheet("full");
+    setPick({ status: "loading", label: "Add this spot", point });
+    startTransition(async () => {
+      const result = await nearbyPlaceAction(point);
+      if (!result.ok) {
+        setPick({ status: "error", message: result.error, point });
+        setError(result.error);
+        return;
+      }
+      setError(null);
+      setPick({ status: "ready", place: result.data.place, photos: result.data.photos, point });
+    });
+  }
+
+  function savePick(input: { listId: string; notes: string; newListName: string }) {
+    if (!snapshot || pick?.status !== "ready") return;
+    const current = snapshot;
+    const ready = pick;
+    startTransition(async () => {
+      let listId = input.listId;
+      let places = current.places;
+      if (listId === "new") {
+        const created = await createListAction({
+          mapId: current.map.id,
+          name: input.newListName.trim(),
+          emoji: "📍",
+          color: LIST_COLORS[current.lists.length % LIST_COLORS.length]?.value ?? LIST_COLORS[0].value,
+        });
+        if (!created.ok) {
+          setError(created.error);
+          return;
+        }
+        const previous = new Set(current.lists.map((list) => list.id));
+        const fresh = created.data.snapshot.lists.find((list) => !previous.has(list.id));
+        if (!fresh) {
+          setError("Could not create that list.");
+          return;
+        }
+        apply(created.data);
+        listId = fresh.id;
+        places = created.data.snapshot.places;
+      }
+      const existing = matchSavedPlace(places, ready.place);
+      if (existing) {
+        const notes = input.notes.trim();
+        const moved = await updatePlaceAction(current.map.id, existing.id, {
+          listId,
+          ...(notes ? { personalNotes: notes } : {}),
+        });
+        if (!moved.ok) {
+          setError(moved.error);
+          return;
+        }
+        setError(null);
+        setQuietId(existing.id);
+        apply(moved.data, existing.id);
+        setPick(null);
+        return;
+      }
+      const googlePlaceId = ready.place.googlePlaceId.startsWith("geo:") ? null : ready.place.googlePlaceId;
+      const added = await addPlaceAction(current.map.id, {
+        listId,
+        googlePlaceId,
+        name: ready.place.name,
+        address: ready.place.address,
+        lat: ready.place.lat,
+        lng: ready.place.lng,
+        rating: ready.place.rating,
+        userRatingsTotal: ready.place.userRatingsTotal,
+        priceLevel: ready.place.priceLevel,
+        weekdayHours: ready.place.weekdayHours,
+        openNow: ready.place.openNow,
+        website: ready.place.website,
+        phone: ready.place.phone,
+        googleMapsUrl: ready.place.googleMapsUrl,
+        personalNotes: input.notes.trim() || null,
+        icon: suggestedIcon({
+          name: ready.place.name,
+          tags: ready.place.types,
+          signals: {
+            primaryType: ready.place.primaryType,
+            types: ready.place.source === "google" ? ready.place.types : [],
+            servesVegetarianFood: ready.place.servesVegetarianFood,
+            servesBeer: ready.place.servesBeer,
+            servesWine: ready.place.servesWine,
+            servesBreakfast: ready.place.servesBreakfast,
+            servesLunch: ready.place.servesLunch,
+            servesDinner: ready.place.servesDinner,
+            servesBrunch: ready.place.servesBrunch,
+            servesCocktails: ready.place.servesCocktails,
+          },
+        }),
+        tags: ready.place.types,
+        primaryType: ready.place.primaryType,
+        servesBeer: ready.place.servesBeer,
+        servesWine: ready.place.servesWine,
+        servesBreakfast: ready.place.servesBreakfast,
+        servesLunch: ready.place.servesLunch,
+        servesDinner: ready.place.servesDinner,
+        servesBrunch: ready.place.servesBrunch,
+        servesVegetarianFood: ready.place.servesVegetarianFood,
+        servesCocktails: ready.place.servesCocktails,
+        photoRefs: ready.photos,
+      });
+      if (!added.ok) {
+        setError(added.error);
+        return;
+      }
+      const createdPlace = newestMatch(added.data.snapshot.places, ready.place, googlePlaceId);
+      setError(null);
+      if (createdPlace) setQuietId(createdPlace.id);
+      apply(added.data, createdPlace?.id);
+      setPick(null);
+    });
+  }
+
+  const canAdd = snapshot != null && snapshot.map.accessRole !== "viewer";
+  const savedPick =
+    snapshot && pick?.status === "ready" ? matchSavedPlace(snapshot.places, pick.place) : null;
+  const mapPois = useMemo(() => {
+    if (!snapshot || boot.mapsKey || snapshot.map.accessRole === "viewer") return [];
+    const savedIds = new Set(snapshot.places.flatMap((place) => (place.googlePlaceId ? [place.googlePlaceId] : [])));
+    return demoMapPois({ lat: snapshot.map.centerLat, lng: snapshot.map.centerLng }, savedIds);
+  }, [snapshot, boot.mapsKey]);
 
   const selected = snapshot?.places.find((place) => place.id === selectedId) ?? null;
   const shown = snapshot ? visiblePlaces(snapshot, filters) : [];
@@ -249,7 +419,7 @@ export function AtlasApp({
             pending={pending}
             onTab={setTab}
             onFilter={setFilters}
-            onSelect={(id) => setSelectedId(id)}
+            onSelect={selectPlace}
             onBack={() => setSelectedId(null)}
             onOpenMap={openMap}
             onCommit={commit}
@@ -257,6 +427,12 @@ export function AtlasApp({
             onEditRoute={() => setRouteOpen(true)}
             onShowOnMap={showOnMap}
             viewer={viewer}
+            pick={pick}
+            canAdd={canAdd}
+            savedPick={savedPick}
+            onChoosePlace={openPlace}
+            onClosePick={() => setPick(null)}
+            onSavePick={savePick}
           />
         </aside>
         <div className="relative min-h-0 flex-1">
@@ -268,11 +444,7 @@ export function AtlasApp({
                 places={shown}
                 lists={snapshot.lists}
                 selectedId={selectedId}
-                onSelect={(id) => {
-                  setSelectedId(id);
-                  setPersonId(null);
-                  setSheet("full");
-                }}
+                onSelect={selectPlace}
                 people={collab.pins}
                 selectedPersonId={personId}
                 onSelectPerson={(id) => {
@@ -285,6 +457,11 @@ export function AtlasApp({
                 cameraKey={snapshot.map.id}
                 focus={mapFocus}
                 countryCode={mapEmojiContext(snapshot.map).countryCode}
+                pois={mapPois}
+                onPickPlace={canAdd ? openPlace : undefined}
+                onPickPoint={canAdd ? openPoint : undefined}
+                draft={pick?.point ?? null}
+                quietId={quietId}
               />
             ) : (
               <div className="grid h-full place-items-center chart-surface p-6 text-center">
@@ -391,7 +568,7 @@ export function AtlasApp({
                 pending={pending}
                 onTab={setTab}
                 onFilter={setFilters}
-                onSelect={setSelectedId}
+                onSelect={selectPlace}
                 onBack={() => setSelectedId(null)}
                 onOpenMap={openMap}
                 onCommit={commit}
@@ -399,6 +576,12 @@ export function AtlasApp({
                 onEditRoute={() => setRouteOpen(true)}
                 onShowOnMap={showOnMap}
                 viewer={viewer}
+                pick={pick}
+                canAdd={canAdd}
+                savedPick={savedPick}
+                onChoosePlace={openPlace}
+                onClosePick={() => setPick(null)}
+                onSavePick={savePick}
                 compact
               />
             </div>
@@ -578,6 +761,12 @@ function Journal({
   onEditRoute,
   onShowOnMap,
   viewer,
+  pick = null,
+  canAdd = false,
+  savedPick = null,
+  onChoosePlace,
+  onClosePick,
+  onSavePick,
   compact = false,
 }: {
   boot: BootPayload;
@@ -607,6 +796,12 @@ function Journal({
   onEditRoute: () => void;
   onShowOnMap: (placeId: string) => void;
   viewer: { lat: number; lng: number } | null;
+  pick?: MapPick | null;
+  canAdd?: boolean;
+  savedPick?: PlaceRecord | null;
+  onChoosePlace?: (placeId: string) => void;
+  onClosePick?: () => void;
+  onSavePick?: (input: { listId: string; notes: string; newListName: string }) => void;
   compact?: boolean;
 }) {
   const selected = snapshot?.places.find((place) => place.id === selectedId);
@@ -616,7 +811,7 @@ function Journal({
   useEffect(() => {
     const node = compact ? root.current?.closest("[data-sheet-scroll]") : scroller.current;
     node?.scrollTo({ top: 0 });
-  }, [tab, selectedId, compact]);
+  }, [tab, selectedId, compact, pick?.status]);
   return (
     <div ref={root} className={`flex min-h-0 flex-col bg-card ${compact ? "min-h-full" : "h-full"}`}>
       <header className={`space-y-3 border-b border-line px-4 py-3 ${compact ? "pt-1" : ""}`}>
@@ -659,7 +854,7 @@ function Journal({
                 onNewTrip={onPlanTrip}
               />
             )}
-            {snapshot ? (
+            {snapshot && !pick ? (
               <>
                 {(snapshot.map.memberCount ?? 1) > 1 ? (
                   <p className="text-xs text-muted">Shared · {snapshot.map.memberCount} people</p>
@@ -691,6 +886,12 @@ function Journal({
           {compact || !snapshot ? null : <PeopleButton members={members} className="h-11" onClick={() => onDialog("share")} />}
         </div>
       </header>
+      {canAdd && snapshot && view !== "discover" && onChoosePlace && !pick ? (
+        <PlaceSearchBox
+          center={{ lat: snapshot.map.centerLat, lng: snapshot.map.centerLng }}
+          onChoose={onChoosePlace}
+        />
+      ) : null}
       {error ? <p className="bg-[#f8e8e4] px-4 py-2 text-sm text-danger">{error}</p> : null}
       {view === "discover" ? <DiscoverPanel homeCity={profile.homeCity} /> : null}
       {view === "trips" ? (
@@ -723,6 +924,17 @@ function Journal({
         <div className="p-4">
           <Button onClick={() => onDialog("new")}>Create a map</Button>
         </div>
+      ) : pick && onClosePick && onSavePick ? (
+        <AddFromMap
+          key={pick.status === "ready" ? pick.place.googlePlaceId : pick.status}
+          pick={pick}
+          lists={snapshot.lists}
+          saved={savedPick}
+          canAdd={canAdd}
+          pending={pending}
+          onClose={onClosePick}
+          onSave={onSavePick}
+        />
       ) : selected ? (
         <div className={compact ? "" : "min-h-0 flex-1 overflow-y-auto"}>
           <PlaceCard
@@ -983,4 +1195,25 @@ function NewMapDialog({
 function connectedPlatform(clientName: string | null): AiPlatformId {
   if (!clientName) return "chatgpt";
   return guessPlatform(clientName) ?? "other";
+}
+
+function matchSavedPlace(places: PlaceRecord[], place: PlaceSearchResult): PlaceRecord | null {
+  if (!place.googlePlaceId.startsWith("geo:")) {
+    const byId = places.find((item) => item.googlePlaceId === place.googlePlaceId);
+    if (byId) return byId;
+  }
+  return places.find((item) => item.name === place.name && metersBetween(item, place) < 40) ?? null;
+}
+
+function newestMatch(places: PlaceRecord[], place: PlaceSearchResult, googlePlaceId: string | null): PlaceRecord | null {
+  const matches = places.filter((item) =>
+    googlePlaceId ? item.googlePlaceId === googlePlaceId : item.name === place.name && metersBetween(item, place) < 40,
+  );
+  return matches.sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0] ?? null;
+}
+
+function metersBetween(a: { lat: number; lng: number }, b: { lat: number; lng: number }) {
+  const dLat = (a.lat - b.lat) * 111_320;
+  const dLng = (a.lng - b.lng) * 111_320 * Math.cos((a.lat * Math.PI) / 180);
+  return Math.hypot(dLat, dLng);
 }
