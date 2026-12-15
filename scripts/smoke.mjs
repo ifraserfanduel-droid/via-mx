@@ -137,11 +137,15 @@ function checkDietaryPins() {
     tags: ["mexican", "restaurant"],
     signals: { servesVegetarianFood: true, primaryType: "mexican_restaurant" },
   });
-  assert(google.vegan === 2, "servesVegetarianFood is a 2/8 vegan slice");
+  assert(!google.vegan, "servesVegetarianFood alone is not a vegan pin slice");
+  const vegTag = slicesOf({ name: "Paz Taqueria", tags: ["mexican", "restaurant", "vegetarian-options"] });
+  assert(!vegTag.vegan, "vegetarian-options is not a vegan pin slice");
   const full = slicesOf({ name: "Vegan Mexican", tags: ["mexican", "restaurant"], signals: { primaryType: "vegan_restaurant" } });
   assert(full.vegan === 4 && full.mexican === 4, `fully vegan cuisine should be 4/4, got ${JSON.stringify(full)}`);
   const hendersons = slicesOf({ name: "Hendersons", icon: "vegan", tags: ["great-cocktails"] });
   assert(hendersons.vegan === 6 && hendersons["cocktail-bar"] === 2, "a vegan bar keeps the cocktail slice");
+  const cocktailsAlias = slicesOf({ name: "Bittersweet", tags: ["craft cocktails", "bar"] });
+  assert(cocktailsAlias["cocktail-bar"] === 8 || cocktailsAlias["cocktail-bar"] >= 6, `craft cocktails alias should pick cocktail-bar, got ${JSON.stringify(cocktailsAlias)}`);
   assert(
     unionDietary([["Vegan"], ["None"], ["Gluten-free"]], ["Vegetarian"]).join(",") === "Vegan,Gluten-free,Vegetarian",
     "dietary union keeps every real need and drops None",

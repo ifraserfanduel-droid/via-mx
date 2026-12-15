@@ -37,8 +37,19 @@ export interface CompositionInput {
 }
 
 const DRINK_KEYS = new Set(["pub", "wine-bar", "cocktail-bar", "coffee"]);
-const OPTION_PHRASE = /vegan options|vegan menu|plant-based|plant based|vegetarian options|vegetarian menu/i;
+const OPTION_PHRASE = /vegan options|vegan menu|plant-based|plant based/i;
 const FULL_PHRASE = /fully vegan|100% vegan|entirely vegan|all[- ]vegan|vegan only|exclusively vegan|completely vegan/i;
+
+/** Freeform tags AI and people often type instead of the canonical filter ids. */
+const TAG_SYNONYMS: Record<string, string> = {
+  cocktails: "great-cocktails",
+  "craft-cocktails": "great-cocktails",
+  "beer-bar": "pub",
+  taproom: "pub",
+  brewery: "pub",
+  "neighbourhood-bar": "pub",
+  "neighborhood-bar": "pub",
+};
 
 const TYPE_TO_KEY: Record<string, string> = {
   brewery: "pub",
@@ -136,7 +147,7 @@ export function isKnownIcon(key: string): boolean {
 
 /** The same primary icon the pin pie would choose from a name, Google type, or tags. */
 export function suggestedIcon(input: CompositionInput): string | null {
-  return primaryKey(input, new Set(normalizeTags(input.tags ?? [])));
+  return primaryKey(input, expandTags(normalizeTags(input.tags ?? [])));
 }
 
 export function parseComposition(value: unknown): PlaceComposition | null {
@@ -158,9 +169,19 @@ export function validateCompositionSlices(value: unknown): CompositionSlice[] {
   return slices;
 }
 
+function expandTags(tags: Iterable<string>): Set<string> {
+  const expanded = new Set<string>();
+  for (const tag of tags) {
+    expanded.add(tag);
+    const synonym = TAG_SYNONYMS[tag];
+    if (synonym) expanded.add(synonym);
+  }
+  return expanded;
+}
+
 /** Deterministic pin mix from tags, the place name, and Places (New) food signals. */
 export function defaultComposition(input: CompositionInput): PlaceComposition | null {
-  const tags = new Set(normalizeTags(input.tags ?? []));
+  const tags = expandTags(normalizeTags(input.tags ?? []));
   const signals = input.signals ?? {};
   const primary = primaryKey(input, tags);
   if (!primary) return null;
@@ -231,7 +252,8 @@ export function effectiveComposition(place: {
   );
 }
 
-/** Vegan options are a quarter of the pin. A dedicated vegan place is half when it also has a cuisine. */
+/** Vegan options are a quarter of the pin. A dedicated vegan place is half when it also has a cuisine.
+ * Vegetarian-only signals stay off the pin: the vegan glyph means plant-based / vegan, not "has a veggie dish". */
 export function veganDegree(input: CompositionInput): "full" | "options" | null {
   const tags = new Set(normalizeTags(input.tags ?? []));
   const notes = input.notes ?? "";
@@ -247,16 +269,7 @@ export function veganDegree(input: CompositionInput): "full" | "options" | null 
     FULL_PHRASE.test(name) ||
     (/\bvegan\b/i.test(name) && !OPTION_PHRASE.test(name));
   if (full) return "full";
-  if (
-    tags.has("vegan") ||
-    tags.has("vegan-options") ||
-    tags.has("vegetarian") ||
-    tags.has("vegetarian-options") ||
-    types.has("vegetarian_restaurant") ||
-    input.signals?.servesVegetarianFood === true ||
-    OPTION_PHRASE.test(notes) ||
-    OPTION_PHRASE.test(name)
-  ) {
+  if (tags.has("vegan") || tags.has("vegan-options") || OPTION_PHRASE.test(notes) || OPTION_PHRASE.test(name)) {
     return "options";
   }
   return null;
@@ -275,7 +288,7 @@ export function tagsFromSignals(signals: PlaceServiceSignals | null | undefined)
   if (signals.servesDinner) tags.push("dinner");
   if (signals.servesCocktails) tags.push("great-cocktails");
   if (signals.servesBeer) tags.push("craft-beer");
-  if (signals.servesWine) tags.push("wine-bar");
+  // servesWine is common on restaurants that pour wine; it is not a wine-bar place type.
   return tags;
 }
 
@@ -285,7 +298,8 @@ export function dietaryTagsFromSignals(signals: PlaceServiceSignals | null | und
     .filter((item): item is string => Boolean(item))
     .map((item) => item.toLowerCase().replace(/-/g, "_"));
   if (types.includes("vegan_restaurant")) return ["vegan"];
-  if (types.includes("vegetarian_restaurant") || signals.servesVegetarianFood) return ["vegetarian-options"];
+  if (types.includes("vegetarian_restaurant")) return ["vegetarian-options"];
+  if (signals.servesVegetarianFood) return ["vegetarian-options"];
   return [];
 }
 
@@ -373,8 +387,9 @@ function primaryKey(input: CompositionInput, tags: Set<string>): string | null {
   for (const [pattern, key] of NAME_RULES) {
     if (pattern.test(name)) return key;
   }
+  const known = expandTags(tags);
   for (const tag of TAG_PRIORITY) {
-    if (!tags.has(tag)) continue;
+    if (!known.has(tag)) continue;
     const key = TAG_KEY[tag] ?? tag;
     if (isKnownIcon(key)) return key;
   }

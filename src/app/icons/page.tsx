@@ -15,12 +15,12 @@ const GROUPS: IconGroup[] = ["Food", "Drinks", "Places & Activities", "Stay & Pr
 const SIZES = [14, 16, 24, 48] as const;
 
 /**
- * The emoji each icon replaced, recovered from commit ad26438
- * (taxonomy PIN_ICONS, demo seed, trip cards, playbooks, and UI glyphs).
+ * The Noto emoji each icon is redrawn from. Flags come from Noto's waved region flags.
+ * Route has no clean emoji; its glyph follows the motorway emoji's composition.
  */
 const ICON_EMOJI = {
   restaurant: "🍽️",
-  "fine-dining": "✨",
+  "fine-dining": "🛎️",
   steak: "🥩",
   vegan: "🌱",
   seafood: "🦞",
@@ -29,7 +29,7 @@ const ICON_EMOJI = {
   tacos: "🌮",
   brunch: "🥞",
   bakery: "🥐",
-  dessert: "🍨",
+  dessert: "🍰",
   "street-food": "🍢",
   "cocktail-bar": "🍸",
   "wine-bar": "🍷",
@@ -39,17 +39,17 @@ const ICON_EMOJI = {
   rooftop: "🌇",
   nightlife: "🪩",
   beach: "🏖️",
-  park: "🌿",
-  viewpoint: "🌅",
+  park: "🌳",
+  viewpoint: "🔭",
   museum: "🏛️",
   shopping: "🛍️",
-  spa: "🧖",
+  spa: "♨️",
   activity: "🎯",
   "hidden-gem": "💎",
   book: "📚",
   boot: "🥾",
-  hotel: "🏨",
-  transit: "🚆",
+  hotel: "🛏️",
+  transit: "🚃",
   mexican: "🇲🇽",
   italian: "🇮🇹",
   japanese: "🇯🇵",
@@ -68,17 +68,17 @@ const ICON_EMOJI = {
   american: "🇺🇸",
   peruvian: "🇵🇪",
   portuguese: "🇵🇹",
-  ai: "✦",
+  ai: "✨",
   plane: "✈️",
   home: "🏠",
   pin: "📍",
-  check: "✓",
+  check: "✔️",
   city: "🏙️",
-  route: "🗺️",
+  route: "🛣️",
   luggage: "🧳",
   family: "🧸",
-  mountain: "⛰️",
-  weekend: "✨",
+  mountain: "🏔️",
+  weekend: "☀️",
   wave: "🌊",
   neighborhood: "🏘️",
   map: "🗺️",
@@ -110,7 +110,7 @@ export default function IconsPage() {
         <p className="text-xs font-semibold uppercase tracking-wide text-lilac">Via-MX</p>
         <h1 className="mt-1 font-serif text-3xl text-ink">Talavera, frameless</h1>
         <p className="mt-2 max-w-2xl text-sm leading-6 text-muted">
-          Each glyph redraws the emoji it replaced: same subject, painted in the Talavera palette. {icons.length} icons.
+          Each glyph is a flat redraw of its Noto emoji, painted in the Talavera palette. {icons.length} icons.
           14px is the legend, 16px is a slice of a three-way pin.
         </p>
       </header>
@@ -229,6 +229,16 @@ function PinRow({ mode }: { mode: "coloured" | "mono" }) {
             visited
           />
           <figcaption className="text-center text-[11px] text-ink">visited</figcaption>
+        </figure>
+        <figure className="grid justify-items-center gap-1" id={mode === "coloured" ? "black-rabbit-pin" : undefined}>
+          <PlacePin
+            slices={[
+              { key: "vegan", weight: 4 },
+              { key: "bakery", weight: 4 },
+            ]}
+            name="Black Rabbit"
+          />
+          <figcaption className="text-center text-[11px] text-ink">Black Rabbit</figcaption>
         </figure>
         <figure className="grid justify-items-center gap-1">
           <PlacePin slices={[{ key: "beach", weight: 8 }]} name="Beach" />

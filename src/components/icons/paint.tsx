@@ -1,6 +1,19 @@
 import type { SVGProps } from "react";
 
-export type Paint = "outline" | "blue" | "ochre" | "terracotta" | "green" | "cream";
+export type Paint =
+  | "outline"
+  | "blue"
+  | "ochre"
+  | "terracotta"
+  | "green"
+  | "cream"
+  | "bake"
+  | "deep"
+  | "stone"
+  | "red"
+  | "navy"
+  | "ink"
+  | "gold";
 
 function paintStyle(fill: Paint | undefined, stroke: Paint | undefined, sw: number): SVGProps<SVGPathElement>["style"] {
   return {
