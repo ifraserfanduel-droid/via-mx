@@ -7,7 +7,9 @@ import { Button, Field, Modal, controlClass } from "@/components/ui";
 import { createKeyAction, listKeysAction, revokeKeyAction } from "@/lib/actions/atlas";
 import { clearConnectedHintAction, disconnectAppAction, type ConnectedApp } from "@/lib/actions/oauth-apps";
 import { MCP_URL, buildViaMxPrompt } from "@/lib/ai/prompt-builder";
+import { CHATGPT_PLUGINS_URL, hrefForAiOpen, type ClientOs } from "@/lib/ai/open-external";
 import {
+  PLATFORM_CONNECT_MOBILE_SUPPORTED,
   PLATFORM_CONNECT_URL,
   PLATFORM_LABEL,
   PLATFORM_ORDER,
@@ -15,6 +17,7 @@ import {
   platformMatches,
   type AiPlatformId,
 } from "@/lib/ai/platforms";
+import { useClientOs } from "@/lib/ai/use-client-os";
 import type { ApiKeyPublic, ClientMap, UserProfile } from "@/lib/domain/types";
 
 function rememberPreferred(
@@ -37,8 +40,10 @@ const CONNECT_STEPS: Record<AiPlatformId, string[]> = {
     "Sign in with Via-MX.",
   ],
   chatgpt: [
-    "Open ChatGPT → Settings → Apps & Connectors → Create / Add connector.",
-    `Paste ${MCP_URL} and sign in with Via-MX.`,
+    "On a computer browser (not the ChatGPT phone app): open ChatGPT → Plugins.",
+    "Tap + → Add custom MCP server.",
+    `Name it Via-MX, paste ${MCP_URL}, choose authentication, accept the risk warning, then Create as a plugin.`,
+    "Sign in with Via-MX when prompted.",
   ],
   grok: [
     `Open Grok and paste ${MCP_URL} (or add it under Connectors).`,
@@ -46,6 +51,15 @@ const CONNECT_STEPS: Record<AiPlatformId, string[]> = {
   ],
   other: ["Copy the URL and add it in any AI app that supports remote MCP servers with OAuth."],
 };
+
+function connectOpenLabel(platformId: AiPlatformId, os: ClientOs): string {
+  if (platformId === "claude") return "Open Claude Connectors";
+  if (platformId === "chatgpt") {
+    if (os === "desktop") return "Open ChatGPT Plugins";
+    return "Open ChatGPT on the web";
+  }
+  return `Open ${PLATFORM_LABEL[platformId]}`;
+}
 
 export function ConnectDialog({
   onClose,
@@ -94,6 +108,7 @@ export function ConnectPanel({
   const [platformId, setPlatformId] = useState<AiPlatformId>(initialPlatform);
   const [step, setStep] = useState<1 | 2>(initialStep);
   const [linked, setLinked] = useState(initialStep === 2);
+  const clientOs = useClientOs();
   const knownIds = useRef<Set<string> | null>(null);
   const platformRef = useRef(platformId);
   const preferredRef = useRef(onPreferredAi);
@@ -208,6 +223,11 @@ export function ConnectPanel({
         {step === 1 ? (
           <div className="space-y-3">
             <p className="font-medium">Step 1 — Connect {PLATFORM_LABEL[platformId]}</p>
+            {platformId === "chatgpt" && !PLATFORM_CONNECT_MOBILE_SUPPORTED.chatgpt && clientOs !== "desktop" ? (
+              <p className="rounded-2xl bg-[#f8efe4] px-3 py-3 leading-6 text-ink">
+                ChatGPT only lets you add a custom MCP connector on the <strong>web</strong> (desktop or laptop browser). The phone app cannot add connectors — copy the URL below, then finish setup on a computer.
+              </p>
+            ) : null}
             <ol className="list-decimal space-y-2 pl-5 leading-6 text-muted">
               {CONNECT_STEPS[platformId].map((item) => (
                 <li key={item}>{item}</li>
@@ -221,18 +241,26 @@ export function ConnectPanel({
                 setCopied("url");
               }}
             >
-              {copied === "url" ? "Copied" : "Copy URL"}
+              {copied === "url" ? "Copied" : "Copy Via-MX MCP URL"}
             </Button>
             {PLATFORM_CONNECT_URL[platformId] ? (
               <a
-                href={PLATFORM_CONNECT_URL[platformId]}
-                target="_blank"
+                href={
+                  platformId === "chatgpt"
+                    ? hrefForAiOpen(CHATGPT_PLUGINS_URL, { provider: "chatgpt", os: clientOs })
+                    : PLATFORM_CONNECT_URL[platformId]!
+                }
+                target={clientOs === "desktop" ? "_blank" : undefined}
                 rel="noreferrer"
                 className="inline-flex h-11 w-full items-center justify-center rounded-full border border-line bg-card px-4 text-sm font-medium"
               >
-                Open {PLATFORM_LABEL[platformId]}
-                {platformId === "claude" ? " Connectors" : ""}
+                {connectOpenLabel(platformId, clientOs)}
               </a>
+            ) : null}
+            {platformId === "chatgpt" && clientOs !== "desktop" ? (
+              <p className="text-xs leading-5 text-muted">
+                That button may open the ChatGPT app or the website. Either way, add the connector from a computer at Plugins → + → Add custom MCP server.
+              </p>
             ) : null}
             <Button variant="line" className="w-full" onClick={() => setStep(2)}>
               Already connected → Next

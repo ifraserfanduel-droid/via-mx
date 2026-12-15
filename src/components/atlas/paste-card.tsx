@@ -3,7 +3,9 @@
 import { Button } from "@/components/ui";
 import { AI_GUIDE_URL } from "@/lib/ai/guide";
 import { prefilledChatUrl } from "@/lib/ai/launch";
+import { hrefForAiOpen } from "@/lib/ai/open-external";
 import { PLATFORM_LABEL, type AiPlatformId } from "@/lib/ai/platforms";
+import { useClientOs } from "@/lib/ai/use-client-os";
 
 export function PasteMessageCard({
   platform,
@@ -17,7 +19,9 @@ export function PasteMessageCard({
   onCopy: () => void;
 }) {
   const label = PLATFORM_LABEL[platform];
-  const chatUrl = platform === "other" ? null : prefilledChatUrl(platform, prompt);
+  const os = useClientOs();
+  const httpsUrl = platform === "other" ? null : prefilledChatUrl(platform, prompt);
+  const chatUrl = httpsUrl ? hrefForAiOpen(httpsUrl, { provider: platform, os }) : null;
   return (
     <div className="space-y-3">
       <p className="font-medium">Now paste this into a new {label} chat</p>
@@ -28,7 +32,7 @@ export function PasteMessageCard({
       {chatUrl ? (
         <a
           href={chatUrl}
-          target="_blank"
+          target={os === "desktop" ? "_blank" : undefined}
           rel="noreferrer"
           className="inline-flex h-11 w-full items-center justify-center rounded-full border border-line bg-card px-4 text-sm font-medium"
         >
