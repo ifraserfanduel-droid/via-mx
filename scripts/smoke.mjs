@@ -5,6 +5,14 @@ import { ICONS, resolveIconKey } from "../src/lib/icons/catalog.ts";
 import { parseIconMode } from "../src/lib/icons/mode.ts";
 import { presentSlices } from "../src/lib/icons/present.ts";
 import { defaultComposition } from "../src/lib/places/composition.ts";
+import {
+  clearLegendFilters,
+  emptyFilters,
+  legendFilterActive,
+  legendFilterTag,
+  toggleLegendFilter,
+  visiblePlaces,
+} from "../src/lib/domain/filters.ts";
 import { emptyProfile, unionDietary } from "../src/lib/profile/model.ts";
 
 const base = process.env.BASE_URL ?? "http://127.0.0.1:3000";
@@ -151,10 +159,62 @@ function checkIcons() {
   assert(new Set(ids).size === ids.length, "icon ids are unique");
 }
 
+function checkLegendFilters() {
+  const map = { countryCode: "GB", centerLat: 55.95, centerLng: -3.19 };
+  const lists = [{ id: "list", emoji: "restaurant" }];
+  function pin(id, slices, tags) {
+    return {
+      id,
+      listId: "list",
+      name: id,
+      icon: slices[0].key,
+      tags,
+      visited: false,
+      priceLevel: null,
+      lat: 55.95,
+      lng: -3.19,
+      composition: { source: "user", slices },
+    };
+  }
+  const split = pin("split", [{ key: "cocktail-bar", weight: 5 }, { key: "mexican", weight: 3 }], ["restaurant"]);
+  const pub = pin("pub", [{ key: "pub", weight: 8 }], ["pub"]);
+  const folded = pin("folded", [{ key: "seafood", weight: 7 }, { key: "vegan", weight: 1 }], ["seafood"]);
+  const tagged = pin("tagged", [{ key: "restaurant", weight: 8 }], ["vegan", "outdoor-seating"]);
+  const snapshot = { places: [split, pub, folded, tagged], stops: [], lists, map };
+  const ids = (filters) => visiblePlaces(snapshot, filters).map((place) => place.id);
+
+  assert(legendFilterTag("cocktail-bar") === "great-cocktails", "cocktail icon uses the cocktails chip");
+  assert(legendFilterTag("wine-bar") === "wine-bar", "wine bar keeps its filter tag");
+  let filters = toggleLegendFilter(emptyFilters, "cocktail-bar");
+  assert(filters.tags.join() === "great-cocktails", "legend toggle writes the shared tag");
+  assert(legendFilterActive({ ...emptyFilters, tags: ["great-cocktails"] }, "cocktail-bar"), "the cocktails chip lights the legend");
+  let shown = ids(filters);
+  assert(shown.includes("split") && !shown.includes("pub"), `a cocktail slice matches without the tag, got ${shown}`);
+
+  filters = toggleLegendFilter(filters, "mexican");
+  shown = ids(filters);
+  assert(shown.length === 1 && shown[0] === "split", `a split pin matches when each selected tag hits a slice, got ${shown}`);
+
+  filters = toggleLegendFilter(toggleLegendFilter(emptyFilters, "mexican"), "mexican");
+  assert(filters.tags.length === 0, "toggling a legend icon again clears it");
+
+  shown = ids(toggleLegendFilter(emptyFilters, "vegan"));
+  assert(shown.includes("tagged") && !shown.includes("folded") && !shown.includes("split"), `a folded slice stays hidden and a tag still matches, got ${shown}`);
+
+  filters = toggleLegendFilter(toggleLegendFilter(emptyFilters, "pub"), "cocktail-bar");
+  filters = { ...filters, tags: [...filters.tags, "outdoor-seating"] };
+  assert(ids(filters).length === 0, "every selected tag still has to match");
+  const cleared = clearLegendFilters(filters, ["pub", "cocktail-bar"]);
+  assert(cleared.tags.join() === "outdoor-seating", "clear drops legend tags and keeps the other chip");
+  assert(legendFilterActive({ ...emptyFilters, tags: ["wine-bar", "vegan"] }, "wine-bar"), "wine bar chip and legend share state");
+  assert(legendFilterActive({ ...emptyFilters, tags: ["wine-bar", "vegan"] }, "vegan"), "vegan chip and legend share state");
+}
+
 async function main() {
   checkIcons();
   checkPrompt();
   checkDietaryPins();
+  checkLegendFilters();
   const home = await fetch(`${base}/`);
   const html = await home.text();
   assert(home.ok, `home status ${home.status}`);

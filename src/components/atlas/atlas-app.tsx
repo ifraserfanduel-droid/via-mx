@@ -449,6 +449,9 @@ export function AtlasApp({
                 apiKey={boot.mapsKey}
                 mapId={boot.googleMapId}
                 places={shown}
+                legendPlaces={snapshot.places}
+                filters={filters}
+                onFiltersChange={setFilters}
                 lists={snapshot.lists}
                 selectedId={selectedId}
                 onSelect={selectPlace}

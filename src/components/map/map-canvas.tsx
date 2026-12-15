@@ -5,6 +5,7 @@ import dynamic from "next/dynamic";
 import { FallbackMap } from "@/components/map/fallback-map";
 import { MapGoogleBoundary } from "@/components/map/map-google-boundary";
 import type { PersonPin } from "@/lib/collab/model";
+import type { MapFilters } from "@/lib/domain/filters";
 import type { MapRoute } from "@/lib/trips/route";
 import type { ListRecord, PlaceRecord } from "@/lib/domain/types";
 import type { MapPlaceFocus } from "@/lib/maps/focus";
@@ -36,6 +37,9 @@ export function MapCanvas({
   onPickPoint,
   draft = null,
   quietId = null,
+  legendPlaces,
+  filters,
+  onFiltersChange,
 }: {
   apiKey: string | null;
   mapId: string;
@@ -58,6 +62,10 @@ export function MapCanvas({
   onPickPoint?: (point: { lat: number; lng: number }) => void;
   draft?: { lat: number; lng: number } | null;
   quietId?: string | null;
+  /** Unfiltered places, so the key stays available after a filter hides pins. */
+  legendPlaces?: PlaceRecord[];
+  filters?: MapFilters;
+  onFiltersChange?: (filters: MapFilters) => void;
 }) {
   if (!apiKey) {
     return (
@@ -80,6 +88,9 @@ export function MapCanvas({
         onPickPoint={onPickPoint}
         draft={draft}
         quietId={quietId}
+        legendPlaces={legendPlaces}
+        filters={filters}
+        onFiltersChange={onFiltersChange}
       />
     );
   }
@@ -95,15 +106,18 @@ export function MapCanvas({
       onSelectPerson={onSelectPerson}
       layout={layout}
       route={route}
-      cameraKey={cameraKey}
-      focus={focus}
-      countryCode={countryCode}
-      pois={pois}
-      onPickPlace={onPickPlace}
-      onPickPoint={onPickPoint}
-      draft={draft}
-      quietId={quietId}
-    />
+        cameraKey={cameraKey}
+        focus={focus}
+        countryCode={countryCode}
+        pois={pois}
+        onPickPlace={onPickPlace}
+        onPickPoint={onPickPoint}
+        draft={draft}
+        quietId={quietId}
+        legendPlaces={legendPlaces}
+        filters={filters}
+        onFiltersChange={onFiltersChange}
+      />
   );
 
   return (
@@ -129,6 +143,9 @@ export function MapCanvas({
         onPickPoint={onPickPoint}
         draft={draft}
         quietId={quietId}
+        legendPlaces={legendPlaces}
+        filters={filters}
+        onFiltersChange={onFiltersChange}
       />
     </MapGoogleBoundary>
   );
