@@ -24,6 +24,7 @@ import { withDemoDb } from "@/lib/demo/file-repo";
 import { DomainError } from "@/lib/domain/errors";
 import type { MapRecord } from "@/lib/domain/types";
 import { countryFromLatLng } from "@/lib/places/locale";
+import { readPlanSettings } from "@/lib/plan/records";
 import { isServiceRoleConfigured, isSupabaseConfigured } from "@/lib/env";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -128,7 +129,7 @@ export async function collaboratorCounts(mapIds: string[]): Promise<Record<strin
 
 export async function writeSharedMap(
   mapId: string,
-  patch: Partial<Pick<MapRecord, "title" | "destination" | "startDate" | "endDate" | "coverEmoji" | "centerLat" | "centerLng" | "tripBrief">>,
+  patch: Partial<Pick<MapRecord, "title" | "destination" | "startDate" | "endDate" | "coverEmoji" | "centerLat" | "centerLng" | "tripBrief" | "planSettings">>,
 ): Promise<void> {
   const stamp = new Date().toISOString();
   if (demoMode()) {
@@ -146,6 +147,7 @@ export async function writeSharedMap(
         map.countryCode = countryFromLatLng(map.centerLat, map.centerLng);
       }
       if (patch.tripBrief) map.tripBrief = patch.tripBrief;
+      if (patch.planSettings) map.planSettings = patch.planSettings;
       map.updatedAt = stamp;
     });
     return;
@@ -160,6 +162,7 @@ export async function writeSharedMap(
   if (patch.centerLat != null) row.center_lat = patch.centerLat;
   if (patch.centerLng != null) row.center_lng = patch.centerLng;
   if (patch.tripBrief) row.trip_brief = patch.tripBrief;
+  if (patch.planSettings) row.plan_settings = patch.planSettings;
   const { error } = await admin().from("maps").update(row).eq("id", mapId);
   if (error) throw new DomainError("CONFIG", error.message);
 }
@@ -410,6 +413,7 @@ async function mapById(mapId: string): Promise<MapRecord | null> {
     centerLng: Number(data.center_lng ?? 0),
     countryCode: typeof data.country_code === "string" ? data.country_code : null,
     tripBrief: {},
+    planSettings: readPlanSettings(data.plan_settings),
     createdAt: String(data.created_at),
     updatedAt: String(data.updated_at),
   };

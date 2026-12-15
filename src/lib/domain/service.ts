@@ -27,6 +27,13 @@ import {
   type PlaceServiceSignals,
 } from "@/lib/places/composition";
 import { countryFromLatLng } from "@/lib/places/locale";
+import { blankDayFields, blankPlaceHours, blankStopFields } from "@/lib/plan/records";
+import { applyPlanSetup, type PlanSetupInput } from "@/lib/plan/setup";
+import { refreshPlanLegs } from "@/lib/plan/legs";
+import { attachSources } from "@/lib/sources/save";
+import { friendLabel } from "@/lib/sources/link";
+import { samePlaceName } from "@/lib/sources/policy";
+import type { SourceDraft } from "@/lib/domain/types";
 import { mergePlaceTags, normalizeIcon, normalizeTags, toPriceLevel } from "@/lib/places/taxonomy";
 import type {
   ApiKeyPublic,
@@ -34,6 +41,7 @@ import type {
   AtlasSnapshot,
   ClientMap,
   ItineraryDayView,
+  ItineraryStopRecord,
   ListRecord,
   MapKind,
   MapRecord,
@@ -105,6 +113,7 @@ export interface AddPlaceInput {
   servesVegetarianFood?: boolean;
   servesCocktails?: boolean;
   photoRefs?: PlacePhotoRef[] | null;
+  sources?: SourceDraft[] | null;
 }
 
 export interface UpdatePlaceInput {
@@ -142,6 +151,7 @@ function toClientMap(map: MapRecord): ClientMap {
     centerLng: map.centerLng,
     countryCode: map.countryCode,
     tripBrief: map.tripBrief ?? {},
+    planSettings: map.planSettings ?? {},
     createdAt: map.createdAt,
     updatedAt: map.updatedAt,
   };
@@ -279,11 +289,15 @@ export async function loadBundle(
 }
 
 async function snapshotFor(repo: AtlasRepository, map: MapRecord): Promise<AtlasSnapshot> {
-  const [lists, places, days, stops] = await Promise.all([
+  const [lists, places, days, stops, sources, notes, noteLinks, legs] = await Promise.all([
     repo.listsForMap(map.id),
     repo.placesForMap(map.id),
     repo.daysForMap(map.id),
     repo.stopsForMap(map.id),
+    repo.sourcesForMap(map.id),
+    repo.notesForMap(map.id),
+    repo.noteLinksForMap(map.id),
+    repo.legsForMap(map.id),
   ]);
   return {
     map: toClientMap(map),
@@ -291,6 +305,10 @@ async function snapshotFor(repo: AtlasRepository, map: MapRecord): Promise<Atlas
     places,
     days: days.sort((a, b) => a.dayNumber - b.dayNumber),
     stops: stops.sort((a, b) => a.sortOrder - b.sortOrder),
+    sources,
+    notes,
+    noteLinks,
+    legs,
   };
 }
 
@@ -308,6 +326,23 @@ export async function loadPublicAtlas(repo: AtlasRepository, slug: string): Prom
     places,
     days: snapshot.days,
     stops: snapshot.stops.filter((stop) => visibleIds.has(stop.placeId)),
+    sources: snapshot.sources
+      .filter((source) => visibleIds.has(source.placeId))
+      .map((source) =>
+        source.sourceType === "friend"
+          ? {
+              ...source,
+              url: null,
+              canonicalUrl: null,
+              authorHandle: null,
+              authorName: friendLabel(source.authorName),
+              snippet: null,
+              metadata: {},
+            }
+          : source,
+      ),
+    notes: snapshot.notes.filter((note) => visibleIds.has(note.placeId)),
+    noteLinks: snapshot.noteLinks,
   };
 }
 
@@ -351,6 +386,7 @@ export async function createMap(
     centerLng: lng,
     countryCode: countryFromLatLng(lat, lng),
     tripBrief: input.tripBrief ?? {},
+    planSettings: {},
     createdAt: stamp,
     updatedAt: stamp,
   };
@@ -588,10 +624,25 @@ export async function addPlace(
     addedBy: ownerId,
     photoRefs: input.photoRefs && input.photoRefs.length > 0 ? input.photoRefs.slice(0, 2) : null,
     composition: null,
+    ...blankPlaceHours(),
     createdAt: stamp,
     updatedAt: stamp,
   };
   await repo.insertPlace(place);
+  if (input.sources?.length || (place.googlePlaceId && !place.googlePlaceId.startsWith("demo:"))) {
+    await attachSources(repo, place, input.sources ?? [], ownerId, input.researchNotes ? { kind: "research", body: input.researchNotes } : input.personalNotes ? { kind: "personal", body: input.personalNotes } : null);
+  } else if (input.researchNotes || input.personalNotes) {
+    await attachSources(
+      repo,
+      place,
+      [],
+      ownerId,
+      {
+        kind: input.researchNotes ? "research" : "personal",
+        body: input.researchNotes || input.personalNotes || "",
+      },
+    );
+  }
   if (map.centerLat === 0 && map.centerLng === 0) {
     const moved = await repo.patchMap(ownerId, map.id, {
       centerLat: lat,
@@ -722,8 +773,40 @@ export async function updatePlace(
     updatedAt: nowIso(),
   });
   if (!updated) throw new DomainError("NOT_FOUND", "Place not found.");
+  await syncColumnNote(repo, place, ownerId, "research", place.researchNotes, researchNotes);
+  await syncColumnNote(repo, place, ownerId, "personal", place.personalNotes, personalNotes);
   await touchMap(repo, ownerId, place.mapId);
   return updated;
+}
+
+async function syncColumnNote(
+  repo: AtlasRepository,
+  place: PlaceRecord,
+  ownerId: string,
+  kind: "research" | "personal",
+  previous: string | null,
+  next: string | null,
+): Promise<void> {
+  const before = previous?.trim().slice(0, 2000) ?? "";
+  const body = next?.trim().slice(0, 2000) ?? "";
+  if (!body || body === before) return;
+  const notes = await repo.notesForMap(place.mapId);
+  const prior = notes.find((note) => note.placeId === place.id && note.kind === kind && note.body === before);
+  const stamp = nowIso();
+  if (prior) {
+    await repo.patchNote(prior.id, { body, updatedAt: stamp });
+    return;
+  }
+  if (notes.some((note) => note.placeId === place.id && note.body === body)) return;
+  await repo.insertNote({
+    id: randomUUID(),
+    placeId: place.id,
+    kind,
+    body,
+    addedBy: ownerId,
+    createdAt: stamp,
+    updatedAt: stamp,
+  });
 }
 
 export async function setPlaceComposition(
@@ -888,6 +971,14 @@ export async function getItinerary(
             sortOrder: stop.sortOrder,
             timeLabel: stop.timeLabel,
             notes: stop.notes,
+            locked: stop.locked,
+            durationMin: stop.durationMin,
+            slot: stop.slot,
+            plannedStart: stop.plannedStart,
+            travelFromPrevMin: stop.travelFromPrevMin,
+            travelMode: stop.travelMode,
+            source: stop.source,
+            hoursStatus: stop.hoursStatus,
             place: {
               id: place.id,
               name: place.name,
@@ -936,6 +1027,7 @@ export async function upsertTripDay(
     date: date ?? null,
     title: title ?? null,
     notes: notes ?? null,
+    ...blankDayFields(),
   };
   await repo.insertDay(created);
   await touchMap(repo, ownerId, map.id);
@@ -952,7 +1044,17 @@ export async function deleteTripDay(repo: AtlasRepository, ownerId: string, dayI
 export async function addItineraryStop(
   repo: AtlasRepository,
   ownerId: string,
-  input: { dayId: string; placeId: string; timeLabel?: string | null; notes?: string | null; position?: number },
+  input: {
+    dayId: string;
+    placeId: string;
+    timeLabel?: string | null;
+    notes?: string | null;
+    position?: number;
+    confirmDuplicate?: boolean;
+    source?: ItineraryStopRecord["source"];
+    slot?: ItineraryStopRecord["slot"];
+    durationMin?: number | null;
+  },
 ) {
   const { day, map } = await requireDay(repo, ownerId, input.dayId, "edit");
   const { place } = await requirePlace(repo, ownerId, input.placeId);
@@ -960,8 +1062,8 @@ export async function addItineraryStop(
   const stops = (await repo.stopsForMap(map.id))
     .filter((stop) => stop.dayId === day.id)
     .sort((a, b) => a.sortOrder - b.sortOrder);
-  if (stops.some((stop) => stop.placeId === place.id)) {
-    throw new DomainError("INVALID", "That place is already on this day.");
+  if (stops.some((stop) => stop.placeId === place.id) && !input.confirmDuplicate) {
+    throw new DomainError("CONFIRM", "That place is already on this day. Add it again only if you mean to.");
   }
   const position =
     input.position == null ? stops.length : Math.max(0, Math.min(stops.length, Math.trunc(input.position)));
@@ -973,6 +1075,10 @@ export async function addItineraryStop(
     sortOrder: position,
     timeLabel: cleanOptionalText(input.timeLabel, 40, "Time"),
     notes: cleanOptionalText(input.notes, 500, "Stop notes"),
+    ...blankStopFields(),
+    source: input.source ?? "manual",
+    slot: input.slot ?? null,
+    durationMin: input.durationMin ?? null,
   };
   await repo.insertStop(stop);
   ordered.splice(position, 0, stop.id);
@@ -1010,6 +1116,125 @@ export async function removeItineraryStop(repo: AtlasRepository, ownerId: string
     .map((item) => item.id);
   await repo.setStopOrder(stop.dayId, remaining);
   await touchMap(repo, ownerId, map.id);
+}
+
+export async function setupPlan(repo: AtlasRepository, ownerId: string, mapId: string, input: PlanSetupInput) {
+  const map = await requireMap(repo, ownerId, mapId, "edit");
+  const result = await applyPlanSetup(repo, map, input, async (patch) => {
+    await applyMapPatch(repo, ownerId, map.id, patch);
+  });
+  await touchMap(repo, ownerId, map.id);
+  return result;
+}
+
+export async function refreshLegs(repo: AtlasRepository, ownerId: string, mapId: string, dayId?: string | null) {
+  const map = await requireMap(repo, ownerId, mapId, "edit");
+  await refreshPlanLegs(repo, map, dayId);
+  await touchMap(repo, ownerId, map.id);
+}
+
+export async function updateStopPlan(
+  repo: AtlasRepository,
+  ownerId: string,
+  stopId: string,
+  patch: { locked?: boolean; durationMin?: number | null; slot?: ItineraryStopRecord["slot"] },
+) {
+  const stop = await repo.getStop(stopId);
+  if (!stop) throw new DomainError("NOT_FOUND", "Stop not found.");
+  const { map } = await requireDay(repo, ownerId, stop.dayId, "edit");
+  const updated = await repo.patchStop(stop.id, patch);
+  if (!updated) throw new DomainError("NOT_FOUND", "Stop not found.");
+  await touchMap(repo, ownerId, map.id);
+  return updated;
+}
+
+export async function moveStopToDay(
+  repo: AtlasRepository,
+  ownerId: string,
+  stopId: string,
+  targetDayId: string,
+  confirmDuplicate = false,
+) {
+  const stop = await repo.getStop(stopId);
+  if (!stop) throw new DomainError("NOT_FOUND", "Stop not found.");
+  const { map } = await requireDay(repo, ownerId, stop.dayId, "edit");
+  const target = await requireDay(repo, ownerId, targetDayId, "edit");
+  if (target.map.id !== map.id) throw new DomainError("INVALID", "Move the stop to a day on the same trip.");
+  if (stop.dayId === target.day.id) return stop;
+  const targetStops = (await repo.stopsForMap(map.id)).filter((item) => item.dayId === target.day.id);
+  if (targetStops.some((item) => item.placeId === stop.placeId) && !confirmDuplicate) {
+    throw new DomainError("CONFIRM", "That place is already on that day. Move it anyway only if you mean to.");
+  }
+  await repo.deleteStop(stop.id);
+  const next = { ...stop, dayId: target.day.id, sortOrder: targetStops.length };
+  await repo.insertStop(next);
+  const remaining = (await repo.stopsForMap(map.id))
+    .filter((item) => item.dayId === stop.dayId)
+    .sort((a, b) => a.sortOrder - b.sortOrder)
+    .map((item) => item.id);
+  await repo.setStopOrder(stop.dayId, remaining);
+  await repo.setStopOrder(target.day.id, [...targetStops.map((item) => item.id), next.id]);
+  await touchMap(repo, ownerId, map.id);
+  return next;
+}
+
+export async function addPlaceSource(
+  repo: AtlasRepository,
+  ownerId: string,
+  placeId: string,
+  sources: SourceDraft[],
+  note?: { kind: "research" | "personal"; body: string } | null,
+) {
+  const { place, map } = await requirePlace(repo, ownerId, placeId, "edit");
+  await attachSources(repo, place, sources, ownerId, note);
+  await touchMap(repo, ownerId, map.id);
+  return place;
+}
+
+export async function saveImportedLink(
+  repo: AtlasRepository,
+  ownerId: string,
+  input: {
+    mapId: string;
+    source: SourceDraft;
+    placeId?: string | null;
+    googlePlaceId?: string | null;
+    name?: string | null;
+    listId?: string | null;
+    lat?: number | null;
+    lng?: number | null;
+    address?: string | null;
+    note?: string | null;
+  },
+) {
+  const map = await requireMap(repo, ownerId, input.mapId, "edit");
+  const places = await repo.placesForMap(map.id);
+  const named = input.name?.trim() ?? "";
+  const existing =
+    (input.placeId ? places.find((place) => place.id === input.placeId) : null) ??
+    (input.googlePlaceId ? places.find((place) => place.googlePlaceId === input.googlePlaceId) : null) ??
+    (named ? places.find((place) => samePlaceName(place.name, named)) : null) ??
+    null;
+  const note = input.note?.trim() ? { kind: "personal" as const, body: input.note.trim() } : null;
+  if (existing) {
+    await attachSources(repo, existing, [input.source], ownerId, note);
+    await touchMap(repo, ownerId, map.id);
+    return { place: existing, addedSource: true as const };
+  }
+  if (!input.listId || !named || input.lat == null || input.lng == null) {
+    throw new DomainError("INVALID", "Choose a place match before saving this link.");
+  }
+  const place = await addPlace(repo, ownerId, {
+    listId: input.listId,
+    googlePlaceId: input.googlePlaceId,
+    name: named,
+    address: input.address,
+    lat: input.lat,
+    lng: input.lng,
+    sources: [input.source],
+    personalNotes: note?.body,
+  });
+  return { place, addedSource: false as const };
 }
 
 export async function getDayRouteUrl(

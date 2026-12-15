@@ -53,7 +53,7 @@ function standards(): string {
 1. Call \`get_user_profile\` and \`get_map\` before you add anything. ${GROUP_RULE} ${VEGAN_RULE} Skip a place the map already has.
 2. Call \`search_places\` before every \`add_place\` or \`bulk_add_places\`. Save the Google place id, coordinates, address, rating, and hours. Never invent a venue, a star, or a coordinate.
 3. Set one primary \`icon\` slug and every tag that is true. \`price_level\` is 1–4 (£–££££). A cuisine slug can be the icon while \`restaurant\`, \`bar\`, and \`great-cocktails\` stay on the tags.
-4. Write \`research_notes\` in a few practical sentences: why it fits this person, what to order, and whether to book or walk in.
+4. Write \`research_notes\` in a few practical sentences: why it fits this person, what to order, and whether to book or walk in. Pass \`sources\` for each link, or \`provenance: "own_knowledge"\`, or \`provenance: "friend_tip"\` with \`friend_name\`. A note is not saved without one of those.
 5. When a place is more than one thing, call \`set_place_composition\` with at most 3 slices whose weights are eighths and add up to 8, plus a one-line \`rationale\`. That overrides the suggested mix. A taproom that also serves food is 7 \`pub\` and 1 \`restaurant\`. A fully vegan cuisine is 4 and 4. A national cuisine is the icon slug even at home; the map draws a restaurant or a matching dish when that cuisine is local.`;
 }
 

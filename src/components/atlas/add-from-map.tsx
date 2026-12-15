@@ -2,9 +2,10 @@
 
 import { useState } from "react";
 
+import { HeardFrom, emptyHeard, heardSource, type HeardFromValue } from "@/components/atlas/heard-from";
 import { StoredIcon } from "@/components/icons/icon";
 import { controlClass } from "@/components/ui";
-import type { ListRecord, PlacePhotoRef, PlaceRecord, PlaceSearchResult } from "@/lib/domain/types";
+import type { ListRecord, PlacePhotoRef, PlaceRecord, PlaceSearchResult, SourceDraft } from "@/lib/domain/types";
 import { placePhotoMediaPath } from "@/lib/google/photo-refs";
 import { suggestedIcon } from "@/lib/places/composition";
 import { resolveIconKey } from "@/lib/icons/catalog";
@@ -29,11 +30,13 @@ export function AddFromMap({
   canAdd: boolean;
   pending: boolean;
   onClose: () => void;
-  onSave: (input: { listId: string; notes: string; newListName: string }) => void;
+  onSave: (input: { listId: string; notes: string; newListName: string; sources?: SourceDraft[] }) => void;
 }) {
   const [listId, setListId] = useState(saved?.listId || lists[0]?.id || "new");
   const [notes, setNotes] = useState("");
   const [newListName, setNewListName] = useState("");
+  const [heard, setHeard] = useState<HeardFromValue>(emptyHeard);
+  const [nudge, setNudge] = useState(false);
   const savedList = saved ? lists.find((list) => list.id === saved.listId) : null;
 
   return (
@@ -54,7 +57,12 @@ export function AddFromMap({
           className="space-y-3"
           onSubmit={(event) => {
             event.preventDefault();
-            onSave({ listId, notes, newListName });
+            const source = heardSource(heard);
+            if (!source && !nudge) {
+              setNudge(true);
+              return;
+            }
+            onSave({ listId, notes, newListName, sources: source ? [source] : undefined });
           }}
         >
           <label className="block text-sm font-medium">
@@ -92,6 +100,7 @@ export function AddFromMap({
               onChange={(event) => setNotes(event.target.value)}
             />
           </label>
+          <HeardFrom value={heard} onChange={setHeard} nudge={nudge} />
           <button
             type="submit"
             data-add-to-list

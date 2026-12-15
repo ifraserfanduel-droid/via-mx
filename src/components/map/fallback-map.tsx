@@ -33,6 +33,7 @@ export function FallbackMap({
   onPickPoint,
   draft = null,
   quietId = null,
+  stopOrders = {},
   legendPlaces,
   filters,
   onFiltersChange,
@@ -55,6 +56,7 @@ export function FallbackMap({
   onPickPoint?: (point: { lat: number; lng: number }) => void;
   draft?: { lat: number; lng: number } | null;
   quietId?: string | null;
+  stopOrders?: Record<string, { n: number; color: string }>;
   legendPlaces?: PlaceRecord[];
   filters?: MapFilters;
   onFiltersChange?: (filters: MapFilters) => void;
@@ -215,19 +217,23 @@ export function FallbackMap({
         >
           {route && route.line.length >= 2 ? (
             <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="pointer-events-none absolute inset-0 h-full w-full" data-route-line>
-              <polyline
-                points={route.line
-                  .map((point) => {
-                    const projected = project(point.lat, point.lng, frame);
-                    return `${projected.x},${projected.y}`;
-                  })
-                  .join(" ")}
-                fill="none"
-                stroke="#0e6b63"
-                strokeWidth="0.7"
-                strokeDasharray="1.6 1.4"
-                vectorEffect="non-scaling-stroke"
-              />
+              {(route.strokes?.length ? route.strokes : [{ key: "trip", points: route.line, color: "#0e6b63", dashed: true, dasharray: "4 3" }]).map((stroke) => (
+                <polyline
+                  key={stroke.key}
+                  points={stroke.points
+                    .map((point) => {
+                      const projected = project(point.lat, point.lng, frame);
+                      return `${projected.x},${projected.y}`;
+                    })
+                    .join(" ")}
+                  fill="none"
+                  stroke={stroke.color}
+                  strokeWidth="2"
+                  strokeDasharray={stroke.dashed ? "4 3" : undefined}
+                  strokeLinecap="round"
+                  vectorEffect="non-scaling-stroke"
+                />
+              ))}
             </svg>
           ) : null}
           {route?.markers.map((marker) => {
@@ -287,6 +293,7 @@ export function FallbackMap({
                     selected={place.id === selectedId}
                     pulse={place.id === focusedId}
                     label={place.id === focusedId ? place.name : null}
+                    order={stopOrders[place.id] ?? null}
                   />
                 </button>
               );

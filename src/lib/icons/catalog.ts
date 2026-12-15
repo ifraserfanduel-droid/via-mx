@@ -93,6 +93,11 @@ export const ICONS = [
   { id: "candle", label: "Candlelight", group: "Interface", family: "gold", picker: false },
   { id: "search", label: "Search", group: "Interface", family: "place", picker: false },
   { id: "walk", label: "Stroll", group: "Interface", family: "place", picker: false },
+  { id: "camera", label: "Instagram", group: "Interface", family: "drink", picker: false },
+  { id: "note", label: "TikTok", group: "Interface", family: "meal", picker: false },
+  { id: "play", label: "YouTube", group: "Interface", family: "meal", picker: false },
+  { id: "bird", label: "X", group: "Interface", family: "sea", picker: false },
+  { id: "chat", label: "Reddit", group: "Interface", family: "gold", picker: false },
 ] as const satisfies readonly IconDef[];
 
 export type IconName = (typeof ICONS)[number]["id"];
