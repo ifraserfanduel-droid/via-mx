@@ -1,5 +1,8 @@
 import type { Metadata, Viewport } from "next";
+import type { ReactNode } from "react";
 import { Lora, Source_Sans_3 } from "next/font/google";
+
+import { ICON_MODE_BOOT_SCRIPT } from "@/lib/icons/mode";
 
 import "./globals.css";
 
@@ -48,9 +51,12 @@ export const metadata: Metadata = {
   },
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className={`${source.variable} ${lora.variable} h-full`}>
+    <html lang="en" data-icon-mode="coloured" suppressHydrationWarning className={`${source.variable} ${lora.variable} h-full`}>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: ICON_MODE_BOOT_SCRIPT }} />
+      </head>
       <body className="min-h-full bg-paper text-ink antialiased">{children}</body>
     </html>
   );

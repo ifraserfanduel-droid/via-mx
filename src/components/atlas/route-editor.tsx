@@ -1,5 +1,6 @@
 "use client";
 
+import { StoredIcon } from "@/components/icons/icon";
 import { Button, Field, controlClass } from "@/components/ui";
 import type { ClientMap, TripType } from "@/lib/domain/types";
 import { TRIP_TYPE_CARDS } from "@/lib/trips/route";
@@ -123,7 +124,7 @@ export function RouteEditor({
               className={`rounded-2xl border px-3 py-2 text-left text-sm ${draft.tripType === card.id ? "border-ink bg-ink text-white" : "border-line bg-paper"}`}
               onClick={() => onChange({ ...draft, tripType: card.id })}
             >
-              {card.emoji} {card.label}
+              <StoredIcon value={card.icon} size={16} /> {card.label}
             </button>
           ))}
         </div>

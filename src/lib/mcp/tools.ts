@@ -72,7 +72,7 @@ function presentPlace(place: PlaceRecord, map: { countryCode?: string | null; ce
     composition: composition
       ? { slices: composition.slices, source: composition.source, note: composition.note ?? null }
       : null,
-    pin: pin.map((slice) => ({ key: slice.key, weight: slice.weight, emoji: slice.emoji })),
+    pin: pin.map((slice) => ({ key: slice.key, weight: slice.weight, label: slice.labelKey })),
     for_members: forMembersFromTags(place.tags),
   };
 }
@@ -199,6 +199,7 @@ export function registerViaMxTools(server: McpServer, actor: ToolActor) {
           taste_profile: profile.tasteProfile,
           onboarding_completed: profile.onboardingCompleted,
           preferred_ai: profile.preferredAi,
+          icon_mode: profile.iconMode,
         };
       }),
   );
@@ -247,6 +248,7 @@ export function registerViaMxTools(server: McpServer, actor: ToolActor) {
           taste_profile: profile.tasteProfile,
           onboarding_completed: profile.onboardingCompleted,
           preferred_ai: profile.preferredAi,
+          icon_mode: profile.iconMode,
         };
       }),
   );
@@ -365,7 +367,7 @@ export function registerViaMxTools(server: McpServer, actor: ToolActor) {
     "update_map",
     {
       title: "Update map",
-      description: "Change a map's title, kind, destination, dates, description, center, or cover emoji. The share slug stays the same.",
+      description: "Change a map's title, kind, destination, dates, description, center, or cover icon. The share slug stays the same.",
       inputSchema: {
         map_id: z.string(),
         title: z.string().optional(),
@@ -422,7 +424,7 @@ export function registerViaMxTools(server: McpServer, actor: ToolActor) {
     "list_lists",
     {
       title: "List lists",
-      description: "List the emoji-pin lists on a map, such as Food, Coffee, or Sights.",
+      description: "List the icon lists on a map, such as Food, Coffee, or Sights.",
       inputSchema: { map_id: z.string() },
       annotations: { readOnlyHint: true },
     },
@@ -433,11 +435,11 @@ export function registerViaMxTools(server: McpServer, actor: ToolActor) {
     "create_list",
     {
       title: "Create list",
-      description: "Create a colored emoji-pin list on a map. Places added to the list use this emoji and color on the map.",
+      description: "Create a colored icon list on a map. Places added to the list use this icon and color on the map.",
       inputSchema: {
         map_id: z.string(),
         name: z.string(),
-        emoji: z.string().describe("A single emoji used as the map pin."),
+        emoji: z.string().describe("Icon id such as tacos, coffee, or museum. A legacy emoji is accepted and stored as an icon id."),
         color: z.string().describe("Hex color like #c24d2c."),
         description: z.string().optional(),
       },
@@ -460,7 +462,7 @@ export function registerViaMxTools(server: McpServer, actor: ToolActor) {
     "update_list",
     {
       title: "Update list",
-      description: "Rename a list or change its emoji, color, or description.",
+      description: "Rename a list or change its icon, color, or description.",
       inputSchema: {
         list_id: z.string(),
         name: z.string().optional(),

@@ -2,6 +2,37 @@
 
 @custom-variant dark (@media (prefers-color-scheme: dark));
 
+:root,
+[data-icon-mode="coloured"] {
+  --ico-outline: #1f4e8c;
+  --ico-blue: #2e86ab;
+  --ico-ochre: #e0a526;
+  --ico-terracotta: #c8452d;
+  --ico-green: #2e8b57;
+  --ico-cream: #fbf8f1;
+  --ico-a-outline: 1;
+  --ico-a-blue: 1;
+  --ico-a-ochre: 1;
+  --ico-a-terracotta: 1;
+  --ico-a-green: 1;
+  --ico-a-cream: 1;
+}
+
+[data-icon-mode="mono"] {
+  --ico-outline: currentColor;
+  --ico-blue: currentColor;
+  --ico-ochre: currentColor;
+  --ico-terracotta: currentColor;
+  --ico-green: currentColor;
+  --ico-cream: currentColor;
+  --ico-a-outline: 1;
+  --ico-a-blue: 0.72;
+  --ico-a-ochre: 0.55;
+  --ico-a-terracotta: 0.86;
+  --ico-a-green: 0.64;
+  --ico-a-cream: 0.28;
+}
+
 :root {
   --paper: #f0f7fa;
   --paper-2: #e0f2fe;

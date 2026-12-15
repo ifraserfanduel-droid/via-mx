@@ -58,7 +58,7 @@ function mapFromRow(row: Row): MapRecord {
     description: text(row.description),
     startDate: text(row.start_date),
     endDate: text(row.end_date),
-    coverEmoji: String(row.cover_emoji ?? "🗺️"),
+    coverEmoji: String(row.cover_emoji ?? "map"),
     isPublic: bool(row.is_public),
     shareScope: row.share_scope === "visited" ? "visited" : "all",
     centerLat: num(row.center_lat) ?? 0,

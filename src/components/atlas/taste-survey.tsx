@@ -4,12 +4,14 @@ import { useEffect, useState } from "react";
 
 import { ChoiceChips, toggleChip } from "@/components/atlas/choice-chips";
 import { PasteMessageCard } from "@/components/atlas/paste-card";
+import { ViaIcon } from "@/components/icons/icon";
 import { Button, Field, Modal, controlClass } from "@/components/ui";
 import { AI_GUIDE_URL } from "@/lib/ai/guide";
 import { guessPlatform } from "@/lib/ai/platforms";
 import { buildViaMxPrompt } from "@/lib/ai/prompt-builder";
 import { listConnectedAppsAction, type ConnectedApp } from "@/lib/actions/oauth-apps";
-import { saveTasteAction } from "@/lib/actions/profile";
+import { saveIconModeAction, saveTasteAction } from "@/lib/actions/profile";
+import { applyIconMode, readStoredIconMode, type IconMode } from "@/lib/icons/mode";
 import type { AtlasBundle, UserProfile } from "@/lib/domain/types";
 import {
   BUDGETS,
@@ -35,14 +37,18 @@ export function TasteSurvey({
   initialCity,
   profile,
   mode = "onboarding",
+  accountMode = "demo",
   onClose,
   onSaved,
+  onIconMode,
 }: {
   initialCity: string;
   profile: UserProfile;
   mode?: "onboarding" | "edit";
+  accountMode?: "demo" | "supabase";
   onClose: () => void;
   onSaved: (result: { profile: UserProfile; bundle: AtlasBundle }) => void;
+  onIconMode?: (mode: IconMode) => void;
 }) {
   const taste = profile.tasteProfile ?? emptyTaste();
   const editing = mode === "edit";
@@ -63,6 +69,9 @@ export function TasteSurvey({
   const [ready, setReady] = useState<{ profile: UserProfile; bundle: AtlasBundle } | null>(null);
   const [copied, setCopied] = useState(false);
   const [apps, setApps] = useState<ConnectedApp[]>([]);
+  const [iconMode, setIconMode] = useState<IconMode>(() =>
+    accountMode === "supabase" ? profile.iconMode : readStoredIconMode(),
+  );
 
   useEffect(() => {
     if (!ready) return;
@@ -70,6 +79,15 @@ export function TasteSurvey({
       if (result.ok) setApps(result.data);
     });
   }, [ready]);
+
+  async function pickIconMode(next: IconMode) {
+    setIconMode(next);
+    applyIconMode(next);
+    onIconMode?.(next);
+    if (accountMode !== "supabase") return;
+    const result = await saveIconModeAction(next);
+    if (!result.ok) setError(result.error);
+  }
 
   async function finish() {
     setPending(true);
@@ -233,6 +251,12 @@ export function TasteSurvey({
         {editing || step === 2 ? foodFields : null}
         {editing || step === 3 ? tripFields : null}
         {editing || step === 4 ? paceFields : null}
+        {editing ? (
+          <section className="space-y-2 border-t border-line pt-4" data-appearance>
+            <p className="text-xs font-semibold uppercase tracking-wide text-lilac">Appearance</p>
+            <IconStylePicker mode={iconMode} onChange={(next) => void pickIconMode(next)} />
+          </section>
+        ) : null}
         {error ? <p className="text-sm text-danger">{error}</p> : null}
         <div className="flex flex-wrap gap-2">
           {!editing && step > 1 ? (
@@ -255,5 +279,38 @@ export function TasteSurvey({
         </div>
       </div>
     </Modal>
+  );
+}
+
+function IconStylePicker({ mode, onChange }: { mode: IconMode; onChange: (mode: IconMode) => void }) {
+  const samples = ["tacos", "cocktail-bar", "vegan", "coffee"] as const;
+  return (
+    <div className="space-y-2">
+      <p className="text-sm font-medium">Icon style</p>
+      <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Icon style">
+        {(["coloured", "mono"] as const).map((option) => (
+          <button
+            key={option}
+            type="button"
+            role="radio"
+            aria-checked={mode === option}
+            data-icon-style={option}
+            className={`rounded-2xl border px-3 py-3 text-left ${mode === option ? "border-sea bg-white ring-2 ring-sea" : "border-line bg-card"}`}
+            onClick={() => onChange(option)}
+          >
+            <span className="block text-sm font-medium">{option === "coloured" ? "Coloured" : "Monochrome"}</span>
+            <span
+              className="mt-2 flex justify-center gap-1.5"
+              data-icon-mode={option}
+              style={option === "mono" ? { color: "#0C4A6E" } : undefined}
+            >
+              {samples.map((name) => (
+                <ViaIcon key={name} name={name} size={22} />
+              ))}
+            </span>
+          </button>
+        ))}
+      </div>
+    </div>
   );
 }

@@ -403,7 +403,7 @@ async function mapById(mapId: string): Promise<MapRecord | null> {
     description: data.description ? String(data.description) : null,
     startDate: data.start_date ? String(data.start_date) : null,
     endDate: data.end_date ? String(data.end_date) : null,
-    coverEmoji: String(data.cover_emoji ?? "🗺️"),
+    coverEmoji: String(data.cover_emoji ?? "map"),
     isPublic: Boolean(data.is_public),
     shareScope: data.share_scope === "visited" ? "visited" : "all",
     centerLat: Number(data.center_lat ?? 0),

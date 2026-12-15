@@ -1,6 +1,9 @@
 import { createHash } from "node:crypto";
 import { playbookPrompt } from "../src/lib/ai/launch.ts";
 import { buildViaMxPrompt } from "../src/lib/ai/prompt-builder.ts";
+import { ICONS, resolveIconKey } from "../src/lib/icons/catalog.ts";
+import { parseIconMode } from "../src/lib/icons/mode.ts";
+import { presentSlices } from "../src/lib/icons/present.ts";
 import { defaultComposition } from "../src/lib/places/composition.ts";
 import { emptyProfile, unionDietary } from "../src/lib/profile/model.ts";
 
@@ -129,7 +132,27 @@ function checkDietaryPins() {
   );
 }
 
+function checkIcons() {
+  assert(resolveIconKey("🌮") === "tacos", "taco emoji maps to tacos");
+  assert(resolveIconKey("🇲🇽") === "mexican", "a cuisine flag maps to its dish icon");
+  assert(resolveIconKey("not-an-icon") === "pin", "an unknown icon falls back to pin");
+  const shown = presentSlices([
+    { key: "seafood", weight: 5 },
+    { key: "cocktail-bar", weight: 2 },
+    { key: "vegan", weight: 1 },
+  ]);
+  assert(
+    shown.length === 2 && shown[0]?.key === "seafood" && shown[0].weight === 6 && shown[1]?.weight === 2,
+    `a 1/8 slice folds into the largest, got ${JSON.stringify(shown)}`,
+  );
+  assert(parseIconMode("mono") === "mono" && parseIconMode("nope") === "coloured", "icon mode defaults to coloured");
+  assert(emptyProfile().iconMode === "coloured", "a new profile starts in coloured");
+  const ids = ICONS.map((icon) => icon.id);
+  assert(new Set(ids).size === ids.length, "icon ids are unique");
+}
+
 async function main() {
+  checkIcons();
   checkPrompt();
   checkDietaryPins();
   const home = await fetch(`${base}/`);
@@ -283,7 +306,7 @@ async function main() {
   const michelinMd = (await callTool(key, 20, "get_playbook", { slug: "michelin-dining", map_name: "Edinburgh" })).content[0].text;
   assert(michelinMd.includes("fine-dining") && michelinMd.includes("tasting-menu"), "michelin playbook is thin");
   const cuisineMd = (await callTool(key, 21, "get_playbook", { slug: "cuisine-hunt", cuisine: "mexican", map_name: "Edinburgh" })).content[0].text;
-  assert(cuisineMd.includes('icon: "mexican"') && cuisineMd.includes("🇲🇽"), "cuisine playbook missing the flag");
+  assert(cuisineMd.includes('icon: "mexican"') && !cuisineMd.includes("🇲🇽"), "cuisine playbook should use the dish icon, not a flag");
   const fillMd = (
     await callTool(key, 22, "get_playbook", {
       slug: "fill-filtered-spots",

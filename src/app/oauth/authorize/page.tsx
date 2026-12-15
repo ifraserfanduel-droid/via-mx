@@ -40,7 +40,7 @@ async function Authorize({ searchParams }: { searchParams: Promise<Record<string
       </p>
       <ul className="mt-3 space-y-1 text-sm leading-6">
         <li>View and create your maps</li>
-        <li>Add places and emoji lists</li>
+        <li>Add places and icon lists</li>
         <li>Update trip itineraries</li>
         <li>Mark places you have visited</li>
       </ul>

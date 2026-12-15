@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 
 import { addSuggestedPlacesAction } from "@/lib/actions/atlas";
 import type { AtlasBundle, ClientMap } from "@/lib/domain/types";
+import { StoredIcon } from "@/components/icons/icon";
 import { mapEmojiContext, resolveEmoji } from "@/lib/places/locale";
 import { pillLabel, routePoints, shortTripDate } from "@/lib/trips/route";
 
@@ -129,7 +130,7 @@ export function RouteBar({
               if (!ideasOpen) onToggleIdeas();
             }}
           >
-            {point.kind === "arrive" ? "✈️ " : point.kind === "depart" ? "🏠 " : ""}
+            {point.kind === "arrive" ? <StoredIcon value="plane" size={14} className="mr-1" /> : point.kind === "depart" ? <StoredIcon value="home" size={14} className="mr-1" /> : null}
             {pillLabel(point)}
           </button>
         ))}
@@ -160,7 +161,7 @@ export function RouteBar({
                 {group.suggestions.map((item) => (
                   <div key={item.name} data-suggestion={item.name} className="w-44 shrink-0 rounded-xl bg-paper px-2 py-2">
                     <p className="truncate text-sm font-medium">
-                      {resolveEmoji(item.icon, mapEmojiContext(map), { name: item.name, tags: item.tags }).emoji} {item.name}
+                      <StoredIcon value={resolveEmoji(item.icon, mapEmojiContext(map), { name: item.name, tags: item.tags }).key} size={14} /> {item.name}
                     </p>
                     <p className="line-clamp-2 text-xs text-muted">{item.summary}</p>
                     <button

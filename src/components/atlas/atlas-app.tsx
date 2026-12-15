@@ -22,6 +22,8 @@ import { EditRoute, TripSurvey } from "@/components/atlas/trip-survey";
 import { TripHandoff } from "@/components/atlas/trip-handoff";
 import { RouteBar } from "@/components/atlas/route-bar";
 import { VisitedPanel } from "@/components/atlas/visited-panel";
+import { StoredIcon } from "@/components/icons/icon";
+import { applyIconMode } from "@/lib/icons/mode";
 import { MapCanvas } from "@/components/map/map-canvas";
 import { mapEmojiContext } from "@/lib/places/locale";
 import { Button, Field, Modal, NavTab, Wordmark, controlClass } from "@/components/ui";
@@ -72,6 +74,10 @@ export function AtlasApp({
   const [dialog, setDialog] = useState<Dialog>(startOnPaste ? "connect" : null);
   const [view, setView] = useState<AtlasView>("local");
   const [profile, setProfile] = useState<UserProfile>(boot.profile);
+
+  useEffect(() => {
+    if (boot.mode === "supabase") applyIconMode(profile.iconMode);
+  }, [boot.mode, profile.iconMode]);
   const [tasteOpen, setTasteOpen] = useState(!boot.profile.onboardingCompleted && !startOnPaste);
   const [tasteMode, setTasteMode] = useState<"onboarding" | "edit">("onboarding");
   function openProfile(mode: "onboarding" | "edit") {
@@ -261,7 +267,7 @@ export function AtlasApp({
         const created = await createListAction({
           mapId: current.map.id,
           name: input.newListName.trim(),
-          emoji: "📍",
+          emoji: "pin",
           color: LIST_COLORS[current.lists.length % LIST_COLORS.length]?.value ?? LIST_COLORS[0].value,
         });
         if (!created.ok) {
@@ -379,7 +385,8 @@ export function AtlasApp({
                 name: point.name,
                 lat: point.lat,
                 lng: point.lng,
-                label: point.kind === "arrive" ? "✈" : point.kind === "depart" ? "⌂" : String(point.index ?? ""),
+                label: point.kind === "arrive" || point.kind === "depart" ? "" : String(point.index ?? ""),
+                glyph: point.kind === "arrive" ? "plane" : point.kind === "depart" ? "home" : null,
               },
             ],
       ),
@@ -652,6 +659,8 @@ export function AtlasApp({
           initialCity={maps.find((map) => map.kind === "hometown")?.destination || maps.find((map) => map.kind === "hometown")?.title || ""}
           profile={profile}
           mode={tasteMode}
+          accountMode={boot.mode}
+          onIconMode={(iconMode) => setProfile((current) => ({ ...current, iconMode }))}
           onClose={() => setTasteOpen(false)}
           onSaved={(result) => {
             setProfile(result.profile);
@@ -907,7 +916,7 @@ function Journal({
                 className={`shrink-0 text-sm underline underline-offset-4 ${snapshot?.map.id === map.id ? "font-semibold text-rose decoration-rose" : "text-muted decoration-transparent"}`}
                 onClick={() => onOpenMap(map.id)}
               >
-                {map.coverEmoji} {map.title}
+                <StoredIcon value={map.coverEmoji} size={16} /> {map.title}
                 {(map.memberCount ?? 1) > 1 ? <span className="ml-2 text-xs opacity-80">Shared · {map.memberCount} people</span> : null}
               </button>
             ))}
@@ -1088,9 +1097,9 @@ function MapSwitchGroup({
                 className="flex w-full items-center gap-2 rounded-xl px-2 py-2.5 text-left hover:bg-paper"
                 onClick={() => onPick(map.id)}
               >
-                <span aria-hidden>{map.coverEmoji}</span>
+                <StoredIcon value={map.coverEmoji} size={18} />
                 <span className="min-w-0 flex-1 truncate text-sm font-medium">{map.title}</span>
-                {current ? <span className="text-sm font-semibold text-[#E54877]">✓</span> : <span className="w-4" />}
+                {current ? <StoredIcon value="check" size={16} className="text-[#E54877]" /> : <span className="w-4" />}
               </button>
             </li>
           );

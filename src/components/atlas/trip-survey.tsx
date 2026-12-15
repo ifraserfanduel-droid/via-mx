@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import { ChoiceChips, toggleChip } from "@/components/atlas/choice-chips";
 import { draftFromMap, emptyStop, freshDraft, RouteEditor, type RouteDraft } from "@/components/atlas/route-editor";
+import { StoredIcon } from "@/components/icons/icon";
 import { Button, Field, Modal, controlClass } from "@/components/ui";
 import { planTripAction, saveTripRouteAction } from "@/lib/actions/profile";
 import type { AtlasBundle, ClientMap, TripType, UserProfile } from "@/lib/domain/types";
@@ -69,7 +70,7 @@ export function TripSurvey({
                 className="rounded-2xl border border-line bg-paper px-3 py-3 text-left hover:border-ink"
                 onClick={() => chooseType(card.id)}
               >
-                <span className="text-lg">{card.emoji}</span>
+                <StoredIcon value={card.icon} size={22} />
                 <span className="mt-1 block text-sm font-medium">{card.label}</span>
                 <span className="mt-0.5 block text-xs text-muted">{card.hint}</span>
               </button>
@@ -86,7 +87,7 @@ export function TripSurvey({
         >
           <div className="flex items-center justify-between gap-2">
             <p className="text-sm font-medium">
-              {chosen?.emoji} {chosen?.label}
+              {chosen ? <StoredIcon value={chosen.icon} size={16} /> : null} {chosen?.label}
             </p>
             <button type="button" className="text-sm text-sea" onClick={() => setStep(1)}>
               Change type

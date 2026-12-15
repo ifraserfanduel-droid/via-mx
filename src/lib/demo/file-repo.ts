@@ -13,6 +13,7 @@ import type { UserProfile } from "@/lib/domain/types";
 import { parseComposition } from "@/lib/places/composition";
 import { countryFromLatLng } from "@/lib/places/locale";
 import { normalizeIcon, normalizeTags, toPriceLevel } from "@/lib/places/taxonomy";
+import { resolveIconKey } from "@/lib/icons/catalog";
 import { emptyProfile, normalizeProfile, normalizeTripBrief } from "@/lib/profile/model";
 
 const dataDir = path.join(process.cwd(), ".data");
@@ -116,6 +117,10 @@ function normalizeDemo(db: DemoDb): void {
   for (const map of db.maps) {
     map.tripBrief = normalizeTripBrief(map.tripBrief);
     if (!map.countryCode) map.countryCode = countryFromLatLng(map.centerLat, map.centerLng);
+    map.coverEmoji = resolveIconKey(map.coverEmoji, map.kind === "trip" ? "luggage" : "neighborhood");
+  }
+  for (const list of db.lists ?? []) {
+    list.emoji = resolveIconKey(list.emoji, "pin");
   }
   if (!Array.isArray(db.aiEvents)) db.aiEvents = [];
   if (!db.aiThreads || typeof db.aiThreads !== "object") db.aiThreads = {};

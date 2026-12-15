@@ -344,7 +344,7 @@ export async function createMap(
     description: cleanOptionalText(input.description, 500, "Description"),
     startDate,
     endDate,
-    coverEmoji: cleanEmoji(input.coverEmoji, input.kind === "trip" ? "🧳" : "🏘️"),
+    coverEmoji: cleanEmoji(input.coverEmoji, input.kind === "trip" ? "luggage" : "neighborhood"),
     isPublic: false,
     shareScope: "all",
     centerLat: lat,
@@ -471,7 +471,7 @@ export async function createList(
     id: randomUUID(),
     mapId: map.id,
     name: requireText(input.name, 40, "List name"),
-    emoji: cleanEmoji(input.emoji, "📍"),
+    emoji: cleanEmoji(input.emoji, "pin"),
     color: cleanColor(input.color),
     description: cleanOptionalText(input.description, 240, "Description"),
     sortOrder: lists.length,
@@ -632,7 +632,7 @@ export async function addSuggestedPlaces(
     sights = await createList(repo, ownerId, {
       mapId: map.id,
       name: "Sights",
-      emoji: "🏛️",
+      emoji: "museum",
       color: "#2a4b7c",
       description: "Must-see ideas for this trip.",
     });

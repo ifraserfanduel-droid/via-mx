@@ -1,3 +1,4 @@
+import type { IconMode } from "@/lib/icons/mode";
 import type { PlaceComposition, PlaceServiceSignals } from "@/lib/places/composition";
 
 export type MapKind = "trip" | "hometown";
@@ -64,6 +65,7 @@ export interface UserProfile {
   tasteProfile: TasteProfile;
   onboardingCompleted: boolean;
   preferredAi: PreferredAi | null;
+  iconMode: IconMode;
 }
 
 export interface DiscoverMap {
@@ -153,7 +155,7 @@ export interface PlaceRecord {
   addedBy: string | null;
   /** Null until Places photos have been fetched. An empty list means there are none. */
   photoRefs: PlacePhotoRef[] | null;
-  /** Null means a single emoji, derived from the icon. An AI or user mix overrides that. */
+  /** Null means a single icon, derived from the place icon. An AI or user mix overrides that. */
   composition: PlaceComposition | null;
   createdAt: string;
   updatedAt: string;

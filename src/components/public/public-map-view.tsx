@@ -8,6 +8,8 @@ import { Wordmark } from "@/components/ui";
 import { emptyFilters, visiblePlaces, type MapFilters } from "@/lib/domain/filters";
 import type { ListRecord, PlaceRecord, PublicAtlas } from "@/lib/domain/types";
 import type { MapPlaceFocus } from "@/lib/maps/focus";
+import { StoredIcon } from "@/components/icons/icon";
+import { SliceIcons } from "@/components/icons/slice-icons";
 import { mapEmojiContext } from "@/lib/places/locale";
 import { placePinView } from "@/lib/places/pin-view";
 
@@ -67,7 +69,7 @@ export function PublicMapView({
               {atlas.lists.map((item) => (
                 <section key={item.id}>
                   <h2 className="flex items-center gap-2 font-medium">
-                    <span>{item.emoji}</span>
+                    <StoredIcon value={item.emoji} size={18} />
                     {item.name}
                   </h2>
                   <ul>
@@ -76,7 +78,7 @@ export function PublicMapView({
                       .map((place) => (
                         <li key={place.id}>
                           <button type="button" className="w-full rounded-xl px-2 py-2 text-left hover:bg-paper" onClick={() => setSelectedId(place.id)}>
-                            <span className="block text-sm font-medium">{rowEmoji(place, item, atlas.map)} {place.name}</span>
+                            <span className="flex items-center gap-1 text-sm font-medium">{rowEmoji(place, item, atlas.map)} {place.name}</span>
                             <span className="text-xs text-muted">{place.visited ? "Visited" : "Saved"}</span>
                           </button>
                         </li>
@@ -140,7 +142,7 @@ export function PublicMapView({
               className={`h-10 shrink-0 rounded-full px-3 text-sm shadow-sm ${filters.listId === item.id ? "bg-ink text-white" : "bg-card"}`}
               onClick={() => setFilters((current) => ({ ...current, listId: current.listId === item.id ? null : item.id }))}
             >
-              {item.emoji} {item.name}
+              <StoredIcon value={item.emoji} size={16} /> {item.name}
             </button>
           ))}
         </div>
@@ -155,6 +157,5 @@ function rowEmoji(
   map: { countryCode?: string | null; centerLat: number; centerLng: number },
 ) {
   const view = placePinView(place, list, mapEmojiContext(map));
-  const marks = view.slices.filter((slice) => slice.weight >= 2).map((slice) => slice.emoji);
-  return marks.join("") || view.emoji;
+  return <SliceIcons slices={view.slices} size={16} />;
 }

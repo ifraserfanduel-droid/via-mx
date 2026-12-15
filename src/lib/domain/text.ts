@@ -1,4 +1,5 @@
 import { DomainError } from "@/lib/domain/errors";
+import { matchIconKey } from "@/lib/icons/catalog";
 import { normalizeTags, toPriceLevel } from "@/lib/places/taxonomy";
 
 export function nowIso(): string {
@@ -57,10 +58,13 @@ export function assertDateOrder(start: string | null, end: string | null): void 
 }
 
 export function cleanEmoji(value: string | null | undefined, fallback: string): string {
-  const emoji = (value ?? "").trim();
-  if (!emoji) return fallback;
-  if (emoji.length > 16) throw new DomainError("INVALID", "Emoji pins must be 16 characters or fewer.");
-  return emoji;
+  const raw = (value ?? "").trim();
+  const fallbackKey = matchIconKey(fallback) ?? "pin";
+  if (!raw) return fallbackKey;
+  const known = matchIconKey(raw);
+  if (known) return known;
+  if ([...raw].length > 16) throw new DomainError("INVALID", "List icons must be 16 characters or fewer.");
+  return fallbackKey;
 }
 
 export function cleanColor(value: string): string {

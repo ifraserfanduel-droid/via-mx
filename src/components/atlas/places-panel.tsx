@@ -12,6 +12,8 @@ import {
   updateListAction,
   type ActionResult,
 } from "@/lib/actions/atlas";
+import { StoredIcon } from "@/components/icons/icon";
+import { SliceIcons } from "@/components/icons/slice-icons";
 import { LIST_COLORS } from "@/lib/demo/constants";
 import { activeFilterCount, visiblePlaces, type MapFilters } from "@/lib/domain/filters";
 import type { AtlasBundle, AtlasSnapshot, ListRecord, PlaceRecord, PlaceSearchResult } from "@/lib/domain/types";
@@ -44,7 +46,7 @@ export function PlacesPanel({
   const [listId, setListId] = useState(filters.listId ?? snapshot.lists[0]?.id ?? "");
   const [creating, setCreating] = useState(false);
   const [name, setName] = useState("");
-  const [emoji, setEmoji] = useState("🌮");
+  const [emoji, setEmoji] = useState("tacos");
   const [color, setColor] = useState<string>(LIST_COLORS[0].value);
   const [searchError, setSearchError] = useState<string | null>(null);
   const [draftIcon, setDraftIcon] = useState<string | null>(null);
@@ -150,7 +152,7 @@ export function PlacesPanel({
             <select className={`${controlClass} mt-1`} value={listId} onChange={(event) => setListId(event.target.value)}>
               {snapshot.lists.map((list) => (
                 <option key={list.id} value={list.id}>
-                  {list.emoji} {list.name}
+                  <StoredIcon value={list.emoji} size={16} /> {list.name}
                 </option>
               ))}
             </select>
@@ -271,7 +273,7 @@ export function PlacesPanel({
                 onClick={() => toggleList(list.id, places.length)}
               >
                 <span className="h-8 w-1.5 rounded-full" style={{ background: list.color }} />
-                <span className="text-lg">{list.emoji}</span>
+                <StoredIcon value={list.emoji} size={22} />
                 <span className="truncate font-medium">{list.name}</span>
                 <span className="text-sm text-muted" data-list-count>
                   {filtering ? `${places.length}/${total}` : total}
@@ -399,8 +401,7 @@ function listOpenSnapshot(mapId: string, lists: { id: string }[]) {
 
 function rowMark(place: PlaceRecord, list: ListRecord, map: AtlasSnapshot["map"]) {
   const view = placePinView(place, list, mapEmojiContext(map));
-  const marks = view.slices.filter((slice) => slice.weight >= 2).map((slice) => slice.emoji);
-  return marks.join("") || view.emoji;
+  return <SliceIcons slices={view.slices} size={16} />;
 }
 
 function writeListOpen(mapId: string, value: Record<string, boolean>) {

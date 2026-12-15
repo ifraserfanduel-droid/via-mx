@@ -2,11 +2,12 @@
 
 import { useState } from "react";
 
+import { StoredIcon } from "@/components/icons/icon";
 import { controlClass } from "@/components/ui";
 import type { ListRecord, PlacePhotoRef, PlaceRecord, PlaceSearchResult } from "@/lib/domain/types";
 import { placePhotoMediaPath } from "@/lib/google/photo-refs";
 import { suggestedIcon } from "@/lib/places/composition";
-import { iconEmoji } from "@/lib/places/taxonomy";
+import { resolveIconKey } from "@/lib/icons/catalog";
 
 export type MapPick =
   | { status: "loading"; label: string; point: { lat: number; lng: number } | null }
@@ -66,7 +67,7 @@ export function AddFromMap({
             >
               {lists.map((list) => (
                 <option key={list.id} value={list.id}>
-                  {list.emoji} {list.name}
+                  <StoredIcon value={list.emoji} size={16} /> {list.name}
                 </option>
               ))}
               <option value="new">+ New list</option>
@@ -133,7 +134,7 @@ function PlaceSummary({
       servesVegetarianFood: place.servesVegetarianFood,
     },
   });
-  const emoji = iconEmoji(icon) ?? "📍";
+  const emoji = resolveIconKey(icon, "pin");
   const kind = (place.primaryType || place.types[0] || "place").replaceAll("_", " ");
   const photo = photos[0];
   return (
@@ -146,7 +147,7 @@ function PlaceSummary({
         />
       ) : (
         <div className="grid h-24 place-items-center rounded-2xl bg-paper text-4xl" aria-hidden>
-          {emoji}
+          <StoredIcon value={emoji} size={40} />
         </div>
       )}
       <div>

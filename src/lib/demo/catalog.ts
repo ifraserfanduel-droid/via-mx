@@ -554,7 +554,7 @@ export const DEMO_PLACES: DemoPlace[] = [
     icon: "mexican",
     tags: ["mexican", "restaurant", "bar", "great-cocktails", "dinner"],
     researchNotes:
-      "Mexican food and a proper bar in the New Town. The pin is the flag so it reads at a glance among the pubs. Go for tacos and a cocktail, not a quiet table.",
+      "Mexican food and a proper bar in the New Town. The pin is a taco so it reads at a glance among the pubs. Go for tacos and a cocktail, not a quiet table.",
   },
 ];
 

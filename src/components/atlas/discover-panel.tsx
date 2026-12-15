@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 
+import { StoredIcon } from "@/components/icons/icon";
 import { Button, controlClass } from "@/components/ui";
 import { discoverMapsAction } from "@/lib/actions/profile";
 import type { DiscoverMap } from "@/lib/domain/types";
@@ -65,7 +66,7 @@ export function DiscoverPanel({ homeCity }: { homeCity: string | null }) {
         {maps.map((map) => (
           <li key={map.id} className="rounded-2xl bg-paper px-3 py-3">
             <p className="font-medium">
-              {map.coverEmoji} {map.title}
+              <StoredIcon value={map.coverEmoji} size={18} /> {map.title}
             </p>
             <p className="text-sm text-muted">
               {map.destination || "Anywhere"} · {map.creatorName} · {map.placeCount} places

@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import { ConnectPanel } from "@/components/atlas/dialogs";
+import { ViaIcon } from "@/components/icons/icon";
+import { resolveIconKey } from "@/lib/icons/catalog";
 import { Button, Modal, controlClass } from "@/components/ui";
 import { openAsk } from "@/components/atlas/open-ask";
 import { customAsk, playbookPrompt, type AiEventJson, type PreferredAi } from "@/lib/ai/launch";
@@ -62,7 +64,7 @@ export function AskAi({
     ...PLAYBOOKS.filter((playbook) => playbook.scope === wanted || playbook.scope === "all"),
     ...PLAYBOOKS.filter((playbook) => playbook.scope !== wanted && playbook.scope !== "all"),
   ];
-  const cuisines = PIN_ICONS.filter((icon) => icon.group === "Cuisine / Flags");
+  const cuisines = PIN_ICONS.filter((icon) => icon.group === "Cuisine");
 
   useEffect(() => {
     let cancel = false;
@@ -290,7 +292,7 @@ export function AskAi({
                               startPlaybook(prompt, playbook.shortLabel);
                             }}
                           >
-                            <span className="text-xl leading-none">{playbook.emoji}</span>
+                            <ViaIcon name={resolveIconKey(playbook.icon)} size={22} />
                             <span>
                               <span className="block font-medium">{playbook.shortLabel}</span>
                               <span className="block text-xs leading-5 text-muted">{playbook.description}</span>
@@ -321,7 +323,7 @@ export function AskAi({
                           )
                         }
                       >
-                        <span>{cuisine.emoji}</span>
+                        <ViaIcon name={resolveIconKey(cuisine.id)} size={16} />
                         {cuisine.label}
                       </button>
                     ))}

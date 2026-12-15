@@ -1,10 +1,12 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
-import { EmojiPin } from "@/components/map/emoji-pin";
+import { MapLegend } from "@/components/map/map-legend";
+import { ClusterBubble, PlacePin, RouteStopMark, pinAccessibleName } from "@/components/map/place-pin";
 import { PersonAvatar } from "@/components/map/person-pin";
 import { RecenterButton } from "@/components/map/recenter-button";
+import { clusterItems, fanOffset } from "@/lib/icons/cluster";
 import type { PersonPin } from "@/lib/collab/model";
 import { pinProps } from "@/lib/places/pin-view";
 import type { MapRoute } from "@/lib/trips/route";
@@ -60,9 +62,20 @@ export function FallbackMap({
   const [trackedPlaceFocus, setTrackedPlaceFocus] = useState<number | null>(null);
   const [focusedId, setFocusedId] = useState<string | null>(null);
   const [userHasInteracted, setUserHasInteracted] = useState(false);
+  const [openCluster, setOpenCluster] = useState<string | null>(null);
   const drag = useRef<{ x: number; y: number; panX: number; panY: number } | null>(null);
   const press = useRef<{ x: number; y: number; moved: boolean; timer: number } | null>(null);
   const cameraRef = useRef<HTMLDivElement>(null);
+  const [cameraSize, setCameraSize] = useState({ w: 320, h: 320 });
+  useEffect(() => {
+    const node = cameraRef.current;
+    if (!node) return;
+    const update = () => setCameraSize({ w: Math.max(1, node.clientWidth), h: Math.max(1, node.clientHeight) });
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
   function markInteracted() {
     setUserHasInteracted(true);
   }
@@ -115,6 +128,18 @@ export function FallbackMap({
     onPickPoint({ lat, lng });
   }
   const listById = new Map(lists.map((list) => [list.id, list]));
+  const stick = new Set<string>();
+  if (selectedId) stick.add(selectedId);
+  if (focusedId) stick.add(focusedId);
+  const clusters = clusterItems(
+    places,
+    (place) => {
+      const point = project(place.lat, place.lng, frame);
+      return { x: (point.x / 100) * cameraSize.w * zoom, y: (point.y / 100) * cameraSize.h * zoom };
+    },
+    48,
+    stick,
+  );
 
   return (
     <div
@@ -207,36 +232,58 @@ export function FallbackMap({
                 className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2"
                 style={{ left: `${point.x}%`, top: `${point.y}%` }}
               >
-                <span className="grid h-6 min-w-6 place-items-center rounded-full bg-ink px-1 text-[11px] font-semibold text-white shadow">
-                  {marker.label}
-                </span>
+                <RouteStopMark label={marker.label} glyph={marker.glyph} />
               </div>
             );
           })}
-          {places.map((place) => {
-            const list = listById.get(place.listId);
-            const point = project(place.lat, place.lng, frame);
-            return (
-              <button
-                key={place.id}
-                type="button"
-                className="absolute -translate-x-1/2 -translate-y-full"
-                style={{ left: `${point.x}%`, top: `${point.y}%` }}
-                onPointerDown={(event) => event.stopPropagation()}
-                onClick={() => onSelect(place.id)}
-                aria-label={place.name}
-                data-pin={place.name}
-              >
-                <EmojiPin
-                  {...pinProps(place, list, countryCode)}
-                  color={list?.color ?? "#0e6b63"}
-                  visited={place.visited}
-                  selected={place.id === selectedId}
-                  pulse={place.id === focusedId}
-                  label={place.id === focusedId ? place.name : null}
-                />
-              </button>
-            );
+          {clusters.map((cluster) => {
+            const point = project(cluster.lat, cluster.lng, frame);
+            if (cluster.members.length > 1 && cluster.id !== openCluster) {
+              const first = cluster.members[0];
+              const model = pinProps(first, listById.get(first.listId), countryCode);
+              return (
+                <button
+                  key={cluster.id}
+                  type="button"
+                  className="absolute -translate-x-1/2 -translate-y-full"
+                  style={{ left: `${point.x}%`, top: `${point.y}%` }}
+                  onPointerDown={(event) => event.stopPropagation()}
+                  onClick={() => setOpenCluster(cluster.id)}
+                  aria-label={`${cluster.members.length} places`}
+                  data-pin-cluster={cluster.members.length}
+                >
+                  <ClusterBubble count={cluster.members.length} icon={model.icon} />
+                </button>
+              );
+            }
+            return cluster.members.map((place, index) => {
+              const list = listById.get(place.listId);
+              const placePoint = project(place.lat, place.lng, frame);
+              const offset = cluster.members.length > 1 ? fanOffset(index, cluster.members.length) : { x: 0, y: 0 };
+              const model = pinProps(place, list, countryCode);
+              return (
+                <button
+                  key={place.id}
+                  type="button"
+                  className="absolute -translate-x-1/2 -translate-y-full"
+                  style={{ left: `${placePoint.x}%`, top: `${placePoint.y}%`, transform: `translate(calc(-50% + ${offset.x}px), calc(-100% + ${offset.y}px))` }}
+                  onPointerDown={(event) => event.stopPropagation()}
+                  onClick={() => onSelect(place.id)}
+                  aria-label={pinAccessibleName(place.name, model.slices, { visited: place.visited, selected: place.id === selectedId })}
+                  data-pin={place.name}
+                >
+                  <PlacePin
+                    slices={model.slices}
+                    recipe={model.recipe}
+                    name={place.name}
+                    visited={place.visited}
+                    selected={place.id === selectedId}
+                    pulse={place.id === focusedId}
+                    label={place.id === focusedId ? place.name : null}
+                  />
+                </button>
+              );
+            });
           })}
           {pois.map((poi) => {
             const point = project(poi.lat, poi.lng, frame);
@@ -290,12 +337,11 @@ export function FallbackMap({
           })}
         </div>
       </div>
-      <div
-        className={`pointer-events-none absolute left-3 z-10 max-w-[12.5rem] rounded-2xl bg-card/90 px-3 py-2 text-xs text-muted shadow-sm backdrop-blur ${
-          layout === "app" ? (route ? "bottom-[calc(7.5rem+0.5rem)] lg:bottom-4" : "top-[5.5rem] lg:top-auto lg:bottom-4") : "bottom-3"
-        }`}
-      >
-        Chart preview. Add a Google Maps key for the live map.
+      <div className={`absolute left-3 z-10 flex flex-col items-start gap-2 ${layout === "app" ? "bottom-[calc(52dvh+0.75rem)] lg:bottom-4" : "bottom-3"}`}>
+        <MapLegend places={places} lists={lists} countryCode={countryCode} />
+        <div className="pointer-events-none max-w-[12.5rem] rounded-2xl bg-card/90 px-3 py-2 text-xs text-muted shadow-sm backdrop-blur">
+          Chart preview. Add a Google Maps key for the live map.
+        </div>
       </div>
       <div className={`absolute right-3 z-10 flex flex-col gap-2 ${layout === "app" ? "top-3" : "top-16"}`}>
         <button

@@ -1,3 +1,4 @@
+import { parseIconMode } from "@/lib/icons/mode";
 import type { PreferredAi, TasteProfile, TripBrief, TripPoint, TripStop, TripType, UserProfile } from "../domain/types";
 
 export const DIETARY = [
@@ -65,7 +66,7 @@ export function emptyTaste(): TasteProfile {
 }
 
 export function emptyProfile(): UserProfile {
-  return { homeCity: null, tasteProfile: emptyTaste(), onboardingCompleted: false, preferredAi: null };
+  return { homeCity: null, tasteProfile: emptyTaste(), onboardingCompleted: false, preferredAi: null, iconMode: "coloured" };
 }
 
 export function normalizePreferredAi(value: unknown): PreferredAi | null {
@@ -138,6 +139,7 @@ export function normalizeProfile(value: unknown): UserProfile {
     tasteProfile: normalizeTaste(raw.tasteProfile),
     onboardingCompleted: raw.onboardingCompleted === true,
     preferredAi: normalizePreferredAi(raw.preferredAi),
+    iconMode: parseIconMode(raw.iconMode),
   };
 }
 

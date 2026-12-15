@@ -1,11 +1,13 @@
 "use client";
 
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { APIProvider, AdvancedMarker, Map as GoogleMap, useMap } from "@vis.gl/react-google-maps";
 
-import { EmojiPin } from "@/components/map/emoji-pin";
+import { MapLegend } from "@/components/map/map-legend";
+import { ClusterBubble, PlacePin, RouteStopMark, pinAccessibleName } from "@/components/map/place-pin";
 import { PersonAvatar } from "@/components/map/person-pin";
 import { RecenterButton } from "@/components/map/recenter-button";
+import { clusterItems, fanOffset } from "@/lib/icons/cluster";
 import type { PersonPin } from "@/lib/collab/model";
 import { pinProps } from "@/lib/places/pin-view";
 import type { MapRoute } from "@/lib/trips/route";
@@ -55,7 +57,6 @@ export function GoogleAtlas({
   draft?: { lat: number; lng: number } | null;
   quietId?: string | null;
 }) {
-  const listById = useMemo(() => new globalThis.Map(lists.map((list) => [list.id, list])), [lists]);
   const ignoreMapClick = useRef(false);
   const unset = isUnsetCenter(center) && places.length === 0;
   return (
@@ -90,34 +91,25 @@ export function GoogleAtlas({
         <div className={`absolute right-3 z-10 ${layout === "app" ? "top-[7.75rem]" : "top-[10.75rem]"}`}>
           <MapRecenter places={places} route={route} />
         </div>
+        <div className={`pointer-events-none absolute left-3 z-10 ${layout === "app" ? "bottom-4 max-lg:bottom-[calc(52dvh+0.75rem)]" : "bottom-3"}`}>
+          <MapLegend places={places} lists={lists} countryCode={countryCode} />
+        </div>
         <RouteLine route={route} />
-        {places.map((place) => {
-          const list = listById.get(place.listId);
-          return (
-            <AdvancedMarker
-              key={place.id}
-              position={{ lat: place.lat, lng: place.lng }}
-              onClick={() => {
-                ignoreMapClick.current = true;
-                onSelect(place.id);
-              }}
-              title={place.name}
-            >
-              <EmojiPin
-                {...pinProps(place, list, countryCode)}
-                color={list?.color ?? "#0e6b63"}
-                visited={place.visited}
-                selected={place.id === selectedId}
-                pulse={focus?.placeId === place.id}
-                label={focus?.placeId === place.id ? place.name : null}
-              />
-            </AdvancedMarker>
-          );
-        })}
+        <ClusteredPlaces
+          places={places}
+          lists={lists}
+          selectedId={selectedId}
+          countryCode={countryCode}
+          focusId={focus?.placeId ?? null}
+          onSelect={(id) => {
+            ignoreMapClick.current = true;
+            onSelect(id);
+          }}
+        />
         {route?.markers.map((marker) => (
           <AdvancedMarker key={marker.key} position={{ lat: marker.lat, lng: marker.lng }} title={marker.name}>
-            <span data-route-stop={marker.name} className="grid h-6 min-w-6 place-items-center rounded-full bg-ink px-1 text-[11px] font-semibold text-white shadow">
-              {marker.label}
+            <span data-route-stop={marker.name}>
+              <RouteStopMark label={marker.label} glyph={marker.glyph} />
             </span>
           </AdvancedMarker>
         ))}
@@ -151,6 +143,102 @@ export function GoogleAtlas({
       </div>
     </APIProvider>
   );
+}
+
+function ClusteredPlaces({
+  places,
+  lists,
+  selectedId,
+  countryCode,
+  focusId,
+  onSelect,
+}: {
+  places: PlaceRecord[];
+  lists: ListRecord[];
+  selectedId: string | null;
+  countryCode: string | null;
+  focusId: string | null;
+  onSelect: (id: string) => void;
+}) {
+  const map = useMap();
+  const [view, setView] = useState(0);
+  const [openId, setOpenId] = useState<string | null>(null);
+  useEffect(() => {
+    if (!map) return;
+    const listener = map.addListener("idle", () => setView((value) => value + 1));
+    return () => listener.remove();
+  }, [map]);
+  const listById = useMemo(() => new globalThis.Map(lists.map((list) => [list.id, list])), [lists]);
+  const clusters = useMemo(() => {
+    void view;
+    const zoom = map?.getZoom() ?? 12;
+    const stick = new Set<string>();
+    if (selectedId) stick.add(selectedId);
+    if (focusId) stick.add(focusId);
+    if (!map || zoom >= 16) {
+      return places.map((place) => ({ id: place.id, lat: place.lat, lng: place.lng, members: [place] }));
+    }
+    return clusterItems(places, (place) => projectOnMap(map, place.lat, place.lng), 44, stick);
+  }, [places, map, view, selectedId, focusId]);
+  return (
+    <>
+      {clusters.map((cluster) => {
+        if (cluster.members.length > 1 && cluster.id !== openId) {
+          const first = cluster.members[0];
+          const model = pinProps(first, listById.get(first.listId), countryCode);
+          return (
+            <AdvancedMarker
+              key={cluster.id}
+              position={{ lat: cluster.lat, lng: cluster.lng }}
+              zIndex={2}
+              title={`${cluster.members.length} places`}
+              onClick={() => setOpenId(cluster.id)}
+            >
+              <ClusterBubble count={cluster.members.length} icon={model.icon} />
+            </AdvancedMarker>
+          );
+        }
+        return cluster.members.map((place, index) => {
+          const model = pinProps(place, listById.get(place.listId), countryCode);
+          const offset = cluster.members.length > 1 ? fanOffset(index, cluster.members.length) : { x: 0, y: 0 };
+          const focused = focusId === place.id;
+          return (
+            <AdvancedMarker
+              key={place.id}
+              position={{ lat: place.lat, lng: place.lng }}
+              zIndex={place.id === selectedId || focused ? 8 : 1}
+              title={pinAccessibleName(place.name, model.slices, { visited: place.visited, selected: place.id === selectedId })}
+              onClick={() => onSelect(place.id)}
+            >
+              <span style={{ transform: `translate(${offset.x}px, ${offset.y}px)` }}>
+                <PlacePin
+                  slices={model.slices}
+                  recipe={model.recipe}
+                  name={place.name}
+                  visited={place.visited}
+                  selected={place.id === selectedId}
+                  pulse={focused}
+                  label={focused ? place.name : null}
+                />
+              </span>
+            </AdvancedMarker>
+          );
+        });
+      })}
+    </>
+  );
+}
+
+function projectOnMap(map: google.maps.Map, lat: number, lng: number): { x: number; y: number } | null {
+  const projection = map.getProjection();
+  const bounds = map.getBounds();
+  if (!projection || !bounds) return null;
+  const scale = 2 ** (map.getZoom() ?? 0);
+  const world = projection.fromLatLngToPoint(new google.maps.LatLng(lat, lng));
+  const southWest = projection.fromLatLngToPoint(bounds.getSouthWest());
+  const northEast = projection.fromLatLngToPoint(bounds.getNorthEast());
+  if (!world || !southWest || !northEast) return null;
+  return { x: (world.x - southWest.x) * scale, y: (world.y - northEast.y) * scale };
 }
 
 function MapRecenter({ places, route }: { places: PlaceRecord[]; route: MapRoute | null }) {

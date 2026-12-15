@@ -4,7 +4,7 @@ import { useState } from "react";
 
 import { CompositionEditor } from "@/components/atlas/composition-editor";
 import { PlaceActions } from "@/components/atlas/place-actions";
-import { EmojiPin } from "@/components/map/emoji-pin";
+import { PlacePin } from "@/components/map/place-pin";
 import { PinIconPicker, PricePicker, TagPicker } from "@/components/atlas/place-attributes";
 import { PlacePhotos } from "@/components/atlas/place-photos";
 import { Button, controlClass } from "@/components/ui";
@@ -55,7 +55,7 @@ export function PlaceCard({
       </button>
       <div className="flex items-start gap-3">
         <span className="origin-top-left scale-110">
-          <EmojiPin emoji={pin.emoji} art={pin.art} recipe={pin.recipe} color={list?.color ?? "#e6dfd0"} visited={false} selected={false} />
+          <PlacePin slices={pin.slices} recipe={pin.recipe} name={place.name} size={44} />
         </span>
         <div>
           <p className="text-xs font-medium uppercase tracking-wide text-muted">{list?.name ?? "Place"}</p>

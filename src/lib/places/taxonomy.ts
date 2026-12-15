@@ -1,8 +1,9 @@
+import { ICONS, iconLabel as catalogLabel, type IconGroup } from "@/lib/icons/catalog";
+
 export interface PinIcon {
   id: string;
   label: string;
-  emoji: string;
-  group: "Food" | "Drinks" | "Places & Activities" | "Stay & Practical" | "Cuisine / Flags";
+  group: Exclude<IconGroup, "Interface">;
 }
 
 export interface FilterTag {
@@ -11,54 +12,11 @@ export interface FilterTag {
   group: "Dietary" | "Food & Drink" | "Vibe & Occasion" | "Setting & Practical" | "Meal Time" | "Cuisine" | "Place Type";
 }
 
-export const PIN_ICONS: PinIcon[] = [
-  { id: "restaurant", label: "Restaurant", emoji: "🍽️", group: "Food" },
-  { id: "fine-dining", label: "Fine dining", emoji: "✨", group: "Food" },
-  { id: "steak", label: "Steak", emoji: "🥩", group: "Food" },
-  { id: "vegan", label: "Vegan", emoji: "🌱", group: "Food" },
-  { id: "seafood", label: "Seafood", emoji: "🦞", group: "Food" },
-  { id: "pizza", label: "Pizza", emoji: "🍕", group: "Food" },
-  { id: "ramen", label: "Ramen", emoji: "🍜", group: "Food" },
-  { id: "tacos", label: "Tacos", emoji: "🌮", group: "Food" },
-  { id: "brunch", label: "Brunch", emoji: "🥞", group: "Food" },
-  { id: "bakery", label: "Bakery", emoji: "🥐", group: "Food" },
-  { id: "dessert", label: "Dessert", emoji: "🍨", group: "Food" },
-  { id: "street-food", label: "Street food", emoji: "🍢", group: "Food" },
-  { id: "cocktail-bar", label: "Cocktail bar", emoji: "🍸", group: "Drinks" },
-  { id: "wine-bar", label: "Wine bar", emoji: "🍷", group: "Drinks" },
-  { id: "pub", label: "Pub", emoji: "🍺", group: "Drinks" },
-  { id: "coffee", label: "Coffee", emoji: "☕", group: "Drinks" },
-  { id: "rooftop", label: "Rooftop", emoji: "🌇", group: "Drinks" },
-  { id: "nightlife", label: "Nightlife", emoji: "🪩", group: "Drinks" },
-  { id: "beach", label: "Beach", emoji: "🏖️", group: "Places & Activities" },
-  { id: "park", label: "Park", emoji: "🌿", group: "Places & Activities" },
-  { id: "viewpoint", label: "Viewpoint", emoji: "🌅", group: "Places & Activities" },
-  { id: "museum", label: "Museum", emoji: "🏛️", group: "Places & Activities" },
-  { id: "shopping", label: "Shopping", emoji: "🛍️", group: "Places & Activities" },
-  { id: "spa", label: "Spa", emoji: "🧖", group: "Places & Activities" },
-  { id: "activity", label: "Activity", emoji: "🎯", group: "Places & Activities" },
-  { id: "hidden-gem", label: "Hidden gem", emoji: "💎", group: "Places & Activities" },
-  { id: "hotel", label: "Hotel", emoji: "🏨", group: "Stay & Practical" },
-  { id: "transit", label: "Transit", emoji: "🚆", group: "Stay & Practical" },
-  { id: "mexican", label: "Mexican", emoji: "🇲🇽", group: "Cuisine / Flags" },
-  { id: "italian", label: "Italian", emoji: "🇮🇹", group: "Cuisine / Flags" },
-  { id: "japanese", label: "Japanese", emoji: "🇯🇵", group: "Cuisine / Flags" },
-  { id: "indian", label: "Indian", emoji: "🇮🇳", group: "Cuisine / Flags" },
-  { id: "thai", label: "Thai", emoji: "🇹🇭", group: "Cuisine / Flags" },
-  { id: "spanish", label: "Spanish", emoji: "🇪🇸", group: "Cuisine / Flags" },
-  { id: "french", label: "French", emoji: "🇫🇷", group: "Cuisine / Flags" },
-  { id: "greek", label: "Greek", emoji: "🇬🇷", group: "Cuisine / Flags" },
-  { id: "korean", label: "Korean", emoji: "🇰🇷", group: "Cuisine / Flags" },
-  { id: "chinese", label: "Chinese", emoji: "🇨🇳", group: "Cuisine / Flags" },
-  { id: "vietnamese", label: "Vietnamese", emoji: "🇻🇳", group: "Cuisine / Flags" },
-  { id: "middle-eastern", label: "Middle Eastern", emoji: "🇱🇧", group: "Cuisine / Flags" },
-  { id: "turkish", label: "Turkish", emoji: "🇹🇷", group: "Cuisine / Flags" },
-  { id: "scottish", label: "Scottish", emoji: "🏴󠁧󠁢󠁳󠁣󠁴󠁿", group: "Cuisine / Flags" },
-  { id: "british", label: "British", emoji: "🇬🇧", group: "Cuisine / Flags" },
-  { id: "american", label: "American", emoji: "🇺🇸", group: "Cuisine / Flags" },
-  { id: "peruvian", label: "Peruvian", emoji: "🇵🇪", group: "Cuisine / Flags" },
-  { id: "portuguese", label: "Portuguese", emoji: "🇵🇹", group: "Cuisine / Flags" },
-];
+export const PIN_ICONS: PinIcon[] = ICONS.filter((icon) => icon.picker).map((icon) => ({
+  id: icon.id,
+  label: icon.label,
+  group: icon.group as PinIcon["group"],
+}));
 
 export const FILTER_TAGS: FilterTag[] = [
   { id: "vegan", label: "Vegan", group: "Dietary" },
@@ -125,7 +83,7 @@ export const FILTER_TAGS: FilterTag[] = [
 
 export const TAG_GROUPS = ["Dietary", "Food & Drink", "Vibe & Occasion", "Setting & Practical", "Meal Time", "Cuisine", "Place Type"] as const;
 
-export const ICON_GROUPS = ["Food", "Drinks", "Places & Activities", "Stay & Practical", "Cuisine / Flags"] as const;
+export const ICON_GROUPS = ["Food", "Drinks", "Places & Activities", "Stay & Practical", "Cuisine"] as const;
 
 const iconById = new Map(PIN_ICONS.map((icon) => [icon.id, icon]));
 const tagById = new Map(FILTER_TAGS.map((tag) => [tag.id, tag]));
@@ -207,17 +165,7 @@ export function forMembersFromTags(tags: readonly string[] | undefined): string[
 }
 
 export function iconLabel(id: string | null | undefined): string {
-  if (!id) return "";
-  return iconById.get(id)?.label ?? id.replace(/-/g, " ");
-}
-
-export function iconEmoji(id: string | null | undefined): string | null {
-  if (!id) return null;
-  return iconById.get(id)?.emoji ?? null;
-}
-
-export function placePinEmoji(place: { icon: string | null }, list?: { emoji: string } | null): string {
-  return iconEmoji(place.icon) ?? list?.emoji ?? "📍";
+  return catalogLabel(id);
 }
 
 export function toPriceLevel(value: unknown): number | null {

@@ -45,15 +45,15 @@ export interface DemoDb {
 const STAMP = "2026-03-20T15:00:00.000Z";
 
 const LIST_META: Record<DemoListKey, { name: string; emoji: string; color: string; description: string }> = {
-  food: { name: "Food", emoji: "🌮", color: "#c24d2c", description: "Meals worth a walk or a wait." },
-  vegan: { name: "Vegan", emoji: "🌱", color: "#3d7a45", description: "Plant-forward, not an afterthought." },
-  mezcal: { name: "Mezcal", emoji: "🥃", color: "#a86b2a", description: "One good drink, not a crawl." },
-  coffee: { name: "Coffee", emoji: "☕", color: "#6b4a32", description: "Stops that are actually about coffee." },
-  sights: { name: "Sights", emoji: "🏛️", color: "#2a4b7c", description: "The places that orient the map." },
-  beaches: { name: "Beaches", emoji: "🏖️", color: "#0e6b63", description: "Swim first, club second." },
-  books: { name: "Bookshops", emoji: "📚", color: "#6d4c7d", description: "Shops worth leaving the main street for." },
-  pubs: { name: "Pubs", emoji: "🍺", color: "#8f3d3d", description: "One round, then back outside." },
-  walks: { name: "Walks", emoji: "🥾", color: "#5c6b32", description: "Hills, gardens, and the long way." },
+  food: { name: "Food", emoji: "tacos", color: "#c24d2c", description: "Meals worth a walk or a wait." },
+  vegan: { name: "Vegan", emoji: "vegan", color: "#3d7a45", description: "Plant-forward, not an afterthought." },
+  mezcal: { name: "Mezcal", emoji: "mezcal", color: "#a86b2a", description: "One good drink, not a crawl." },
+  coffee: { name: "Coffee", emoji: "coffee", color: "#6b4a32", description: "Stops that are actually about coffee." },
+  sights: { name: "Sights", emoji: "museum", color: "#2a4b7c", description: "The places that orient the map." },
+  beaches: { name: "Beaches", emoji: "beach", color: "#0e6b63", description: "Swim first, club second." },
+  books: { name: "Bookshops", emoji: "book", color: "#6d4c7d", description: "Shops worth leaving the main street for." },
+  pubs: { name: "Pubs", emoji: "pub", color: "#8f3d3d", description: "One round, then back outside." },
+  walks: { name: "Walks", emoji: "boot", color: "#5c6b32", description: "Hills, gardens, and the long way." },
 };
 
 function nextId(prefix: string, n: number): string {
@@ -80,7 +80,7 @@ export function buildSeed(demoToken: string): DemoDb {
       description: "Four days on the beach road and in town. Ruins at opening, one serious dinner, and no second beach club.",
       startDate: "2026-03-16",
       endDate: "2026-03-19",
-      coverEmoji: "🌊",
+      coverEmoji: "wave",
       isPublic: true,
       shareScope: "all",
       centerLat: 20.2,
@@ -100,7 +100,7 @@ export function buildSeed(demoToken: string): DemoDb {
       description: "A living guide for coming back: hills, one whisky bar, and the bookshops that justify the weather.",
       startDate: null,
       endDate: null,
-      coverEmoji: "🏘️",
+      coverEmoji: "neighborhood",
       isPublic: true,
       shareScope: "visited",
       centerLat: 55.9533,

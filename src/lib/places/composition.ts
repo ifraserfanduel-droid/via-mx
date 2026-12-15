@@ -1,4 +1,4 @@
-import { iconEmoji, normalizeIcon, normalizeTags } from "@/lib/places/taxonomy";
+import { normalizeIcon, normalizeTags } from "@/lib/places/taxonomy";
 
 export type CompositionSource = "default" | "ai" | "user";
 
@@ -131,7 +131,7 @@ const TAG_KEY: Record<string, string> = {
 };
 
 export function isKnownIcon(key: string): boolean {
-  return iconEmoji(key) != null;
+  return normalizeIcon(key) != null;
 }
 
 /** The same primary icon the pin pie would choose from a name, Google type, or tags. */

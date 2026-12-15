@@ -1,13 +1,13 @@
 import type { CompositionSlice, PlaceComposition } from "@/lib/places/composition";
-import { iconEmoji } from "@/lib/places/taxonomy";
+import { isIconName } from "@/lib/icons/catalog";
+import { normalizeIcon } from "@/lib/places/taxonomy";
 
 export interface MapEmojiContext {
   countryCode: string | null;
 }
 
-export interface EmojiChoice {
+export interface IconChoice {
   key: string;
-  emoji: string;
 }
 
 /** National cuisine slug -> ISO country where that flag is the local cuisine. */
@@ -91,28 +91,28 @@ export function mapEmojiContext(map: { countryCode?: string | null; centerLat?: 
 }
 
 /**
- * Pick the emoji for one icon key in a map's country.
- * A national cuisine uses its flag only away from home. At home it becomes a
- * dish emoji when the name or tags justify one, otherwise a plain restaurant.
+ * Pick the icon for one key in a map's country.
+ * A national cuisine keeps its dish away from home. At home it becomes a more
+ * specific dish when the name or tags justify one, otherwise a restaurant.
  */
 export function resolveEmoji(
   key: string,
   mapContext: MapEmojiContext,
   hints?: { name?: string | null; tags?: string[] | null },
-): EmojiChoice {
-  const home = CUISINE_COUNTRY[key];
-  if (home && mapContext.countryCode === home) {
-    const dish = localDish(key, hints);
-    if (dish) return { key: dish, emoji: iconEmoji(dish) ?? "🍽️" };
-    return { key: "restaurant", emoji: iconEmoji("restaurant") ?? "🍽️" };
+): IconChoice {
+  const normalized = normalizeIcon(key) ?? (isIconName(key) ? key : null);
+  const home = normalized ? CUISINE_COUNTRY[normalized] : undefined;
+  if (normalized && home && mapContext.countryCode === home) {
+    const dish = localDish(normalized, hints);
+    if (dish) return { key: dish };
+    return { key: "restaurant" };
   }
-  return { key, emoji: iconEmoji(key) ?? "📍" };
+  return { key: normalized ?? "pin" };
 }
 
 export interface ResolvedSlice {
   key: string;
   weight: number;
-  emoji: string;
   labelKey: string;
 }
 
@@ -123,25 +123,22 @@ export function localizeComposition(
 ): ResolvedSlice[] {
   if (!composition || composition.slices.length === 0) {
     const fallback = place.icon ? resolveEmoji(place.icon, mapContext, place) : null;
-    return fallback ? [{ key: fallback.key, labelKey: place.icon ?? fallback.key, weight: 8, emoji: fallback.emoji }] : [];
+    return fallback ? [{ key: fallback.key, labelKey: place.icon ?? fallback.key, weight: 8 }] : [];
   }
-  const merged = new Map<string, { weight: number; emoji: string; labelKey: string }>();
+  const merged = new Map<string, { weight: number; labelKey: string }>();
   for (const slice of composition.slices) {
     const choice = resolveEmoji(slice.key, mapContext, place);
     const current = merged.get(choice.key);
     if (current) current.weight += slice.weight;
-    else merged.set(choice.key, { weight: slice.weight, emoji: choice.emoji, labelKey: slice.key === choice.key ? slice.key : choice.key });
+    else merged.set(choice.key, { weight: slice.weight, labelKey: slice.key === choice.key ? slice.key : choice.key });
   }
   return [...merged.entries()]
-    .map(([key, value]) => ({ key, weight: value.weight, emoji: value.emoji, labelKey: value.labelKey }))
+    .map(([key, value]) => ({ key, weight: value.weight, labelKey: value.labelKey }))
     .sort((a, b) => b.weight - a.weight || a.key.localeCompare(b.key));
 }
 
-export function primaryEmoji(
-  slices: ResolvedSlice[],
-  listEmoji?: string | null,
-): string {
-  return slices[0]?.emoji ?? listEmoji ?? "📍";
+export function primaryIcon(slices: ResolvedSlice[], listIcon?: string | null): string {
+  return slices[0]?.key ?? listIcon ?? "pin";
 }
 
 function localDish(cuisine: string, hints?: { name?: string | null; tags?: string[] | null }): string | null {

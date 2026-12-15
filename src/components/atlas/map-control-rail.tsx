@@ -1,5 +1,6 @@
 "use client";
 
+import { ViaIcon } from "@/components/icons/icon";
 import type { PreferredAi } from "@/lib/ai/launch";
 import { AiBrandLogos } from "@/components/ui/ai-brand-logos";
 
@@ -35,9 +36,7 @@ export function MapControlRail({
         </button>
       ) : null}
       <button type="button" className="map-float map-float-dark pointer-events-auto" onClick={onAskAi} data-ask-ai-rail>
-        <span className="text-[#E54877]" aria-hidden>
-          ✦
-        </span>
+        <ViaIcon name="ai" size={16} title="Ask AI" />
         {preferredAi ? <AiBrandLogos size={14} provider={preferredAi} /> : null}
         AI
       </button>
