@@ -23,6 +23,10 @@ export function isPreferredAi(value: string): value is PreferredAi {
   return value === "claude" || value === "chatgpt" || value === "grok";
 }
 
+/**
+ * Prefill a new chat. ChatGPT `/?q=` is observed to open the mobile app via
+ * Universal / App Links when installed (not an official OpenAI API).
+ */
 export function prefilledChatUrl(provider: PreferredAi, prompt: string): string {
   const q = encodeURIComponent(prompt);
   if (provider === "claude") return `https://claude.ai/new?q=${q}`;
