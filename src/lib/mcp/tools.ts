@@ -44,6 +44,13 @@ import { lookupExternalPlace, searchPlaces } from "@/lib/google/places";
 import { previewImportedLink } from "@/lib/sources/import";
 import { resolveProvenance } from "@/lib/sources/policy";
 import { loadProfileForUser, mergeUserTaste } from "@/lib/profile/service";
+import {
+  clearTestRun,
+  getTestRunDetailForActor,
+  presentTestRun,
+  saveTestRunPlace,
+} from "@/lib/test-runs/service";
+import { SOCIAL_TEST_PLATFORMS } from "@/lib/test-runs/types";
 
 interface ToolActor {
   userId: string;
@@ -1246,5 +1253,107 @@ export function registerViaMxTools(server: McpServer, actor: ToolActor) {
     },
     async (input) =>
       run(() => getDayRouteUrl(repo, userId, input.day_id, (input.travel_mode ?? "walking") as TravelMode)),
+  );
+
+  const testSourceInput = z.object({
+    platform: z.enum(SOCIAL_TEST_PLATFORMS),
+    url: z.string(),
+    creator_handle: z.string().optional(),
+    follower_count: z.number().optional(),
+    post_views: z.number().optional(),
+    post_likes: z.number().optional(),
+    quote: z.string().optional(),
+  });
+
+  server.registerTool(
+    "save_test_run_place",
+    {
+      title: "Save test-run place",
+      description:
+        "Save one social-discovered place into an active Via-MX test run. Does not pin to the map. Only use links you actually opened. Omit follower_count / post_views / post_likes when unknown.",
+      inputSchema: {
+        test_run_id: z.string(),
+        name: z.string(),
+        creator_says: z.string().optional(),
+        sources: z.array(testSourceInput).min(1),
+      },
+    },
+    async (input) =>
+      run(async () => {
+        const place = await saveTestRunPlace(userId, {
+          testRunId: input.test_run_id,
+          name: input.name,
+          creatorSays: input.creator_says ?? null,
+          sources: input.sources.map((source) => ({
+            platform: source.platform,
+            url: source.url,
+            creatorHandle: source.creator_handle ?? null,
+            followerCount: source.follower_count ?? null,
+            postViews: source.post_views ?? null,
+            postLikes: source.post_likes ?? null,
+            quote: source.quote ?? null,
+          })),
+        });
+        await note("save_test_run_place", null, `Saved test place ${place.name}`, {
+          test_run_id: place.testRunId,
+          place_id: place.id,
+        });
+        return {
+          saved: true,
+          place: {
+            id: place.id,
+            test_run_id: place.testRunId,
+            name: place.name,
+            creator_says: place.creatorSays,
+            sources: place.sources.map((source) => ({
+              platform: source.platform,
+              url: source.url,
+              creator_handle: source.creatorHandle,
+              follower_count: source.followerCount,
+              post_views: source.postViews,
+              post_likes: source.postLikes,
+              quote: source.quote,
+            })),
+          },
+        };
+      }),
+  );
+
+  server.registerTool(
+    "list_test_run_results",
+    {
+      title: "List test-run results",
+      description: "Read places saved for a social discovery test run, with a short summary. Isolated from the real map.",
+      inputSchema: {
+        test_run_id: z.string(),
+      },
+      annotations: { readOnlyHint: true },
+    },
+    async (input) =>
+      run(async () => {
+        const detail = await getTestRunDetailForActor(userId, input.test_run_id);
+        if (!detail) throw new Error("Test run not found.");
+        return presentTestRun(detail);
+      }),
+  );
+
+  server.registerTool(
+    "clear_test_run",
+    {
+      title: "Clear test run",
+      description: "Delete one social discovery test run and all places saved to it. Does not touch the real map.",
+      inputSchema: {
+        test_run_id: z.string(),
+      },
+    },
+    async (input) =>
+      run(async () => {
+        const result = await clearTestRun(userId, input.test_run_id);
+        await note("clear_test_run", null, `Cleared test run ${input.test_run_id}`, {
+          test_run_id: input.test_run_id,
+          deleted_places: result.deletedPlaces,
+        });
+        return result;
+      }),
   );
 }

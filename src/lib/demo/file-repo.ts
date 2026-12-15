@@ -130,6 +130,8 @@ function normalizeDemo(db: DemoDb): void {
   if (!Array.isArray(db.members)) db.members = [];
   if (!Array.isArray(db.invites)) db.invites = [];
   if (!Array.isArray(db.locations)) db.locations = [];
+  if (!Array.isArray(db.socialTestRuns)) db.socialTestRuns = [];
+  if (!Array.isArray(db.socialTestPlaces)) db.socialTestPlaces = [];
   const tulum = db.maps.find((map) => map.slug === "tulum-long-weekend");
   if (tulum && !db.members.some((member) => member.mapId === tulum.id && member.userId === DEMO_MAYA_ID)) {
     db.members.push({
