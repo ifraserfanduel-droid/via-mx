@@ -163,6 +163,7 @@ function normalizeDemo(db: DemoDb): void {
   if (!Array.isArray(db.placeNotes)) db.placeNotes = [];
   if (!Array.isArray(db.noteLinks)) db.noteLinks = [];
   if (!Array.isArray(db.routeLegs)) db.routeLegs = [];
+  if (!Array.isArray(db.proposals)) db.proposals = [];
   for (const map of db.maps) {
     const settings = (map as { planSettings?: unknown }).planSettings;
     map.planSettings = normalizePlanSettings(settings);

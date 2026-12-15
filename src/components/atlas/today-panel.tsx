@@ -15,12 +15,14 @@ export function TodayPanel({
   canEdit,
   onCommit,
   onSelect,
+  onShare,
 }: {
   snapshot: AtlasSnapshot;
   pending: boolean;
   canEdit: boolean;
   onCommit: (result: Promise<ActionResult<AtlasBundle | null>>) => void;
   onSelect: (id: string) => void;
+  onShare?: () => void;
 }) {
   const today = tripTodayIso(snapshot.map.centerLng);
   const choice = choosePlanDay(snapshot.days, today);
@@ -80,6 +82,12 @@ export function TodayPanel({
           {day.title ? ` · ${day.title}` : ""}
         </p>
         {note ? <p className="mt-1 text-sm text-muted">{note}</p> : null}
+        {onShare ? (
+          <button type="button" className="mt-2 inline-flex min-h-11 items-center rounded-full bg-[#1F4E8C] px-4 text-sm font-semibold text-white" onClick={onShare}>
+            Share this plan
+          </button>
+        ) : null}
+        {canEdit ? null : <p className="mt-2 text-sm text-muted">Companions can follow Today. Editing stays with the host and editors.</p>}
       </div>
       {nextPlace && nextStop ? (
         <section className="rounded-3xl border border-line bg-card p-4">

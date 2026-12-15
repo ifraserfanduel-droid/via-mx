@@ -1,0 +1,30 @@
+import { getActor } from "@/lib/auth/context";
+import { DomainError } from "@/lib/domain/errors";
+import { discardProposal } from "@/lib/plan/propose";
+
+export async function POST(_request: Request, context: { params: Promise<{ id: string; proposalId: string }> }) {
+  const actor = await getActor();
+  if (!actor) return Response.json({ error: "Sign in to continue." }, { status: 401 });
+  const { id, proposalId } = await context.params;
+  try {
+    await discardProposal(actor.repo, actor.userId, id, proposalId);
+    return Response.json({ ok: true });
+  } catch (error) {
+    return planError(error);
+  }
+}
+
+function planError(error: unknown) {
+  const message = error instanceof Error ? error.message : "Something went wrong.";
+  const status =
+    error instanceof DomainError
+      ? error.code === "NOT_FOUND"
+        ? 404
+        : error.code === "FORBIDDEN"
+          ? 403
+          : error.code === "RATE_LIMIT"
+            ? 429
+            : 400
+      : 500;
+  return Response.json({ error: message }, { status });
+}

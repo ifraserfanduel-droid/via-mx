@@ -41,5 +41,11 @@ export function normalizePlanSettings(value: unknown): PlanSettings {
   if (dietary) settings.dietary = dietary;
   if (interests) settings.interests = interests;
   if (mustSeePlaceIds) settings.mustSeePlaceIds = mustSeePlaceIds;
+  if (raw.rankBySources === false) settings.rankBySources = false;
+  if (raw.rankBySources === true) settings.rankBySources = true;
   return settings;
+}
+
+export function rankSourcesEnabled(settings: PlanSettings | null | undefined): boolean {
+  return settings?.rankBySources !== false;
 }

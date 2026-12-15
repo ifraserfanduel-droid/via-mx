@@ -304,6 +304,38 @@ export async function setupPlanAction(
   });
 }
 
+export async function generatePlanAction(mapId: string, dayId?: string | null) {
+  return act(async (actor) => {
+    const { createGeneratedProposal } = await import("@/lib/plan/propose");
+    await createGeneratedProposal(actor.repo, actor.userId, mapId, { dayId: dayId ?? null });
+    return bundle(actor, mapId);
+  });
+}
+
+export async function swapStopAction(mapId: string, stopId: string) {
+  return act(async (actor) => {
+    const { createSwapProposal } = await import("@/lib/plan/propose");
+    await createSwapProposal(actor.repo, actor.userId, mapId, stopId);
+    return bundle(actor, mapId);
+  });
+}
+
+export async function acceptProposalAction(mapId: string, proposalId: string, choice?: number | null) {
+  return act(async (actor) => {
+    const { acceptProposal } = await import("@/lib/plan/propose");
+    await acceptProposal(actor.repo, actor.userId, mapId, proposalId, choice);
+    return bundle(actor, mapId);
+  });
+}
+
+export async function discardProposalAction(mapId: string, proposalId: string) {
+  return act(async (actor) => {
+    const { discardProposal } = await import("@/lib/plan/propose");
+    await discardProposal(actor.repo, actor.userId, mapId, proposalId);
+    return bundle(actor, mapId);
+  });
+}
+
 export async function refreshLegsAction(mapId: string, dayId?: string | null) {
   return act(async (actor) => {
     await refreshLegs(actor.repo, actor.userId, mapId, dayId);

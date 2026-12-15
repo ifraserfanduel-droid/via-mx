@@ -6,6 +6,10 @@ import type {
   NoteSourceLink,
   PlaceNoteRecord,
   PlaceSourceRecord,
+  PlanProposalRecord,
+  PlanProposalResult,
+  ProposalKind,
+  ProposalStatus,
   RouteLegRecord,
   SourceType,
   SourceVia,
@@ -89,6 +93,11 @@ export function supabasePlanStore(client: SupabaseClient): Pick<
   | "linkNoteSource"
   | "legsForMap"
   | "upsertLeg"
+  | "pendingProposal"
+  | "getProposal"
+  | "insertProposal"
+  | "updateProposal"
+  | "recentProposalCount"
 > {
   return {
     async sourcesForMap(mapId) {
@@ -190,5 +199,78 @@ export function supabasePlanStore(client: SupabaseClient): Pick<
       );
       fail(error);
     },
+    async pendingProposal(mapId) {
+      const { data, error } = await client
+        .from("plan_proposals")
+        .select("*")
+        .eq("map_id", mapId)
+        .eq("status", "pending")
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      fail(error);
+      return data ? proposalFromRow(data as Row) : null;
+    },
+    async getProposal(proposalId) {
+      const { data, error } = await client.from("plan_proposals").select("*").eq("id", proposalId).maybeSingle();
+      fail(error);
+      return data ? proposalFromRow(data as Row) : null;
+    },
+    async insertProposal(proposal) {
+      const { error } = await client.from("plan_proposals").insert(proposalToRow(proposal));
+      fail(error);
+    },
+    async updateProposal(proposalId, patch) {
+      const row: Row = {};
+      if (patch.status) row.status = patch.status;
+      if (patch.decidedAt) row.decided_at = patch.decidedAt;
+      if (patch.result) row.result = patch.result;
+      const { error } = await client.from("plan_proposals").update(row).eq("id", proposalId);
+      fail(error);
+    },
+    async recentProposalCount(userId, sinceIso) {
+      const { count, error } = await client
+        .from("plan_proposals")
+        .select("id", { count: "exact", head: true })
+        .eq("created_by", userId)
+        .gte("created_at", sinceIso);
+      fail(error);
+      return count ?? 0;
+    },
+  };
+}
+
+const KINDS: ProposalKind[] = ["generate", "regenerate", "swap"];
+const STATUSES: ProposalStatus[] = ["pending", "accepted", "discarded", "failed"];
+
+function proposalFromRow(row: Row): PlanProposalRecord {
+  const kind = text(row.kind);
+  const status = text(row.status);
+  return {
+    id: String(row.id),
+    mapId: String(row.map_id),
+    createdBy: String(row.created_by),
+    kind: KINDS.includes(kind as ProposalKind) ? (kind as ProposalKind) : "generate",
+    status: STATUSES.includes(status as ProposalStatus) ? (status as ProposalStatus) : "pending",
+    input: row.input && typeof row.input === "object" ? (row.input as Record<string, unknown>) : {},
+    result: (row.result ?? { summary: "", notices: [], days: [], unplaced: [], swap: null }) as PlanProposalResult,
+    model: text(row.model),
+    createdAt: String(row.created_at),
+    decidedAt: text(row.decided_at),
+  };
+}
+
+function proposalToRow(proposal: PlanProposalRecord): Row {
+  return {
+    id: proposal.id,
+    map_id: proposal.mapId,
+    created_by: proposal.createdBy,
+    kind: proposal.kind,
+    status: proposal.status,
+    input: proposal.input,
+    result: proposal.result,
+    model: proposal.model,
+    created_at: proposal.createdAt,
+    decided_at: proposal.decidedAt,
   };
 }

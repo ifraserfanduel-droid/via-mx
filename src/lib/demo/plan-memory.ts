@@ -1,6 +1,6 @@
 import type { AtlasRepository } from "@/lib/domain/repository";
 import type { DemoDb } from "@/lib/demo/seed";
-import type { NoteSourceLink, RouteLegRecord } from "@/lib/domain/types";
+import type { NoteSourceLink, PlanProposalRecord, RouteLegRecord } from "@/lib/domain/types";
 
 import { canonicalSourceUrl } from "@/lib/sources/link";
 
@@ -9,6 +9,7 @@ function ensure(db: DemoDb): void {
   if (!Array.isArray(db.placeNotes)) db.placeNotes = [];
   if (!Array.isArray(db.noteLinks)) db.noteLinks = [];
   if (!Array.isArray(db.routeLegs)) db.routeLegs = [];
+  if (!Array.isArray(db.proposals)) db.proposals = [];
 }
 
 export function planMemory(db: DemoDb): Pick<
@@ -23,6 +24,11 @@ export function planMemory(db: DemoDb): Pick<
   | "linkNoteSource"
   | "legsForMap"
   | "upsertLeg"
+  | "pendingProposal"
+  | "getProposal"
+  | "insertProposal"
+  | "updateProposal"
+  | "recentProposalCount"
 > {
   ensure(db);
   return {
@@ -79,6 +85,29 @@ export function planMemory(db: DemoDb): Pick<
       if (index >= 0) db.routeLegs[index] = { ...leg, id: db.routeLegs[index].id };
       else db.routeLegs.push(leg);
     },
+    async pendingProposal(mapId) {
+      return (
+        db.proposals
+          .filter((proposal) => proposal.mapId === mapId && proposal.status === "pending")
+          .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0] ?? null
+      );
+    },
+    async getProposal(proposalId) {
+      return db.proposals.find((proposal) => proposal.id === proposalId) ?? null;
+    },
+    async insertProposal(proposal: PlanProposalRecord) {
+      db.proposals.push(proposal);
+    },
+    async updateProposal(proposalId, patch) {
+      const proposal = db.proposals.find((item) => item.id === proposalId);
+      if (!proposal) return;
+      if (patch.status) proposal.status = patch.status;
+      if (patch.decidedAt) proposal.decidedAt = patch.decidedAt;
+      if (patch.result) proposal.result = patch.result;
+    },
+    async recentProposalCount(userId, sinceIso) {
+      return db.proposals.filter((proposal) => proposal.createdBy === userId && proposal.createdAt >= sinceIso).length;
+    },
   };
 }
 
@@ -103,4 +132,5 @@ export function forgetMapProvenance(db: DemoDb, mapId: string): void {
   db.placeNotes = db.placeNotes.filter((note) => !placeIds.has(note.placeId));
   db.noteLinks = db.noteLinks.filter((link) => !noteIds.has(link.noteId) && !sourceIds.has(link.sourceId));
   db.routeLegs = db.routeLegs.filter((leg) => leg.mapId !== mapId);
+  db.proposals = db.proposals.filter((proposal) => proposal.mapId !== mapId);
 }

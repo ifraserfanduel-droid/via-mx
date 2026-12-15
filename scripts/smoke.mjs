@@ -18,6 +18,7 @@ import { emptyProfile, unionDietary } from "../src/lib/profile/model.ts";
 const base = process.env.BASE_URL ?? "http://127.0.0.1:3000";
 
 const expectedTools = [
+  "accept_plan_proposal",
   "add_itinerary_stop",
   "add_place",
   "add_place_note",
@@ -28,6 +29,8 @@ const expectedTools = [
   "create_map",
   "delete_list",
   "delete_place",
+  "discard_plan_proposal",
+  "generate_plan",
   "get_ai_guide",
   "get_day_route_url",
   "get_group_preferences",
@@ -50,6 +53,7 @@ const expectedTools = [
   "search_places",
   "set_map_sharing",
   "set_place_composition",
+  "swap_stop_options",
   "update_list",
   "update_map",
   "update_place",

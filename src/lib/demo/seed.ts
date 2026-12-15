@@ -12,6 +12,7 @@ import type {
   PlaceNoteRecord,
   PlaceRecord,
   PlaceSourceRecord,
+  PlanProposalRecord,
   RouteLegRecord,
   StoredApiKey,
   TripDayRecord,
@@ -46,6 +47,7 @@ export interface DemoDb {
   placeNotes: PlaceNoteRecord[];
   noteLinks: NoteSourceLink[];
   routeLegs: RouteLegRecord[];
+  proposals: PlanProposalRecord[];
   invites: StoredInvite[];
   locations: StoredLocation[];
 }
@@ -257,6 +259,7 @@ export function buildSeed(demoToken: string): DemoDb {
     placeNotes: [],
     noteLinks: [],
     routeLegs: [],
+    proposals: [],
   };
 }
 

@@ -1031,6 +1031,79 @@ export function registerViaMxTools(server: McpServer, actor: ToolActor) {
   );
 
   server.registerTool(
+    "generate_plan",
+    {
+      title: "Generate plan",
+      description:
+        "Build a rules-based proposal for a trip. Pass day_id to regenerate one day around its locked stops; omit it to regenerate the whole trip. Nothing is saved until accept_plan_proposal. There is no built-in model.",
+      inputSchema: {
+        map_id: z.string(),
+        day_id: z.string().optional(),
+      },
+    },
+    async (input) =>
+      run(async () => {
+        const { createGeneratedProposal } = await import("@/lib/plan/propose");
+        const proposal = await createGeneratedProposal(repo, userId, input.map_id, { dayId: input.day_id ?? null });
+        await note("generate_plan", input.map_id, "Prepared a plan proposal", { proposal_id: proposal.id });
+        return proposal;
+      }),
+  );
+
+  server.registerTool(
+    "swap_stop_options",
+    {
+      title: "Swap stop options",
+      description:
+        "Offer 3 to 5 alternatives that fit the same slot, area, hours, and food needs. Saved places come first, then suggestions. The plan does not change until accept_plan_proposal with a choice index.",
+      inputSchema: { map_id: z.string(), stop_id: z.string() },
+    },
+    async (input) =>
+      run(async () => {
+        const { createSwapProposal } = await import("@/lib/plan/propose");
+        const proposal = await createSwapProposal(repo, userId, input.map_id, input.stop_id);
+        await note("swap_stop_options", input.map_id, "Prepared swap options", { proposal_id: proposal.id, stop_id: input.stop_id });
+        return proposal;
+      }),
+  );
+
+  server.registerTool(
+    "accept_plan_proposal",
+    {
+      title: "Accept plan proposal",
+      description:
+        "Apply a pending proposal. For a swap, pass choice as the alternative index from swap_stop_options. Generated suggestions are added to the map only at this step.",
+      inputSchema: {
+        map_id: z.string(),
+        proposal_id: z.string(),
+        choice: z.number().int().min(0).optional(),
+      },
+    },
+    async (input) =>
+      run(async () => {
+        const { acceptProposal } = await import("@/lib/plan/propose");
+        await acceptProposal(repo, userId, input.map_id, input.proposal_id, input.choice);
+        await note("accept_plan_proposal", input.map_id, "Accepted a plan proposal", { proposal_id: input.proposal_id });
+        return { accepted: true, proposal_id: input.proposal_id };
+      }),
+  );
+
+  server.registerTool(
+    "discard_plan_proposal",
+    {
+      title: "Discard plan proposal",
+      description: "Drop a pending proposal. The current plan stays as it is.",
+      inputSchema: { map_id: z.string(), proposal_id: z.string() },
+    },
+    async (input) =>
+      run(async () => {
+        const { discardProposal } = await import("@/lib/plan/propose");
+        await discardProposal(repo, userId, input.map_id, input.proposal_id);
+        return { discarded: true, proposal_id: input.proposal_id };
+      }),
+  );
+
+  server.registerTool(
     "add_place_source",
     {
       title: "Add place source",

@@ -5,16 +5,20 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { PasteLink } from "@/components/atlas/paste-link";
 import { Button, controlClass } from "@/components/ui";
 import {
+  acceptProposalAction,
   addStopAction,
+  discardProposalAction,
+  generatePlanAction,
   moveStopAction,
   moveStopToDayAction,
   refreshLegsAction,
   removeStopAction,
   setupPlanAction,
+  swapStopAction,
   updateStopPlanAction,
   type ActionResult,
 } from "@/lib/actions/atlas";
-import type { AtlasBundle, AtlasSnapshot, ItineraryStopRecord, PlanBudget, PlanPace, PlanSettings, PlanTransport, PlaceRecord } from "@/lib/domain/types";
+import type { AtlasBundle, AtlasSnapshot, ItineraryStopRecord, PlanBudget, PlanPace, PlanSettings, PlanTransport, PlaceRecord, SwapAlternative } from "@/lib/domain/types";
 import { dayIsOutside, expandDates } from "@/lib/plan/dates";
 import { dayStyle } from "@/lib/plan/colors";
 import { modeLabel } from "@/lib/plan/estimate";
@@ -76,6 +80,9 @@ export function PlanPanel({
           </Button>
         ) : null}
       </div>
+      {snapshot.pendingProposal ? (
+        <ProposalCard snapshot={snapshot} pending={pending} canEdit={canEdit} onCommit={onCommit} />
+      ) : null}
       {editing ? (
         <PlanSetup snapshot={snapshot} pending={pending} canEdit={canEdit} onCommit={onCommit} onDone={() => setEditing(false)} />
       ) : null}
@@ -135,14 +142,31 @@ export function PlanPanel({
       ) : null}
       {canEdit ? (
         <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            className="inline-flex min-h-11 items-center rounded-full bg-[#1F4E8C] px-4 text-sm font-semibold text-white disabled:opacity-50"
+            disabled={pending}
+            onClick={() => onCommit(generatePlanAction(snapshot.map.id))}
+          >
+            Generate plan
+          </button>
+          {days.length > 0 ? (
+            <button
+              type="button"
+              className="inline-flex min-h-11 items-center rounded-full border border-line px-4 text-sm font-semibold disabled:opacity-50"
+              disabled={pending}
+              onClick={() => onCommit(generatePlanAction(snapshot.map.id, active?.id ?? null))}
+            >
+              {active ? "Regenerate day" : "Regenerate trip"}
+            </button>
+          ) : null}
           <Button variant="ghost" className="min-h-11" onClick={() => setPasting((value) => !value)}>
             Paste a link
           </Button>
-          <button type="button" disabled className="min-h-11 rounded-full border border-line px-4 text-sm text-muted" title="Automatic plans arrive in phase 2">
-            Generate plan · Phase 2
-          </button>
         </div>
-      ) : null}
+      ) : (
+        <p className="text-sm text-muted">You can follow this plan. Editing stays with the host and editors.</p>
+      )}
       {pasting && canEdit ? (
         <PasteLink mapId={snapshot.map.id} lists={snapshot.lists} pending={pending} onCommit={onCommit} onClose={() => setPasting(false)} />
       ) : null}
@@ -171,6 +195,7 @@ function PlanSetup({
   const [budget, setBudget] = useState<PlanBudget | "">(settings.budget ?? "");
   const [transport, setTransport] = useState<PlanTransport>(settings.transport ?? "walk_taxi");
   const [dietary, setDietary] = useState((settings.dietary ?? []).join(", "));
+  const [rankBySources, setRankBySources] = useState(settings.rankBySources !== false);
   const [baseName, setBaseName] = useState(snapshot.map.tripBrief?.stayName ?? "");
   const dates = span === "one" && startDate ? [startDate] : expandDates(startDate, endDate || startDate);
   const outside = snapshot.days.filter((day) => startDate && (endDate || startDate) && dayIsOutside(day, startDate, endDate || startDate));
@@ -188,6 +213,7 @@ function PlanSetup({
           ...(budget ? { budget } : {}),
           transport,
           dietary: dietary.split(",").map((item) => item.trim()).filter(Boolean),
+          rankBySources,
         };
         onCommit(
           setupPlanAction(snapshot.map.id, {
@@ -258,6 +284,14 @@ function PlanSetup({
         Food needs
         <input className={controlClass} value={dietary} placeholder="Vegan, gluten-free" onChange={(event) => setDietary(event.target.value)} />
       </label>
+      <button
+        type="button"
+        className={`min-h-11 rounded-full px-3 text-sm ${rankBySources ? "bg-[#1F4E8C] text-white" : "bg-card"}`}
+        aria-pressed={rankBySources}
+        onClick={() => setRankBySources((value) => !value)}
+      >
+        Rank places seen in more places
+      </button>
       <div>
         <p className="text-xs font-semibold uppercase tracking-wide text-muted">Getting around</p>
         <div className="mt-2 flex flex-wrap gap-2">
@@ -399,6 +433,9 @@ function DayTimeline({
                     <IconButton label="Move down" disabled={pending || index === stops.length - 1} onClick={() => move(stop, 1)}>
                       Down
                     </IconButton>
+                    <IconButton label="Swap stop" disabled={pending} onClick={() => onCommit(swapStopAction(snapshot.map.id, stop.id))}>
+                      Swap
+                    </IconButton>
                     <IconButton
                       label={stop.locked ? "Unlock stop" : "Lock stop"}
                       disabled={pending}
@@ -486,6 +523,127 @@ function DayTimeline({
         </div>
       ) : null}
       <p className="text-xs text-muted">Drag a stop to reorder, or use Up and Down. A time you typed stays where it is. Travel times update after each change.</p>
+    </div>
+  );
+}
+
+function ProposalCard({
+  snapshot,
+  pending,
+  canEdit,
+  onCommit,
+}: {
+  snapshot: AtlasSnapshot;
+  pending: boolean;
+  canEdit: boolean;
+  onCommit: (result: Promise<ActionResult<AtlasBundle | null>>) => void;
+}) {
+  const proposal = snapshot.pendingProposal;
+  if (!proposal) return null;
+  const places = new Map(snapshot.places.map((place) => [place.id, place]));
+  const swap = proposal.result.swap;
+  return (
+    <section className="space-y-3 rounded-2xl border border-[#1F4E8C] bg-paper p-3" data-plan-proposal>
+      <div>
+        <p className="text-xs font-semibold uppercase tracking-wide text-[#1F4E8C]">Proposal</p>
+        <h3 className="font-serif text-xl">{proposal.result.summary}</h3>
+        {proposal.result.notices.map((notice) => (
+          <p key={notice} className="text-sm text-muted">
+            {notice}
+          </p>
+        ))}
+      </div>
+      {swap ? (
+        <ul className="space-y-2">
+          {swap.alternatives.map((alternative, index) => (
+            <li key={`${alternative.placeId ?? alternative.suggestion?.googlePlaceId ?? index}`} className="rounded-xl bg-card p-3">
+              <AlternativeRow alternative={alternative} />
+              {canEdit ? (
+                <button
+                  type="button"
+                  className="mt-2 inline-flex min-h-11 items-center rounded-full bg-[#1F4E8C] px-4 text-sm font-semibold text-white disabled:opacity-50"
+                  disabled={pending}
+                  onClick={() => onCommit(acceptProposalAction(snapshot.map.id, proposal.id, index))}
+                >
+                  Choose
+                </button>
+              ) : null}
+            </li>
+          ))}
+          {swap.alternatives.length === 0 ? <li className="text-sm text-muted">Nothing nearby fits this slot.</li> : null}
+        </ul>
+      ) : (
+        <ul className="space-y-3">
+          {proposal.result.days.map((day) => (
+            <li key={day.dayId}>
+              <p className="text-sm font-medium">
+                Day {day.dayNumber}
+                {day.note ? ` · ${day.note}` : ""}
+              </p>
+              <ol className="mt-1 space-y-1 text-sm">
+                {day.stops.map((stop, index) => (
+                  <li key={`${stop.placeId ?? stop.suggestion?.googlePlaceId ?? index}`}>
+                    {index + 1}. {stop.name}
+                    {stop.plannedStart ? ` · ${stop.plannedStart}` : ""}
+                    {stop.locked ? " · Locked" : ""}
+                    {stop.suggested ? " · Suggested" : ""}
+                    {stop.sourceBadge ? ` · ${stop.sourceBadge}` : ""}
+                  </li>
+                ))}
+              </ol>
+              {day.removedPlaceIds.length > 0 ? (
+                <p className="text-xs text-muted">
+                  Would leave off: {day.removedPlaceIds.map((id) => places.get(id)?.name ?? "a place").join(", ")}
+                </p>
+              ) : null}
+            </li>
+          ))}
+          {proposal.result.unplaced.map((item) => (
+            <li key={item.placeId} className="text-sm text-[#C8452D]">
+              {item.name}: {item.reason}
+            </li>
+          ))}
+        </ul>
+      )}
+      {canEdit ? (
+        <div className="flex flex-wrap gap-2">
+          {swap ? null : (
+            <button
+              type="button"
+              className="inline-flex min-h-11 items-center rounded-full bg-[#E54877] px-4 text-sm font-semibold text-white disabled:opacity-50"
+              disabled={pending}
+              onClick={() => onCommit(acceptProposalAction(snapshot.map.id, proposal.id))}
+            >
+              Accept
+            </button>
+          )}
+          <button
+            type="button"
+            className="inline-flex min-h-11 items-center rounded-full border border-line px-4 text-sm font-semibold disabled:opacity-50"
+            disabled={pending}
+            onClick={() => onCommit(discardProposalAction(snapshot.map.id, proposal.id))}
+          >
+            Discard
+          </button>
+        </div>
+      ) : (
+        <p className="text-sm text-muted">This proposal is waiting for someone who can edit the trip.</p>
+      )}
+    </section>
+  );
+}
+
+function AlternativeRow({ alternative }: { alternative: SwapAlternative }) {
+  return (
+    <div>
+      <p className="font-medium">
+        {alternative.name}
+        {alternative.suggested ? " · Suggested" : ""}
+      </p>
+      <p className="text-xs text-muted">
+        {alternative.reason}
+        {alternative.sourceBadge ? ` · ${alternative.sourceBadge}` : ""}
+      </p>
     </div>
   );
 }

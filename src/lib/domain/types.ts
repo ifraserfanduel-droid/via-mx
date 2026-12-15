@@ -24,6 +24,8 @@ export interface PlanSettings {
   dayStart?: string;
   dayEnd?: string;
   mustSeePlaceIds?: string[];
+  /** Independent place_sources raise a place in generated plans. Omitted means on. */
+  rankBySources?: boolean;
 }
 
 export type SourceType = "google" | "x" | "reddit" | "instagram" | "tiktok" | "youtube" | "blog" | "friend" | "ai_client";
@@ -296,6 +298,86 @@ export interface StoredApiKey extends ApiKeyPublic {
   keyHash: string;
 }
 
+export type ProposalKind = "generate" | "regenerate" | "swap";
+export type ProposalStatus = "pending" | "accepted" | "discarded" | "failed";
+
+export interface ProposalSuggestion {
+  googlePlaceId: string;
+  name: string;
+  lat: number;
+  lng: number;
+  address: string | null;
+  rating: number | null;
+  userRatingsTotal: number | null;
+  priceLevel: number | null;
+  weekdayHours: string[];
+  tags: string[];
+  primaryType: string | null;
+}
+
+export interface ProposalStop {
+  placeId: string | null;
+  suggestion: ProposalSuggestion | null;
+  name: string;
+  slot: StopSlot;
+  durationMin: number;
+  reason: string;
+  locked: boolean;
+  suggested: boolean;
+  sourceBadge: string | null;
+  plannedStart: string | null;
+  hoursStatus: HoursStatus;
+}
+
+export interface ProposalDay {
+  dayId: string;
+  dayNumber: number;
+  date: string | null;
+  stops: ProposalStop[];
+  removedPlaceIds: string[];
+  note: string | null;
+  openSlots: StopSlot[];
+}
+
+export interface SwapAlternative {
+  placeId: string | null;
+  suggestion: ProposalSuggestion | null;
+  name: string;
+  reason: string;
+  meters: number;
+  sourceBadge: string | null;
+  suggested: boolean;
+  hoursStatus: HoursStatus;
+  slot: StopSlot;
+  durationMin: number;
+}
+
+export interface PlanProposalResult {
+  summary: string;
+  notices: string[];
+  days: ProposalDay[];
+  unplaced: { placeId: string; name: string; reason: string }[];
+  swap: {
+    stopId: string;
+    dayId: string;
+    currentPlaceId: string;
+    alternatives: SwapAlternative[];
+  } | null;
+}
+
+export interface PlanProposalRecord {
+  id: string;
+  mapId: string;
+  createdBy: string;
+  kind: ProposalKind;
+  status: ProposalStatus;
+  input: Record<string, unknown>;
+  result: PlanProposalResult;
+  model: string | null;
+  createdAt: string;
+  decidedAt: string | null;
+}
+
 export interface AtlasSnapshot {
   map: ClientMap;
   lists: ListRecord[];
@@ -306,6 +388,7 @@ export interface AtlasSnapshot {
   notes: PlaceNoteRecord[];
   noteLinks: NoteSourceLink[];
   legs: RouteLegRecord[];
+  pendingProposal: PlanProposalRecord | null;
 }
 
 export interface OwnerStats {

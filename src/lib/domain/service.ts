@@ -289,7 +289,7 @@ export async function loadBundle(
 }
 
 async function snapshotFor(repo: AtlasRepository, map: MapRecord): Promise<AtlasSnapshot> {
-  const [lists, places, days, stops, sources, notes, noteLinks, legs] = await Promise.all([
+  const [lists, places, days, stops, sources, notes, noteLinks, legs, pendingProposal] = await Promise.all([
     repo.listsForMap(map.id),
     repo.placesForMap(map.id),
     repo.daysForMap(map.id),
@@ -298,6 +298,7 @@ async function snapshotFor(repo: AtlasRepository, map: MapRecord): Promise<Atlas
     repo.notesForMap(map.id),
     repo.noteLinksForMap(map.id),
     repo.legsForMap(map.id),
+    repo.pendingProposal(map.id),
   ]);
   return {
     map: toClientMap(map),
@@ -309,6 +310,7 @@ async function snapshotFor(repo: AtlasRepository, map: MapRecord): Promise<Atlas
     notes,
     noteLinks,
     legs,
+    pendingProposal,
   };
 }
 

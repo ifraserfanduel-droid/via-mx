@@ -7,6 +7,7 @@ import type {
   PlaceNoteRecord,
   PlaceRecord,
   PlaceSourceRecord,
+  PlanProposalRecord,
   RouteLegRecord,
   StoredApiKey,
   TripDayRecord,
@@ -76,4 +77,10 @@ export interface AtlasRepository {
 
   legsForMap(mapId: string): Promise<RouteLegRecord[]>;
   upsertLeg(leg: RouteLegRecord): Promise<void>;
+
+  pendingProposal(mapId: string): Promise<PlanProposalRecord | null>;
+  getProposal(proposalId: string): Promise<PlanProposalRecord | null>;
+  insertProposal(proposal: PlanProposalRecord): Promise<void>;
+  updateProposal(proposalId: string, patch: Partial<Pick<PlanProposalRecord, "status" | "decidedAt" | "result">>): Promise<void>;
+  recentProposalCount(userId: string, sinceIso: string): Promise<number>;
 }

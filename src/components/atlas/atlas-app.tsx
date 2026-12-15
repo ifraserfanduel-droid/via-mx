@@ -1055,7 +1055,7 @@ function Journal({
               />
             ) : null}
             {tab === "today" && snapshot.map.kind === "trip" ? (
-              <TodayPanel snapshot={snapshot} pending={pending} canEdit={canAdd} onCommit={onCommit} onSelect={onSelect} />
+              <TodayPanel snapshot={snapshot} pending={pending} canEdit={canAdd} onCommit={onCommit} onSelect={onSelect} onShare={() => onDialog("share")} />
             ) : null}
             {tab === "visited" ? <VisitedPanel snapshot={snapshot} stats={stats} onSelect={onSelect} /> : null}
           </div>

@@ -528,6 +528,8 @@ function placeToRow(place: PlaceRecord): Row {
     added_by: place.addedBy,
     ...(place.photoRefs != null ? { photo_refs: place.photoRefs } : {}),
     ...(place.composition != null ? { composition: place.composition } : {}),
+    opening_periods: place.openingPeriods,
+    hours_fetched_at: place.hoursFetchedAt,
     created_at: place.createdAt,
     updated_at: place.updatedAt,
   };
@@ -558,6 +560,8 @@ function placePatchToRow(patch: PlacePatch): Row {
   assign(row, "is_favorite", patch.isFavorite, "isFavorite" in patch);
   assign(row, "photo_refs", patch.photoRefs, "photoRefs" in patch);
   assign(row, "composition", patch.composition, "composition" in patch);
+  assign(row, "opening_periods", patch.openingPeriods, "openingPeriods" in patch);
+  assign(row, "hours_fetched_at", patch.hoursFetchedAt, "hoursFetchedAt" in patch);
   assign(row, "updated_at", patch.updatedAt, "updatedAt" in patch);
   return row;
 }
