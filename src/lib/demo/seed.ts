@@ -18,6 +18,7 @@ import type {
   TripDayRecord,
   UserProfile,
 } from "@/lib/domain/types";
+import type { SocialTestPlace, SocialTestRun } from "@/lib/test-runs/types";
 
 export interface DemoAiEvent {
   id: string;
@@ -50,6 +51,8 @@ export interface DemoDb {
   proposals: PlanProposalRecord[];
   invites: StoredInvite[];
   locations: StoredLocation[];
+  socialTestRuns: SocialTestRun[];
+  socialTestPlaces: SocialTestPlace[];
 }
 
 const STAMP = "2026-03-20T15:00:00.000Z";
@@ -260,6 +263,8 @@ export function buildSeed(demoToken: string): DemoDb {
     noteLinks: [],
     routeLegs: [],
     proposals: [],
+    socialTestRuns: [],
+    socialTestPlaces: [],
   };
 }
 
