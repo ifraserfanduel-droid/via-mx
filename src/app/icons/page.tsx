@@ -6,12 +6,96 @@ import { ICONS, type IconGroup, type IconName } from "@/lib/icons/catalog";
 
 export const metadata: Metadata = {
   title: "Talavera icons — Via-MX",
-  description: "Contact sheet for the frameless Talavera icon set, in Coloured and Monochrome.",
+  description: "Contact sheet for the frameless Talavera icon set, beside the emoji each one redraws.",
 };
 
 const GROUPS: IconGroup[] = ["Food", "Drinks", "Places & Activities", "Stay & Practical", "Cuisine", "Interface"];
 
-const SIZES = [16, 24, 48] as const;
+/** Sizes the map actually uses: legend 14px, a weight-2 slice of a 56px pin 16px, then 24 and 48. */
+const SIZES = [14, 16, 24, 48] as const;
+
+/**
+ * The emoji each icon replaced, recovered from commit ad26438
+ * (taxonomy PIN_ICONS, demo seed, trip cards, playbooks, and UI glyphs).
+ */
+const ICON_EMOJI = {
+  restaurant: "🍽️",
+  "fine-dining": "✨",
+  steak: "🥩",
+  vegan: "🌱",
+  seafood: "🦞",
+  pizza: "🍕",
+  ramen: "🍜",
+  tacos: "🌮",
+  brunch: "🥞",
+  bakery: "🥐",
+  dessert: "🍨",
+  "street-food": "🍢",
+  "cocktail-bar": "🍸",
+  "wine-bar": "🍷",
+  pub: "🍺",
+  coffee: "☕",
+  mezcal: "🥃",
+  rooftop: "🌇",
+  nightlife: "🪩",
+  beach: "🏖️",
+  park: "🌿",
+  viewpoint: "🌅",
+  museum: "🏛️",
+  shopping: "🛍️",
+  spa: "🧖",
+  activity: "🎯",
+  "hidden-gem": "💎",
+  book: "📚",
+  boot: "🥾",
+  hotel: "🏨",
+  transit: "🚆",
+  mexican: "🇲🇽",
+  italian: "🇮🇹",
+  japanese: "🇯🇵",
+  indian: "🇮🇳",
+  thai: "🇹🇭",
+  spanish: "🇪🇸",
+  french: "🇫🇷",
+  greek: "🇬🇷",
+  korean: "🇰🇷",
+  chinese: "🇨🇳",
+  vietnamese: "🇻🇳",
+  "middle-eastern": "🇱🇧",
+  turkish: "🇹🇷",
+  scottish: "🏴󠁧󠁢󠁳󠁣󠁴󠁿",
+  british: "🇬🇧",
+  american: "🇺🇸",
+  peruvian: "🇵🇪",
+  portuguese: "🇵🇹",
+  ai: "✦",
+  plane: "✈️",
+  home: "🏠",
+  pin: "📍",
+  check: "✓",
+  city: "🏙️",
+  route: "🗺️",
+  luggage: "🧳",
+  family: "🧸",
+  mountain: "⛰️",
+  weekend: "✨",
+  wave: "🌊",
+  neighborhood: "🏘️",
+  map: "🗺️",
+  calendar: "🗓️",
+  rain: "🌧️",
+  compass: "🧭",
+  candle: "🕯️",
+  search: "🔎",
+  walk: "🚶",
+} as const satisfies Record<IconName, string>;
+
+const POOL: IconName[] = ["pin", "museum", "beach", "coffee"];
+
+function companions(id: IconName): [IconName, IconName] {
+  const picked = POOL.filter((item) => item !== id);
+  return [picked[0], picked[1]];
+}
 
 export default function IconsPage() {
   const icons = ICONS;
@@ -21,7 +105,8 @@ export default function IconsPage() {
         <p className="text-xs font-semibold uppercase tracking-wide text-lilac">Via-MX</p>
         <h1 className="mt-1 font-serif text-3xl text-ink">Talavera, frameless</h1>
         <p className="mt-2 max-w-2xl text-sm leading-6 text-muted">
-          Painted glyphs with no tile frame. One SVG for Coloured and Monochrome. {icons.length} icons.
+          Each glyph redraws the emoji it replaced: same subject, painted in the Talavera palette. {icons.length} icons.
+          14px is the legend, 16px is a slice of a three-way pin.
         </p>
       </header>
       {GROUPS.map((group) => {
@@ -37,6 +122,16 @@ export default function IconsPage() {
           </section>
         );
       })}
+      <section className="space-y-4" id="slice-pins">
+        <h2 className="font-serif text-xl text-ink">Three-slice pins</h2>
+        <p className="max-w-2xl text-sm leading-6 text-muted">
+          Every icon as the narrow slice of a real pin, beside the emoji it redraws.
+        </p>
+        <div className="grid gap-4 lg:grid-cols-2">
+          <SliceGrid mode="coloured" />
+          <SliceGrid mode="mono" />
+        </div>
+      </section>
       <section className="space-y-4">
         <h2 className="font-serif text-xl text-ink">Split pins</h2>
         <div className="grid gap-4 lg:grid-cols-2">
@@ -52,9 +147,12 @@ function Sheet({ mode, items }: { mode: "coloured" | "mono"; items: readonly { i
   return (
     <div className="rounded-2xl bg-white p-4" data-icon-mode={mode} style={mode === "mono" ? { color: "#0C4A6E" } : undefined}>
       <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted">{mode === "coloured" ? "Coloured" : "Monochrome"}</p>
-      <ul className="space-y-3">
+      <ul className="space-y-2">
         {items.map((icon) => (
-          <li key={icon.id} className="flex items-center gap-3">
+          <li key={icon.id} className="flex items-center gap-2">
+            <span className="grid w-8 shrink-0 place-items-center text-2xl leading-none" aria-hidden>
+              {ICON_EMOJI[icon.id]}
+            </span>
             <span className="w-28 shrink-0 text-sm">{icon.label}</span>
             {SIZES.map((size) => (
               <span key={size} className="grid w-12 place-items-center">
@@ -63,6 +161,40 @@ function Sheet({ mode, items }: { mode: "coloured" | "mono"; items: readonly { i
             ))}
           </li>
         ))}
+      </ul>
+    </div>
+  );
+}
+
+function SliceGrid({ mode }: { mode: "coloured" | "mono" }) {
+  return (
+    <div
+      className="rounded-2xl p-4"
+      data-icon-mode={mode}
+      style={{ backgroundColor: "#e7eef2", backgroundImage: "linear-gradient(#d5e2ea 1px, transparent 1px), linear-gradient(90deg, #d5e2ea 1px, transparent 1px)", backgroundSize: "16px 16px" }}
+    >
+      <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted">{mode === "coloured" ? "Coloured" : "Monochrome"}</p>
+      <ul className="flex flex-wrap gap-3">
+        {ICONS.map((icon) => {
+          const [first, second] = companions(icon.id);
+          return (
+            <li key={icon.id} className="grid w-16 justify-items-center gap-1">
+              <span className="text-lg leading-none" aria-hidden>
+                {ICON_EMOJI[icon.id]}
+              </span>
+              <PlacePin
+                slices={[
+                  { key: icon.id, weight: 2 },
+                  { key: first, weight: 3 },
+                  { key: second, weight: 3 },
+                ]}
+                name={icon.label}
+                size={56}
+              />
+              <span className="text-center text-[10px] leading-tight text-ink">{icon.label}</span>
+            </li>
+          );
+        })}
       </ul>
     </div>
   );
