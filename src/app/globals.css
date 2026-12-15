@@ -12,6 +12,7 @@
   --ico-cream: #fbf8f1;
   --ico-bake: #f4a532;
   --ico-deep: #7a3f12;
+  --ico-stone: #9fb0bf;
   --ico-a-outline: 1;
   --ico-a-blue: 1;
   --ico-a-ochre: 1;
@@ -20,6 +21,7 @@
   --ico-a-cream: 1;
   --ico-a-bake: 1;
   --ico-a-deep: 1;
+  --ico-a-stone: 1;
 }
 
 [data-icon-mode="mono"] {
@@ -31,14 +33,16 @@
   --ico-cream: currentColor;
   --ico-bake: currentColor;
   --ico-deep: currentColor;
+  --ico-stone: currentColor;
   --ico-a-outline: 1;
-  --ico-a-blue: 0.72;
-  --ico-a-ochre: 0.55;
-  --ico-a-terracotta: 0.86;
-  --ico-a-green: 0.64;
-  --ico-a-cream: 0.28;
+  --ico-a-blue: 0.5;
+  --ico-a-ochre: 0.5;
+  --ico-a-terracotta: 0.62;
+  --ico-a-green: 0.55;
+  --ico-a-cream: 0.14;
   --ico-a-bake: 0.55;
   --ico-a-deep: 1;
+  --ico-a-stone: 0.32;
 }
 
 :root {
