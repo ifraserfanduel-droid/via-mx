@@ -5,12 +5,30 @@ export type ClientOs = "android" | "ios" | "desktop";
 /** Verified Android package for ChatGPT (assetlinks.json on chatgpt.com). */
 export const CHATGPT_ANDROID_PACKAGE = "com.openai.chatgpt";
 
+/** Prefer Chrome when Connect must stay in a browser (not the ChatGPT app). */
+export const CHROME_ANDROID_PACKAGE = "com.android.chrome";
+
 /**
  * Closest verified ChatGPT web entry for adding a custom MCP server.
- * OpenAI documents: Plugins → + → Add custom MCP server (web only).
- * https://chatgpt.com/plugins is listed in ChatGPT's apple-app-site-association.
+ * OpenAI documents: Plugins → Add → Add custom MCP server.
+ * No verified query/hash opens or prefills that form (open feature requests only).
  */
 export const CHATGPT_PLUGINS_URL = "https://chatgpt.com/plugins";
+
+/** Values for ChatGPT's Add custom MCP server form. */
+export const CHATGPT_CONNECTOR_NAME = "Via-MX";
+export const CHATGPT_CONNECTOR_DESCRIPTION =
+  "Maps your own AI can keep — trips, pins, lists, and Taste Profile tools.";
+
+/**
+ * Plugins URL that stays in the browser on iOS when possible.
+ * ChatGPT's apple-app-site-association excludes `?no_universal_links=1` from Universal Links.
+ */
+export function chatgptConnectBrowserUrl(): string {
+  const url = new URL(CHATGPT_PLUGINS_URL);
+  url.searchParams.set("no_universal_links", "1");
+  return url.toString();
+}
 
 export function detectClientOs(ua?: string, platform?: string, maxTouchPoints?: number): ClientOs {
   const agent = ua ?? (typeof navigator !== "undefined" ? navigator.userAgent : "");
@@ -24,9 +42,8 @@ export function detectClientOs(ua?: string, platform?: string, maxTouchPoints?: 
 }
 
 /**
- * Chrome Android Intent URL that prefers the ChatGPT app, with https fallback.
+ * Chrome Android Intent URL that prefers a specific package, with https fallback.
  * Spec: https://developer.chrome.com/docs/android/intents
- * Package + domain verified via https://chatgpt.com/.well-known/assetlinks.json
  */
 export function androidHttpsIntentUrl(httpsUrl: string, packageName: string): string {
   const url = new URL(httpsUrl);
@@ -38,7 +55,19 @@ export function androidHttpsIntentUrl(httpsUrl: string, packageName: string): st
   return `intent://${hostPath}#Intent;scheme=https;package=${packageName};S.browser_fallback_url=${fallback};end`;
 }
 
-/** Href to use for a user-gesture open. Android + ChatGPT uses an Intent URL. */
+/**
+ * Connect must open Plugins in a *browser* (mobile Chrome works; the ChatGPT app cannot add MCP).
+ * Android: Intent into Chrome. iOS/desktop: https with no_universal_links=1.
+ */
+export function hrefForChatgptConnect(os: ClientOs): string {
+  const browserUrl = chatgptConnectBrowserUrl();
+  if (os === "android") {
+    return androidHttpsIntentUrl(browserUrl, CHROME_ANDROID_PACKAGE);
+  }
+  return browserUrl;
+}
+
+/** Href for Ask AI / Test run. Android + ChatGPT uses an Intent into the ChatGPT app. */
 export function hrefForAiOpen(httpsUrl: string, opts: { provider: string; os: ClientOs }): string {
   if (opts.provider === "chatgpt" && opts.os === "android") {
     return androidHttpsIntentUrl(httpsUrl, CHATGPT_ANDROID_PACKAGE);
