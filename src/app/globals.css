@@ -293,6 +293,42 @@ button {
   filter: brightness(0) invert(1);
 }
 
+/* Primary Ask AI CTA — bake fill, ink text, deep border (icon accent tokens). */
+.map-float-ask {
+  min-height: 2.75rem;
+  padding: 0.5rem 1.05rem;
+  gap: 0.45rem;
+  border-color: color-mix(in srgb, var(--ico-deep) 42%, transparent);
+  background: var(--ico-bake);
+  color: var(--ico-ink);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  box-shadow: 0 2px 10px color-mix(in srgb, var(--ico-deep) 30%, transparent);
+  /* Sparkle glyph paints ochre by default — remap so it reads on bake. */
+  --ico-ochre: var(--ico-deep);
+}
+
+.map-float-ask:hover,
+.map-float-ask:focus-visible {
+  background: color-mix(in srgb, var(--ico-bake) 86%, var(--ico-deep));
+}
+
+.map-float-ask:active {
+  background: color-mix(in srgb, var(--ico-bake) 78%, var(--ico-deep));
+}
+
+.map-float-ask img {
+  filter: none;
+}
+
+@media (prefers-color-scheme: dark) {
+  .map-float-ask {
+    border-color: color-mix(in srgb, var(--ico-deep) 55%, transparent);
+    box-shadow: 0 3px 14px rgba(0, 0, 0, 0.45);
+  }
+}
+
 .map-float-chip {
   min-height: 1.75rem;
   padding: 0.15rem 0.65rem;
