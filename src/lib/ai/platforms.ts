@@ -13,9 +13,8 @@ export const PLATFORM_LABEL: Record<AiPlatformId, string> = {
 
 /**
  * Connect / settings entry points.
- * ChatGPT: Plugins is the documented place to add a custom MCP server (web).
- * The old `#settings/Connectors` hash no longer matches the create flow; AASA
- * only deep-links specific connector IDs, not "add custom connector".
+ * ChatGPT: Plugins is the documented place to add a custom MCP server (browser).
+ * The ChatGPT *app* cannot add custom MCP; mobile Chrome / Safari can.
  */
 export const PLATFORM_CONNECT_URL: Record<AiPlatformId, string | null> = {
   chatgpt: CHATGPT_PLUGINS_URL,
@@ -24,9 +23,9 @@ export const PLATFORM_CONNECT_URL: Record<AiPlatformId, string | null> = {
   other: null,
 };
 
-/** Whether this platform can add a custom MCP connector in its mobile app. */
-export const PLATFORM_CONNECT_MOBILE_SUPPORTED: Record<AiPlatformId, boolean> = {
-  chatgpt: false, // OpenAI: custom MCP servers are web only
+/** True when the native mobile app can complete the connect flow. ChatGPT needs a browser. */
+export const PLATFORM_CONNECT_IN_APP: Record<AiPlatformId, boolean> = {
+  chatgpt: false,
   claude: true,
   grok: true,
   other: true,
