@@ -1,8 +1,10 @@
+import type { PersonPin } from "@via-mx/shared/collab/model";
 import type { PlaceRecord } from "@via-mx/shared/domain/types";
 import { useMemo } from "react";
 import { Platform, StyleSheet, View } from "react-native";
 import MapView, { Marker, PROVIDER_GOOGLE, type Region } from "react-native-maps";
 
+import { PersonPinMarker } from "@/components/atlas/PersonPinMarker";
 import { PlacePin } from "@/components/atlas/PlacePin";
 import { useTheme } from "@/providers/ThemeProvider";
 
@@ -15,16 +17,22 @@ const FALLBACK_REGION: Region = {
 
 export function AtlasMap({
   places,
+  peoplePins,
   centerLat,
   centerLng,
   selectedId,
+  selectedPersonId,
   onSelect,
+  onSelectPerson,
 }: {
   places: PlaceRecord[];
+  peoplePins?: PersonPin[];
   centerLat: number;
   centerLng: number;
   selectedId: string | null;
+  selectedPersonId?: string | null;
   onSelect: (id: string) => void;
+  onSelectPerson?: (userId: string) => void;
 }) {
   const theme = useTheme();
   const initialRegion = useMemo<Region>(() => {
@@ -64,6 +72,17 @@ export function AtlasMap({
             tracksViewChanges={selectedId === place.id}
           >
             <PlacePin place={place} selected={selectedId === place.id} />
+          </Marker>
+        ))}
+        {(peoplePins ?? []).map((pin) => (
+          <Marker
+            key={`person-${pin.userId}`}
+            coordinate={{ latitude: pin.lat, longitude: pin.lng }}
+            onPress={() => onSelectPerson?.(pin.userId)}
+            tracksViewChanges={selectedPersonId === pin.userId}
+            zIndex={900}
+          >
+            <PersonPinMarker pin={pin} selected={selectedPersonId === pin.userId} />
           </Marker>
         ))}
       </MapView>

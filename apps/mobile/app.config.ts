@@ -8,6 +8,13 @@ const plugins: ExpoConfig["plugins"] = [
   "expo-font",
   "expo-apple-authentication",
   "expo-dev-client",
+  [
+    "expo-location",
+    {
+      locationWhenInUsePermission:
+        "Via-MX shares your location with people on this trip when you turn on live sharing.",
+    },
+  ],
 ];
 
 if (googleIosUrlScheme) {

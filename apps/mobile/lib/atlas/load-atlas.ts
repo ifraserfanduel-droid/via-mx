@@ -160,9 +160,9 @@ function stopFromRow(row: Row): ItineraryStopRecord {
   };
 }
 
-export async function listOwnedMaps(userId: string): Promise<ClientMap[]> {
+export async function listOwnedMaps(_userId: string): Promise<ClientMap[]> {
   const supabase = getSupabase();
-  const { data, error } = await supabase.from("maps").select("*").eq("owner_id", userId).order("updated_at", { ascending: false });
+  const { data, error } = await supabase.from("maps").select("*").order("updated_at", { ascending: false });
   if (error) throw new Error(error.message);
   return ((data ?? []) as Row[]).map((row) => mapFromRow(row));
 }

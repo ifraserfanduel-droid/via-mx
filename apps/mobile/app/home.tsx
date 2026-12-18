@@ -9,9 +9,12 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { AtlasMap } from "@/components/atlas/AtlasMap";
 import { DaysTab } from "@/components/atlas/DaysTab";
 import { FilterSheet } from "@/components/atlas/FilterSheet";
+import { LiveLocationPill, PeopleButton, PeopleSheet } from "@/components/atlas/PeopleSheet";
 import { PlacesTab } from "@/components/atlas/PlacesTab";
 import { UnderlineTabs } from "@/components/atlas/UnderlineTabs";
 import { VisitedTab } from "@/components/atlas/VisitedTab";
+import { useTripCollab } from "@/hooks/useTripCollab";
+import { subscribeMapChanges } from "@/lib/collab/realtime";
 import { listOwnedMaps, loadAtlasSnapshot, statsForSnapshot } from "@/lib/atlas/load-atlas";
 import { createAtlasMutations, type MutationResult } from "@/lib/atlas/mutations";
 import type { AtlasSnapshot, OwnerStats } from "@via-mx/shared/domain/types";
@@ -33,7 +36,12 @@ export default function HomeScreen() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [mutating, setMutating] = useState(false);
   const [mutationError, setMutationError] = useState<string | null>(null);
+  const [peopleOpen, setPeopleOpen] = useState(false);
+  const [selectedPersonId, setSelectedPersonId] = useState<string | null>(null);
   const snapPoints = useMemo(() => ["38%", "72%"], []);
+
+  const mapId = snapshot?.map.id ?? null;
+  const collab = useTripCollab(mapId, user);
 
   const mutations = useMemo(
     () => (user ? createAtlasMutations(user.id, () => snapshot) : null),
@@ -83,6 +91,26 @@ export default function HomeScreen() {
     if (!user) return;
     void refresh();
   }, [user, refresh]);
+
+  const reloadSnapshot = useCallback(async () => {
+    if (!user || !mapId) return;
+    try {
+      const loaded = await loadAtlasSnapshot(mapId);
+      setSnapshot(loaded);
+      const maps = await listOwnedMaps(user.id);
+      setStats(statsForSnapshot(loaded, maps.length));
+    } catch (error) {
+      setBootError(error instanceof Error ? error.message : "Could not refresh this map.");
+    }
+  }, [user, mapId]);
+
+  useEffect(() => {
+    if (!mapId) return;
+    const stop = subscribeMapChanges(mapId, () => {
+      void reloadSnapshot();
+    });
+    return stop;
+  }, [mapId, reloadSnapshot]);
 
   if (!loading && !session) {
     return <Redirect href="/login" />;
@@ -146,11 +174,31 @@ export default function HomeScreen() {
         <View style={styles.mapArea}>
           <AtlasMap
             places={shown}
+            peoplePins={collab.pins}
             centerLat={snapshot.map.centerLat}
             centerLng={snapshot.map.centerLng}
             selectedId={selectedId}
-            onSelect={setSelectedId}
+            selectedPersonId={selectedPersonId}
+            onSelect={(id) => {
+              setSelectedPersonId(null);
+              setSelectedId(id);
+            }}
+            onSelectPerson={(userId) => {
+              setSelectedId(null);
+              setSelectedPersonId(userId);
+            }}
           />
+          <View style={styles.mapFloatTop}>
+            <PeopleButton members={collab.members} onPress={() => setPeopleOpen(true)} />
+          </View>
+          <View style={styles.mapFloatLive}>
+            <LiveLocationPill
+              mode={collab.mode}
+              busy={collab.busy}
+              onPing={() => void collab.ping()}
+              onOpen={() => setPeopleOpen(true)}
+            />
+          </View>
           <View style={[styles.filterRail, { backgroundColor: `${theme.bg}ee` }]}>
             <Pressable onPress={() => setFiltersOpen(true)} accessibilityRole="button">
               <Text style={[styles.filterLink, { color: theme.rose, fontFamily: "SourceSans3_600SemiBold", borderBottomColor: theme.rose }]}>
@@ -216,6 +264,21 @@ export default function HomeScreen() {
           onChange={setFilters}
           onClose={() => setFiltersOpen(false)}
         />
+
+        <PeopleSheet
+          visible={peopleOpen}
+          role={collab.role}
+          members={collab.members}
+          mode={collab.mode}
+          note={collab.note}
+          status={collab.status}
+          busy={collab.busy}
+          onClose={() => setPeopleOpen(false)}
+          onNote={collab.setNote}
+          onMode={(next) => void collab.chooseMode(next)}
+          onPing={() => void collab.ping()}
+          onRemove={(userId) => void collab.removePerson(userId)}
+        />
       </View>
     </GestureHandlerRootView>
   );
@@ -234,6 +297,8 @@ const styles = StyleSheet.create({
   },
   mapTitle: { fontSize: 22 },
   mapArea: { flex: 1, minHeight: 240 },
+  mapFloatTop: { position: "absolute", right: 12, top: 12, zIndex: 20 },
+  mapFloatLive: { position: "absolute", left: 12, top: 12, zIndex: 20 },
   filterRail: {
     position: "absolute",
     left: 12,
