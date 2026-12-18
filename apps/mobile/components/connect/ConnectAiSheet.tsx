@@ -1,0 +1,58 @@
+import { Linking, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+
+import { AI_GUIDE_URL, MCP_URL } from "@/lib/env-web";
+import { useTheme } from "@/providers/ThemeProvider";
+
+export function ConnectAiSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
+  const theme = useTheme();
+
+  return (
+    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
+      <SafeAreaView style={[styles.root, { backgroundColor: theme.bg }]}>
+        <View style={[styles.header, { borderBottomColor: theme.hairline }]}>
+          <Text style={[styles.title, { color: theme.text, fontFamily: "Lora_600SemiBold" }]}>Connect your AI</Text>
+          <Pressable onPress={onClose}>
+            <Text style={{ color: theme.muted, fontFamily: "SourceSans3_400Regular" }}>Close</Text>
+          </Pressable>
+        </View>
+        <ScrollView contentContainerStyle={styles.body}>
+          <Text style={{ color: theme.text, fontFamily: "SourceSans3_400Regular", fontSize: 15, lineHeight: 22 }}>
+            Via-MX does not include an in-app chat. Connect Claude, ChatGPT, or Grok to the Via-MX MCP server, then plan trips and add places from your assistant.
+          </Text>
+          <Pressable
+            onPress={() => void Linking.openURL(AI_GUIDE_URL)}
+            style={[styles.linkRow, { borderColor: theme.hairline }]}
+            accessibilityRole="link"
+          >
+            <Text style={{ color: theme.rose, fontFamily: "SourceSans3_600SemiBold" }}>Open AI setup guide</Text>
+          </Pressable>
+          <Pressable
+            onPress={() => void Linking.openURL(MCP_URL)}
+            style={[styles.linkRow, { borderColor: theme.hairline }]}
+            accessibilityRole="link"
+          >
+            <Text style={{ color: theme.rose, fontFamily: "SourceSans3_600SemiBold" }}>MCP server URL</Text>
+            <Text style={{ color: theme.muted, fontSize: 12, marginTop: 4 }} numberOfLines={2}>
+              {MCP_URL}
+            </Text>
+          </Pressable>
+        </ScrollView>
+      </SafeAreaView>
+    </Modal>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1 },
+  header: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    padding: 16,
+    borderBottomWidth: 1,
+  },
+  title: { fontSize: 22 },
+  body: { padding: 16, gap: 16 },
+  linkRow: { borderWidth: 1, borderRadius: 12, padding: 14 },
+});

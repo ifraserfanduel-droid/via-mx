@@ -9,3 +9,6 @@ export * from "./places/filter-tags";
 export * from "./icons/mode";
 export * from "./theme/tokens";
 export * from "./collab/model";
+export * from "./profile/model";
+export * from "./trips/route";
+export * from "./plan/dates";

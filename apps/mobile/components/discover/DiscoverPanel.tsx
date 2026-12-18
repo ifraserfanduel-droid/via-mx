@@ -1,0 +1,108 @@
+import type { DiscoverMap } from "@via-mx/shared/domain/types";
+import { useEffect, useState } from "react";
+import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+
+import { discoverPublicMaps } from "@/lib/profile/discover";
+import { webAppOrigin } from "@/lib/env-web";
+import { useTheme } from "@/providers/ThemeProvider";
+
+export function DiscoverPanel({ homeCity }: { homeCity: string | null }) {
+  const theme = useTheme();
+  const [allCities, setAllCities] = useState(!homeCity);
+  const [city, setCity] = useState(homeCity ?? "");
+  const [maps, setMaps] = useState<DiscoverMap[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState(true);
+
+  useEffect(() => {
+    let cancel = false;
+    void discoverPublicMaps(allCities ? null : city || null).then(
+      (rows) => {
+        if (cancel) return;
+        setPending(false);
+        setError(null);
+        setMaps(rows);
+      },
+      (reason) => {
+        if (cancel) return;
+        setPending(false);
+        setError(reason instanceof Error ? reason.message : "Could not load public maps.");
+        setMaps([]);
+      },
+    );
+    return () => {
+      cancel = true;
+    };
+  }, [allCities, city]);
+
+  return (
+    <ScrollView contentContainerStyle={styles.scroll}>
+      <View style={styles.filters}>
+        <TextInput
+          value={city}
+          onChangeText={(value) => {
+            setPending(true);
+            setCity(value);
+          }}
+          editable={!allCities}
+          placeholder="City"
+          placeholderTextColor={theme.muted}
+          accessibilityLabel="City"
+          style={[styles.input, { borderColor: theme.hairline, color: theme.text, opacity: allCities ? 0.5 : 1 }]}
+        />
+        <Pressable
+          onPress={() => {
+            setPending(true);
+            setAllCities((value) => !value);
+          }}
+          style={[styles.toggle, { backgroundColor: allCities ? theme.text : theme.map }]}
+        >
+          <Text style={{ color: allCities ? "#fff" : theme.text, fontFamily: "SourceSans3_400Regular", fontSize: 13 }}>
+            {allCities ? "All cities" : "This city"}
+          </Text>
+        </Pressable>
+      </View>
+      <Text style={{ color: theme.muted, fontFamily: "SourceSans3_400Regular", fontSize: 14, marginBottom: 12 }}>
+        Public maps from travelers.
+      </Text>
+      {error ? <Text style={{ color: theme.rose, marginBottom: 8 }}>{error}</Text> : null}
+      {pending ? <ActivityIndicator color={theme.rose} /> : null}
+      {!pending && maps.length === 0 && !error ? (
+        <Text style={{ color: theme.muted, fontFamily: "SourceSans3_400Regular" }}>No public maps for this city yet.</Text>
+      ) : null}
+      {maps.map((map) => (
+        <View key={map.id} style={[styles.card, { backgroundColor: theme.map }]}>
+          <Text style={{ color: theme.text, fontFamily: "SourceSans3_600SemiBold", fontSize: 16 }}>{map.title}</Text>
+          <Text style={{ color: theme.muted, fontFamily: "SourceSans3_400Regular", fontSize: 13, marginTop: 4 }}>
+            {map.destination || "Anywhere"} · {map.creatorName} · {map.placeCount} places
+          </Text>
+          <Pressable
+            onPress={() => void Linking.openURL(`${webAppOrigin()}/m/${map.slug}`)}
+            style={{ marginTop: 10 }}
+            accessibilityRole="link"
+          >
+            <Text style={{ color: theme.rose, fontFamily: "SourceSans3_600SemiBold", borderBottomWidth: 2, borderBottomColor: theme.rose }}>
+              Open in browser
+            </Text>
+          </Pressable>
+        </View>
+      ))}
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  scroll: { padding: 16, paddingBottom: 40 },
+  filters: { flexDirection: "row", gap: 8, marginBottom: 12, alignItems: "center" },
+  input: {
+    flex: 1,
+    borderWidth: 1,
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    fontFamily: "SourceSans3_400Regular",
+    fontSize: 16,
+  },
+  toggle: { borderRadius: 20, paddingHorizontal: 14, paddingVertical: 10 },
+  card: { borderRadius: 12, padding: 12, marginBottom: 10 },
+});
