@@ -1,0 +1,262 @@
+import * as Crypto from "expo-crypto";
+
+import {
+  assertReorderStops,
+  assertSameMapList,
+  assertStopOnMap,
+  buildItineraryStop,
+  buildMapPatch,
+  buildNewList,
+  buildNewMap,
+  buildNewPlace,
+  buildPlacePatch,
+  buildTripDay,
+  buildVisitedPatch,
+  duplicateStopWarning,
+  type AddPlaceInput,
+  type CreateListInput,
+  type CreateMapInput,
+  type MarkVisitedInput,
+  type UpdateMapInput,
+  type UpdatePlaceInput,
+} from "@via-mx/shared/domain/atlas-mutations";
+import { DomainError, isDomainError } from "@via-mx/shared/domain/errors";
+import type { AtlasSnapshot, ClientMap, ListRecord, PlaceRecord } from "@via-mx/shared/domain/types";
+
+import { loadAtlasSnapshot, listOwnedMaps } from "@/lib/atlas/load-atlas";
+import {
+  deleteDayRow,
+  deletePlaceRow,
+  deleteStopRow,
+  insertDay,
+  insertList,
+  insertMap,
+  insertPlace,
+  insertStop,
+  patchDay,
+  patchList,
+  patchMap,
+  patchPlace,
+  setStopOrder,
+  touchMapUpdated,
+} from "@/lib/atlas/writes";
+
+export type MutationResult<T = AtlasSnapshot> = { ok: true; data: T } | { ok: false; error: string; code?: string };
+
+function wrap<T>(work: () => Promise<T>): Promise<MutationResult<T>> {
+  return work()
+    .then((data) => ({ ok: true as const, data }))
+    .catch((error: unknown) => {
+      if (isDomainError(error)) return { ok: false as const, error: error.message, code: error.code };
+      const message = error instanceof Error ? error.message : "Something went wrong.";
+      return { ok: false as const, error: message };
+    });
+}
+
+async function reload(mapId: string): Promise<AtlasSnapshot> {
+  return loadAtlasSnapshot(mapId);
+}
+
+function listOnMap(snapshot: AtlasSnapshot, listId: string): ListRecord {
+  const list = snapshot.lists.find((item) => item.id === listId);
+  if (!list) throw new DomainError("NOT_FOUND", "List not found.");
+  return list;
+}
+
+function placeOnMap(snapshot: AtlasSnapshot, placeId: string): PlaceRecord {
+  const place = snapshot.places.find((item) => item.id === placeId);
+  if (!place) throw new DomainError("NOT_FOUND", "Place not found.");
+  return place;
+}
+
+export function createAtlasMutations(ownerId: string, getSnapshot: () => AtlasSnapshot | null) {
+  return {
+    async createMap(input: CreateMapInput) {
+      return wrap(async () => {
+        const id = Crypto.randomUUID();
+        const map = buildNewMap(ownerId, id, input);
+        await insertMap(map);
+        return reload(id);
+      });
+    },
+
+    async updateMap(mapId: string, input: UpdateMapInput) {
+      return wrap(async () => {
+        const snapshot = getSnapshot();
+        if (!snapshot || snapshot.map.id !== mapId) await reload(mapId);
+        const current = getSnapshot()?.map ?? (await reload(mapId)).map;
+        const patch = buildMapPatch(current, input);
+        await patchMap(ownerId, mapId, patch);
+        return reload(mapId);
+      });
+    },
+
+    async createList(input: Omit<CreateListInput, "sortOrder">) {
+      return wrap(async () => {
+        const snapshot = getSnapshot() ?? (await reload(input.mapId));
+        const id = Crypto.randomUUID();
+        const list = buildNewList(id, { ...input, sortOrder: snapshot.lists.length });
+        await insertList(list);
+        await touchMapUpdated(input.mapId, ownerId);
+        return reload(input.mapId);
+      });
+    },
+
+    async updateList(listId: string, patch: { name?: string; emoji?: string; color?: string; description?: string | null }) {
+      return wrap(async () => {
+        const snapshot = getSnapshot();
+        if (!snapshot) throw new DomainError("NOT_FOUND", "Map not loaded.");
+        const list = listOnMap(snapshot, listId);
+        await patchList(listId, patch);
+        await touchMapUpdated(list.mapId, ownerId);
+        return reload(list.mapId);
+      });
+    },
+
+    async addPlace(input: AddPlaceInput) {
+      return wrap(async () => {
+        const snapshot = getSnapshot();
+        if (!snapshot) throw new DomainError("NOT_FOUND", "Map not loaded.");
+        const list = listOnMap(snapshot, input.listId);
+        const id = Crypto.randomUUID();
+        const place = buildNewPlace(id, snapshot.map.id, ownerId, input);
+        assertSameMapList(place, list);
+        await insertPlace(place);
+        if (snapshot.map.centerLat === 0 && snapshot.map.centerLng === 0) {
+          await patchMap(ownerId, snapshot.map.id, {
+            centerLat: place.lat,
+            centerLng: place.lng,
+          });
+        } else {
+          await touchMapUpdated(snapshot.map.id, ownerId);
+        }
+        return reload(snapshot.map.id);
+      });
+    },
+
+    async updatePlace(placeId: string, input: UpdatePlaceInput) {
+      return wrap(async () => {
+        const snapshot = getSnapshot();
+        if (!snapshot) throw new DomainError("NOT_FOUND", "Map not loaded.");
+        const place = placeOnMap(snapshot, placeId);
+        let nextListId = place.listId;
+        if (input.listId && input.listId !== place.listId) {
+          const list = listOnMap(snapshot, input.listId);
+          assertSameMapList(place, list);
+          nextListId = list.id;
+        }
+        const patch = buildPlacePatch(place, input, nextListId);
+        await patchPlace(placeId, patch);
+        await touchMapUpdated(snapshot.map.id, ownerId);
+        return reload(snapshot.map.id);
+      });
+    },
+
+    async deletePlace(placeId: string) {
+      return wrap(async () => {
+        const snapshot = getSnapshot();
+        if (!snapshot) throw new DomainError("NOT_FOUND", "Map not loaded.");
+        placeOnMap(snapshot, placeId);
+        await deletePlaceRow(placeId);
+        await touchMapUpdated(snapshot.map.id, ownerId);
+        return reload(snapshot.map.id);
+      });
+    },
+
+    async markVisited(placeId: string, input: MarkVisitedInput) {
+      return wrap(async () => {
+        const snapshot = getSnapshot();
+        if (!snapshot) throw new DomainError("NOT_FOUND", "Map not loaded.");
+        const place = placeOnMap(snapshot, placeId);
+        const patch = buildVisitedPatch(place, input);
+        await patchPlace(placeId, patch);
+        await touchMapUpdated(snapshot.map.id, ownerId);
+        return reload(snapshot.map.id);
+      });
+    },
+
+    async upsertTripDay(
+      mapId: string,
+      input: { dayNumber: number; date?: string | null; title?: string | null; notes?: string | null },
+    ) {
+      return wrap(async () => {
+        const snapshot = getSnapshot() ?? (await reload(mapId));
+        const existing = snapshot.days.find((day) => day.dayNumber === input.dayNumber) ?? null;
+        const day = buildTripDay(existing, existing?.id ?? Crypto.randomUUID(), mapId, input, snapshot.map.kind);
+        if (existing) await patchDay(existing.id, day);
+        else await insertDay(day);
+        await touchMapUpdated(mapId, ownerId);
+        return reload(mapId);
+      });
+    },
+
+    async deleteTripDay(dayId: string) {
+      return wrap(async () => {
+        const snapshot = getSnapshot();
+        if (!snapshot) throw new DomainError("NOT_FOUND", "Map not loaded.");
+        if (!snapshot.days.some((day) => day.id === dayId)) throw new DomainError("NOT_FOUND", "Trip day not found.");
+        await deleteDayRow(dayId);
+        await touchMapUpdated(snapshot.map.id, ownerId);
+        return reload(snapshot.map.id);
+      });
+    },
+
+    async addItineraryStop(
+      dayId: string,
+      placeId: string,
+      input?: { timeLabel?: string | null; notes?: string | null; confirmDuplicate?: boolean },
+    ) {
+      return wrap(async () => {
+        const snapshot = getSnapshot();
+        if (!snapshot) throw new DomainError("NOT_FOUND", "Map not loaded.");
+        const day = snapshot.days.find((item) => item.id === dayId);
+        if (!day) throw new DomainError("NOT_FOUND", "Trip day not found.");
+        const place = placeOnMap(snapshot, placeId);
+        assertStopOnMap(place, snapshot.map.id);
+        const stops = snapshot.stops.filter((stop) => stop.dayId === dayId).sort((a, b) => a.sortOrder - b.sortOrder);
+        duplicateStopWarning(stops, placeId, input?.confirmDuplicate);
+        const stop = buildItineraryStop(Crypto.randomUUID(), dayId, placeId, stops.length, input ?? {});
+        await insertStop(stop);
+        const ordered = [...stops.map((item) => item.id), stop.id];
+        await setStopOrder(dayId, ordered);
+        await touchMapUpdated(snapshot.map.id, ownerId);
+        return reload(snapshot.map.id);
+      });
+    },
+
+    async removeItineraryStop(stopId: string) {
+      return wrap(async () => {
+        const snapshot = getSnapshot();
+        if (!snapshot) throw new DomainError("NOT_FOUND", "Map not loaded.");
+        const stop = snapshot.stops.find((item) => item.id === stopId);
+        if (!stop) throw new DomainError("NOT_FOUND", "Stop not found.");
+        await deleteStopRow(stopId);
+        const remaining = snapshot.stops
+          .filter((item) => item.dayId === stop.dayId && item.id !== stopId)
+          .sort((a, b) => a.sortOrder - b.sortOrder)
+          .map((item) => item.id);
+        await setStopOrder(stop.dayId, remaining);
+        await touchMapUpdated(snapshot.map.id, ownerId);
+        return reload(snapshot.map.id);
+      });
+    },
+
+    async reorderItineraryStops(dayId: string, orderedStopIds: string[]) {
+      return wrap(async () => {
+        const snapshot = getSnapshot();
+        if (!snapshot) throw new DomainError("NOT_FOUND", "Map not loaded.");
+        const current = snapshot.stops.filter((stop) => stop.dayId === dayId).map((stop) => stop.id);
+        assertReorderStops(current, orderedStopIds);
+        await setStopOrder(dayId, orderedStopIds);
+        await touchMapUpdated(snapshot.map.id, ownerId);
+        return reload(snapshot.map.id);
+      });
+    },
+
+    async listMaps(): Promise<ClientMap[]> {
+      return listOwnedMaps(ownerId);
+    },
+  };
+}
+
+export type AtlasMutations = ReturnType<typeof createAtlasMutations>;

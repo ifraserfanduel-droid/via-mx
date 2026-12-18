@@ -4,7 +4,21 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
 import { useTheme } from "@/providers/ThemeProvider";
 
-export function DaysTab({ snapshot, onSelectPlace }: { snapshot: AtlasSnapshot; onSelectPlace: (id: string) => void }) {
+export function DaysTab({
+  snapshot,
+  selectedPlaceId,
+  busy,
+  onSelectPlace,
+  onAddDay,
+  onAddStop,
+}: {
+  snapshot: AtlasSnapshot;
+  selectedPlaceId: string | null;
+  busy?: boolean;
+  onSelectPlace: (id: string) => void;
+  onAddDay: () => void;
+  onAddStop: (dayId: string, placeId: string) => void;
+}) {
   const theme = useTheme();
   const [dayId, setDayId] = useState(snapshot.days[0]?.id ?? "");
   const active = snapshot.days.find((day) => day.id === dayId) ?? snapshot.days[0];
@@ -22,6 +36,11 @@ export function DaysTab({ snapshot, onSelectPlace }: { snapshot: AtlasSnapshot; 
 
   return (
     <ScrollView contentContainerStyle={styles.scroll}>
+      <Pressable disabled={busy} onPress={onAddDay} style={styles.addDay}>
+        <Text style={{ color: theme.rose, fontFamily: "SourceSans3_600SemiBold", borderBottomWidth: 2, borderBottomColor: theme.rose }}>
+          Add day
+        </Text>
+      </Pressable>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.dayRow}>
         {snapshot.days.map((day) => {
           const selected = day.id === active?.id;
@@ -57,6 +76,13 @@ export function DaysTab({ snapshot, onSelectPlace }: { snapshot: AtlasSnapshot; 
             {stops.length === 0 ? (
               <Text style={[styles.empty, { color: theme.muted, fontFamily: "SourceSans3_400Regular" }]}>No stops on this day.</Text>
             ) : null}
+            {selectedPlaceId && active ? (
+              <Pressable disabled={busy} onPress={() => onAddStop(active.id, selectedPlaceId)} style={styles.addDay}>
+                <Text style={{ color: theme.rose, fontFamily: "SourceSans3_600SemiBold", borderBottomWidth: 2, borderBottomColor: theme.rose }}>
+                  Add selected place to this day
+                </Text>
+              </Pressable>
+            ) : null}
           </View>
         </>
       ) : null}
@@ -66,6 +92,7 @@ export function DaysTab({ snapshot, onSelectPlace }: { snapshot: AtlasSnapshot; 
 
 const styles = StyleSheet.create({
   scroll: { padding: 16, gap: 12 },
+  addDay: { alignSelf: "flex-start", paddingVertical: 4 },
   dayRow: { gap: 8, paddingBottom: 4 },
   dayChip: {
     borderWidth: 1,

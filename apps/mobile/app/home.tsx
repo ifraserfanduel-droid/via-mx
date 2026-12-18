@@ -13,6 +13,7 @@ import { PlacesTab } from "@/components/atlas/PlacesTab";
 import { UnderlineTabs } from "@/components/atlas/UnderlineTabs";
 import { VisitedTab } from "@/components/atlas/VisitedTab";
 import { listOwnedMaps, loadAtlasSnapshot, statsForSnapshot } from "@/lib/atlas/load-atlas";
+import { createAtlasMutations, type MutationResult } from "@/lib/atlas/mutations";
 import type { AtlasSnapshot, OwnerStats } from "@via-mx/shared/domain/types";
 import { useAuth } from "@/providers/AuthProvider";
 import { useTheme } from "@/providers/ThemeProvider";
@@ -30,7 +31,31 @@ export default function HomeScreen() {
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [tab, setTab] = useState<JournalTab>("places");
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [mutating, setMutating] = useState(false);
+  const [mutationError, setMutationError] = useState<string | null>(null);
   const snapPoints = useMemo(() => ["38%", "72%"], []);
+
+  const mutations = useMemo(
+    () => (user ? createAtlasMutations(user.id, () => snapshot) : null),
+    [user, snapshot],
+  );
+
+  const applyMutation = useCallback(
+    async (work: Promise<MutationResult<AtlasSnapshot>>) => {
+      if (!mutations) return;
+      setMutating(true);
+      setMutationError(null);
+      const result = await work;
+      setMutating(false);
+      if (result.ok) {
+        setSnapshot(result.data);
+        setStats(statsForSnapshot(result.data, stats?.maps ?? 1));
+      } else {
+        setMutationError(result.error);
+      }
+    },
+    [mutations, stats?.maps],
+  );
 
   const refresh = useCallback(async () => {
     if (!user) return;
@@ -138,6 +163,12 @@ export default function HomeScreen() {
           </View>
         </View>
 
+        {mutationError ? (
+          <Text style={[styles.mutationError, { color: theme.rose, fontFamily: "SourceSans3_400Regular" }]} accessibilityLiveRegion="polite">
+            {mutationError}
+          </Text>
+        ) : null}
+
         <BottomSheet index={0} snapPoints={snapPoints} backgroundStyle={{ backgroundColor: theme.bg }} handleIndicatorStyle={{ backgroundColor: theme.hairline }}>
           <BottomSheetView style={styles.sheet}>
             <UnderlineTabs
@@ -151,9 +182,28 @@ export default function HomeScreen() {
             />
             <View style={styles.sheetBody}>
               {tab === "places" ? (
-                <PlacesTab snapshot={snapshot} filters={filters} selectedId={selectedId} onSelect={setSelectedId} />
+                <PlacesTab
+                  snapshot={snapshot}
+                  filters={filters}
+                  selectedId={selectedId}
+                  busy={mutating}
+                  onSelect={setSelectedId}
+                  onToggleVisited={(placeId, visited) => void applyMutation(mutations!.markVisited(placeId, { visited }))}
+                />
               ) : null}
-              {tab === "days" ? <DaysTab snapshot={snapshot} onSelectPlace={setSelectedId} /> : null}
+              {tab === "days" ? (
+                <DaysTab
+                  snapshot={snapshot}
+                  selectedPlaceId={selectedId}
+                  busy={mutating}
+                  onSelectPlace={setSelectedId}
+                  onAddDay={() => {
+                    const dayNumber = snapshot.days.reduce((max, day) => Math.max(max, day.dayNumber), 0) + 1;
+                    void applyMutation(mutations!.upsertTripDay(snapshot.map.id, { dayNumber, title: `Day ${dayNumber}` }));
+                  }}
+                  onAddStop={(dayId, placeId) => void applyMutation(mutations!.addItineraryStop(dayId, placeId))}
+                />
+              ) : null}
               {tab === "visited" && stats ? <VisitedTab snapshot={snapshot} stats={stats} onSelect={setSelectedId} /> : null}
             </View>
           </BottomSheetView>
@@ -199,4 +249,5 @@ const styles = StyleSheet.create({
   filterLink: { fontSize: 16, borderBottomWidth: 2, paddingBottom: 2 },
   sheet: { flex: 1 },
   sheetBody: { flex: 1, minHeight: 200 },
+  mutationError: { paddingHorizontal: 16, paddingVertical: 6, fontSize: 14 },
 });

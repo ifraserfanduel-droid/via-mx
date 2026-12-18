@@ -1,6 +1,6 @@
 # Via-MX mobile (Expo)
 
-Native Expo app for Via-MX. Current slices: **auth** (Google + Apple → Supabase `signInWithIdToken`), **map + pins** (`react-native-maps`), **filter sheet**, and **Places / Days / Visited** journal tabs, all styled with Ian theme-mix tokens from `@via-mx/shared`.
+Native Expo app for Via-MX. Current slices: **auth** (Google + Apple → Supabase `signInWithIdToken`), **map + pins** (`react-native-maps`), **filter sheet**, **Places / Days / Visited** journal tabs, and **write mutations** (maps, lists, places, visited, itinerary) through Supabase RLS with validation in `@via-mx/shared/domain/atlas-mutations`.
 
 ## Setup
 
