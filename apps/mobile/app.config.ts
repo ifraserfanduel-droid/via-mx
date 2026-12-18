@@ -1,0 +1,53 @@
+import type { ExpoConfig } from "expo/config";
+
+const googleIosUrlScheme = process.env.EXPO_PUBLIC_GOOGLE_IOS_URL_SCHEME;
+
+const plugins: ExpoConfig["plugins"] = [
+  "expo-router",
+  "expo-secure-store",
+  "expo-font",
+  "expo-apple-authentication",
+  "expo-dev-client",
+];
+
+if (googleIosUrlScheme) {
+  plugins.push([
+    "@react-native-google-signin/google-signin",
+    { iosUrlScheme: googleIosUrlScheme },
+  ]);
+}
+
+const config: ExpoConfig = {
+  name: "Via-MX",
+  slug: "via-mx",
+  scheme: "viamx",
+  version: "0.1.0",
+  orientation: "portrait",
+  userInterfaceStyle: "automatic",
+  icon: "./assets/icon.png",
+  ios: {
+    supportsTablet: true,
+    bundleIdentifier: "com.inactra.viamx",
+    usesAppleSignIn: true,
+  },
+  android: {
+    package: "com.inactra.viamx",
+    adaptiveIcon: {
+      backgroundColor: "#F0F7FA",
+      foregroundImage: "./assets/android-icon-foreground.png",
+      backgroundImage: "./assets/android-icon-background.png",
+      monochromeImage: "./assets/android-icon-monochrome.png",
+    },
+  },
+  plugins,
+  experiments: {
+    typedRoutes: true,
+  },
+  extra: {
+    eas: {
+      projectId: process.env.EAS_PROJECT_ID,
+    },
+  },
+};
+
+export default config;

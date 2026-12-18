@@ -1,0 +1,11 @@
+{
+  "name": "@via-mx/shared",
+  "version": "0.1.0",
+  "private": true,
+  "exports": {
+    ".": "./src/index.ts",
+    "./domain/types": "./src/domain/types.ts",
+    "./places/composition-types": "./src/places/composition-types.ts",
+    "./theme": "./src/theme/tokens.ts"
+  }
+}

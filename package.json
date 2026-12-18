@@ -2,15 +2,21 @@
   "name": "via-mx",
   "version": "0.1.0",
   "private": true,
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
+    "typecheck:mobile": "npm run typecheck -w @via-mx/mobile",
     "smoke": "node --experimental-strip-types --import ./scripts/register-ts.mjs scripts/smoke.mjs"
   },
   "dependencies": {
+    "@via-mx/shared": "*",
     "@modelcontextprotocol/sdk": "^1.32.2",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.120.0",

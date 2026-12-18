@@ -48,7 +48,7 @@ export const metadata: Metadata = {
   },
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className={`${source.variable} ${lora.variable} h-full`}>
       <body className="min-h-full bg-paper text-ink antialiased">{children}</body>

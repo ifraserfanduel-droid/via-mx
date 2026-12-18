@@ -83,6 +83,15 @@ Visited: `mark_visited`, `list_visited_places`.
 
 Itinerary: `get_itinerary`, `upsert_trip_day`, `add_itinerary_stop`, `reorder_itinerary_stops`, `remove_itinerary_stop`, `get_day_route_url`.
 
+## Mobile app (Expo)
+
+The native app lives in `apps/mobile`. Shared domain types are in `packages/shared` (`@via-mx/shared`). See [`apps/mobile/README.md`](apps/mobile/README.md) for env vars and dev-client setup.
+
+```bash
+npm run start -w @via-mx/mobile
+npm run typecheck:mobile
+```
+
 ## Scripts
 
 ```bash
