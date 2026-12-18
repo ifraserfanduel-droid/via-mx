@@ -8,6 +8,12 @@ import { createKeyAction, listKeysAction, revokeKeyAction } from "@/lib/actions/
 import { clearConnectedHintAction, disconnectAppAction, type ConnectedApp } from "@/lib/actions/oauth-apps";
 import { MCP_URL, buildViaMxPrompt } from "@/lib/ai/prompt-builder";
 import {
+  CHATGPT_CONNECTOR_DESCRIPTION,
+  CHATGPT_CONNECTOR_NAME,
+  hrefForChatgptConnect,
+  type ClientOs,
+} from "@/lib/ai/open-external";
+import {
   PLATFORM_CONNECT_URL,
   PLATFORM_LABEL,
   PLATFORM_ORDER,
@@ -15,6 +21,7 @@ import {
   platformMatches,
   type AiPlatformId,
 } from "@/lib/ai/platforms";
+import { useClientOs } from "@/lib/ai/use-client-os";
 import type { ApiKeyPublic, ClientMap, UserProfile } from "@/lib/domain/types";
 
 function rememberPreferred(
@@ -36,16 +43,62 @@ const CONNECT_STEPS: Record<AiPlatformId, string[]> = {
     `Paste ${MCP_URL} and tap Connect.`,
     "Sign in with Via-MX.",
   ],
-  chatgpt: [
-    "Open ChatGPT → Settings → Apps & Connectors → Create / Add connector.",
-    `Paste ${MCP_URL} and sign in with Via-MX.`,
-  ],
+  chatgpt: [],
   grok: [
     `Open Grok and paste ${MCP_URL} (or add it under Connectors).`,
     "Tap Connect and sign in with Via-MX.",
   ],
   other: ["Copy the URL and add it in any AI app that supports remote MCP servers with OAuth."],
 };
+
+const CHATGPT_CONNECT_STEPS = [
+  "Sign in to ChatGPT in your browser first if you are not already (the ChatGPT app cannot add custom MCP servers).",
+  "Open Plugins (button below), then tap Add → Add custom MCP server.",
+  `Name: ${CHATGPT_CONNECTOR_NAME} (copy below). Description is optional — a suggested one is ready to copy.`,
+  "Connection: leave Server URL selected and paste the Via-MX MCP URL.",
+  "Authentication: OAuth. Leave Advanced OAuth settings alone unless something fails.",
+  "Tick I understand and want to continue, then create the plugin.",
+  "Sign in with Via-MX when ChatGPT asks.",
+];
+
+function connectOpenLabel(platformId: AiPlatformId, os: ClientOs): string {
+  if (platformId === "claude") return "Open Claude Connectors";
+  if (platformId === "chatgpt") {
+    return os === "desktop" ? "Open ChatGPT Plugins" : "Open Plugins in browser";
+  }
+  return `Open ${PLATFORM_LABEL[platformId]}`;
+}
+
+function CopyRow({
+  label,
+  value,
+  copiedKey,
+  copied,
+  onCopy,
+}: {
+  label: string;
+  value: string;
+  copiedKey: string;
+  copied: string | null;
+  onCopy: (key: string, text: string) => void;
+}) {
+  return (
+    <div className="space-y-1.5 rounded-2xl bg-paper px-3 py-2">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-xs font-medium text-muted">{label}</span>
+        <Button
+          type="button"
+          variant="line"
+          className="h-8 shrink-0 px-3 text-xs"
+          onClick={() => onCopy(copiedKey, value)}
+        >
+          {copied === copiedKey ? "Copied" : "Copy"}
+        </Button>
+      </div>
+      <p className="break-all font-mono text-xs leading-5">{value}</p>
+    </div>
+  );
+}
 
 export function ConnectDialog({
   onClose,
@@ -94,6 +147,7 @@ export function ConnectPanel({
   const [platformId, setPlatformId] = useState<AiPlatformId>(initialPlatform);
   const [step, setStep] = useState<1 | 2>(initialStep);
   const [linked, setLinked] = useState(initialStep === 2);
+  const clientOs = useClientOs();
   const knownIds = useRef<Set<string> | null>(null);
   const platformRef = useRef(platformId);
   const preferredRef = useRef(onPreferredAi);
@@ -208,32 +262,86 @@ export function ConnectPanel({
         {step === 1 ? (
           <div className="space-y-3">
             <p className="font-medium">Step 1 — Connect {PLATFORM_LABEL[platformId]}</p>
-            <ol className="list-decimal space-y-2 pl-5 leading-6 text-muted">
-              {CONNECT_STEPS[platformId].map((item) => (
-                <li key={item}>{item}</li>
-              ))}
-            </ol>
-            <p className="break-all rounded-xl bg-paper px-3 py-2 font-mono text-xs leading-5">{MCP_URL}</p>
-            <Button
-              className="w-full"
-              onClick={async () => {
-                await navigator.clipboard.writeText(MCP_URL);
-                setCopied("url");
-              }}
-            >
-              {copied === "url" ? "Copied" : "Copy URL"}
-            </Button>
-            {PLATFORM_CONNECT_URL[platformId] ? (
-              <a
-                href={PLATFORM_CONNECT_URL[platformId]}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex h-11 w-full items-center justify-center rounded-full border border-line bg-card px-4 text-sm font-medium"
-              >
-                Open {PLATFORM_LABEL[platformId]}
-                {platformId === "claude" ? " Connectors" : ""}
-              </a>
-            ) : null}
+            {platformId === "chatgpt" ? (
+              <>
+                <ol className="list-decimal space-y-2 pl-5 leading-6 text-muted">
+                  {CHATGPT_CONNECT_STEPS.map((item) => (
+                    <li key={item}>{item}</li>
+                  ))}
+                </ol>
+                <CopyRow
+                  label="Name"
+                  value={CHATGPT_CONNECTOR_NAME}
+                  copiedKey="name"
+                  copied={copied}
+                  onCopy={async (key, text) => {
+                    await navigator.clipboard.writeText(text);
+                    setCopied(key);
+                  }}
+                />
+                <CopyRow
+                  label="Description (optional)"
+                  value={CHATGPT_CONNECTOR_DESCRIPTION}
+                  copiedKey="description"
+                  copied={copied}
+                  onCopy={async (key, text) => {
+                    await navigator.clipboard.writeText(text);
+                    setCopied(key);
+                  }}
+                />
+                <CopyRow
+                  label="Server URL"
+                  value={MCP_URL}
+                  copiedKey="url"
+                  copied={copied}
+                  onCopy={async (key, text) => {
+                    await navigator.clipboard.writeText(text);
+                    setCopied(key);
+                  }}
+                />
+                <a
+                  href={hrefForChatgptConnect(clientOs)}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex h-11 w-full items-center justify-center rounded-full border border-line bg-card px-4 text-sm font-medium"
+                >
+                  {connectOpenLabel("chatgpt", clientOs)}
+                </a>
+                {clientOs !== "desktop" ? (
+                  <p className="text-xs leading-5 text-muted">
+                    Stay in the browser (not the ChatGPT app). If the app opens anyway, go back and long-press the button → Open in Chrome / browser.
+                  </p>
+                ) : null}
+              </>
+            ) : (
+              <>
+                <ol className="list-decimal space-y-2 pl-5 leading-6 text-muted">
+                  {CONNECT_STEPS[platformId].map((item) => (
+                    <li key={item}>{item}</li>
+                  ))}
+                </ol>
+                <p className="break-all rounded-xl bg-paper px-3 py-2 font-mono text-xs leading-5">{MCP_URL}</p>
+                <Button
+                  className="w-full"
+                  onClick={async () => {
+                    await navigator.clipboard.writeText(MCP_URL);
+                    setCopied("url");
+                  }}
+                >
+                  {copied === "url" ? "Copied" : "Copy Via-MX MCP URL"}
+                </Button>
+                {PLATFORM_CONNECT_URL[platformId] ? (
+                  <a
+                    href={PLATFORM_CONNECT_URL[platformId]!}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex h-11 w-full items-center justify-center rounded-full border border-line bg-card px-4 text-sm font-medium"
+                  >
+                    {connectOpenLabel(platformId, clientOs)}
+                  </a>
+                ) : null}
+              </>
+            )}
             <Button variant="line" className="w-full" onClick={() => setStep(2)}>
               Already connected → Next
             </Button>

@@ -16,6 +16,7 @@ import type {
   PlacePatch,
   StopPatch,
 } from "@/lib/domain/repository";
+import { forgetMapProvenance, forgetPlaceProvenance, planMemory } from "@/lib/demo/plan-memory";
 import type { DemoDb } from "@/lib/demo/seed";
 
 function patchById<T extends { id: string }>(rows: T[], id: string, patch: Partial<T>): T | null {
@@ -63,6 +64,7 @@ export function createMemoryRepository(db: DemoDb): AtlasRepository {
       db.members = db.members.filter((member) => member.mapId !== mapId);
       db.invites = db.invites.filter((invite) => invite.mapId !== mapId);
       db.locations = db.locations.filter((location) => location.mapId !== mapId);
+      forgetMapProvenance(db, mapId);
       db.maps = db.maps.filter((map) => map.id !== mapId);
       return true;
     },
@@ -112,6 +114,7 @@ export function createMemoryRepository(db: DemoDb): AtlasRepository {
       const place = db.places.find((item) => item.id === placeId);
       if (!place) return false;
       db.stops = db.stops.filter((stop) => stop.placeId !== placeId);
+      forgetPlaceProvenance(db, placeId);
       db.places = db.places.filter((item) => item.id !== placeId);
       return true;
     },
@@ -184,6 +187,7 @@ export function createMemoryRepository(db: DemoDb): AtlasRepository {
       const key = db.apiKeys.find((item) => item.id === id);
       if (key) key.lastUsedAt = lastUsedAt;
     },
+    ...planMemory(db),
   };
 }
 

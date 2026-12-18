@@ -554,7 +554,7 @@ export const DEMO_PLACES: DemoPlace[] = [
     icon: "mexican",
     tags: ["mexican", "restaurant", "bar", "great-cocktails", "dinner"],
     researchNotes:
-      "Mexican food and a proper bar in the New Town. The pin is the flag so it reads at a glance among the pubs. Go for tacos and a cocktail, not a quiet table.",
+      "Mexican food and a proper bar in the New Town. The pin is a taco so it reads at a glance among the pubs. Go for tacos and a cocktail, not a quiet table.",
   },
 ];
 
@@ -564,6 +564,26 @@ export function demoPlacesForCity(city: DemoCity): DemoPlace[] {
 
 export function findDemoPlace(key: string): DemoPlace | undefined {
   return DEMO_PLACES.find((place) => place.key === key);
+}
+
+export function nearestDemoPlace(lat: number, lng: number, radiusMeters: number): PlaceSearchResult | null {
+  let best: { place: DemoPlace; distance: number } | null = null;
+  for (const place of DEMO_PLACES) {
+    const distance = distanceMeters({ lat, lng }, place);
+    if (distance > radiusMeters) continue;
+    if (!best || distance < best.distance) best = { place, distance };
+  }
+  return best ? toSearchResult(best.place) : null;
+}
+
+/** Unsaved catalog spots drawn as base-map POIs when Google Maps is not configured. */
+export function demoMapPois(
+  center: { lat: number; lng: number },
+  savedIds: ReadonlySet<string>,
+): { id: string; name: string; lat: number; lng: number }[] {
+  return DEMO_PLACES.filter((place) => !place.saved && !savedIds.has(place.key) && distanceMeters(center, place) <= 40000)
+    .slice(0, 8)
+    .map((place) => ({ id: place.key, name: place.name, lat: place.lat, lng: place.lng }));
 }
 
 export function searchDemoCatalog(input: {

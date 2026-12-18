@@ -14,14 +14,14 @@ export interface Playbook {
   slug: string;
   title: string;
   shortLabel: string;
-  emoji: string;
+  icon: string;
   description: string;
   scope: PlaybookScope;
   supportsCuisine?: boolean;
   renderPlaybookMarkdown: (params?: PlaybookParams) => string;
 }
 
-const CUISINES = PIN_ICONS.filter((icon) => icon.group === "Cuisine / Flags");
+const CUISINES = PIN_ICONS.filter((icon) => icon.group === "Cuisine");
 
 export function findPlaybook(slug: string): Playbook | undefined {
   const key = slug.trim().toLowerCase().replace(/\.md$/, "");
@@ -52,9 +52,9 @@ function standards(): string {
 
 1. Call \`get_user_profile\` and \`get_map\` before you add anything. ${GROUP_RULE} ${VEGAN_RULE} Skip a place the map already has.
 2. Call \`search_places\` before every \`add_place\` or \`bulk_add_places\`. Save the Google place id, coordinates, address, rating, and hours. Never invent a venue, a star, or a coordinate.
-3. Set one primary \`icon\` slug and every tag that is true. \`price_level\` is 1–4 (£–££££). A cuisine flag can be the icon while \`restaurant\`, \`bar\`, and \`great-cocktails\` stay on the tags.
-4. Write \`research_notes\` in a few practical sentences: why it fits this person, what to order, and whether to book or walk in.
-5. When a place is more than one thing, call \`set_place_composition\` with at most 3 slices whose weights are eighths and add up to 8, plus a one-line \`rationale\`. That overrides the suggested mix. A taproom that also serves food is 7 \`pub\` and 1 \`restaurant\`. A fully vegan cuisine is 4 and 4. A national flag is the icon slug even at home; the map hides that flag when the cuisine is local.`;
+3. Set one primary \`icon\` slug and every tag that is true. \`price_level\` is 1–4 (£–££££). A cuisine slug can be the icon while \`restaurant\`, \`bar\`, and \`great-cocktails\` stay on the tags.
+4. Write \`research_notes\` in a few practical sentences: why it fits this person, what to order, and whether to book or walk in. Pass \`sources\` for each link, or \`provenance: "own_knowledge"\`, or \`provenance: "friend_tip"\` with \`friend_name\`. A note is not saved without one of those.
+5. When a place is more than one thing, call \`set_place_composition\` with at most 3 slices whose weights are eighths and add up to 8, plus a one-line \`rationale\`. That overrides the suggested mix. A taproom that also serves food is 7 \`pub\` and 1 \`restaurant\`. A fully vegan cuisine is 4 and 4. A national cuisine is the icon slug even at home; the map draws a restaurant or a matching dish when that cuisine is local.`;
 }
 
 function cuisineIcon(slug: string | undefined) {
@@ -81,7 +81,7 @@ export const PLAYBOOKS: Playbook[] = [
     slug: "michelin-dining",
     title: "Michelin & Fine Dining",
     shortLabel: "Michelin",
-    emoji: "✨",
+    icon: "fine-dining",
     description: "Stars, Bib Gourmand, and Michelin-selected rooms worth booking.",
     scope: "all",
     renderPlaybookMarkdown: (params) =>
@@ -102,7 +102,7 @@ export const PLAYBOOKS: Playbook[] = [
     slug: "cocktail-and-wine",
     title: "Cocktails & Wine Bars",
     shortLabel: "Cocktails & wine",
-    emoji: "🍸",
+    icon: "cocktail-bar",
     description: "Craft cocktails, natural wine, and rooms that are serious about the glass.",
     scope: "all",
     renderPlaybookMarkdown: (params) =>
@@ -123,7 +123,7 @@ export const PLAYBOOKS: Playbook[] = [
     slug: "bars",
     title: "Bars",
     shortLabel: "Bars",
-    emoji: "🍻",
+    icon: "pub",
     description: "Pubs, wine bars, taprooms, whisky bars, rooftops, and late-night rooms with local character.",
     scope: "all",
     renderPlaybookMarkdown: (params) =>
@@ -144,16 +144,16 @@ export const PLAYBOOKS: Playbook[] = [
     slug: "cuisine-hunt",
     title: "Cuisine Hunt",
     shortLabel: "Cuisine hunt",
-    emoji: "🇲🇽",
-    description: "A national cuisine, pinned with its flag, wherever the map is.",
+    icon: "mexican",
+    description: "A national cuisine, pinned with its dish icon, wherever the map is.",
     scope: "all",
     supportsCuisine: true,
     renderPlaybookMarkdown: (params) => {
       const cuisine = cuisineIcon(params?.cuisine);
-      const named = cuisine ? `${cuisine.label} (${cuisine.emoji})` : "the requested cuisine";
+      const named = cuisine ? cuisine.label : "the requested cuisine";
       const iconLine = cuisine
-        ? `Set \`icon: "${cuisine.id}"\` so the pin is ${cuisine.emoji}.`
-        : `Ask which cuisine, then set \`icon\` to that flag slug. Flags: ${CUISINES.map((item) => `\`${item.id}\` ${item.emoji}`).join(", ")}.`;
+        ? `Set \`icon: "${cuisine.id}"\` so the pin draws the ${cuisine.label} dish.`
+        : `Ask which cuisine, then set \`icon\` to that cuisine slug. Cuisines: ${CUISINES.map((item) => `\`${item.id}\``).join(", ")}.`;
       const tagLine = cuisine
         ? `Always include the tag \`${cuisine.id}\`.`
         : "Always include the cuisine slug as a tag.";
@@ -164,7 +164,7 @@ export const PLAYBOOKS: Playbook[] = [
 
 1. ${cuisine ? `The cuisine is \`${cuisine.id}\`.` : "No cuisine was passed. Ask, then call this playbook again with \`cuisine\`."} Search for dedicated restaurants first, then a strong bar that cooks the same cuisine.
 2. ${iconLine} ${tagLine} Also add \`restaurant\` and, when the room pours, \`bar\` and \`great-cocktails\`. Add \`dinner\` or \`lunch\` for the meal they are known for.
-3. A Mexican spot in Edinburgh is \`icon: "mexican"\` and \`tags: ["mexican", "restaurant", "bar", "great-cocktails", "dinner"]\` when all of that is true. Do the same for whichever cuisine this run is. Still set the flag slug at home; the map shows a restaurant or dish emoji instead of the flag when that cuisine is local. If it is fully vegan, call \`set_place_composition\` with 4 of the cuisine and 4 \`vegan\`. If vegan is only part of the menu, use 6 cuisine and 2 \`vegan\`.
+3. A Mexican spot in Edinburgh is \`icon: "mexican"\` and \`tags: ["mexican", "restaurant", "bar", "great-cocktails", "dinner"]\` when all of that is true. Do the same for whichever cuisine this run is. Still set the cuisine slug at home; the map draws a restaurant or a matching dish when that cuisine is local. If it is fully vegan, call \`set_place_composition\` with 4 of the cuisine and 4 \`vegan\`. If vegan is only part of the menu, use 6 cuisine and 2 \`vegan\`.
 4. Save 5–7 places. Note what to order and whether it is a restaurant, a bar, or both.`,
         params,
       );
@@ -174,7 +174,7 @@ export const PLAYBOOKS: Playbook[] = [
     slug: "hidden-gems",
     title: "Local Hidden Gems",
     shortLabel: "Hidden gems",
-    emoji: "💎",
+    icon: "hidden-gem",
     description: "Neighbourhood places locals use, not the postcard queue.",
     scope: "city",
     renderPlaybookMarkdown: (params) =>
@@ -185,7 +185,7 @@ export const PLAYBOOKS: Playbook[] = [
 
 1. Read the taste profile and dealbreakers first. Reject tourist traps, chains, and places whose appeal is the view or the queue.
 2. Search neighbourhood by neighbourhood for independent restaurants, pubs, cafes, and shops with a local reputation. Confirm each with \`search_places\`.
-3. Tag every save with \`hidden-gem\` and \`local-favourite\`. Use \`icon: "hidden-gem"\` unless a more specific icon (a flag, \`pub\`, \`coffee\`, \`bakery\`) tells the truth faster. Keep the hidden-gem tag either way.
+3. Tag every save with \`hidden-gem\` and \`local-favourite\`. Use \`icon: "hidden-gem"\` unless a more specific icon (a cuisine, \`pub\`, \`coffee\`, \`bakery\`) tells the truth faster. Keep the hidden-gem tag either way.
 4. Add the real meal, drink, and setting tags. A quiet wine bar that locals use is still \`wine-bar\`, \`great-cocktails\` or \`natural-wine\`, and \`quiet-intimate\` when those fit.
 5. Save 6 places. The note should say which neighbourhood and why a local would choose it over the famous alternative.`,
         params,
@@ -195,7 +195,7 @@ export const PLAYBOOKS: Playbook[] = [
     slug: "date-night",
     title: "Date Night",
     shortLabel: "Date night",
-    emoji: "🕯️",
+    icon: "candle",
     description: "An intimate dinner with a cocktail or wine bar nearby.",
     scope: "all",
     renderPlaybookMarkdown: (params) =>
@@ -216,7 +216,7 @@ export const PLAYBOOKS: Playbook[] = [
     slug: "coffee-and-bakeries",
     title: "Coffee & Bakeries",
     shortLabel: "Coffee & bakeries",
-    emoji: "☕",
+    icon: "coffee",
     description: "Specialty roasters, artisan bakeries, and the morning pastry.",
     scope: "city",
     renderPlaybookMarkdown: (params) =>
@@ -237,7 +237,7 @@ export const PLAYBOOKS: Playbook[] = [
     slug: "vegan-and-plant",
     title: "Plant-Based & Vegan",
     shortLabel: "Plant-based",
-    emoji: "🌱",
+    icon: "vegan",
     description: "Dedicated vegan rooms and kitchens with a real plant menu.",
     scope: "all",
     renderPlaybookMarkdown: (params) =>
@@ -258,7 +258,7 @@ export const PLAYBOOKS: Playbook[] = [
     slug: "multi-stop-trip",
     title: "Multi-Stop Trip",
     shortLabel: "Multi-stop",
-    emoji: "🗺️",
+    icon: "map",
     description: "Iconic sights, local food, and a day-by-day plan for every leg.",
     scope: "trip",
     renderPlaybookMarkdown: (params) =>
@@ -280,7 +280,7 @@ export const PLAYBOOKS: Playbook[] = [
     slug: "weekend-itinerary",
     title: "Build Itinerary",
     shortLabel: "Build itinerary",
-    emoji: "🗓️",
+    icon: "calendar",
     description: "Cluster saved places into days you can actually walk.",
     scope: "trip",
     renderPlaybookMarkdown: (params) =>
@@ -302,7 +302,7 @@ export const PLAYBOOKS: Playbook[] = [
     slug: "near-my-stay",
     title: "Near My Stay",
     shortLabel: "Near my stay",
-    emoji: "🚶",
+    icon: "walk",
     description: "Coffee, dinner, and a drink within a short walk of the hotel.",
     scope: "trip",
     renderPlaybookMarkdown: (params) =>
@@ -323,7 +323,7 @@ export const PLAYBOOKS: Playbook[] = [
     slug: "rainy-day",
     title: "Rainy Day Plan",
     shortLabel: "Rainy day",
-    emoji: "🌧️",
+    icon: "rain",
     description: "Museums, snug pubs, wine bars, and a long lunch indoors.",
     scope: "all",
     renderPlaybookMarkdown: (params) =>
@@ -344,7 +344,7 @@ export const PLAYBOOKS: Playbook[] = [
     slug: "authentic-local",
     title: "Authentic Local",
     shortLabel: "Authentic local",
-    emoji: "🧭",
+    icon: "compass",
     description: "Neighbourhood food, markets, and independent rooms that belong to the city.",
     scope: "all",
     renderPlaybookMarkdown: (params) =>
@@ -357,7 +357,7 @@ export const PLAYBOOKS: Playbook[] = [
 2. Search separately for a traditional local dish, a neighbourhood market, a historic pub or tavern, and an independent craft or cultural spot. Confirm each with \`search_places\`.
 3. Reject chains, hotel restaurants, and venues whose appeal is a view, a costume, or a tour-bus stop.
 4. Tag every save with \`local-favourite\` and \`hidden-gem\`. Add the cuisine slug when the kitchen is a national or regional cuisine, and the place type (\`restaurant\`, \`pub\`, \`cafe\`, \`bar\`) when it fits.
-5. Icon: a cuisine flag when the food is that cuisine, \`pub\` for a historic tavern, \`street-food\` for a market stall, \`hidden-gem\` only when nothing more specific is true.
+5. Icon: a cuisine slug when the food is that cuisine, \`pub\` for a historic tavern, \`street-food\` for a market stall, \`hidden-gem\` only when nothing more specific is true.
 6. Save 6 places. The note should name the neighbourhood, the dish or drink to order, and the famous alternative you skipped.`,
         params,
       ),
@@ -366,7 +366,7 @@ export const PLAYBOOKS: Playbook[] = [
     slug: "museums-and-culture",
     title: "Museums & Culture",
     shortLabel: "Museums & culture",
-    emoji: "🏛️",
+    icon: "museum",
     description: "Museums, galleries, and historic sites, with what not to miss and whether to book.",
     scope: "all",
     renderPlaybookMarkdown: (params) =>
@@ -387,7 +387,7 @@ export const PLAYBOOKS: Playbook[] = [
     slug: "family-and-kids",
     title: "Family & Kids",
     shortLabel: "Family & kids",
-    emoji: "🧸",
+    icon: "family",
     description: "Places children actually enjoy, and that parents are happy to be in too.",
     scope: "all",
     renderPlaybookMarkdown: (params) =>
@@ -398,7 +398,7 @@ export const PLAYBOOKS: Playbook[] = [
 
 1. Read companions on the taste profile. If they are travelling without children, say so and keep the list short.
 2. Search each kind separately and confirm with \`search_places\`. Prefer hands-on over a gallery that only tolerates children.
-3. Icons: \`icon: "museum"\` for an interactive museum or science centre, \`icon: "park"\` for a park or playground, \`icon: "activity"\` for wildlife, an aquarium, a boat, or a train, \`icon: "restaurant"\` for a meal. A cuisine flag can replace \`restaurant\` when the food is that cuisine.
+3. Icons: \`icon: "museum"\` for an interactive museum or science centre, \`icon: "park"\` for a park or playground, \`icon: "activity"\` for wildlife, an aquarium, a boat, or a train, \`icon: "restaurant"\` for a meal. A cuisine slug can replace \`restaurant\` when the food is that cuisine.
 4. Every save includes the tag \`kid-friendly\`. Add \`iconic\`, \`outdoor-seating\`, \`lunch\`, or \`booking-needed\` when they are true.
 5. Save 5–7. The note should say the age it suits, how long to stay, and why a parent would choose it rather than endure it.`,
         params,
@@ -408,7 +408,7 @@ export const PLAYBOOKS: Playbook[] = [
     slug: "fill-filtered-spots",
     title: "Dynamic Filter Fill",
     shortLabel: "Fill these filters",
-    emoji: "🔎",
+    icon: "search",
     description: "Find places that match every active filter and pin them so they show up.",
     scope: "all",
     renderPlaybookMarkdown: (params) => {
@@ -417,7 +417,7 @@ export const PLAYBOOKS: Playbook[] = [
       const filterText = filters.length ? filters.map((tag) => `\`${tag}\` (${tagLabel(tag)})`).join(", ") : "the filters named in the user's message";
       const price = params?.priceLevel ? `\`price_level: ${params.priceLevel}\` (${"£".repeat(params.priceLevel)}).` : "No price filter was set.";
       const iconRule = cuisine
-        ? `A cuisine filter is active. Set \`icon: "${cuisine.id}"\` (${cuisine.emoji}) on every place that is actually that cuisine.`
+        ? `A cuisine filter is active. Set \`icon: "${cuisine.id}"\` on every place that is actually that cuisine.`
         : "No cuisine filter is active. Pick the most specific icon: \`cocktail-bar\` for great cocktails, \`wine-bar\` for wine, \`steak\`, \`vegan\`, \`coffee\`, \`bakery\`, or \`fine-dining\` before you fall back to \`restaurant\`.";
       return frame(
         "Dynamic Filter Fill",

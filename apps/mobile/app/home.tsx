@@ -1,58 +1,202 @@
+import BottomSheet, { BottomSheetView } from "@gorhom/bottom-sheet";
+import { activeFilterCount, emptyFilters, visiblePlaces, type MapFilters } from "@via-mx/shared/domain/filters";
 import { Redirect } from "expo-router";
-import { StyleSheet, Text, View } from "react-native";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { UnderlineButton } from "@/components/UnderlineButton";
+import { AtlasMap } from "@/components/atlas/AtlasMap";
+import { DaysTab } from "@/components/atlas/DaysTab";
+import { FilterSheet } from "@/components/atlas/FilterSheet";
+import { PlacesTab } from "@/components/atlas/PlacesTab";
+import { UnderlineTabs } from "@/components/atlas/UnderlineTabs";
+import { VisitedTab } from "@/components/atlas/VisitedTab";
+import { listOwnedMaps, loadAtlasSnapshot, statsForSnapshot } from "@/lib/atlas/load-atlas";
+import type { AtlasSnapshot, OwnerStats } from "@via-mx/shared/domain/types";
 import { useAuth } from "@/providers/AuthProvider";
 import { useTheme } from "@/providers/ThemeProvider";
+
+type JournalTab = "places" | "days" | "visited";
 
 export default function HomeScreen() {
   const theme = useTheme();
   const { loading, session, user, signOut } = useAuth();
+  const [snapshot, setSnapshot] = useState<AtlasSnapshot | null>(null);
+  const [stats, setStats] = useState<OwnerStats | null>(null);
+  const [bootError, setBootError] = useState<string | null>(null);
+  const [dataLoading, setDataLoading] = useState(true);
+  const [filters, setFilters] = useState<MapFilters>(emptyFilters);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [tab, setTab] = useState<JournalTab>("places");
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const snapPoints = useMemo(() => ["38%", "72%"], []);
+
+  const refresh = useCallback(async () => {
+    if (!user) return;
+    setDataLoading(true);
+    setBootError(null);
+    try {
+      const maps = await listOwnedMaps(user.id);
+      const mapId = maps[0]?.id;
+      if (!mapId) {
+        setSnapshot(null);
+        setStats({ maps: 0, cities: 0, places: 0, visited: 0, favorites: 0 });
+        return;
+      }
+      const loaded = await loadAtlasSnapshot(mapId);
+      setSnapshot(loaded);
+      setStats(statsForSnapshot(loaded, maps.length));
+    } catch (error) {
+      setBootError(error instanceof Error ? error.message : "Could not load your maps.");
+    } finally {
+      setDataLoading(false);
+    }
+  }, [user]);
+
+  useEffect(() => {
+    if (!user) return;
+    void refresh();
+  }, [user, refresh]);
 
   if (!loading && !session) {
     return <Redirect href="/login" />;
   }
 
-  const displayName =
-    (user?.user_metadata?.display_name as string | undefined) ??
-    (user?.user_metadata?.full_name as string | undefined) ??
-    user?.email ??
-    "Signed in";
+  if (loading || dataLoading) {
+    return (
+      <View style={[styles.centered, { backgroundColor: theme.bg }]}>
+        <ActivityIndicator color={theme.rose} />
+      </View>
+    );
+  }
+
+  if (bootError) {
+    return (
+      <SafeAreaView style={[styles.centered, { backgroundColor: theme.bg, padding: 24 }]}>
+        <Text style={{ color: theme.rose, fontFamily: "SourceSans3_400Regular", textAlign: "center" }}>{bootError}</Text>
+        <Pressable onPress={() => void refresh()} style={{ marginTop: 16 }}>
+          <Text style={{ color: theme.rose, fontFamily: "SourceSans3_600SemiBold", borderBottomWidth: 2, borderBottomColor: theme.rose }}>
+            Retry
+          </Text>
+        </Pressable>
+      </SafeAreaView>
+    );
+  }
+
+  if (!snapshot) {
+    return (
+      <SafeAreaView style={[styles.centered, { backgroundColor: theme.bg, padding: 24 }]}>
+        <Text style={{ color: theme.text, fontFamily: "Lora_600SemiBold", fontSize: 22 }}>No maps yet</Text>
+        <Text style={{ color: theme.muted, fontFamily: "SourceSans3_400Regular", marginTop: 8, textAlign: "center" }}>
+          Create a map in the web app, then open it here.
+        </Text>
+        <Pressable onPress={() => void signOut()} style={{ marginTop: 20 }}>
+          <Text style={{ color: theme.rose, fontFamily: "SourceSans3_600SemiBold", borderBottomWidth: 2, borderBottomColor: theme.rose }}>
+            Sign out
+          </Text>
+        </Pressable>
+      </SafeAreaView>
+    );
+  }
+
+  const shown = visiblePlaces(snapshot, filters);
+  const filterCount = activeFilterCount(filters);
 
   return (
-    <SafeAreaView style={[styles.safe, { backgroundColor: theme.bg }]} edges={["bottom"]}>
-      <View style={styles.content}>
-        <Text style={[styles.title, { color: theme.text, fontFamily: "Lora_600SemiBold" }]}>You are signed in</Text>
-        <Text style={[styles.body, { color: theme.muted, fontFamily: "SourceSans3_400Regular" }]}>{displayName}</Text>
-        <Text style={[styles.hint, { color: theme.muted, fontFamily: "SourceSans3_400Regular" }]}>
-          Map, filters, and places ship in the next slice. This build validates native auth and secure Supabase sessions.
-        </Text>
-        <UnderlineButton label="Sign out" onPress={() => void signOut()} />
+    <GestureHandlerRootView style={styles.flex}>
+      <View style={[styles.flex, { backgroundColor: theme.bg }]}>
+        <SafeAreaView edges={["top"]} style={[styles.mapHeader, { borderBottomColor: theme.hairline }]}>
+          <View>
+            <Text style={[styles.mapTitle, { color: theme.text, fontFamily: "Lora_600SemiBold" }]}>{snapshot.map.title}</Text>
+            <Text style={{ color: theme.muted, fontFamily: "SourceSans3_400Regular", fontSize: 13 }}>
+              {snapshot.map.destination ?? snapshot.map.kind}
+            </Text>
+          </View>
+          <Pressable onPress={() => void signOut()} accessibilityRole="button">
+            <Text style={{ color: theme.muted, fontFamily: "SourceSans3_400Regular", fontSize: 14 }}>Sign out</Text>
+          </Pressable>
+        </SafeAreaView>
+
+        <View style={styles.mapArea}>
+          <AtlasMap
+            places={shown}
+            centerLat={snapshot.map.centerLat}
+            centerLng={snapshot.map.centerLng}
+            selectedId={selectedId}
+            onSelect={setSelectedId}
+          />
+          <View style={[styles.filterRail, { backgroundColor: `${theme.bg}ee` }]}>
+            <Pressable onPress={() => setFiltersOpen(true)} accessibilityRole="button">
+              <Text style={[styles.filterLink, { color: theme.rose, fontFamily: "SourceSans3_600SemiBold", borderBottomColor: theme.rose }]}>
+                Filter{filterCount > 0 ? ` (${filterCount})` : ""}
+              </Text>
+            </Pressable>
+            <Text style={{ color: theme.muted, fontFamily: "SourceSans3_400Regular", fontSize: 13 }}>
+              {shown.length} shown
+            </Text>
+          </View>
+        </View>
+
+        <BottomSheet index={0} snapPoints={snapPoints} backgroundStyle={{ backgroundColor: theme.bg }} handleIndicatorStyle={{ backgroundColor: theme.hairline }}>
+          <BottomSheetView style={styles.sheet}>
+            <UnderlineTabs
+              value={tab}
+              options={[
+                { id: "places", label: "Places" },
+                { id: "days", label: "Days" },
+                { id: "visited", label: "Visited" },
+              ]}
+              onChange={setTab}
+            />
+            <View style={styles.sheetBody}>
+              {tab === "places" ? (
+                <PlacesTab snapshot={snapshot} filters={filters} selectedId={selectedId} onSelect={setSelectedId} />
+              ) : null}
+              {tab === "days" ? <DaysTab snapshot={snapshot} onSelectPlace={setSelectedId} /> : null}
+              {tab === "visited" && stats ? <VisitedTab snapshot={snapshot} stats={stats} onSelect={setSelectedId} /> : null}
+            </View>
+          </BottomSheetView>
+        </BottomSheet>
+
+        <FilterSheet
+          visible={filtersOpen}
+          filters={filters}
+          matchCount={shown.length}
+          onChange={setFilters}
+          onClose={() => setFiltersOpen(false)}
+        />
       </View>
-    </SafeAreaView>
+    </GestureHandlerRootView>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: {
-    flex: 1,
+  flex: { flex: 1 },
+  centered: { flex: 1, alignItems: "center", justifyContent: "center" },
+  mapHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    paddingHorizontal: 16,
+    paddingBottom: 8,
+    borderBottomWidth: 1,
   },
-  content: {
-    flex: 1,
-    padding: 24,
-    gap: 12,
+  mapTitle: { fontSize: 22 },
+  mapArea: { flex: 1, minHeight: 240 },
+  filterRail: {
+    position: "absolute",
+    left: 12,
+    right: 12,
+    bottom: 12,
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 4,
   },
-  title: {
-    fontSize: 28,
-  },
-  body: {
-    fontSize: 17,
-  },
-  hint: {
-    fontSize: 15,
-    lineHeight: 22,
-    marginTop: 8,
-    marginBottom: 16,
-  },
+  filterLink: { fontSize: 16, borderBottomWidth: 2, paddingBottom: 2 },
+  sheet: { flex: 1 },
+  sheetBody: { flex: 1, minHeight: 200 },
 });

@@ -1,19 +1,19 @@
 import type { ClientMap, TripBrief, TripType } from "@/lib/domain/types";
 
-export const TRIP_TYPE_CARDS: { id: TripType; label: string; emoji: string; hint: string }[] = [
-  { id: "city", label: "City Break", emoji: "🏙️", hint: "Landmarks, museums, neighbourhoods" },
-  { id: "beach", label: "Beach & Sun", emoji: "🏖️", hint: "Coves, swims, beach clubs" },
-  { id: "multi-stop", label: "Multi-Stop", emoji: "🗺️", hint: "More than one city on the way" },
-  { id: "food-wine", label: "Food & Wine", emoji: "🍷", hint: "Markets, kitchens, and a good glass" },
-  { id: "family", label: "Family Trip", emoji: "🧸", hint: "Places kids and parents both like" },
-  { id: "adventure", label: "Adventure & Nature", emoji: "⛰️", hint: "Trails, views, the outdoors" },
-  { id: "weekend", label: "Weekend Getaway", emoji: "✨", hint: "A short trip with a light pace" },
+export const TRIP_TYPE_CARDS: { id: TripType; label: string; icon: string; hint: string }[] = [
+  { id: "city", label: "City Break", icon: "city", hint: "Landmarks, museums, neighbourhoods" },
+  { id: "beach", label: "Beach & Sun", icon: "beach", hint: "Coves, swims, beach clubs" },
+  { id: "multi-stop", label: "Multi-Stop", icon: "route", hint: "More than one city on the way" },
+  { id: "food-wine", label: "Food & Wine", icon: "wine-bar", hint: "Markets, kitchens, and a good glass" },
+  { id: "family", label: "Family Trip", icon: "family", hint: "Places kids and parents both like" },
+  { id: "adventure", label: "Adventure & Nature", icon: "mountain", hint: "Trails, views, the outdoors" },
+  { id: "weekend", label: "Weekend Getaway", icon: "weekend", hint: "A short trip with a light pace" },
 ];
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 export function tripTypeEmoji(type: TripType | undefined): string {
-  return TRIP_TYPE_CARDS.find((card) => card.id === type)?.emoji ?? "🧳";
+  return TRIP_TYPE_CARDS.find((card) => card.id === type)?.icon ?? "luggage";
 }
 
 export function shortTripDate(iso?: string): string {
@@ -105,9 +105,19 @@ export function hasTripRoute(map: ClientMap): boolean {
   return Boolean(brief.arrival?.place || brief.departure?.place || (brief.stops && brief.stops.length > 0));
 }
 
+export interface MapStroke {
+  key: string;
+  points: { lat: number; lng: number }[];
+  color: string;
+  dashed: boolean;
+  dasharray?: string;
+}
+
 export interface MapRoute {
   line: { lat: number; lng: number }[];
-  markers: { key: string; name: string; lat: number; lng: number; label: string }[];
+  markers: { key: string; name: string; lat: number; lng: number; label: string; glyph?: "plane" | "home" | null }[];
   focus: { lat: number; lng: number } | null;
   focusKey: string;
+  /** Day routes. When set, these are drawn as well as any single trip line. */
+  strokes?: MapStroke[];
 }

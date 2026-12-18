@@ -2,10 +2,11 @@
 
 import { useState, type ReactNode } from "react";
 
+import { StoredIcon, ViaIcon } from "@/components/icons/icon";
 import { Button, Modal, controlClass } from "@/components/ui";
 import { activeFilterCount, emptyFilters, visiblePlaces, type MapFilters } from "@/lib/domain/filters";
 import type { AtlasSnapshot } from "@/lib/domain/types";
-import { mapEmojiContext, resolveEmoji } from "@/lib/places/locale";
+import { matchIconKey } from "@/lib/icons/catalog";
 import { FILTER_TAGS, TAG_GROUPS, priceMarks } from "@/lib/places/taxonomy";
 
 const groupLabel: Record<(typeof TAG_GROUPS)[number], string> = {
@@ -38,7 +39,6 @@ export function FilterBar({
   const [open, setOpen] = useState(false);
   const [sheetQuery, setSheetQuery] = useState("");
   const shown = visiblePlaces(snapshot, filters);
-  const emojiContext = mapEmojiContext(snapshot.map);
   const count = activeFilterCount(filters);
   const needle = sheetQuery.trim().toLowerCase();
 
@@ -118,7 +118,7 @@ export function FilterBar({
                       active={filters.listId === list.id}
                       onClick={() => onChange({ ...filters, listId: filters.listId === list.id ? null : list.id })}
                     >
-                      {list.emoji} {list.name}
+                      <StoredIcon value={list.emoji} size={16} /> {list.name}
                     </TagButton>
                   ))}
                 </div>
@@ -151,7 +151,7 @@ export function FilterBar({
                   <div className="flex flex-wrap gap-3">
                     {tags.map((tag) => (
                       <TagButton key={tag.id} active={filters.tags.includes(tag.id)} onClick={() => toggleTag(tag.id)} data-filter-tag={tag.id}>
-                        {group === "Cuisine" ? `${resolveEmoji(tag.id, emojiContext).emoji} ` : ""}
+                        {matchIconKey(tag.id) ? <ViaIcon name={matchIconKey(tag.id)!} size={14} className="mr-1" /> : null}
                         {tag.label}
                       </TagButton>
                     ))}
@@ -236,7 +236,7 @@ function TagButton({
     <button
       type="button"
       {...rest}
-      className={`text-sm underline underline-offset-4 ${active ? "font-semibold text-rose decoration-rose" : "text-ink decoration-line"}`}
+      className={`inline-flex items-center text-sm underline underline-offset-4 ${active ? "font-semibold text-rose decoration-rose" : "text-ink decoration-line"}`}
       onClick={onClick}
     >
       {children}

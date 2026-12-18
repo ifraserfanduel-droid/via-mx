@@ -1,6 +1,6 @@
 # Via-MX mobile (Expo)
 
-Native Expo app for Via-MX. This slice covers **auth only** (Google + Apple → Supabase `signInWithIdToken`) and the Ian theme mix tokens. Maps and filters come in a later slice.
+Native Expo app for Via-MX. Current slices: **auth** (Google + Apple → Supabase `signInWithIdToken`), **map + pins** (`react-native-maps`), **filter sheet**, and **Places / Days / Visited** journal tabs, all styled with Ian theme-mix tokens from `@via-mx/shared`.
 
 ## Setup
 

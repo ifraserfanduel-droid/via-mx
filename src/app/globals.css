@@ -2,6 +2,65 @@
 
 @custom-variant dark (@media (prefers-color-scheme: dark));
 
+:root,
+[data-icon-mode="coloured"] {
+  --ico-outline: #1f4e8c;
+  --ico-blue: #2e86ab;
+  --ico-ochre: #e0a526;
+  --ico-terracotta: #c8452d;
+  --ico-green: #2e8b57;
+  --ico-cream: #fbf8f1;
+  --ico-bake: #f4a532;
+  --ico-deep: #7a3f12;
+  --ico-stone: #9fb0bf;
+  --ico-red: #d52b1e;
+  --ico-navy: #14246e;
+  --ico-ink: #1a1a1a;
+  --ico-gold: #fcd116;
+  --ico-a-outline: 1;
+  --ico-a-blue: 1;
+  --ico-a-ochre: 1;
+  --ico-a-terracotta: 1;
+  --ico-a-green: 1;
+  --ico-a-cream: 1;
+  --ico-a-bake: 1;
+  --ico-a-deep: 1;
+  --ico-a-stone: 1;
+  --ico-a-red: 1;
+  --ico-a-navy: 1;
+  --ico-a-ink: 1;
+  --ico-a-gold: 1;
+}
+
+[data-icon-mode="mono"] {
+  --ico-outline: currentColor;
+  --ico-blue: currentColor;
+  --ico-ochre: currentColor;
+  --ico-terracotta: currentColor;
+  --ico-green: currentColor;
+  --ico-cream: currentColor;
+  --ico-bake: currentColor;
+  --ico-deep: currentColor;
+  --ico-stone: currentColor;
+  --ico-red: currentColor;
+  --ico-navy: currentColor;
+  --ico-ink: currentColor;
+  --ico-gold: currentColor;
+  --ico-a-outline: 1;
+  --ico-a-blue: 0.5;
+  --ico-a-ochre: 0.5;
+  --ico-a-terracotta: 0.62;
+  --ico-a-green: 0.55;
+  --ico-a-cream: 0.14;
+  --ico-a-bake: 0.55;
+  --ico-a-deep: 1;
+  --ico-a-stone: 0.32;
+  --ico-a-red: 0.62;
+  --ico-a-navy: 0.85;
+  --ico-a-ink: 1;
+  --ico-a-gold: 0.4;
+}
+
 :root {
   --paper: #f0f7fa;
   --paper-2: #e0f2fe;
@@ -232,6 +291,42 @@ button {
 
 .map-float-dark img {
   filter: brightness(0) invert(1);
+}
+
+/* Primary Ask AI CTA — logo/map-dot pink (#E54877), white label + icon for contrast. */
+.map-float-ask {
+  min-height: 2.75rem;
+  padding: 0.5rem 1.05rem;
+  gap: 0.45rem;
+  border-color: color-mix(in srgb, #e54877 72%, #000);
+  background: #e54877;
+  color: #fff;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  box-shadow: 0 2px 10px rgba(229, 72, 119, 0.35);
+  /* Sparkle glyph paints ochre by default — white reads on the pink fill. */
+  --ico-ochre: #fff;
+}
+
+.map-float-ask:hover,
+.map-float-ask:focus-visible {
+  background: color-mix(in srgb, #e54877 86%, #000);
+}
+
+.map-float-ask:active {
+  background: color-mix(in srgb, #e54877 78%, #000);
+}
+
+.map-float-ask img {
+  filter: brightness(0) invert(1);
+}
+
+@media (prefers-color-scheme: dark) {
+  .map-float-ask {
+    border-color: color-mix(in srgb, #e54877 55%, #000);
+    box-shadow: 0 3px 14px rgba(0, 0, 0, 0.45);
+  }
 }
 
 .map-float-chip {

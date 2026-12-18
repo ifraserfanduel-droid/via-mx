@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { ViaMxLogo } from "@/components/brand/ViaMxLogo";
+import { StoredIcon } from "@/components/icons/icon";
 import { Button } from "@/components/ui";
 import type { InvitePreview } from "@/lib/collab/model";
 
@@ -35,7 +36,7 @@ export function JoinTrip({ token, preview }: { token: string; preview: InvitePre
       <ViaMxLogo variant="stacked" markSize={64} />
       <div>
         <p className="text-3xl" aria-hidden>
-          {preview.coverEmoji}
+          <StoredIcon value={preview.coverEmoji} size={28} />
         </p>
         <h1 className="mt-2 font-serif text-4xl tracking-tight" data-join-title>
           {preview.title}

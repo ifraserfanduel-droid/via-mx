@@ -174,7 +174,7 @@ export function PeopleSheet({
           <section className="space-y-3">
             <div>
               <h3 className="font-medium">Private invite link</h3>
-              <p className="text-sm text-muted">Anyone with the link can join this trip.</p>
+              <p className="text-sm text-muted">Anyone with the link can join this trip. Viewers can follow the plan and Today. They cannot edit it.</p>
             </div>
             <div className="flex gap-2">
               <button

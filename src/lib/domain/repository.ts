@@ -3,7 +3,12 @@ import type {
   ItineraryStopRecord,
   ListRecord,
   MapRecord,
+  NoteSourceLink,
+  PlaceNoteRecord,
   PlaceRecord,
+  PlaceSourceRecord,
+  PlanProposalRecord,
+  RouteLegRecord,
   StoredApiKey,
   TripDayRecord,
 } from "@/lib/domain/types";
@@ -58,4 +63,24 @@ export interface AtlasRepository {
   revokeApiKey(ownerId: string, keyId: string, revokedAt: string): Promise<boolean>;
   findActiveKeyByHash(hash: string): Promise<{ id: string; ownerId: string } | null>;
   touchApiKey(id: string, lastUsedAt: string): Promise<void>;
+
+  sourcesForMap(mapId: string): Promise<PlaceSourceRecord[]>;
+  insertSource(source: PlaceSourceRecord): Promise<void>;
+  deleteSource(sourceId: string): Promise<boolean>;
+
+  notesForMap(mapId: string): Promise<PlaceNoteRecord[]>;
+  insertNote(note: PlaceNoteRecord): Promise<void>;
+  patchNote(noteId: string, patch: Partial<Pick<PlaceNoteRecord, "body" | "updatedAt">>): Promise<PlaceNoteRecord | null>;
+
+  noteLinksForMap(mapId: string): Promise<NoteSourceLink[]>;
+  linkNoteSource(link: NoteSourceLink): Promise<void>;
+
+  legsForMap(mapId: string): Promise<RouteLegRecord[]>;
+  upsertLeg(leg: RouteLegRecord): Promise<void>;
+
+  pendingProposal(mapId: string): Promise<PlanProposalRecord | null>;
+  getProposal(proposalId: string): Promise<PlanProposalRecord | null>;
+  insertProposal(proposal: PlanProposalRecord): Promise<void>;
+  updateProposal(proposalId: string, patch: Partial<Pick<PlanProposalRecord, "status" | "decidedAt" | "result">>): Promise<void>;
+  recentProposalCount(userId: string, sinceIso: string): Promise<number>;
 }

@@ -8,11 +8,17 @@ import type {
   ItineraryStopRecord,
   ListRecord,
   MapRecord,
+  NoteSourceLink,
+  PlaceNoteRecord,
   PlaceRecord,
+  PlaceSourceRecord,
+  PlanProposalRecord,
+  RouteLegRecord,
   StoredApiKey,
   TripDayRecord,
   UserProfile,
 } from "@/lib/domain/types";
+import type { SocialTestPlace, SocialTestRun } from "@/lib/test-runs/types";
 
 export interface DemoAiEvent {
   id: string;
@@ -38,22 +44,29 @@ export interface DemoDb {
   aiEvents: DemoAiEvent[];
   aiThreads: Record<string, string>;
   members: StoredMember[];
+  placeSources: PlaceSourceRecord[];
+  placeNotes: PlaceNoteRecord[];
+  noteLinks: NoteSourceLink[];
+  routeLegs: RouteLegRecord[];
+  proposals: PlanProposalRecord[];
   invites: StoredInvite[];
   locations: StoredLocation[];
+  socialTestRuns: SocialTestRun[];
+  socialTestPlaces: SocialTestPlace[];
 }
 
 const STAMP = "2026-03-20T15:00:00.000Z";
 
 const LIST_META: Record<DemoListKey, { name: string; emoji: string; color: string; description: string }> = {
-  food: { name: "Food", emoji: "🌮", color: "#c24d2c", description: "Meals worth a walk or a wait." },
-  vegan: { name: "Vegan", emoji: "🌱", color: "#3d7a45", description: "Plant-forward, not an afterthought." },
-  mezcal: { name: "Mezcal", emoji: "🥃", color: "#a86b2a", description: "One good drink, not a crawl." },
-  coffee: { name: "Coffee", emoji: "☕", color: "#6b4a32", description: "Stops that are actually about coffee." },
-  sights: { name: "Sights", emoji: "🏛️", color: "#2a4b7c", description: "The places that orient the map." },
-  beaches: { name: "Beaches", emoji: "🏖️", color: "#0e6b63", description: "Swim first, club second." },
-  books: { name: "Bookshops", emoji: "📚", color: "#6d4c7d", description: "Shops worth leaving the main street for." },
-  pubs: { name: "Pubs", emoji: "🍺", color: "#8f3d3d", description: "One round, then back outside." },
-  walks: { name: "Walks", emoji: "🥾", color: "#5c6b32", description: "Hills, gardens, and the long way." },
+  food: { name: "Food", emoji: "tacos", color: "#c24d2c", description: "Meals worth a walk or a wait." },
+  vegan: { name: "Vegan", emoji: "vegan", color: "#3d7a45", description: "Plant-forward, not an afterthought." },
+  mezcal: { name: "Mezcal", emoji: "mezcal", color: "#a86b2a", description: "One good drink, not a crawl." },
+  coffee: { name: "Coffee", emoji: "coffee", color: "#6b4a32", description: "Stops that are actually about coffee." },
+  sights: { name: "Sights", emoji: "museum", color: "#2a4b7c", description: "The places that orient the map." },
+  beaches: { name: "Beaches", emoji: "beach", color: "#0e6b63", description: "Swim first, club second." },
+  books: { name: "Bookshops", emoji: "book", color: "#6d4c7d", description: "Shops worth leaving the main street for." },
+  pubs: { name: "Pubs", emoji: "pub", color: "#8f3d3d", description: "One round, then back outside." },
+  walks: { name: "Walks", emoji: "boot", color: "#5c6b32", description: "Hills, gardens, and the long way." },
 };
 
 function nextId(prefix: string, n: number): string {
@@ -78,15 +91,23 @@ export function buildSeed(demoToken: string): DemoDb {
       kind: "trip",
       destination: "Tulum",
       description: "Four days on the beach road and in town. Ruins at opening, one serious dinner, and no second beach club.",
-      startDate: "2026-03-16",
-      endDate: "2026-03-19",
-      coverEmoji: "🌊",
+      startDate: "2026-12-16",
+      endDate: "2026-12-19",
+      coverEmoji: "wave",
       isPublic: true,
       shareScope: "all",
       centerLat: 20.2,
       centerLng: -87.45,
       countryCode: "MX",
-      tripBrief: {},
+      tripBrief: {
+        tripType: "weekend",
+        stayName: "Hotel in Tulum Centro",
+        stayLat: 20.211,
+        stayLng: -87.465,
+        pace: "Balanced",
+        budget: "$$",
+      },
+      planSettings: { pace: "Balanced", budget: "$$", transport: "walk_taxi", dayStart: "08:30", dayEnd: "22:00" },
       createdAt: STAMP,
       updatedAt: STAMP,
     },
@@ -100,13 +121,14 @@ export function buildSeed(demoToken: string): DemoDb {
       description: "A living guide for coming back: hills, one whisky bar, and the bookshops that justify the weather.",
       startDate: null,
       endDate: null,
-      coverEmoji: "🏘️",
+      coverEmoji: "neighborhood",
       isPublic: true,
       shareScope: "visited",
       centerLat: 55.9533,
       centerLng: -3.1883,
       countryCode: "GB",
       tripBrief: {},
+      planSettings: {},
       createdAt: STAMP,
       updatedAt: STAMP,
     },
@@ -148,10 +170,10 @@ export function buildSeed(demoToken: string): DemoDb {
   }
 
   const days: TripDayRecord[] = [
-    day(nextId("40000001", dayCount++), tulumId, 1, "2026-03-16", "Ruins, then the sea", "Be on the cliff path at opening."),
-    day(nextId("40000001", dayCount++), tulumId, 2, "2026-03-17", "Cenote and town", "Leave the cenote before it feels crowded."),
-    day(nextId("40000001", dayCount++), tulumId, 3, "2026-03-18", "One beach afternoon", "The club is the plan. Do not add a second."),
-    day(nextId("40000001", dayCount++), tulumId, 4, "2026-03-19", "Slow exit", "Lunch in town, then the road."),
+    day(nextId("40000001", dayCount++), tulumId, 1, "2026-12-16", "Ruins, then the sea", "Be on the cliff path at opening."),
+    day(nextId("40000001", dayCount++), tulumId, 2, "2026-12-17", "Cenote and town", "Leave the cenote before it feels crowded."),
+    day(nextId("40000001", dayCount++), tulumId, 3, "2026-12-18", "One beach afternoon", "The club is the plan. Do not add a second."),
+    day(nextId("40000001", dayCount++), tulumId, 4, "2026-12-19", "Slow exit", "Lunch in town, then the road."),
   ];
 
   const stopPlan: Array<[number, string, string]> = [
@@ -174,6 +196,14 @@ export function buildSeed(demoToken: string): DemoDb {
     sortOrder: stopPlan.slice(0, index).filter(([candidate]) => candidate === dayIndex).length,
     timeLabel,
     notes: null,
+    locked: false,
+    durationMin: null,
+    slot: null,
+    plannedStart: null,
+    travelFromPrevMin: null,
+    travelMode: null,
+    source: "manual",
+    hoursStatus: null,
   }));
 
   const apiKeys: StoredApiKey[] = [
@@ -228,6 +258,13 @@ export function buildSeed(demoToken: string): DemoDb {
     members,
     invites: [],
     locations,
+    placeSources: [],
+    placeNotes: [],
+    noteLinks: [],
+    routeLegs: [],
+    proposals: [],
+    socialTestRuns: [],
+    socialTestPlaces: [],
   };
 }
 
@@ -239,7 +276,20 @@ function day(
   title: string,
   notes: string,
 ): TripDayRecord {
-  return { id, mapId, dayNumber, date, title, notes };
+  return {
+    id,
+    mapId,
+    dayNumber,
+    date,
+    title,
+    notes,
+    baseName: "Hotel in Tulum Centro",
+    basePlaceId: null,
+    baseLat: 20.211,
+    baseLng: -87.465,
+    dayStart: "08:30",
+    dayEnd: "22:00",
+  };
 }
 
 function requiredPlaceId(placeIds: Map<string, string>, key: string): string {
@@ -276,6 +326,8 @@ function placeFromSource(id: string, mapId: string, listId: string, source: Demo
     addedBy: source.key === "demo:hartwood" ? DEMO_MAYA_ID : null,
     photoRefs: null,
     composition: null,
+    openingPeriods: null,
+    hoursFetchedAt: null,
     createdAt: STAMP,
     updatedAt: STAMP,
   };

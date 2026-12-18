@@ -5,6 +5,7 @@ import dynamic from "next/dynamic";
 import { FallbackMap } from "@/components/map/fallback-map";
 import { MapGoogleBoundary } from "@/components/map/map-google-boundary";
 import type { PersonPin } from "@/lib/collab/model";
+import type { MapFilters } from "@/lib/domain/filters";
 import type { MapRoute } from "@/lib/trips/route";
 import type { ListRecord, PlaceRecord } from "@/lib/domain/types";
 import type { MapPlaceFocus } from "@/lib/maps/focus";
@@ -28,9 +29,18 @@ export function MapCanvas({
   onSelectPerson,
   layout = "app",
   route = null,
+  stopOrders = {},
   cameraKey,
   focus = null,
   countryCode = null,
+  pois = [],
+  onPickPlace,
+  onPickPoint,
+  draft = null,
+  quietId = null,
+  legendPlaces,
+  filters,
+  onFiltersChange,
 }: {
   apiKey: string | null;
   mapId: string;
@@ -45,9 +55,19 @@ export function MapCanvas({
   onSelectPerson?: (userId: string) => void;
   layout?: "app" | "public";
   route?: MapRoute | null;
+  stopOrders?: Record<string, { n: number; color: string }>;
   cameraKey: string;
   focus?: MapPlaceFocus | null;
   countryCode?: string | null;
+  pois?: { id: string; name: string; lat: number; lng: number }[];
+  onPickPlace?: (placeId: string) => void;
+  onPickPoint?: (point: { lat: number; lng: number }) => void;
+  draft?: { lat: number; lng: number } | null;
+  quietId?: string | null;
+  /** Unfiltered places, so the key stays available after a filter hides pins. */
+  legendPlaces?: PlaceRecord[];
+  filters?: MapFilters;
+  onFiltersChange?: (filters: MapFilters) => void;
 }) {
   if (!apiKey) {
     return (
@@ -62,9 +82,18 @@ export function MapCanvas({
         onSelectPerson={onSelectPerson}
         layout={layout}
         route={route}
+        stopOrders={stopOrders}
         cameraKey={cameraKey}
         focus={focus}
         countryCode={countryCode}
+        pois={pois}
+        onPickPlace={onPickPlace}
+        onPickPoint={onPickPoint}
+        draft={draft}
+        quietId={quietId}
+        legendPlaces={legendPlaces}
+        filters={filters}
+        onFiltersChange={onFiltersChange}
       />
     );
   }
@@ -80,9 +109,18 @@ export function MapCanvas({
       onSelectPerson={onSelectPerson}
       layout={layout}
       route={route}
+      stopOrders={stopOrders}
       cameraKey={cameraKey}
       focus={focus}
       countryCode={countryCode}
+      pois={pois}
+      onPickPlace={onPickPlace}
+      onPickPoint={onPickPoint}
+      draft={draft}
+      quietId={quietId}
+      legendPlaces={legendPlaces}
+      filters={filters}
+      onFiltersChange={onFiltersChange}
     />
   );
 
@@ -101,10 +139,18 @@ export function MapCanvas({
         selectedPersonId={selectedPersonId}
         onSelectPerson={onSelectPerson}
         route={route}
+        stopOrders={stopOrders}
         cameraKey={cameraKey}
         focus={focus}
         layout={layout}
         countryCode={countryCode}
+        onPickPlace={onPickPlace}
+        onPickPoint={onPickPoint}
+        draft={draft}
+        quietId={quietId}
+        legendPlaces={legendPlaces}
+        filters={filters}
+        onFiltersChange={onFiltersChange}
       />
     </MapGoogleBoundary>
   );

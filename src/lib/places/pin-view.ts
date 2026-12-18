@@ -1,24 +1,22 @@
-import { effectiveComposition, type PlaceComposition } from "@/lib/places/composition";
+import type { PlaceComposition } from "@/lib/places/composition";
+import { effectiveComposition } from "@/lib/places/composition";
+import { resolveIconKey } from "@/lib/icons/catalog";
 import { localizeComposition, type MapEmojiContext, type ResolvedSlice } from "@/lib/places/locale";
-import { pinArt } from "@/lib/places/pin-art";
-import { placePinEmoji } from "@/lib/places/taxonomy";
 
 export interface PinView {
   composition: PlaceComposition | null;
   slices: ResolvedSlice[];
-  emoji: string;
+  icon: string;
   recipe: string;
-  art: string | null;
-  artUrl: string | null;
 }
 
 export function pinProps(
   place: { name?: string | null; icon: string | null; tags?: string[] | null; composition?: PlaceComposition | null },
   list: { emoji: string } | null | undefined,
   countryCode: string | null,
-): { emoji: string; art: string | null; recipe: string } {
+): { slices: ResolvedSlice[]; recipe: string; icon: string } {
   const view = placePinView(place, list, { countryCode });
-  return { emoji: view.emoji, art: view.art, recipe: view.recipe };
+  return { slices: view.slices, recipe: view.recipe, icon: view.icon };
 }
 
 export function placePinView(
@@ -28,14 +26,11 @@ export function placePinView(
 ): PinView {
   const composition = effectiveComposition(place);
   const slices = localizeComposition(composition, place, context).filter((slice) => slice.weight > 0);
-  const art = pinArt(slices);
-  const emoji = slices.length === 1 ? slices[0].emoji : slices[0]?.emoji ?? placePinEmoji(place, list);
+  const icon = slices[0]?.key ?? resolveIconKey(list?.emoji, "pin");
   return {
     composition,
-    slices,
-    emoji: slices.length <= 1 ? emoji : slices[0]?.emoji ?? emoji,
+    slices: slices.length > 0 ? slices : [{ key: icon, labelKey: icon, weight: 8 }],
+    icon,
     recipe: slices.map((slice) => `${slice.key}:${slice.weight}`).join(","),
-    art: art?.svg ?? null,
-    artUrl: art?.url ?? null,
   };
 }

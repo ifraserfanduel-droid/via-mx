@@ -5,7 +5,10 @@
   "exports": {
     ".": "./src/index.ts",
     "./domain/types": "./src/domain/types.ts",
+    "./domain/filters": "./src/domain/filters.ts",
     "./places/composition-types": "./src/places/composition-types.ts",
+    "./places/filter-tags": "./src/places/filter-tags.ts",
+    "./icons/mode": "./src/icons/mode.ts",
     "./theme": "./src/theme/tokens.ts"
   }
 }

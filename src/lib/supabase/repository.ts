@@ -12,7 +12,9 @@ import type {
   StopPatch,
 } from "@/lib/domain/repository";
 import { photoRefsFromJson } from "@/lib/google/photo-refs";
+import { dayFromParts, readPlanSettings, stopFromParts } from "@/lib/plan/records";
 import { parseComposition } from "@/lib/places/composition";
+import { supabasePlanStore } from "@/lib/supabase/plan-store";
 import { normalizeIcon, normalizeTags, toPriceLevel } from "@/lib/places/taxonomy";
 import { normalizeTripBrief } from "@/lib/profile/model";
 import type {
@@ -58,13 +60,14 @@ function mapFromRow(row: Row): MapRecord {
     description: text(row.description),
     startDate: text(row.start_date),
     endDate: text(row.end_date),
-    coverEmoji: String(row.cover_emoji ?? "🗺️"),
+    coverEmoji: String(row.cover_emoji ?? "map"),
     isPublic: bool(row.is_public),
     shareScope: row.share_scope === "visited" ? "visited" : "all",
     centerLat: num(row.center_lat) ?? 0,
     centerLng: num(row.center_lng) ?? 0,
     countryCode: text(row.country_code),
     tripBrief: normalizeTripBrief(row.trip_brief),
+    planSettings: readPlanSettings(row.plan_settings),
     createdAt: String(row.created_at),
     updatedAt: String(row.updated_at),
   };
@@ -111,6 +114,8 @@ function placeFromRow(row: Row): PlaceRecord {
     addedBy: text(row.added_by),
     photoRefs: photoRefsFromJson(row.photo_refs),
     composition: parseComposition(row.composition),
+    openingPeriods: row.opening_periods ?? null,
+    hoursFetchedAt: text(row.hours_fetched_at),
     createdAt: String(row.created_at),
     updatedAt: String(row.updated_at),
   };
@@ -124,6 +129,7 @@ function dayFromRow(row: Row): TripDayRecord {
     date: text(row.day_date),
     title: text(row.title),
     notes: text(row.notes),
+    ...dayFromParts(row),
   };
 }
 
@@ -135,6 +141,7 @@ function stopFromRow(row: Row): ItineraryStopRecord {
     sortOrder: num(row.sort_order) ?? 0,
     timeLabel: text(row.time_label),
     notes: text(row.notes),
+    ...stopFromParts(row),
   };
 }
 
@@ -166,6 +173,7 @@ function mapToRow(map: MapRecord): Row {
     center_lat: map.centerLat,
     center_lng: map.centerLng,
     trip_brief: map.tripBrief ?? {},
+    plan_settings: map.planSettings ?? {},
     created_at: map.createdAt,
     updated_at: map.updatedAt,
   };
@@ -226,6 +234,7 @@ export function createSupabaseRepository(client: SupabaseClient): AtlasRepositor
       assign(row, "center_lat", patch.centerLat, "centerLat" in patch);
       assign(row, "center_lng", patch.centerLng, "centerLng" in patch);
       assign(row, "trip_brief", patch.tripBrief, "tripBrief" in patch);
+      assign(row, "plan_settings", patch.planSettings, "planSettings" in patch);
       assign(row, "updated_at", patch.updatedAt, "updatedAt" in patch);
       const { data, error } = await client
         .from("maps")
@@ -339,6 +348,12 @@ export function createSupabaseRepository(client: SupabaseClient): AtlasRepositor
         day_date: day.date,
         title: day.title,
         notes: day.notes,
+        base_name: day.baseName,
+        base_place_id: day.basePlaceId,
+        base_lat: day.baseLat,
+        base_lng: day.baseLng,
+        day_start: day.dayStart,
+        day_end: day.dayEnd,
       });
       fail(error);
     },
@@ -348,6 +363,12 @@ export function createSupabaseRepository(client: SupabaseClient): AtlasRepositor
       assign(row, "day_date", patch.date, "date" in patch);
       assign(row, "title", patch.title, "title" in patch);
       assign(row, "notes", patch.notes, "notes" in patch);
+      assign(row, "base_name", patch.baseName, "baseName" in patch);
+      assign(row, "base_place_id", patch.basePlaceId, "basePlaceId" in patch);
+      assign(row, "base_lat", patch.baseLat, "baseLat" in patch);
+      assign(row, "base_lng", patch.baseLng, "baseLng" in patch);
+      assign(row, "day_start", patch.dayStart, "dayStart" in patch);
+      assign(row, "day_end", patch.dayEnd, "dayEnd" in patch);
       const { data, error } = await client.from("trip_days").update(row).eq("id", dayId).select("*").maybeSingle();
       fail(error);
       return data ? dayFromRow(data as Row) : null;
@@ -378,6 +399,14 @@ export function createSupabaseRepository(client: SupabaseClient): AtlasRepositor
         sort_order: stop.sortOrder,
         time_label: stop.timeLabel,
         notes: stop.notes,
+        locked: stop.locked,
+        duration_min: stop.durationMin,
+        slot: stop.slot,
+        planned_start: stop.plannedStart,
+        travel_from_prev_min: stop.travelFromPrevMin,
+        travel_mode: stop.travelMode,
+        source: stop.source,
+        hours_status: stop.hoursStatus,
       });
       fail(error);
     },
@@ -386,6 +415,14 @@ export function createSupabaseRepository(client: SupabaseClient): AtlasRepositor
       assign(row, "sort_order", patch.sortOrder, "sortOrder" in patch);
       assign(row, "time_label", patch.timeLabel, "timeLabel" in patch);
       assign(row, "notes", patch.notes, "notes" in patch);
+      assign(row, "locked", patch.locked, "locked" in patch);
+      assign(row, "duration_min", patch.durationMin, "durationMin" in patch);
+      assign(row, "slot", patch.slot, "slot" in patch);
+      assign(row, "planned_start", patch.plannedStart, "plannedStart" in patch);
+      assign(row, "travel_from_prev_min", patch.travelFromPrevMin, "travelFromPrevMin" in patch);
+      assign(row, "travel_mode", patch.travelMode, "travelMode" in patch);
+      assign(row, "source", patch.source, "source" in patch);
+      assign(row, "hours_status", patch.hoursStatus, "hoursStatus" in patch);
       const { data, error } = await client
         .from("itinerary_stops")
         .update(row)
@@ -459,6 +496,7 @@ export function createSupabaseRepository(client: SupabaseClient): AtlasRepositor
       const { error } = await client.from("api_keys").update({ last_used_at: lastUsedAt }).eq("id", id);
       fail(error);
     },
+    ...supabasePlanStore(client),
   };
 }
 
@@ -490,6 +528,8 @@ function placeToRow(place: PlaceRecord): Row {
     added_by: place.addedBy,
     ...(place.photoRefs != null ? { photo_refs: place.photoRefs } : {}),
     ...(place.composition != null ? { composition: place.composition } : {}),
+    opening_periods: place.openingPeriods,
+    hours_fetched_at: place.hoursFetchedAt,
     created_at: place.createdAt,
     updated_at: place.updatedAt,
   };
@@ -520,6 +560,8 @@ function placePatchToRow(patch: PlacePatch): Row {
   assign(row, "is_favorite", patch.isFavorite, "isFavorite" in patch);
   assign(row, "photo_refs", patch.photoRefs, "photoRefs" in patch);
   assign(row, "composition", patch.composition, "composition" in patch);
+  assign(row, "opening_periods", patch.openingPeriods, "openingPeriods" in patch);
+  assign(row, "hours_fetched_at", patch.hoursFetchedAt, "hoursFetchedAt" in patch);
   assign(row, "updated_at", patch.updatedAt, "updatedAt" in patch);
   return row;
 }

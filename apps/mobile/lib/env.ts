@@ -17,6 +17,11 @@ export function googleWebClientId(): string | null {
   return value || null;
 }
 
+export function googleMapsApiKey(): string | null {
+  const value = process.env.EXPO_PUBLIC_GOOGLE_MAPS_API_KEY?.trim();
+  return value || null;
+}
+
 export function googleIosClientId(): string | null {
   const value = process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID?.trim();
   return value || null;

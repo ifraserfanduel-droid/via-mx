@@ -1,20 +1,37 @@
 import { createHash } from "node:crypto";
 import { playbookPrompt } from "../src/lib/ai/launch.ts";
 import { buildViaMxPrompt } from "../src/lib/ai/prompt-builder.ts";
+import { ICONS, resolveIconKey } from "../src/lib/icons/catalog.ts";
+import { parseIconMode } from "../src/lib/icons/mode.ts";
+import { presentSlices } from "../src/lib/icons/present.ts";
 import { defaultComposition } from "../src/lib/places/composition.ts";
+import {
+  clearLegendFilters,
+  emptyFilters,
+  legendFilterActive,
+  legendFilterTag,
+  toggleLegendFilter,
+  visiblePlaces,
+} from "../src/lib/domain/filters.ts";
 import { emptyProfile, unionDietary } from "../src/lib/profile/model.ts";
 
 const base = process.env.BASE_URL ?? "http://127.0.0.1:3000";
 
 const expectedTools = [
+  "accept_plan_proposal",
   "add_itinerary_stop",
   "add_place",
+  "add_place_note",
+  "add_place_source",
   "backfill_dietary_signals",
   "bulk_add_places",
+  "clear_test_run",
   "create_list",
   "create_map",
   "delete_list",
   "delete_place",
+  "discard_plan_proposal",
+  "generate_plan",
   "get_ai_guide",
   "get_day_route_url",
   "get_group_preferences",
@@ -24,17 +41,22 @@ const expectedTools = [
   "get_place_details",
   "get_playbook",
   "get_user_profile",
+  "import_link",
   "list_lists",
   "list_maps",
+  "list_place_sources",
   "list_places",
   "list_playbooks",
+  "list_test_run_results",
   "list_visited_places",
   "mark_visited",
   "remove_itinerary_stop",
   "reorder_itinerary_stops",
+  "save_test_run_place",
   "search_places",
   "set_map_sharing",
   "set_place_composition",
+  "swap_stop_options",
   "update_list",
   "update_map",
   "update_place",
@@ -118,20 +140,96 @@ function checkDietaryPins() {
     tags: ["mexican", "restaurant"],
     signals: { servesVegetarianFood: true, primaryType: "mexican_restaurant" },
   });
-  assert(google.vegan === 2, "servesVegetarianFood is a 2/8 vegan slice");
+  assert(!google.vegan, "servesVegetarianFood alone is not a vegan pin slice");
+  const vegTag = slicesOf({ name: "Paz Taqueria", tags: ["mexican", "restaurant", "vegetarian-options"] });
+  assert(!vegTag.vegan, "vegetarian-options is not a vegan pin slice");
   const full = slicesOf({ name: "Vegan Mexican", tags: ["mexican", "restaurant"], signals: { primaryType: "vegan_restaurant" } });
   assert(full.vegan === 4 && full.mexican === 4, `fully vegan cuisine should be 4/4, got ${JSON.stringify(full)}`);
   const hendersons = slicesOf({ name: "Hendersons", icon: "vegan", tags: ["great-cocktails"] });
   assert(hendersons.vegan === 6 && hendersons["cocktail-bar"] === 2, "a vegan bar keeps the cocktail slice");
+  const cocktailsAlias = slicesOf({ name: "Bittersweet", tags: ["craft cocktails", "bar"] });
+  assert(cocktailsAlias["cocktail-bar"] === 8 || cocktailsAlias["cocktail-bar"] >= 6, `craft cocktails alias should pick cocktail-bar, got ${JSON.stringify(cocktailsAlias)}`);
   assert(
     unionDietary([["Vegan"], ["None"], ["Gluten-free"]], ["Vegetarian"]).join(",") === "Vegan,Gluten-free,Vegetarian",
     "dietary union keeps every real need and drops None",
   );
 }
 
+function checkIcons() {
+  assert(resolveIconKey("🌮") === "tacos", "taco emoji maps to tacos");
+  assert(resolveIconKey("🇲🇽") === "mexican", "a cuisine flag maps to its dish icon");
+  assert(resolveIconKey("not-an-icon") === "pin", "an unknown icon falls back to pin");
+  const shown = presentSlices([
+    { key: "seafood", weight: 5 },
+    { key: "cocktail-bar", weight: 2 },
+    { key: "vegan", weight: 1 },
+  ]);
+  assert(
+    shown.length === 2 && shown[0]?.key === "seafood" && shown[0].weight === 6 && shown[1]?.weight === 2,
+    `a 1/8 slice folds into the largest, got ${JSON.stringify(shown)}`,
+  );
+  assert(parseIconMode("mono") === "mono" && parseIconMode("nope") === "coloured", "icon mode defaults to coloured");
+  assert(emptyProfile().iconMode === "coloured", "a new profile starts in coloured");
+  const ids = ICONS.map((icon) => icon.id);
+  assert(new Set(ids).size === ids.length, "icon ids are unique");
+}
+
+function checkLegendFilters() {
+  const map = { countryCode: "GB", centerLat: 55.95, centerLng: -3.19 };
+  const lists = [{ id: "list", emoji: "restaurant" }];
+  function pin(id, slices, tags) {
+    return {
+      id,
+      listId: "list",
+      name: id,
+      icon: slices[0].key,
+      tags,
+      visited: false,
+      priceLevel: null,
+      lat: 55.95,
+      lng: -3.19,
+      composition: { source: "user", slices },
+    };
+  }
+  const split = pin("split", [{ key: "cocktail-bar", weight: 5 }, { key: "mexican", weight: 3 }], ["restaurant"]);
+  const pub = pin("pub", [{ key: "pub", weight: 8 }], ["pub"]);
+  const folded = pin("folded", [{ key: "seafood", weight: 7 }, { key: "vegan", weight: 1 }], ["seafood"]);
+  const tagged = pin("tagged", [{ key: "restaurant", weight: 8 }], ["vegan", "outdoor-seating"]);
+  const snapshot = { places: [split, pub, folded, tagged], stops: [], lists, map };
+  const ids = (filters) => visiblePlaces(snapshot, filters).map((place) => place.id);
+
+  assert(legendFilterTag("cocktail-bar") === "great-cocktails", "cocktail icon uses the cocktails chip");
+  assert(legendFilterTag("wine-bar") === "wine-bar", "wine bar keeps its filter tag");
+  let filters = toggleLegendFilter(emptyFilters, "cocktail-bar");
+  assert(filters.tags.join() === "great-cocktails", "legend toggle writes the shared tag");
+  assert(legendFilterActive({ ...emptyFilters, tags: ["great-cocktails"] }, "cocktail-bar"), "the cocktails chip lights the legend");
+  let shown = ids(filters);
+  assert(shown.includes("split") && !shown.includes("pub"), `a cocktail slice matches without the tag, got ${shown}`);
+
+  filters = toggleLegendFilter(filters, "mexican");
+  shown = ids(filters);
+  assert(shown.length === 1 && shown[0] === "split", `a split pin matches when each selected tag hits a slice, got ${shown}`);
+
+  filters = toggleLegendFilter(toggleLegendFilter(emptyFilters, "mexican"), "mexican");
+  assert(filters.tags.length === 0, "toggling a legend icon again clears it");
+
+  shown = ids(toggleLegendFilter(emptyFilters, "vegan"));
+  assert(shown.includes("tagged") && !shown.includes("folded") && !shown.includes("split"), `a folded slice stays hidden and a tag still matches, got ${shown}`);
+
+  filters = toggleLegendFilter(toggleLegendFilter(emptyFilters, "pub"), "cocktail-bar");
+  filters = { ...filters, tags: [...filters.tags, "outdoor-seating"] };
+  assert(ids(filters).length === 0, "every selected tag still has to match");
+  const cleared = clearLegendFilters(filters, ["pub", "cocktail-bar"]);
+  assert(cleared.tags.join() === "outdoor-seating", "clear drops legend tags and keeps the other chip");
+  assert(legendFilterActive({ ...emptyFilters, tags: ["wine-bar", "vegan"] }, "wine-bar"), "wine bar chip and legend share state");
+  assert(legendFilterActive({ ...emptyFilters, tags: ["wine-bar", "vegan"] }, "vegan"), "vegan chip and legend share state");
+}
+
 async function main() {
+  checkIcons();
   checkPrompt();
   checkDietaryPins();
+  checkLegendFilters();
   const home = await fetch(`${base}/`);
   const html = await home.text();
   assert(home.ok, `home status ${home.status}`);
@@ -283,7 +381,7 @@ async function main() {
   const michelinMd = (await callTool(key, 20, "get_playbook", { slug: "michelin-dining", map_name: "Edinburgh" })).content[0].text;
   assert(michelinMd.includes("fine-dining") && michelinMd.includes("tasting-menu"), "michelin playbook is thin");
   const cuisineMd = (await callTool(key, 21, "get_playbook", { slug: "cuisine-hunt", cuisine: "mexican", map_name: "Edinburgh" })).content[0].text;
-  assert(cuisineMd.includes('icon: "mexican"') && cuisineMd.includes("🇲🇽"), "cuisine playbook missing the flag");
+  assert(cuisineMd.includes('icon: "mexican"') && !cuisineMd.includes("🇲🇽"), "cuisine playbook should use the dish icon, not a flag");
   const fillMd = (
     await callTool(key, 22, "get_playbook", {
       slug: "fill-filtered-spots",

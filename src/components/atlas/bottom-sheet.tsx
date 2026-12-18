@@ -148,24 +148,25 @@ export function BottomSheet({
     const startHeight = sheetRef.current?.getBoundingClientRect().height ?? PEEK_PX;
     let latest = startHeight;
     let moved = false;
-    event.currentTarget.setPointerCapture(event.pointerId);
+    const handle = event.currentTarget;
+    handle.setPointerCapture(event.pointerId);
     function move(next: PointerEvent) {
       if (Math.abs(next.clientY - startY) > 6) moved = true;
       latest = Math.min(window.innerHeight, Math.max(PEEK_PX, startHeight - (next.clientY - startY)));
       setDragHeight(latest);
     }
     function up() {
-      event.currentTarget.removeEventListener("pointermove", move);
-      event.currentTarget.removeEventListener("pointerup", up);
-      event.currentTarget.removeEventListener("pointercancel", up);
+      handle.removeEventListener("pointermove", move);
+      handle.removeEventListener("pointerup", up);
+      handle.removeEventListener("pointercancel", up);
       setDragHeight(null);
       if (!moved) return;
       suppressClick.current = true;
       onSheet(snapSheet(startHeight, latest));
     }
-    event.currentTarget.addEventListener("pointermove", move);
-    event.currentTarget.addEventListener("pointerup", up);
-    event.currentTarget.addEventListener("pointercancel", up);
+    handle.addEventListener("pointermove", move);
+    handle.addEventListener("pointerup", up);
+    handle.addEventListener("pointercancel", up);
   }
 
   const full = sheet === "full" && dragHeight == null;

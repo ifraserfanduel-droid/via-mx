@@ -1,11 +1,14 @@
 "use client";
 
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { APIProvider, AdvancedMarker, Map as GoogleMap, useMap } from "@vis.gl/react-google-maps";
 
-import { EmojiPin } from "@/components/map/emoji-pin";
+import { MapLegend, mapLegendSlotClass } from "@/components/map/map-legend";
+import type { MapFilters } from "@/lib/domain/filters";
+import { ClusterBubble, PlacePin, RouteStopMark, pinAccessibleName } from "@/components/map/place-pin";
 import { PersonAvatar } from "@/components/map/person-pin";
 import { RecenterButton } from "@/components/map/recenter-button";
+import { clusterItems, fanOffset } from "@/lib/icons/cluster";
 import type { PersonPin } from "@/lib/collab/model";
 import { pinProps } from "@/lib/places/pin-view";
 import type { MapRoute } from "@/lib/trips/route";
@@ -25,10 +28,18 @@ export function GoogleAtlas({
   selectedPersonId = null,
   onSelectPerson,
   route = null,
+  stopOrders = {},
   cameraKey,
   focus = null,
   layout = "app",
   countryCode = null,
+  onPickPlace,
+  onPickPoint,
+  draft = null,
+  quietId = null,
+  legendPlaces,
+  filters,
+  onFiltersChange,
 }: {
   apiKey: string;
   mapId: string;
@@ -42,12 +53,20 @@ export function GoogleAtlas({
   selectedPersonId?: string | null;
   onSelectPerson?: (userId: string) => void;
   route?: MapRoute | null;
+  stopOrders?: Record<string, { n: number; color: string }>;
   cameraKey: string;
   focus?: MapPlaceFocus | null;
   layout?: "app" | "public";
   countryCode?: string | null;
+  onPickPlace?: (placeId: string) => void;
+  onPickPoint?: (point: { lat: number; lng: number }) => void;
+  draft?: { lat: number; lng: number } | null;
+  quietId?: string | null;
+  legendPlaces?: PlaceRecord[];
+  filters?: MapFilters;
+  onFiltersChange?: (filters: MapFilters) => void;
 }) {
-  const listById = useMemo(() => new globalThis.Map(lists.map((list) => [list.id, list])), [lists]);
+  const ignoreMapClick = useRef(false);
   const unset = isUnsetCenter(center) && places.length === 0;
   return (
     <APIProvider apiKey={apiKey}>
@@ -60,46 +79,62 @@ export function GoogleAtlas({
         disableDefaultUI
         zoomControl
         zoomControlOptions={{ position: 7 }}
-        clickableIcons={false}
+        clickableIcons={Boolean(onPickPlace)}
+        onClick={(event) => {
+          if (ignoreMapClick.current) {
+            ignoreMapClick.current = false;
+            if (event.detail.placeId) event.stop();
+            return;
+          }
+          if (event.detail.placeId && onPickPlace) {
+            event.stop();
+            onPickPlace(event.detail.placeId);
+            return;
+          }
+          if (event.detail.latLng && onPickPoint) onPickPoint(event.detail.latLng);
+        }}
         style={{ width: "100%", height: "100%" }}
       >
-        <FitAndFollow places={places} selectedId={selectedId} center={center} placeQuery={placeQuery} route={route} cameraKey={cameraKey} focus={focus} />
+        <FitAndFollow places={places} selectedId={selectedId} center={center} placeQuery={placeQuery} route={route} cameraKey={cameraKey} focus={focus} quietId={quietId} />
+        <HoldToDrop onPickPoint={onPickPoint} />
         <div className={`absolute right-3 z-10 ${layout === "app" ? "top-[7.75rem]" : "top-[10.75rem]"}`}>
           <MapRecenter places={places} route={route} />
         </div>
         <RouteLine route={route} />
-        {places.map((place) => {
-          const list = listById.get(place.listId);
-          return (
-            <AdvancedMarker
-              key={place.id}
-              position={{ lat: place.lat, lng: place.lng }}
-              onClick={() => onSelect(place.id)}
-              title={place.name}
-            >
-              <EmojiPin
-                {...pinProps(place, list, countryCode)}
-                color={list?.color ?? "#0e6b63"}
-                visited={place.visited}
-                selected={place.id === selectedId}
-                pulse={focus?.placeId === place.id}
-                label={focus?.placeId === place.id ? place.name : null}
-              />
-            </AdvancedMarker>
-          );
-        })}
+        <ClusteredPlaces
+          places={places}
+          lists={lists}
+          selectedId={selectedId}
+          countryCode={countryCode}
+          stopOrders={stopOrders}
+          focusId={focus?.placeId ?? null}
+          onSelect={(id) => {
+            ignoreMapClick.current = true;
+            onSelect(id);
+          }}
+        />
         {route?.markers.map((marker) => (
           <AdvancedMarker key={marker.key} position={{ lat: marker.lat, lng: marker.lng }} title={marker.name}>
-            <span data-route-stop={marker.name} className="grid h-6 min-w-6 place-items-center rounded-full bg-ink px-1 text-[11px] font-semibold text-white shadow">
-              {marker.label}
+            <span data-route-stop={marker.name}>
+              <RouteStopMark label={marker.label} glyph={marker.glyph} />
             </span>
           </AdvancedMarker>
         ))}
+        {draft ? (
+          <AdvancedMarker position={draft}>
+            <span data-draft-pin className="grid h-11 w-11 place-items-center">
+              <span className="h-4 w-4 rounded-full border-2 border-white bg-[#E54877] shadow" />
+            </span>
+          </AdvancedMarker>
+        ) : null}
         {people.map((person) => (
           <AdvancedMarker
             key={person.userId}
             position={{ lat: person.lat, lng: person.lng }}
-            onClick={() => onSelectPerson?.(person.userId)}
+            onClick={() => {
+              ignoreMapClick.current = true;
+              onSelectPerson?.(person.userId);
+            }}
             title={person.name}
           >
             <PersonAvatar
@@ -112,9 +147,117 @@ export function GoogleAtlas({
           </AdvancedMarker>
         ))}
       </GoogleMap>
+      <div className={mapLegendSlotClass(layout)}>
+        <MapLegend
+          places={legendPlaces ?? places}
+          lists={lists}
+          countryCode={countryCode}
+          filters={filters}
+          onFiltersChange={onFiltersChange}
+        />
+      </div>
       </div>
     </APIProvider>
   );
+}
+
+function ClusteredPlaces({
+  places,
+  lists,
+  selectedId,
+  countryCode,
+  stopOrders = {},
+  focusId,
+  onSelect,
+}: {
+  places: PlaceRecord[];
+  lists: ListRecord[];
+  selectedId: string | null;
+  countryCode: string | null;
+  stopOrders?: Record<string, { n: number; color: string }>;
+  focusId: string | null;
+  onSelect: (id: string) => void;
+}) {
+  const map = useMap();
+  const [view, setView] = useState(0);
+  const [openId, setOpenId] = useState<string | null>(null);
+  useEffect(() => {
+    if (!map) return;
+    const listener = map.addListener("idle", () => setView((value) => value + 1));
+    return () => listener.remove();
+  }, [map]);
+  const listById = useMemo(() => new globalThis.Map(lists.map((list) => [list.id, list])), [lists]);
+  const clusters = useMemo(() => {
+    void view;
+    const zoom = map?.getZoom() ?? 12;
+    const stick = new Set<string>();
+    if (selectedId) stick.add(selectedId);
+    if (focusId) stick.add(focusId);
+    if (!map || zoom >= 16) {
+      return places.map((place) => ({ id: place.id, lat: place.lat, lng: place.lng, members: [place] }));
+    }
+    return clusterItems(places, (place) => projectOnMap(map, place.lat, place.lng), 44, stick);
+  }, [places, map, view, selectedId, focusId]);
+  return (
+    <>
+      {clusters.map((cluster) => {
+        if (cluster.members.length > 1 && cluster.id !== openId) {
+          const first = cluster.members[0];
+          const model = pinProps(first, listById.get(first.listId), countryCode);
+          return (
+            <AdvancedMarker
+              key={cluster.id}
+              position={{ lat: cluster.lat, lng: cluster.lng }}
+              zIndex={2}
+              title={`${cluster.members.length} places`}
+              onClick={() => setOpenId(cluster.id)}
+            >
+              <ClusterBubble count={cluster.members.length} icon={model.icon} />
+            </AdvancedMarker>
+          );
+        }
+        return cluster.members.map((place, index) => {
+          const model = pinProps(place, listById.get(place.listId), countryCode);
+          const offset = cluster.members.length > 1 ? fanOffset(index, cluster.members.length) : { x: 0, y: 0 };
+          const focused = focusId === place.id;
+          return (
+            <AdvancedMarker
+              key={place.id}
+              position={{ lat: place.lat, lng: place.lng }}
+              zIndex={place.id === selectedId || focused ? 8 : 1}
+              title={pinAccessibleName(place.name, model.slices, { visited: place.visited, selected: place.id === selectedId })}
+              onClick={() => onSelect(place.id)}
+            >
+              <span style={{ transform: `translate(${offset.x}px, ${offset.y}px)` }}>
+                <PlacePin
+                  slices={model.slices}
+                  recipe={model.recipe}
+                  name={place.name}
+                  visited={place.visited}
+                  selected={place.id === selectedId}
+                  pulse={focused}
+                  label={focused ? place.name : null}
+                  order={stopOrders[place.id] ?? null}
+                />
+              </span>
+            </AdvancedMarker>
+          );
+        });
+      })}
+    </>
+  );
+}
+
+function projectOnMap(map: google.maps.Map, lat: number, lng: number): { x: number; y: number } | null {
+  const projection = map.getProjection();
+  const bounds = map.getBounds();
+  if (!projection || !bounds) return null;
+  const scale = 2 ** (map.getZoom() ?? 0);
+  const world = projection.fromLatLngToPoint(new google.maps.LatLng(lat, lng));
+  const southWest = projection.fromLatLngToPoint(bounds.getSouthWest());
+  const northEast = projection.fromLatLngToPoint(bounds.getNorthEast());
+  if (!world || !southWest || !northEast) return null;
+  return { x: (world.x - southWest.x) * scale, y: (world.y - northEast.y) * scale };
 }
 
 function MapRecenter({ places, route }: { places: PlaceRecord[]; route: MapRoute | null }) {
@@ -140,6 +283,7 @@ function FitAndFollow({
   route,
   cameraKey,
   focus,
+  quietId,
 }: {
   places: PlaceRecord[];
   selectedId: string | null;
@@ -148,6 +292,7 @@ function FitAndFollow({
   route: MapRoute | null;
   cameraKey: string;
   focus: MapPlaceFocus | null;
+  quietId: string | null;
 }) {
   const map = useMap();
   const placesRef = useRef(places);
@@ -226,11 +371,11 @@ function FitAndFollow({
   useEffect(() => {
     if (!map || seenSelected.current === selectedId) return;
     seenSelected.current = selectedId;
-    if (!selectedId) return;
+    if (!selectedId || selectedId === quietId) return;
     const place = placesRef.current.find((item) => item.id === selectedId);
     if (!place) return;
     moveToPoints(map, [{ lat: place.lat, lng: place.lng }], false, moving, 14, moveGeneration);
-  }, [map, selectedId]);
+  }, [map, selectedId, quietId]);
 
   useEffect(() => {
     if (!map || !focus || seenPlaceFocus.current === focus.nonce) return;
@@ -322,27 +467,101 @@ function moveToPoints(
 function RouteLine({ route }: { route: MapRoute | null }) {
   const map = useMap();
   const routeRef = useRef(route);
-  const routeKey = route?.line.map((point) => `${point.lat},${point.lng}`).join("|") ?? "";
+  const routeKey = route?.focusKey || route?.line.map((point) => `${point.lat},${point.lng}`).join("|") || "";
   useEffect(() => {
     routeRef.current = route;
   }, [route]);
   useEffect(() => {
     const current = routeRef.current;
     if (!map || !current || current.line.length < 2) return;
-    const line = new google.maps.Polyline({
-      path: current.line,
-      strokeOpacity: 0,
-      icons: [
-        {
-          icon: { path: "M 0,-1 0,1", strokeOpacity: 1, strokeColor: "#0e6b63", scale: 3 },
-          offset: "0",
-          repeat: "14px",
-        },
-      ],
-      map,
-    });
-    return () => line.setMap(null);
+    const strokes = current.strokes?.length
+      ? current.strokes
+      : [{ key: "trip", points: current.line, color: "#0e6b63", dashed: true, dasharray: "6 5" }];
+    const lines = strokes.map(
+      (stroke) =>
+        new google.maps.Polyline({
+          path: stroke.points,
+          strokeColor: stroke.color,
+          strokeOpacity: stroke.dashed ? 0 : 0.9,
+          strokeWeight: 3,
+          icons: stroke.dashed
+            ? [{ icon: { path: "M 0,-1 0,1", strokeOpacity: 1, strokeColor: stroke.color, scale: 3 }, offset: "0", repeat: "14px" }]
+            : undefined,
+          map,
+        }),
+    );
+    return () => lines.forEach((line) => line.setMap(null));
   }, [map, routeKey]);
+  return null;
+}
+
+function HoldToDrop({ onPickPoint }: { onPickPoint?: (point: { lat: number; lng: number }) => void }) {
+  const map = useMap();
+  const onPickRef = useRef(onPickPoint);
+  const canDrop = Boolean(onPickPoint);
+  useEffect(() => {
+    onPickRef.current = onPickPoint;
+  }, [onPickPoint]);
+  useEffect(() => {
+    if (!map || !canDrop) return;
+    const node = map.getDiv();
+    const overlay = new google.maps.OverlayView();
+    overlay.onAdd = () => {};
+    overlay.draw = () => {};
+    overlay.setMap(map);
+    let timer = 0;
+    let startX = 0;
+    let startY = 0;
+    let held = false;
+    function pointFrom(event: PointerEvent) {
+      const projection = overlay.getProjection();
+      if (!projection) return null;
+      const rect = node.getBoundingClientRect();
+      const latLng = projection.fromContainerPixelToLatLng(
+        new google.maps.Point(event.clientX - rect.left, event.clientY - rect.top),
+      );
+      return latLng ? { lat: latLng.lat(), lng: latLng.lng() } : null;
+    }
+    function onDown(event: PointerEvent) {
+      if (!onPickRef.current) return;
+      const target = event.target as Element | null;
+      if (target?.closest("[data-pin], [data-draft-pin], button")) return;
+      startX = event.clientX;
+      startY = event.clientY;
+      held = false;
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        held = true;
+        const point = pointFrom(event);
+        if (point) onPickRef.current?.(point);
+      }, 480);
+    }
+    function onMove(event: PointerEvent) {
+      if (Math.hypot(event.clientX - startX, event.clientY - startY) > 10) window.clearTimeout(timer);
+    }
+    function onUp() {
+      window.clearTimeout(timer);
+      if (held) {
+        const stop = (event: Event) => {
+          event.stopPropagation();
+          node.removeEventListener("click", stop, true);
+        };
+        node.addEventListener("click", stop, true);
+      }
+    }
+    node.addEventListener("pointerdown", onDown);
+    node.addEventListener("pointermove", onMove);
+    node.addEventListener("pointerup", onUp);
+    node.addEventListener("pointercancel", onUp);
+    return () => {
+      window.clearTimeout(timer);
+      overlay.setMap(null);
+      node.removeEventListener("pointerdown", onDown);
+      node.removeEventListener("pointermove", onMove);
+      node.removeEventListener("pointerup", onUp);
+      node.removeEventListener("pointercancel", onUp);
+    };
+  }, [map, canDrop]);
   return null;
 }
 

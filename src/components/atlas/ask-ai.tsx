@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import { ConnectPanel } from "@/components/atlas/dialogs";
+import { ViaIcon } from "@/components/icons/icon";
+import { resolveIconKey } from "@/lib/icons/catalog";
 import { Button, Modal, controlClass } from "@/components/ui";
 import { openAsk } from "@/components/atlas/open-ask";
 import { customAsk, playbookPrompt, type AiEventJson, type PreferredAi } from "@/lib/ai/launch";
@@ -10,8 +12,49 @@ import { PLAYBOOKS, type PlaybookScope } from "@/lib/ai/playbooks";
 import { PLATFORM_LABEL, guessPlatform } from "@/lib/ai/platforms";
 import type { ClientMap, UserProfile } from "@/lib/domain/types";
 import { PIN_ICONS } from "@/lib/places/taxonomy";
+import { DEFAULT_TEST_AREA } from "@/lib/test-runs/types";
 
 const PROVIDERS: PreferredAi[] = ["claude", "chatgpt", "grok"];
+
+type AskTab = "ask" | "test" | "history";
+
+interface TestRunListItem {
+  id: string;
+  label: string;
+  area_query: string;
+  ai_name: string;
+  status: string;
+  created_at: string;
+}
+
+interface TestRunDetailJson {
+  id: string;
+  label: string;
+  area_query: string;
+  ai_name: string;
+  status: string;
+  created_at: string;
+  summary: {
+    place_count: number;
+    places_with_audience_data: number;
+    platforms: Record<string, number>;
+  };
+  places: Array<{
+    id: string;
+    name: string;
+    creator_says: string | null;
+    sources: Array<{
+      platform: string;
+      url: string;
+      creator_handle: string | null;
+      follower_count: number | null;
+      post_views: number | null;
+      post_likes: number | null;
+      quote: string | null;
+    }>;
+    created_at: string;
+  }>;
+}
 
 export function AskAi({
   map,
@@ -37,7 +80,7 @@ export function AskAi({
   const [internalOpen, setInternalOpen] = useState(false);
   const open = controlledOpen ?? internalOpen;
   const setOpen = onOpenChange ?? setInternalOpen;
-  const [tab, setTab] = useState<"ask" | "history">("ask");
+  const [tab, setTab] = useState<AskTab>("ask");
   const [picked, setPicked] = useState<PreferredAi | null>(null);
   const [events, setEvents] = useState<AiEventJson[]>([]);
   const [savedThread, setSavedThread] = useState<string | null>(null);
@@ -46,6 +89,12 @@ export function AskAi({
   const [pending, setPending] = useState<{ prompt: string; summary: string } | null>(null);
   const [cuisineOpen, setCuisineOpen] = useState(false);
   const [presetsOpen, setPresetsOpen] = useState(false);
+  const [testArea, setTestArea] = useState(DEFAULT_TEST_AREA);
+  const [testRuns, setTestRuns] = useState<TestRunListItem[]>([]);
+  const [activeTestRunId, setActiveTestRunId] = useState<string | null>(null);
+  const [testDetail, setTestDetail] = useState<TestRunDetailJson | null>(null);
+  const [testBusy, setTestBusy] = useState(false);
+  const [clearConfirmId, setClearConfirmId] = useState<string | null>(null);
   const [trackedOpen, setTrackedOpen] = useState(open);
   if (open !== trackedOpen) {
     setTrackedOpen(open);
@@ -62,7 +111,24 @@ export function AskAi({
     ...PLAYBOOKS.filter((playbook) => playbook.scope === wanted || playbook.scope === "all"),
     ...PLAYBOOKS.filter((playbook) => playbook.scope !== wanted && playbook.scope !== "all"),
   ];
-  const cuisines = PIN_ICONS.filter((icon) => icon.group === "Cuisine / Flags");
+  const cuisines = PIN_ICONS.filter((icon) => icon.group === "Cuisine");
+
+  async function loadTestRuns() {
+    const response = await fetch("/api/test-runs");
+    if (!response.ok) return;
+    const body = (await response.json()) as { runs?: TestRunListItem[] };
+    setTestRuns(body.runs ?? []);
+  }
+
+  async function loadTestDetail(runId: string) {
+    const response = await fetch(`/api/test-runs/${runId}`);
+    if (!response.ok) {
+      setTestDetail(null);
+      return;
+    }
+    const body = (await response.json()) as { run?: TestRunDetailJson };
+    setTestDetail(body.run ?? null);
+  }
 
   useEffect(() => {
     let cancel = false;
@@ -121,6 +187,28 @@ export function AskAi({
     };
   }, [open, provider]);
 
+  useEffect(() => {
+    if (!open || phase !== "ask" || tab !== "test") return;
+    let cancel = false;
+    void loadTestRuns().then(() => {
+      if (cancel) return;
+    });
+    return () => {
+      cancel = true;
+    };
+  }, [open, phase, tab, refreshKey]);
+
+  useEffect(() => {
+    if (!activeTestRunId || tab !== "test") return;
+    let cancel = false;
+    void loadTestDetail(activeTestRunId).then(() => {
+      if (cancel) return;
+    });
+    return () => {
+      cancel = true;
+    };
+  }, [activeTestRunId, tab]);
+
   function choose(next: PreferredAi) {
     setPicked(next);
     onPreferredAi(next);
@@ -152,6 +240,60 @@ export function AskAi({
   function startPlaybook(prompt: string, summary: string) {
     if (savedThread) setPending({ prompt, summary });
     else launch(prompt, summary, "new");
+  }
+
+  async function startTestRun() {
+    setTestBusy(true);
+    setError(null);
+    try {
+      const response = await fetch("/api/test-runs", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          area_query: testArea.trim() || DEFAULT_TEST_AREA,
+          ai_name: provider,
+        }),
+      });
+      const body = (await response.json().catch(() => null)) as {
+        run?: TestRunListItem;
+        prompt?: string;
+        summary?: string;
+        error?: string;
+      } | null;
+      if (!response.ok || !body?.run || !body.prompt) {
+        setError(body?.error ?? "Could not start that test run.");
+        return;
+      }
+      setActiveTestRunId(body.run.id);
+      setClearConfirmId(null);
+      await loadTestRuns();
+      await loadTestDetail(body.run.id);
+      const summary = body.summary ?? body.run.label;
+      if (savedThread) setPending({ prompt: body.prompt, summary });
+      else launch(body.prompt, summary, "new");
+    } finally {
+      setTestBusy(false);
+    }
+  }
+
+  async function clearActiveTestRun() {
+    if (!activeTestRunId) return;
+    setTestBusy(true);
+    setError(null);
+    try {
+      const response = await fetch(`/api/test-runs/${activeTestRunId}`, { method: "DELETE" });
+      const body = (await response.json().catch(() => null)) as { error?: string } | null;
+      if (!response.ok) {
+        setError(body?.error ?? "Could not clear that test run.");
+        return;
+      }
+      setClearConfirmId(null);
+      setActiveTestRunId(null);
+      setTestDetail(null);
+      await loadTestRuns();
+    } finally {
+      setTestBusy(false);
+    }
   }
 
   async function saveThread(event: FormEvent) {
@@ -198,7 +340,13 @@ export function AskAi({
               ) : null}
             </div>
             <div className="flex gap-2" role="tablist" aria-label="Ask AI">
-              {(["ask", "history"] as const).map((id) => (
+              {(
+                [
+                  ["ask", "Ask"],
+                  ["test", "Test run"],
+                  ["history", "History"],
+                ] as const
+              ).map(([id, label]) => (
                 <button
                   key={id}
                   type="button"
@@ -206,9 +354,10 @@ export function AskAi({
                   aria-selected={tab === id}
                   className="nav-tab text-sm"
                   data-active={tab === id ? "true" : undefined}
+                  data-tab={id}
                   onClick={() => setTab(id)}
                 >
-                  {id === "ask" ? "Ask" : "History"}
+                  {label}
                 </button>
               ))}
             </div>
@@ -290,7 +439,7 @@ export function AskAi({
                               startPlaybook(prompt, playbook.shortLabel);
                             }}
                           >
-                            <span className="text-xl leading-none">{playbook.emoji}</span>
+                            <ViaIcon name={resolveIconKey(playbook.icon)} size={22} />
                             <span>
                               <span className="block font-medium">{playbook.shortLabel}</span>
                               <span className="block text-xs leading-5 text-muted">{playbook.description}</span>
@@ -321,7 +470,7 @@ export function AskAi({
                           )
                         }
                       >
-                        <span>{cuisine.emoji}</span>
+                        <ViaIcon name={resolveIconKey(cuisine.id)} size={16} />
                         {cuisine.label}
                       </button>
                     ))}
@@ -371,6 +520,147 @@ export function AskAi({
                     ) : null}
                   </div>
                 </form>
+                <button
+                  type="button"
+                  className="w-full rounded-2xl border border-line bg-paper px-3 py-3 text-left hover:bg-paper-2"
+                  data-test-run-entry
+                  onClick={() => setTab("test")}
+                >
+                  <span className="block font-medium">Test run</span>
+                  <span className="block text-xs leading-5 text-muted">
+                    Social-only discovery for {PLATFORM_LABEL[provider]} — results stay off your map.
+                  </span>
+                </button>
+              </div>
+            ) : tab === "test" ? (
+              <div className="space-y-4" data-test-run-panel>
+                <div className="space-y-2">
+                  <p className="font-medium">Start a social-only test</p>
+                  <p className="text-xs leading-5 text-muted">
+                    Launches {PLATFORM_LABEL[provider]} with a prompt that includes a test-run id. The AI saves results through Via-MX MCP — never onto your map.
+                  </p>
+                  <input
+                    className={controlClass}
+                    value={testArea}
+                    aria-label="Area for test run"
+                    placeholder={DEFAULT_TEST_AREA}
+                    onChange={(event) => setTestArea(event.target.value)}
+                  />
+                  <div className="flex flex-wrap gap-2">
+                    <Button type="button" disabled={testBusy} data-test-run-start onClick={() => void startTestRun()}>
+                      {testBusy ? "Starting…" : `Test run with ${PLATFORM_LABEL[provider]}`}
+                    </Button>
+                  </div>
+                  {pending && savedThread ? (
+                    <div className="flex flex-wrap gap-2">
+                      <Button type="button" onClick={() => launch(pending.prompt, pending.summary, "new")}>
+                        New prefilled chat
+                      </Button>
+                      <Button type="button" variant="line" onClick={() => launch(pending.prompt, pending.summary, "saved")}>
+                        Copy & open saved chat
+                      </Button>
+                    </div>
+                  ) : null}
+                </div>
+
+                <div className="space-y-2">
+                  <p className="font-medium">Past runs</p>
+                  {testRuns.length === 0 ? (
+                    <p className="text-muted">No test runs yet. Start one to compare Claude vs ChatGPT side by side.</p>
+                  ) : (
+                    <ul className="space-y-2">
+                      {testRuns.map((run) => (
+                        <li key={run.id}>
+                          <button
+                            type="button"
+                            className={`flex w-full items-start gap-3 rounded-2xl px-3 py-2 text-left ${
+                              activeTestRunId === run.id ? "bg-paper-2" : "bg-paper hover:bg-paper-2"
+                            }`}
+                            onClick={() => {
+                              setActiveTestRunId(run.id);
+                              setClearConfirmId(null);
+                            }}
+                          >
+                            <span className="min-w-0 flex-1">
+                              <span className="block font-medium">{run.ai_name}</span>
+                              <span className="block text-xs leading-5 text-muted">
+                                {run.area_query} · {ago(run.created_at)}
+                              </span>
+                            </span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+
+                {testDetail ? (
+                  <div className="space-y-3 rounded-2xl border border-line p-3" data-test-run-results>
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div>
+                        <p className="font-medium">{testDetail.ai_name}</p>
+                        <p className="text-xs leading-5 text-muted">{testDetail.area_query}</p>
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        <Button
+                          type="button"
+                          variant="line"
+                          disabled={testBusy}
+                          onClick={() => void loadTestDetail(testDetail.id)}
+                        >
+                          Refresh
+                        </Button>
+                        {clearConfirmId === testDetail.id ? (
+                          <>
+                            <Button type="button" variant="danger" disabled={testBusy} onClick={() => void clearActiveTestRun()}>
+                              Confirm clear
+                            </Button>
+                            <Button type="button" variant="line" onClick={() => setClearConfirmId(null)}>
+                              Cancel
+                            </Button>
+                          </>
+                        ) : (
+                          <Button type="button" variant="danger" disabled={testBusy} onClick={() => setClearConfirmId(testDetail.id)}>
+                            Clear this run
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+                    <p className="text-xs leading-5 text-muted">
+                      {testDetail.summary.place_count} places · {testDetail.summary.places_with_audience_data} with
+                      follower/view data
+                      {Object.keys(testDetail.summary.platforms).length
+                        ? ` · ${Object.entries(testDetail.summary.platforms)
+                            .map(([platform, count]) => `${platform} ${count}`)
+                            .join(", ")}`
+                        : ""}
+                    </p>
+                    {testDetail.places.length === 0 ? (
+                      <p className="text-muted">Waiting for {testDetail.ai_name} to save places via MCP…</p>
+                    ) : (
+                      <ul className="space-y-3">
+                        {testDetail.places.map((place) => (
+                          <li key={place.id} className="rounded-2xl bg-paper px-3 py-3">
+                            <p className="font-medium">{place.name}</p>
+                            {place.creator_says ? <p className="mt-1 text-sm">{place.creator_says}</p> : null}
+                            <ul className="mt-2 space-y-2">
+                              {place.sources.map((source, index) => (
+                                <li key={`${place.id}-${index}`} className="text-xs leading-5 text-muted">
+                                  <a href={source.url} target="_blank" rel="noreferrer" className="text-rose underline underline-offset-4">
+                                    {source.platform}
+                                  </a>
+                                  {source.creator_handle ? ` · ${source.creator_handle}` : ""}
+                                  {` · followers ${formatCount(source.follower_count)} · views ${formatCount(source.post_views)} · likes ${formatCount(source.post_likes)}`}
+                                  {source.quote ? <span className="mt-1 block text-ink">“{source.quote}”</span> : null}
+                                </li>
+                              ))}
+                            </ul>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                ) : null}
               </div>
             ) : (
               <ul className="space-y-3">
@@ -455,4 +745,11 @@ function ago(iso: string): string {
   const hours = Math.round(minutes / 60);
   if (hours < 24) return `${hours}h ago`;
   return `${Math.round(hours / 24)}d ago`;
+}
+
+function formatCount(value: number | null): string {
+  if (value == null) return "unknown";
+  if (value >= 1_000_000) return `${(value / 1_000_000).toFixed(1)}M`;
+  if (value >= 1_000) return `${(value / 1_000).toFixed(1)}k`;
+  return String(value);
 }

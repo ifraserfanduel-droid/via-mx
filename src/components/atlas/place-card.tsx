@@ -4,13 +4,17 @@ import { useState } from "react";
 
 import { CompositionEditor } from "@/components/atlas/composition-editor";
 import { PlaceActions } from "@/components/atlas/place-actions";
-import { EmojiPin } from "@/components/map/emoji-pin";
+import { PlacePin } from "@/components/map/place-pin";
 import { PinIconPicker, PricePicker, TagPicker } from "@/components/atlas/place-attributes";
 import { PlacePhotos } from "@/components/atlas/place-photos";
 import { Button, controlClass } from "@/components/ui";
-import { deletePlaceAction, markVisitedAction, updatePlaceAction, type ActionResult } from "@/lib/actions/atlas";
+import { SourceChips } from "@/components/atlas/source-chips";
+import { HeardFrom, emptyHeard, heardSource, type HeardFromValue } from "@/components/atlas/heard-from";
+import { PasteLink } from "@/components/atlas/paste-link";
+import { addPlaceSourceAction, addStopAction, deletePlaceAction, markVisitedAction, updatePlaceAction, type ActionResult } from "@/lib/actions/atlas";
 import { formatReviewCount, hoursForToday, priceLabel, todayIso } from "@/lib/domain/text";
-import type { AtlasBundle, ListRecord, PlaceRecord } from "@/lib/domain/types";
+import type { AtlasBundle, ItineraryStopRecord, ListRecord, NoteSourceLink, PlaceNoteRecord, PlaceRecord, PlaceSourceRecord, TripDayRecord } from "@/lib/domain/types";
+import { notesForPlace } from "@/lib/sources/present";
 import { mapEmojiContext } from "@/lib/places/locale";
 import { pinProps } from "@/lib/places/pin-view";
 import { tagLabel } from "@/lib/places/taxonomy";
@@ -26,6 +30,13 @@ export function PlaceCard({
   onShowOnMap,
   viewer,
   authorName,
+  sources = [],
+  placeNotes = [],
+  noteLinks = [],
+  days = [],
+  stops = [],
+  lists = [],
+  publicMap = false,
 }: {
   place: PlaceRecord;
   list: ListRecord | undefined;
@@ -37,12 +48,25 @@ export function PlaceCard({
   onShowOnMap?: () => void;
   viewer?: { lat: number; lng: number } | null;
   authorName?: string | null;
+  sources?: PlaceSourceRecord[];
+  placeNotes?: PlaceNoteRecord[];
+  noteLinks?: NoteSourceLink[];
+  days?: TripDayRecord[];
+  stops?: ItineraryStopRecord[];
+  lists?: ListRecord[];
+  publicMap?: boolean;
 }) {
   const [notes, setNotes] = useState(place.personalNotes ?? "");
   const [visitedOn, setVisitedOn] = useState(place.visitedOn ?? todayIso());
   const [icon, setIcon] = useState(place.icon);
   const [tags, setTags] = useState(place.tags);
   const [priceLevel, setPriceLevel] = useState(place.priceLevel);
+  const [heard, setHeard] = useState<HeardFromValue>(emptyHeard);
+  const [noteBody, setNoteBody] = useState("");
+  const [pasting, setPasting] = useState(false);
+  const [dayId, setDayId] = useState(days[0]?.id ?? "");
+  const placeSources = sources.filter((source) => source.placeId === place.id);
+  const recorded = notesForPlace(place.id, placeNotes, sources, noteLinks);
   const pin = pinProps(place, list, mapEmojiContext(map).countryCode);
   const hours = hoursForToday(place.weekdayHours);
   const reviews = formatReviewCount(place.userRatingsTotal);
@@ -55,7 +79,7 @@ export function PlaceCard({
       </button>
       <div className="flex items-start gap-3">
         <span className="origin-top-left scale-110">
-          <EmojiPin emoji={pin.emoji} art={pin.art} recipe={pin.recipe} color={list?.color ?? "#e6dfd0"} visited={false} selected={false} />
+          <PlacePin slices={pin.slices} recipe={pin.recipe} name={place.name} size={44} />
         </span>
         <div>
           <p className="text-xs font-medium uppercase tracking-wide text-muted">{list?.name ?? "Place"}</p>
@@ -129,11 +153,81 @@ export function PlaceCard({
           ))}
         </ul>
       ) : null}
-      {place.researchNotes ? (
-        <section className="rounded-2xl bg-paper px-4 py-3">
-          <h3 className="text-xs font-semibold uppercase tracking-wide text-gold">Research</h3>
-          <p className="mt-1 text-sm leading-6">{place.researchNotes}</p>
-        </section>
+      <section className="space-y-2">
+        <h3 className="text-xs font-semibold uppercase tracking-wide text-gold">Where we heard about it</h3>
+        {placeSources.length > 0 ? <SourceChips sources={placeSources} publicMap={publicMap} /> : <p className="text-sm text-muted">No source recorded yet.</p>}
+        {recorded.map(({ note, sources: attached, missing }) => (
+          <div key={note.id} className="rounded-2xl bg-paper px-3 py-2">
+            <p className="text-sm leading-6">{note.body}</p>
+            {missing ? <p className="mt-1 text-xs text-muted">Source not recorded</p> : <div className="mt-2"><SourceChips sources={attached} publicMap={publicMap} /></div>}
+          </div>
+        ))}
+        {place.researchNotes && !recorded.some((item) => item.note.body === place.researchNotes?.trim()) ? (
+          <div className="rounded-2xl bg-paper px-3 py-2">
+            <p className="text-sm leading-6">{place.researchNotes}</p>
+            <p className="mt-1 text-xs text-muted">Source not recorded</p>
+          </div>
+        ) : null}
+      </section>
+      {!readOnly && onCommit ? (
+        <div className="space-y-3">
+          {days.length > 0 ? (
+            <div className="flex gap-2">
+              <select className={controlClass} value={dayId} onChange={(event) => setDayId(event.target.value)}>
+                {days.map((day) => (
+                  <option key={day.id} value={day.id}>
+                    Day {day.dayNumber}
+                    {day.title ? ` · ${day.title}` : ""}
+                  </option>
+                ))}
+              </select>
+              <Button
+                variant="solid"
+                className="min-h-11"
+                disabled={pending || !dayId}
+                onClick={() => {
+                  const duplicate = stops.some((stop) => stop.dayId === dayId && stop.placeId === place.id);
+                  if (duplicate && !window.confirm("That place is already on this day. Add it again?")) return;
+                  onCommit(addStopAction(place.mapId, { dayId, placeId: place.id, confirmDuplicate: duplicate }));
+                }}
+              >
+                Add to day
+              </Button>
+            </div>
+          ) : null}
+          <form
+            className="space-y-2"
+            onSubmit={(event) => {
+              event.preventDefault();
+              const source = heardSource(heard);
+              if (!noteBody.trim() && !source) return;
+              onCommit(
+                addPlaceSourceAction(place.mapId, place.id, source ? [source] : [], noteBody.trim() || null).then((result) => {
+                  if (result.ok) {
+                    setNoteBody("");
+                    setHeard(emptyHeard);
+                  }
+                  return result;
+                }),
+              );
+            }}
+          >
+            <label className="block text-sm">
+              Add a note
+              <textarea className={controlClass} rows={2} value={noteBody} onChange={(event) => setNoteBody(event.target.value)} />
+            </label>
+            <HeardFrom value={heard} onChange={setHeard} />
+            <Button type="submit" variant="solid" className="min-h-11" disabled={pending}>
+              Save note
+            </Button>
+          </form>
+          <Button variant="ghost" className="min-h-11" onClick={() => setPasting((value) => !value)}>
+            Paste a link
+          </Button>
+          {pasting ? (
+            <PasteLink mapId={place.mapId} lists={lists} placeId={place.id} pending={Boolean(pending)} onCommit={onCommit} onClose={() => setPasting(false)} />
+          ) : null}
+        </div>
       ) : null}
       {readOnly ? (
         place.personalNotes ? (

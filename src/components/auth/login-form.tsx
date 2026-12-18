@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 
 import { ViaMxLogo } from "@/components/brand/ViaMxLogo";
+import { ViaIcon } from "@/components/icons/icon";
 import { Button, Field, controlClass } from "@/components/ui";
 import { sendMagicLinkAction, signInWithPasswordAction, signUpWithPasswordAction } from "@/lib/actions/auth";
 
@@ -43,10 +44,14 @@ export function LoginForm({ nextPath = "/" }: { nextPath?: string }) {
         <div>
           <p className="max-w-md font-serif text-5xl leading-tight">Maps your own AI can keep.</p>
           <p className="mt-4 max-w-md text-white/80">
-            Trips, hometown guides, emoji pins, and day routes. Connect ChatGPT, Claude, or Grok.
+            Trips, hometown guides, painted pins, and day routes. Connect ChatGPT, Claude, or Grok.
           </p>
         </div>
-        <p className="text-sm text-white/70">🌮 Food · ☕ Coffee · 🏛️ Sights</p>
+        <p className="flex items-center gap-3 text-sm text-white/80" style={{ color: "#fff" }} data-icon-mode="mono">
+          <span className="inline-flex items-center gap-1"><ViaIcon name="tacos" size={16} /> Food</span>
+          <span className="inline-flex items-center gap-1"><ViaIcon name="coffee" size={16} /> Coffee</span>
+          <span className="inline-flex items-center gap-1"><ViaIcon name="museum" size={16} /> Sights</span>
+        </p>
       </section>
       <section className="flex items-center justify-center px-5 py-10">
         <div className="w-full max-w-sm space-y-5">

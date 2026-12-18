@@ -1,3 +1,5 @@
+import { CHATGPT_PLUGINS_URL } from "@/lib/ai/open-external";
+
 export type AiPlatformId = "chatgpt" | "claude" | "grok" | "other";
 
 export const PLATFORM_ORDER: AiPlatformId[] = ["chatgpt", "claude", "grok", "other"];
@@ -9,11 +11,24 @@ export const PLATFORM_LABEL: Record<AiPlatformId, string> = {
   other: "Other AI",
 };
 
+/**
+ * Connect / settings entry points.
+ * ChatGPT: Plugins is the documented place to add a custom MCP server (browser).
+ * The ChatGPT *app* cannot add custom MCP; mobile Chrome / Safari can.
+ */
 export const PLATFORM_CONNECT_URL: Record<AiPlatformId, string | null> = {
-  chatgpt: "https://chatgpt.com/#settings/Connectors",
+  chatgpt: CHATGPT_PLUGINS_URL,
   claude: "https://claude.ai/settings/connectors",
   grok: "https://grok.com",
   other: null,
+};
+
+/** True when the native mobile app can complete the connect flow. ChatGPT needs a browser. */
+export const PLATFORM_CONNECT_IN_APP: Record<AiPlatformId, boolean> = {
+  chatgpt: false,
+  claude: true,
+  grok: true,
+  other: true,
 };
 
 export const PLATFORM_CHAT_URL: Record<AiPlatformId, string | null> = {

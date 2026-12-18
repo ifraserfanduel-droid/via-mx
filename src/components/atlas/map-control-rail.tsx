@@ -1,5 +1,6 @@
 "use client";
 
+import { ViaIcon } from "@/components/icons/icon";
 import type { PreferredAi } from "@/lib/ai/launch";
 import { AiBrandLogos } from "@/components/ui/ai-brand-logos";
 
@@ -22,7 +23,10 @@ export function MapControlRail({
   covered?: boolean;
   preferredAi?: PreferredAi | null;
 }) {
-  const bottomClass = tucked ? "max-lg:hidden" : "bottom-[calc(7.5rem+0.75rem)] lg:bottom-5";
+  /* Clear the peek sheet (7.5rem) + comfortable gap; keep above home-indicator safe area. */
+  const bottomClass = tucked
+    ? "max-lg:hidden"
+    : "bottom-[calc(7.5rem+0.75rem+env(safe-area-inset-bottom,0px))] lg:bottom-[calc(1.25rem+env(safe-area-inset-bottom,0px))]";
 
   return (
     <div
@@ -34,12 +38,16 @@ export function MapControlRail({
           Share location
         </button>
       ) : null}
-      <button type="button" className="map-float map-float-dark pointer-events-auto" onClick={onAskAi} data-ask-ai-rail>
-        <span className="text-[#E54877]" aria-hidden>
-          ✦
-        </span>
+      <button
+        type="button"
+        className="map-float map-float-ask pointer-events-auto"
+        onClick={onAskAi}
+        data-ask-ai-rail
+        aria-label="Ask AI"
+      >
+        <ViaIcon name="ai" size={18} />
         {preferredAi ? <AiBrandLogos size={14} provider={preferredAi} /> : null}
-        AI
+        Ask AI
       </button>
       {showPing && onPing ? (
         <button type="button" className="map-float pointer-events-auto text-xs" disabled={pingBusy} onClick={onPing}>

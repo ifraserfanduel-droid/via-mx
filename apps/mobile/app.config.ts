@@ -29,9 +29,17 @@ const config: ExpoConfig = {
     supportsTablet: true,
     bundleIdentifier: "com.inactra.viamx",
     usesAppleSignIn: true,
+    config: {
+      googleMapsApiKey: process.env.EXPO_PUBLIC_GOOGLE_MAPS_API_KEY,
+    },
   },
   android: {
     package: "com.inactra.viamx",
+    config: {
+      googleMaps: {
+        apiKey: process.env.EXPO_PUBLIC_GOOGLE_MAPS_API_KEY,
+      },
+    },
     adaptiveIcon: {
       backgroundColor: "#F0F7FA",
       foregroundImage: "./assets/android-icon-foreground.png",

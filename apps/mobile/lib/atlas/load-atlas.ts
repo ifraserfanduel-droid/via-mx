@@ -1,0 +1,224 @@
+import type {
+  AtlasSnapshot,
+  ClientMap,
+  ItineraryStopRecord,
+  ListRecord,
+  OwnerStats,
+  PlaceComposition,
+  PlaceRecord,
+  TripDayRecord,
+} from "@via-mx/shared/domain/types";
+
+import { getSupabase } from "@/lib/supabase";
+
+type Row = Record<string, unknown>;
+
+function text(value: unknown): string | null {
+  return typeof value === "string" ? value : null;
+}
+
+function num(value: unknown): number | null {
+  return typeof value === "number" ? value : null;
+}
+
+function bool(value: unknown): boolean {
+  return value === true;
+}
+
+function strings(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
+}
+
+function parseComposition(value: unknown): PlaceComposition | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const record = value as { slices?: unknown; source?: unknown };
+  if (!Array.isArray(record.slices)) return null;
+  const slices = record.slices
+    .map((slice) => {
+      if (!slice || typeof slice !== "object") return null;
+      const s = slice as { key?: unknown; weight?: unknown };
+      if (typeof s.key !== "string" || typeof s.weight !== "number") return null;
+      return { key: s.key, weight: s.weight };
+    })
+    .filter((slice): slice is { key: string; weight: number } => slice != null);
+  if (slices.length === 0) return null;
+  const source = record.source === "ai" || record.source === "user" ? record.source : "default";
+  return { slices, source };
+}
+
+function mapFromRow(row: Row): ClientMap {
+  return {
+    id: String(row.id),
+    title: String(row.title),
+    slug: String(row.slug),
+    kind: row.kind === "hometown" ? "hometown" : "trip",
+    destination: text(row.destination),
+    description: text(row.description),
+    startDate: text(row.start_date),
+    endDate: text(row.end_date),
+    coverEmoji: String(row.cover_emoji ?? "map"),
+    isPublic: bool(row.is_public),
+    shareScope: row.share_scope === "visited" ? "visited" : "all",
+    centerLat: num(row.center_lat) ?? 0,
+    centerLng: num(row.center_lng) ?? 0,
+    countryCode: text(row.country_code),
+    tripBrief: (row.trip_brief as ClientMap["tripBrief"]) ?? {},
+    planSettings: (row.plan_settings as ClientMap["planSettings"]) ?? {},
+    createdAt: String(row.created_at),
+    updatedAt: String(row.updated_at),
+  };
+}
+
+function listFromRow(row: Row): ListRecord {
+  return {
+    id: String(row.id),
+    mapId: String(row.map_id),
+    name: String(row.name),
+    emoji: String(row.emoji),
+    color: String(row.color ?? "#BAE6FD"),
+    description: text(row.description),
+    sortOrder: num(row.sort_order) ?? 0,
+    createdAt: String(row.created_at),
+  };
+}
+
+function placeFromRow(row: Row): PlaceRecord {
+  const price = row.price_level;
+  let priceLevel: number | null = null;
+  if (typeof price === "number") priceLevel = price;
+  if (typeof price === "string") {
+    const match = price.match(/\d/);
+    if (match) priceLevel = Number(match[0]);
+  }
+  return {
+    id: String(row.id),
+    mapId: String(row.map_id),
+    listId: String(row.list_id),
+    googlePlaceId: text(row.google_place_id),
+    name: String(row.name),
+    address: text(row.address),
+    lat: num(row.lat) ?? 0,
+    lng: num(row.lng) ?? 0,
+    rating: num(row.rating),
+    userRatingsTotal: num(row.user_ratings_total),
+    priceLevel,
+    weekdayHours: strings(row.weekday_hours),
+    openNow: row.open_now == null ? null : bool(row.open_now),
+    website: text(row.website),
+    phone: text(row.phone),
+    googleMapsUrl: text(row.google_maps_url),
+    researchNotes: text(row.research_notes),
+    personalNotes: text(row.personal_notes),
+    icon: text(row.icon),
+    tags: strings(row.tags),
+    visited: bool(row.visited),
+    visitedOn: text(row.visited_on),
+    isFavorite: bool(row.is_favorite),
+    addedBy: text(row.added_by),
+    photoRefs: null,
+    composition: parseComposition(row.composition),
+    openingPeriods: row.opening_periods ?? null,
+    hoursFetchedAt: text(row.hours_fetched_at),
+    createdAt: String(row.created_at),
+    updatedAt: String(row.updated_at),
+  };
+}
+
+function dayFromRow(row: Row): TripDayRecord {
+  return {
+    id: String(row.id),
+    mapId: String(row.map_id),
+    dayNumber: num(row.day_number) ?? 1,
+    date: text(row.day_date),
+    title: text(row.title),
+    notes: text(row.notes),
+    baseName: text(row.base_name),
+    basePlaceId: text(row.base_place_id),
+    baseLat: num(row.base_lat),
+    baseLng: num(row.base_lng),
+    dayStart: text(row.day_start),
+    dayEnd: text(row.day_end),
+  };
+}
+
+function stopFromRow(row: Row): ItineraryStopRecord {
+  return {
+    id: String(row.id),
+    dayId: String(row.day_id),
+    placeId: String(row.place_id),
+    sortOrder: num(row.sort_order) ?? 0,
+    timeLabel: text(row.time_label),
+    notes: text(row.notes),
+    locked: bool(row.locked),
+    durationMin: num(row.duration_min),
+    slot: text(row.slot) as ItineraryStopRecord["slot"],
+    plannedStart: text(row.planned_start),
+    travelFromPrevMin: num(row.travel_from_prev_min),
+    travelMode: text(row.travel_mode) as ItineraryStopRecord["travelMode"],
+    source: (text(row.source) ?? "manual") as ItineraryStopRecord["source"],
+    hoursStatus: text(row.hours_status) as ItineraryStopRecord["hoursStatus"],
+  };
+}
+
+export async function listOwnedMaps(userId: string): Promise<ClientMap[]> {
+  const supabase = getSupabase();
+  const { data, error } = await supabase.from("maps").select("*").eq("owner_id", userId).order("updated_at", { ascending: false });
+  if (error) throw new Error(error.message);
+  return ((data ?? []) as Row[]).map((row) => mapFromRow(row));
+}
+
+export async function loadAtlasSnapshot(mapId: string): Promise<AtlasSnapshot> {
+  const supabase = getSupabase();
+  const { data: mapRow, error: mapError } = await supabase.from("maps").select("*").eq("id", mapId).maybeSingle();
+  if (mapError) throw new Error(mapError.message);
+  if (!mapRow) throw new Error("Map not found.");
+
+  const clientMap = mapFromRow(mapRow as Row);
+
+  const [listsRes, placesRes, daysRes] = await Promise.all([
+    supabase.from("lists").select("*").eq("map_id", mapId),
+    supabase.from("places").select("*").eq("map_id", mapId),
+    supabase.from("trip_days").select("*").eq("map_id", mapId),
+  ]);
+  if (listsRes.error) throw new Error(listsRes.error.message);
+  if (placesRes.error) throw new Error(placesRes.error.message);
+  if (daysRes.error) throw new Error(daysRes.error.message);
+
+  const days = ((daysRes.data ?? []) as Row[]).map(dayFromRow).sort((a, b) => a.dayNumber - b.dayNumber);
+  const dayIds = days.map((day) => day.id);
+  let stops: ItineraryStopRecord[] = [];
+  if (dayIds.length > 0) {
+    const stopsRes = await supabase.from("itinerary_stops").select("*").in("day_id", dayIds);
+    if (stopsRes.error) throw new Error(stopsRes.error.message);
+    stops = ((stopsRes.data ?? []) as Row[]).map(stopFromRow).sort((a, b) => a.sortOrder - b.sortOrder);
+  }
+
+  const lists = ((listsRes.data ?? []) as Row[]).map(listFromRow).sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name));
+  const places = ((placesRes.data ?? []) as Row[]).map(placeFromRow);
+
+  return {
+    map: clientMap,
+    lists,
+    places,
+    days,
+    stops,
+    sources: [],
+    notes: [],
+    noteLinks: [],
+    legs: [],
+    pendingProposal: null,
+  };
+}
+
+export function statsForSnapshot(snapshot: AtlasSnapshot, mapCount: number): OwnerStats {
+  const places = snapshot.places;
+  const visited = places.filter((place) => place.visited);
+  const cityKey = (snapshot.map.destination?.trim() || snapshot.map.title.trim()).toLowerCase();
+  return {
+    maps: mapCount,
+    cities: cityKey ? 1 : 0,
+    places: places.length,
+    visited: visited.length,
+    favorites: places.filter((place) => place.isFavorite).length,
+  };
+}

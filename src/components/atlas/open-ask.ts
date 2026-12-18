@@ -1,4 +1,5 @@
 import { prefilledChatUrl, type PreferredAi } from "@/lib/ai/launch";
+import { openAiHttps } from "@/lib/ai/open-external";
 
 export function openAsk(input: {
   mapId: string;
@@ -9,7 +10,7 @@ export function openAsk(input: {
 }): "new" | "saved" {
   const saved = input.savedThread?.trim() ? input.savedThread : null;
   const url = saved ?? prefilledChatUrl(input.provider, input.prompt);
-  window.open(url, "_blank", "noopener,noreferrer");
+  openAiHttps(url, { provider: input.provider });
   void navigator.clipboard?.writeText(input.prompt).catch(() => undefined);
   void fetch(`/api/maps/${input.mapId}/ai-events`, {
     method: "POST",

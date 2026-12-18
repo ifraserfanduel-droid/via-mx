@@ -1,9 +1,12 @@
 "use server";
 
+import { cookies } from "next/headers";
+
 import { getActor } from "@/lib/auth/context";
 import { DomainError } from "@/lib/domain/errors";
 import type { AtlasBundle, DiscoverMap, UserProfile } from "@/lib/domain/types";
-import { discoverMaps, planTrip, saveTaste, saveTripRoute, type PlanTripInput, type SaveTasteInput } from "@/lib/profile/service";
+import { ICON_MODE_COOKIE, type IconMode } from "@/lib/icons/mode";
+import { discoverMaps, planTrip, saveIconMode, saveTaste, saveTripRoute, type PlanTripInput, type SaveTasteInput } from "@/lib/profile/service";
 import type { ActionResult } from "@/lib/actions/atlas";
 
 async function act<T>(work: (actor: NonNullable<Awaited<ReturnType<typeof getActor>>>) => Promise<T>): Promise<ActionResult<T>> {
@@ -36,4 +39,15 @@ export async function saveTripRouteAction(
 
 export async function discoverMapsAction(city: string | null): Promise<ActionResult<DiscoverMap[]>> {
   return act((actor) => discoverMaps(actor, city));
+}
+
+export async function saveIconModeAction(mode: IconMode): Promise<ActionResult<UserProfile>> {
+  return act(async (actor) => {
+    const profile = await saveIconMode(actor, mode);
+    if (actor.mode === "supabase") {
+      const jar = await cookies();
+      jar.set(ICON_MODE_COOKIE, profile.iconMode, { path: "/", maxAge: 60 * 60 * 24 * 365, sameSite: "lax" });
+    }
+    return profile;
+  });
 }

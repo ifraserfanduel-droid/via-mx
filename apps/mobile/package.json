@@ -12,6 +12,7 @@
   "dependencies": {
     "@expo-google-fonts/lora": "^0.4.2",
     "@expo-google-fonts/source-sans-3": "^0.4.1",
+    "@gorhom/bottom-sheet": "^5.2.14",
     "@react-native-google-signin/google-signin": "^16.1.1",
     "@supabase/supabase-js": "^2.120.0",
     "@via-mx/shared": "*",
@@ -29,6 +30,9 @@
     "expo-system-ui": "~6.0.9",
     "react": "19.3.0",
     "react-native": "0.88.2",
+    "react-native-gesture-handler": "~3.3.0",
+    "react-native-maps": "1.29.11",
+    "react-native-reanimated": "4.7.1",
     "react-native-safe-area-context": "~5.6.2",
     "react-native-screens": "~4.19.0"
   },
