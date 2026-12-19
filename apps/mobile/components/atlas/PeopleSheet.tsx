@@ -1,7 +1,11 @@
-import type { CollabMember, MemberRole, ShareWindow } from "@via-mx/shared/collab/model";
+import type { CollabInvite, CollabMember, InviteRole, MemberRole, ShareWindow } from "@via-mx/shared/collab/model";
+import * as Clipboard from "expo-clipboard";
+import { useEffect, useState } from "react";
 import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { createInvite, listInvites, revokeInvite } from "@/lib/collab/invites";
+import { webAppOrigin } from "@/lib/env-web";
 import { useTheme } from "@/providers/ThemeProvider";
 
 const WINDOWS: { id: ShareWindow; label: string }[] = [
@@ -69,6 +73,8 @@ export function LiveLocationPill({
 
 export function PeopleSheet({
   visible,
+  mapId,
+  userId,
   role,
   members,
   mode,
@@ -82,6 +88,8 @@ export function PeopleSheet({
   onRemove,
 }: {
   visible: boolean;
+  mapId: string | null;
+  userId: string | null;
   role: MemberRole;
   members: CollabMember[];
   mode: ShareWindow;
@@ -95,6 +103,69 @@ export function PeopleSheet({
   onRemove: (userId: string) => void;
 }) {
   const theme = useTheme();
+  const [inviteRole, setInviteRole] = useState<InviteRole>("editor");
+  const [invites, setInvites] = useState<CollabInvite[]>([]);
+  const [inviteBusy, setInviteBusy] = useState(false);
+  const [inviteStatus, setInviteStatus] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+  const invite = invites.find((item) => item.role === inviteRole) ?? null;
+  const inviteUrl = invite ? `${webAppOrigin()}${invite.path}` : "";
+
+  useEffect(() => {
+    if (!visible || !mapId || role !== "owner") return;
+    let cancel = false;
+    void listInvites(mapId)
+      .then((rows) => {
+        if (!cancel) setInvites(rows);
+      })
+      .catch((error: unknown) => {
+        if (!cancel) setInviteStatus(error instanceof Error ? error.message : "Could not load invite links.");
+      });
+    return () => {
+      cancel = true;
+    };
+  }, [visible, mapId, role]);
+
+  async function refreshInvites() {
+    if (!mapId) return;
+    setInvites(await listInvites(mapId));
+  }
+
+  async function onCreateInvite() {
+    if (!mapId || !userId) return;
+    setInviteBusy(true);
+    setInviteStatus(null);
+    try {
+      await createInvite(mapId, userId, inviteRole);
+      await refreshInvites();
+    } catch (error) {
+      setInviteStatus(error instanceof Error ? error.message : "Could not create an invite link.");
+    } finally {
+      setInviteBusy(false);
+    }
+  }
+
+  async function onResetInvite() {
+    if (!mapId || !invite) return;
+    setInviteBusy(true);
+    setInviteStatus(null);
+    try {
+      await revokeInvite(mapId, invite.id);
+      if (userId) await createInvite(mapId, userId, invite.role);
+      await refreshInvites();
+      setCopied(false);
+    } catch (error) {
+      setInviteStatus(error instanceof Error ? error.message : "Could not reset that invite link.");
+    } finally {
+      setInviteBusy(false);
+    }
+  }
+
+  async function onCopyInvite() {
+    if (!inviteUrl) return;
+    await Clipboard.setStringAsync(inviteUrl);
+    setCopied(true);
+  }
 
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
@@ -106,6 +177,78 @@ export function PeopleSheet({
           </Pressable>
         </View>
         <ScrollView contentContainerStyle={styles.sheetScroll}>
+          {role === "owner" ? (
+            <View style={{ marginBottom: 20, gap: 10 }}>
+              <Text style={[styles.sectionTitle, { color: theme.text, fontFamily: "SourceSans3_600SemiBold" }]}>Private invite link</Text>
+              <Text style={{ color: theme.muted, fontFamily: "SourceSans3_400Regular", fontSize: 14 }}>
+                Anyone with the link can join this trip. Viewers can follow the plan. They cannot edit it.
+              </Text>
+              <View style={styles.modeRow}>
+                {(
+                  [
+                    ["editor", "Can edit"],
+                    ["viewer", "View only"],
+                  ] as const
+                ).map(([id, label]) => (
+                  <Pressable
+                    key={id}
+                    onPress={() => {
+                      setInviteRole(id);
+                      setCopied(false);
+                    }}
+                    accessibilityRole="button"
+                    style={[styles.modeChip, { backgroundColor: inviteRole === id ? theme.text : theme.map }]}
+                  >
+                    <Text style={{ color: inviteRole === id ? "#fff" : theme.text, fontFamily: "SourceSans3_400Regular", fontSize: 14 }}>{label}</Text>
+                  </Pressable>
+                ))}
+              </View>
+              {invite ? (
+                <Text style={{ color: theme.text, fontFamily: "SourceSans3_400Regular", fontSize: 13 }} selectable>
+                  {inviteUrl}
+                </Text>
+              ) : (
+                <Text style={{ color: theme.muted, fontFamily: "SourceSans3_400Regular", fontSize: 14 }}>
+                  No {inviteRole === "editor" ? "edit" : "view-only"} link yet.
+                </Text>
+              )}
+              <View style={styles.modeRow}>
+                {invite ? (
+                  <Pressable
+                    onPress={() => void onCopyInvite()}
+                    disabled={inviteBusy || busy}
+                    style={[styles.pingOutline, { borderColor: theme.hairline, opacity: inviteBusy || busy ? 0.5 : 1 }]}
+                    accessibilityRole="button"
+                  >
+                    <Text style={{ color: theme.text, fontFamily: "SourceSans3_600SemiBold" }}>{copied ? "Copied" : "Copy invite link"}</Text>
+                  </Pressable>
+                ) : (
+                  <Pressable
+                    onPress={() => void onCreateInvite()}
+                    disabled={inviteBusy || busy}
+                    style={[styles.brandBtn, { backgroundColor: theme.brand, opacity: inviteBusy || busy ? 0.5 : 1 }]}
+                    accessibilityRole="button"
+                  >
+                    <Text style={{ color: "#fff", fontFamily: "SourceSans3_600SemiBold" }}>Create invite link</Text>
+                  </Pressable>
+                )}
+                {invite ? (
+                  <Pressable
+                    onPress={() => void onResetInvite()}
+                    disabled={inviteBusy || busy}
+                    style={[styles.pingOutline, { borderColor: theme.hairline, opacity: inviteBusy || busy ? 0.5 : 1 }]}
+                    accessibilityRole="button"
+                  >
+                    <Text style={{ color: theme.text, fontFamily: "SourceSans3_600SemiBold" }}>Reset link</Text>
+                  </Pressable>
+                ) : null}
+              </View>
+              {inviteStatus ? (
+                <Text style={{ color: theme.brand, fontFamily: "SourceSans3_400Regular", fontSize: 14 }}>{inviteStatus}</Text>
+              ) : null}
+            </View>
+          ) : null}
+
           <Text style={[styles.sectionTitle, { color: theme.text, fontFamily: "SourceSans3_600SemiBold" }]}>People on this trip</Text>
           {members.map((member) => (
             <View key={member.userId} style={[styles.memberRow, { borderBottomColor: theme.hairline }]}>
@@ -268,6 +411,12 @@ const styles = StyleSheet.create({
   pingOutline: {
     alignSelf: "flex-start",
     borderWidth: 1,
+    borderRadius: 8,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+  },
+  brandBtn: {
+    alignSelf: "flex-start",
     borderRadius: 8,
     paddingHorizontal: 16,
     paddingVertical: 10,

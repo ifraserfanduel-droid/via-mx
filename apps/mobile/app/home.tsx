@@ -1,22 +1,28 @@
-import BottomSheet, { BottomSheetView } from "@gorhom/bottom-sheet";
-import { activeFilterCount, emptyFilters, visiblePlaces, type MapFilters } from "@via-mx/shared/domain/filters";
+import BottomSheet, { BottomSheetFlatList, BottomSheetScrollView } from "@gorhom/bottom-sheet";
+import { emptyFilters, visiblePlaces, type MapFilters } from "@via-mx/shared/domain/filters";
 import type { ClientMap, UserProfile } from "@via-mx/shared/domain/types";
 import { emptyProfile } from "@via-mx/shared/profile/model";
+import { mapEmojiContext } from "@via-mx/shared/places/locale";
 import { Redirect } from "expo-router";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { AskAiButton } from "@/components/atlas/AskAiButton";
+import { AskAiSheet } from "@/components/atlas/AskAiSheet";
 import { AtlasMap } from "@/components/atlas/AtlasMap";
 import { DaysTab } from "@/components/atlas/DaysTab";
-import { FilterSheet } from "@/components/atlas/FilterSheet";
+import { FilterBar } from "@/components/atlas/FilterBar";
 import { LiveLocationPill, PeopleButton, PeopleSheet } from "@/components/atlas/PeopleSheet";
+import { PersonCard } from "@/components/atlas/PersonCard";
+import { PlaceCard } from "@/components/atlas/PlaceCard";
 import { PlacesTab } from "@/components/atlas/PlacesTab";
 import { UnderlineTabs } from "@/components/atlas/UnderlineTabs";
 import { VisitedTab } from "@/components/atlas/VisitedTab";
 import { ConnectAiSheet } from "@/components/connect/ConnectAiSheet";
 import { DiscoverPanel } from "@/components/discover/DiscoverPanel";
+import { MapLegend } from "@/components/map/MapLegend";
 import { PlanTab } from "@/components/plan/PlanTab";
 import { TasteSurvey } from "@/components/profile/TasteSurvey";
 import { TripSurvey } from "@/components/profile/TripSurvey";
@@ -58,7 +64,6 @@ export default function HomeScreen() {
   const [bootError, setBootError] = useState<string | null>(null);
   const [dataLoading, setDataLoading] = useState(true);
   const [filters, setFilters] = useState<MapFilters>(emptyFilters);
-  const [filtersOpen, setFiltersOpen] = useState(false);
   const [tab, setTab] = useState<JournalTab>("places");
   const [planDayId, setPlanDayId] = useState("all");
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -70,7 +75,12 @@ export default function HomeScreen() {
   const [tasteEdit, setTasteEdit] = useState(false);
   const [tripOpen, setTripOpen] = useState(false);
   const [connectOpen, setConnectOpen] = useState(false);
-  const snapPoints = useMemo(() => ["38%", "72%"], []);
+  const [askOpen, setAskOpen] = useState(false);
+  const [sheetIndex, setSheetIndex] = useState(0);
+  const [focusLat, setFocusLat] = useState<number | null>(null);
+  const [focusLng, setFocusLng] = useState<number | null>(null);
+  const bottomSheetRef = useRef<BottomSheet>(null);
+  const snapPoints = useMemo(() => [120, "42%", "92%"], []);
 
   const mapId = view === "discover" ? null : snapshot?.map.id ?? activeMapId;
   const collab = useTripCollab(mapId, user);
@@ -131,8 +141,11 @@ export default function HomeScreen() {
 
   useEffect(() => {
     if (!user) return;
-    void refresh();
-  }, [user]);
+    const timer = setTimeout(() => {
+      void refresh();
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [user, refresh]);
 
   useEffect(() => {
     if (!user || dataLoading) return;
@@ -176,6 +189,34 @@ export default function HomeScreen() {
     return stop;
   }, [mapId, reloadSnapshot]);
 
+  const journalTab: JournalTab =
+    snapshot?.map.kind !== "trip" && (tab === "days" || tab === "plan") ? "places" : tab;
+
+  function snapSheet(index: number) {
+    setSheetIndex(index);
+    bottomSheetRef.current?.snapToIndex(index);
+  }
+
+  function toggleSheet() {
+    snapSheet(sheetIndex >= 2 ? 0 : sheetIndex + 1);
+  }
+
+  function selectPlace(id: string) {
+    setSelectedPersonId(null);
+    setSelectedId(id);
+    snapSheet(2);
+  }
+
+  function showOnMap(placeId: string) {
+    const place = snapshot?.places.find((item) => item.id === placeId);
+    if (!place) return;
+    setSelectedPersonId(null);
+    setSelectedId(place.id);
+    setFocusLat(place.lat);
+    setFocusLng(place.lng);
+    snapSheet(0);
+  }
+
   async function onTasteSaved(saved: UserProfile) {
     if (!user || !mutations) return;
     setProfile(saved);
@@ -197,7 +238,7 @@ export default function HomeScreen() {
   if (loading || dataLoading) {
     return (
       <View style={[styles.centered, { backgroundColor: theme.bg }]}>
-        <ActivityIndicator color={theme.rose} />
+        <ActivityIndicator color={theme.brand} />
       </View>
     );
   }
@@ -205,9 +246,9 @@ export default function HomeScreen() {
   if (bootError) {
     return (
       <SafeAreaView style={[styles.centered, { backgroundColor: theme.bg, padding: 24 }]}>
-        <Text style={{ color: theme.rose, fontFamily: "SourceSans3_400Regular", textAlign: "center" }}>{bootError}</Text>
+        <Text style={{ color: theme.brand, fontFamily: "SourceSans3_400Regular", textAlign: "center" }}>{bootError}</Text>
         <Pressable onPress={() => void refresh()} style={{ marginTop: 16 }}>
-          <Text style={{ color: theme.rose, fontFamily: "SourceSans3_600SemiBold", borderBottomWidth: 2, borderBottomColor: theme.rose }}>
+          <Text style={{ color: theme.brand, fontFamily: "SourceSans3_600SemiBold", borderBottomWidth: 2, borderBottomColor: theme.brand }}>
             Retry
           </Text>
         </Pressable>
@@ -217,8 +258,10 @@ export default function HomeScreen() {
 
   const showMapChrome = view !== "discover" && snapshot;
   const shown = snapshot ? visiblePlaces(snapshot, filters) : [];
-  const filterCount = activeFilterCount(filters);
   const tripMaps = maps.filter((map) => map.kind === "trip");
+  const selectedPlace = snapshot?.places.find((place) => place.id === selectedId) ?? null;
+  const selectedList = snapshot?.lists.find((list) => list.id === selectedPlace?.listId);
+  const selectedPerson = collab.pins.find((pin) => pin.userId === selectedPersonId) ?? null;
   const journalOptions: { id: JournalTab; label: string }[] =
     snapshot?.map.kind === "trip"
       ? [
@@ -229,9 +272,15 @@ export default function HomeScreen() {
         ]
       : [
           { id: "places", label: "Places" },
-          { id: "days", label: "Days" },
           { id: "visited", label: "Visited" },
         ];
+
+  const sheetHeader = showMapChrome ? (
+    <View>
+      <FilterBar snapshot={snapshot!} filters={filters} onChange={setFilters} />
+      {selectedPlace ? null : <UnderlineTabs value={journalTab} options={journalOptions} onChange={(id) => setTab(id as JournalTab)} />}
+    </View>
+  ) : null;
 
   return (
     <GestureHandlerRootView style={styles.flex}>
@@ -253,9 +302,6 @@ export default function HomeScreen() {
               ) : null}
             </View>
             <View style={styles.headerActions}>
-              <Pressable onPress={() => setConnectOpen(true)}>
-                <Text style={{ color: theme.rose, fontFamily: "SourceSans3_600SemiBold", fontSize: 13 }}>AI</Text>
-              </Pressable>
               <Pressable
                 onPress={() => {
                   setTasteEdit(true);
@@ -278,7 +324,7 @@ export default function HomeScreen() {
             <Text style={{ color: theme.muted, textAlign: "center", marginTop: 8, fontFamily: "SourceSans3_400Regular" }}>
               Plan a route with stops and dates. Stay pins are added when we can geocode your hotels.
             </Text>
-            <Pressable onPress={() => setTripOpen(true)} style={[styles.primaryBtn, { backgroundColor: theme.text, marginTop: 16 }]}>
+            <Pressable onPress={() => setTripOpen(true)} style={[styles.primaryBtn, { backgroundColor: theme.brand, marginTop: 16 }]}>
               <Text style={{ color: "#fff", fontFamily: "SourceSans3_600SemiBold" }}>Plan a trip</Text>
             </Pressable>
             {tripMaps.length > 0 ? (
@@ -302,19 +348,38 @@ export default function HomeScreen() {
           <View style={styles.mapArea}>
             <AtlasMap
               places={shown}
+              allPlaces={snapshot!.places}
+              lists={snapshot!.lists}
+              mapMeta={snapshot!.map}
               peoplePins={collab.pins}
               centerLat={snapshot!.map.centerLat}
               centerLng={snapshot!.map.centerLng}
               selectedId={selectedId}
               selectedPersonId={selectedPersonId}
-              onSelect={(id) => {
-                setSelectedPersonId(null);
-                setSelectedId(id);
-              }}
+              focusLat={focusLat}
+              focusLng={focusLng}
+              onSelect={selectPlace}
               onSelectPerson={(userId) => {
                 setSelectedId(null);
                 setSelectedPersonId(userId);
               }}
+              onMapPress={() => {
+                setSelectedId(null);
+                setSelectedPersonId(null);
+              }}
+              onPoiPress={(placeId) => {
+                const match = snapshot!.places.find((place) => place.googlePlaceId === placeId);
+                if (match) selectPlace(match.id);
+              }}
+              legendSlot={
+                <MapLegend
+                  places={snapshot!.places}
+                  lists={snapshot!.lists}
+                  countryCode={mapEmojiContext(snapshot!.map).countryCode}
+                  filters={filters}
+                  onChange={setFilters}
+                />
+              }
             />
             <View style={styles.mapFloatTop}>
               <PeopleButton members={collab.members} onPress={() => setPeopleOpen(true)} />
@@ -327,16 +392,7 @@ export default function HomeScreen() {
                 onOpen={() => setPeopleOpen(true)}
               />
             </View>
-            <View style={[styles.filterRail, { backgroundColor: `${theme.bg}ee` }]}>
-              <Pressable onPress={() => setFiltersOpen(true)} accessibilityRole="button">
-                <Text style={[styles.filterLink, { color: theme.rose, fontFamily: "SourceSans3_600SemiBold", borderBottomColor: theme.rose }]}>
-                  Filter{filterCount > 0 ? ` (${filterCount})` : ""}
-                </Text>
-              </Pressable>
-              <Text style={{ color: theme.muted, fontFamily: "SourceSans3_400Regular", fontSize: 13 }}>
-                {shown.length} shown
-              </Text>
-            </View>
+            <AskAiButton tucked={sheetIndex >= 2} onPress={() => setAskOpen(true)} />
           </View>
         ) : null}
 
@@ -346,80 +402,129 @@ export default function HomeScreen() {
               Finish your taste profile to create your local map.
             </Text>
             <Pressable onPress={() => setTasteOpen(true)} style={{ marginTop: 12 }}>
-              <Text style={{ color: theme.rose, fontFamily: "SourceSans3_600SemiBold" }}>Open taste survey</Text>
+              <Text style={{ color: theme.brand, fontFamily: "SourceSans3_600SemiBold" }}>Open taste survey</Text>
             </Pressable>
           </View>
         ) : null}
 
         {mutationError ? (
-          <Text style={[styles.mutationError, { color: theme.rose, fontFamily: "SourceSans3_400Regular" }]} accessibilityLiveRegion="polite">
+          <Text style={[styles.mutationError, { color: theme.brand, fontFamily: "SourceSans3_400Regular" }]} accessibilityLiveRegion="polite">
             {mutationError}
           </Text>
         ) : null}
 
-        <BottomSheet index={0} snapPoints={snapPoints} backgroundStyle={{ backgroundColor: theme.bg }} handleIndicatorStyle={{ backgroundColor: theme.hairline }}>
-          <BottomSheetView style={styles.sheet}>
-            {view === "discover" ? (
+        <BottomSheet
+          ref={bottomSheetRef}
+          index={0}
+          snapPoints={snapPoints}
+          enableDynamicSizing={false}
+          onChange={(index) => setSheetIndex(index)}
+          backgroundStyle={{ backgroundColor: theme.bg }}
+          handleIndicatorStyle={{ backgroundColor: theme.hairline }}
+          handleComponent={() => (
+            <Pressable onPress={toggleSheet} accessibilityRole="button" accessibilityLabel="Resize sheet" style={styles.handle}>
+              <View style={[styles.handleBar, { backgroundColor: theme.hairline }]} />
+            </Pressable>
+          )}
+        >
+          {view === "discover" ? (
+            <BottomSheetScrollView contentContainerStyle={styles.sheet}>
               <DiscoverPanel homeCity={profile?.homeCity ?? null} />
-            ) : showMapChrome ? (
-              <>
-                <UnderlineTabs value={tab} options={journalOptions} onChange={(id) => setTab(id as JournalTab)} />
-                <View style={styles.sheetBody}>
-                  {tab === "places" ? (
-                    <PlacesTab
-                      snapshot={snapshot!}
-                      filters={filters}
-                      selectedId={selectedId}
-                      busy={mutating}
-                      onSelect={setSelectedId}
-                      onToggleVisited={(placeId, visited) => void applyMutation(mutations!.markVisited(placeId, { visited }))}
-                    />
-                  ) : null}
-                  {tab === "days" ? (
-                    <DaysTab
-                      snapshot={snapshot!}
-                      selectedPlaceId={selectedId}
-                      busy={mutating}
-                      onSelectPlace={setSelectedId}
-                      onAddDay={() => {
-                        const dayNumber = snapshot!.days.reduce((max, day) => Math.max(max, day.dayNumber), 0) + 1;
-                        void applyMutation(mutations!.upsertTripDay(snapshot!.map.id, { dayNumber, title: `Day ${dayNumber}` }));
-                      }}
-                      onAddStop={(dayId, placeId) => void applyMutation(mutations!.addItineraryStop(dayId, placeId))}
-                    />
-                  ) : null}
-                  {tab === "plan" && snapshot!.map.kind === "trip" ? (
-                    <PlanTab
-                      snapshot={snapshot!}
-                      busy={mutating}
-                      planDayId={planDayId}
-                      onDay={setPlanDayId}
-                      onOpenConnect={() => setConnectOpen(true)}
-                      onSetupDays={(start, end) => {
-                        if (!user) return;
-                        void (async () => {
-                          setMutating(true);
-                          try {
-                            const next = await setupTripPlan(user.id, snapshot!.map, start, end);
-                            setSnapshot(next);
-                          } catch (error) {
-                            setMutationError(error instanceof Error ? error.message : "Could not set up days.");
-                          } finally {
-                            setMutating(false);
-                          }
-                        })();
-                      }}
-                    />
-                  ) : null}
-                  {tab === "visited" && stats ? <VisitedTab snapshot={snapshot!} stats={stats} onSelect={setSelectedId} /> : null}
-                </View>
-              </>
-            ) : (
-              <View style={styles.emptyTrips}>
-                <Text style={{ color: theme.muted }}>Select a map or switch tabs.</Text>
+            </BottomSheetScrollView>
+          ) : showMapChrome ? (
+            selectedPlace ? (
+              <BottomSheetScrollView>
+                {sheetHeader}
+                <PlaceCard
+                  place={selectedPlace}
+                  list={selectedList}
+                  map={snapshot!.map}
+                  sources={snapshot!.sources}
+                  notes={snapshot!.notes}
+                  busy={mutating}
+                  onBack={() => setSelectedId(null)}
+                  onShowOnMap={() => showOnMap(selectedPlace.id)}
+                  onToggleVisited={() =>
+                    void applyMutation(mutations!.markVisited(selectedPlace.id, { visited: !selectedPlace.visited }))
+                  }
+                  onToggleFavorite={() =>
+                    void applyMutation(
+                      mutations!.markVisited(selectedPlace.id, {
+                        visited: selectedPlace.visited,
+                        isFavorite: !selectedPlace.isFavorite,
+                      }),
+                    )
+                  }
+                />
+              </BottomSheetScrollView>
+            ) : journalTab === "places" ? (
+              <View style={styles.sheet}>
+                {sheetHeader}
+                <PlacesTab
+                  snapshot={snapshot!}
+                  filters={filters}
+                  selectedId={selectedId}
+                  busy={mutating}
+                  ScrollComponent={BottomSheetFlatList}
+                  onSelect={selectPlace}
+                  onToggleVisited={(placeId, visited) => void applyMutation(mutations!.markVisited(placeId, { visited }))}
+                  onToggleFavorite={(placeId, isFavorite) =>
+                    void applyMutation(
+                      mutations!.markVisited(placeId, {
+                        visited: snapshot!.places.find((place) => place.id === placeId)?.visited ?? false,
+                        isFavorite,
+                      }),
+                    )
+                  }
+                />
               </View>
-            )}
-          </BottomSheetView>
+            ) : (
+              <BottomSheetScrollView contentContainerStyle={styles.sheetBody}>
+                {sheetHeader}
+                {journalTab === "days" ? (
+                  <DaysTab
+                    snapshot={snapshot!}
+                    selectedPlaceId={selectedId}
+                    busy={mutating}
+                    onSelectPlace={selectPlace}
+                    onAddDay={() => {
+                      const dayNumber = snapshot!.days.reduce((max, day) => Math.max(max, day.dayNumber), 0) + 1;
+                      void applyMutation(mutations!.upsertTripDay(snapshot!.map.id, { dayNumber, title: `Day ${dayNumber}` }));
+                    }}
+                    onAddStop={(dayId, placeId) => void applyMutation(mutations!.addItineraryStop(dayId, placeId))}
+                  />
+                ) : null}
+                {journalTab === "plan" && snapshot!.map.kind === "trip" ? (
+                  <PlanTab
+                    snapshot={snapshot!}
+                    busy={mutating}
+                    planDayId={planDayId}
+                    onDay={setPlanDayId}
+                    onOpenConnect={() => setConnectOpen(true)}
+                    onSetupDays={(start, end) => {
+                      if (!user) return;
+                      void (async () => {
+                        setMutating(true);
+                        try {
+                          const next = await setupTripPlan(user.id, snapshot!.map, start, end);
+                          setSnapshot(next);
+                        } catch (error) {
+                          setMutationError(error instanceof Error ? error.message : "Could not set up days.");
+                        } finally {
+                          setMutating(false);
+                        }
+                      })();
+                    }}
+                  />
+                ) : null}
+                {journalTab === "visited" && stats ? <VisitedTab snapshot={snapshot!} stats={stats} onSelect={selectPlace} /> : null}
+              </BottomSheetScrollView>
+            )
+          ) : (
+            <BottomSheetScrollView contentContainerStyle={styles.emptyTrips}>
+              <Text style={{ color: theme.muted }}>Select a map or switch tabs.</Text>
+            </BottomSheetScrollView>
+          )}
         </BottomSheet>
 
         {view === "trips" && snapshot ? (
@@ -428,16 +533,10 @@ export default function HomeScreen() {
           </Pressable>
         ) : null}
 
-        <FilterSheet
-          visible={filtersOpen}
-          filters={filters}
-          matchCount={shown.length}
-          onChange={setFilters}
-          onClose={() => setFiltersOpen(false)}
-        />
-
         <PeopleSheet
           visible={peopleOpen}
+          mapId={mapId}
+          userId={user?.id ?? null}
           role={collab.role}
           members={collab.members}
           mode={collab.mode}
@@ -450,6 +549,8 @@ export default function HomeScreen() {
           onPing={() => void collab.ping()}
           onRemove={(userId) => void collab.removePerson(userId)}
         />
+
+        {selectedPerson ? <PersonCard pin={selectedPerson} onClose={() => setSelectedPersonId(null)} /> : null}
 
         {user ? (
           <>
@@ -485,7 +586,14 @@ export default function HomeScreen() {
           </>
         ) : null}
 
-        <ConnectAiSheet visible={connectOpen} onClose={() => setConnectOpen(false)} />
+        <ConnectAiSheet visible={connectOpen} onClose={() => setConnectOpen(false)} onRefresh={() => void reloadSnapshot()} />
+        <AskAiSheet
+          visible={askOpen}
+          map={snapshot?.map ?? null}
+          preferredAi={profile?.preferredAi ?? null}
+          onClose={() => setAskOpen(false)}
+          onRefresh={() => void reloadSnapshot()}
+        />
       </View>
     </GestureHandlerRootView>
   );
@@ -508,29 +616,18 @@ const styles = StyleSheet.create({
   mapArea: { flex: 1, minHeight: 200 },
   mapFloatTop: { position: "absolute", right: 12, top: 12, zIndex: 20 },
   mapFloatLive: { position: "absolute", left: 12, top: 12, zIndex: 20 },
-  filterRail: {
-    position: "absolute",
-    left: 12,
-    right: 12,
-    bottom: 12,
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 4,
-  },
-  filterLink: { fontSize: 16, borderBottomWidth: 2, paddingBottom: 2 },
   sheet: { flex: 1 },
-  sheetBody: { flex: 1, minHeight: 200 },
+  sheetBody: { paddingBottom: 24 },
   mutationError: { paddingHorizontal: 16, paddingVertical: 6, fontSize: 14 },
   emptyTrips: { padding: 24, alignItems: "center" },
   primaryBtn: { borderRadius: 8, paddingHorizontal: 20, paddingVertical: 12 },
   tripRow: { paddingVertical: 12, borderBottomWidth: 1, width: "100%" },
+  handle: { alignItems: "center", paddingVertical: 10 },
+  handleBar: { width: 40, height: 4, borderRadius: 2 },
   fab: {
     position: "absolute",
     right: 16,
-    bottom: "42%",
+    bottom: "46%",
     borderRadius: 24,
     paddingHorizontal: 16,
     paddingVertical: 10,

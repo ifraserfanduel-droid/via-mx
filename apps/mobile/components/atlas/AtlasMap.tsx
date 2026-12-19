@@ -1,11 +1,16 @@
+import { clusterItems, fanOffset } from "@via-mx/shared/icons/cluster";
+import { presentSlices } from "@via-mx/shared/icons/present";
+import { mapEmojiContext } from "@via-mx/shared/places/locale";
+import { pinProps } from "@via-mx/shared/places/pin-view";
 import type { PersonPin } from "@via-mx/shared/collab/model";
-import type { PlaceRecord } from "@via-mx/shared/domain/types";
-import { Component, type ErrorInfo, type ReactNode, useMemo, useState } from "react";
+import type { ListRecord, PlaceRecord } from "@via-mx/shared/domain/types";
+import { Component, type ErrorInfo, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Platform, StyleSheet, Text, View } from "react-native";
-import MapView, { Marker, PROVIDER_GOOGLE, type Region } from "react-native-maps";
+import MapView, { Marker, PROVIDER_GOOGLE, type MapPressEvent, type Region } from "react-native-maps";
 
 import { PersonPinMarker } from "@/components/atlas/PersonPinMarker";
-import { PlacePin } from "@/components/atlas/PlacePin";
+import { ClusterBubble, PlacePin } from "@/components/atlas/PlacePin";
+import { RecenterButton } from "@/components/map/RecenterButton";
 import { googleMapsApiKey } from "@/lib/env";
 import { useTheme } from "@/providers/ThemeProvider";
 
@@ -15,6 +20,8 @@ const FALLBACK_REGION: Region = {
   latitudeDelta: 0.08,
   longitudeDelta: 0.08,
 };
+
+const CLUSTER_RADIUS = 44;
 
 class MapErrorBoundary extends Component<
   { children: ReactNode; fallback: ReactNode; onError?: () => void },
@@ -26,7 +33,7 @@ class MapErrorBoundary extends Component<
     return { failed: true };
   }
 
-  componentDidCatch(_error: Error, _info: ErrorInfo) {
+  componentDidCatch() {
     this.props.onError?.();
   }
 
@@ -40,61 +47,139 @@ function MapUnavailable({ message }: { message: string }) {
   const theme = useTheme();
   return (
     <View style={[styles.wrap, styles.fallback, { backgroundColor: theme.map }]} accessibilityRole="text">
-      <Text style={[styles.fallbackTitle, { color: theme.text, fontFamily: "SourceSans3_600SemiBold" }]}>
-        Map unavailable
-      </Text>
-      <Text style={[styles.fallbackBody, { color: theme.muted, fontFamily: "SourceSans3_400Regular" }]}>
-        {message}
-      </Text>
+      <Text style={[styles.fallbackTitle, { color: theme.text, fontFamily: "SourceSans3_600SemiBold" }]}>Map unavailable</Text>
+      <Text style={[styles.fallbackBody, { color: theme.muted, fontFamily: "SourceSans3_400Regular" }]}>{message}</Text>
     </View>
   );
 }
 
+function regionForPlaces(places: PlaceRecord[], centerLat: number, centerLng: number): Region {
+  if (places.length === 0) {
+    return {
+      ...FALLBACK_REGION,
+      latitude: centerLat || FALLBACK_REGION.latitude,
+      longitude: centerLng || FALLBACK_REGION.longitude,
+    };
+  }
+  const lats = places.map((place) => place.lat);
+  const lngs = places.map((place) => place.lng);
+  const minLat = Math.min(...lats);
+  const maxLat = Math.max(...lats);
+  const minLng = Math.min(...lngs);
+  const maxLng = Math.max(...lngs);
+  return {
+    latitude: (minLat + maxLat) / 2,
+    longitude: (minLng + maxLng) / 2,
+    latitudeDelta: Math.max(0.02, (maxLat - minLat) * 1.4 || 0.08),
+    longitudeDelta: Math.max(0.02, (maxLng - minLng) * 1.4 || 0.08),
+  };
+}
+
 export function AtlasMap({
   places,
+  allPlaces,
+  lists,
+  mapMeta,
   peoplePins,
   centerLat,
   centerLng,
   selectedId,
   selectedPersonId,
+  focusLat,
+  focusLng,
   onSelect,
   onSelectPerson,
+  onMapPress,
+  onPoiPress,
+  legendSlot,
 }: {
   places: PlaceRecord[];
+  allPlaces?: PlaceRecord[];
+  lists?: ListRecord[];
+  mapMeta?: { countryCode?: string | null; centerLat?: number | null; centerLng?: number | null };
   peoplePins?: PersonPin[];
   centerLat: number;
   centerLng: number;
   selectedId: string | null;
   selectedPersonId?: string | null;
+  focusLat?: number | null;
+  focusLng?: number | null;
   onSelect: (id: string) => void;
   onSelectPerson?: (userId: string) => void;
+  onMapPress?: (coordinate: { latitude: number; longitude: number }) => void;
+  onPoiPress?: (placeId: string, coordinate: { latitude: number; longitude: number }) => void;
+  legendSlot?: ReactNode;
 }) {
   const theme = useTheme();
+  const mapRef = useRef<MapView>(null);
   const [mapFailed, setMapFailed] = useState(false);
+  const [region, setRegion] = useState<Region>(() => regionForPlaces(places, centerLat, centerLng));
+  const [trackPins, setTrackPins] = useState(true);
+  const [expandedCluster, setExpandedCluster] = useState<string | null>(null);
   const mapsKeyConfigured = Boolean(googleMapsApiKey());
-  // Android Google Maps crashes natively without com.google.android.geo.API_KEY — never mount MapView then.
   const canMountMap = Platform.OS !== "android" || mapsKeyConfigured;
 
-  const initialRegion = useMemo<Region>(() => {
-    if (places.length === 0) {
-      return {
-        ...FALLBACK_REGION,
-        latitude: centerLat || FALLBACK_REGION.latitude,
-        longitude: centerLng || FALLBACK_REGION.longitude,
-      };
+  const emojiContext = useMemo(() => (mapMeta ? mapEmojiContext(mapMeta) : { countryCode: null as string | null }), [mapMeta]);
+  const listById = useMemo(() => new Map((lists ?? []).map((list) => [list.id, list])), [lists]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setTrackPins(false), 1200);
+    return () => clearTimeout(timer);
+  }, [places]);
+
+  useEffect(() => {
+    if (focusLat == null || focusLng == null) return;
+    mapRef.current?.animateToRegion(
+      { latitude: focusLat, longitude: focusLng, latitudeDelta: region.latitudeDelta * 0.65, longitudeDelta: region.longitudeDelta * 0.65 },
+      350,
+    );
+  }, [focusLat, focusLng, region.latitudeDelta, region.longitudeDelta]);
+
+  const project = useCallback(
+    (place: PlaceRecord) => {
+      const latDelta = region.latitudeDelta || 0.08;
+      const lngDelta = region.longitudeDelta || 0.08;
+      const x = ((place.lng - region.longitude) / lngDelta) * 320 + 160;
+      const y = ((region.latitude - place.lat) / latDelta) * 320 + 160;
+      if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
+      return { x, y };
+    },
+    [region],
+  );
+
+  const stick = useMemo(() => new Set(selectedId ? [selectedId] : []), [selectedId]);
+  const clusters = useMemo(
+    () => clusterItems(places, project, CLUSTER_RADIUS, stick),
+    [places, project, stick],
+  );
+
+  const fitAll = useCallback(() => {
+    const source = allPlaces ?? places;
+  const next = regionForPlaces(source, centerLat, centerLng);
+    setRegion(next);
+    mapRef.current?.animateToRegion(next, 400);
+    setExpandedCluster(null);
+  }, [allPlaces, places, centerLat, centerLng]);
+
+  const recenterUser = useCallback(async () => {
+    try {
+      const { getCurrentPositionAsync, requestForegroundPermissionsAsync } = await import("expo-location");
+      const perm = await requestForegroundPermissionsAsync();
+      if (!perm.granted) return;
+      const pos = await getCurrentPositionAsync({});
+      mapRef.current?.animateToRegion(
+        {
+          latitude: pos.coords.latitude,
+          longitude: pos.coords.longitude,
+          latitudeDelta: 0.03,
+          longitudeDelta: 0.03,
+        },
+        400,
+      );
+    } catch {
+      fitAll();
     }
-    const lats = places.map((place) => place.lat);
-    const lngs = places.map((place) => place.lng);
-    const minLat = Math.min(...lats);
-    const maxLat = Math.max(...lats);
-    const minLng = Math.min(...lngs);
-    const maxLng = Math.max(...lngs);
-    const latitude = (minLat + maxLat) / 2;
-    const longitude = (minLng + maxLng) / 2;
-    const latitudeDelta = Math.max(0.02, (maxLat - minLat) * 1.4 || 0.08);
-    const longitudeDelta = Math.max(0.02, (maxLng - minLng) * 1.4 || 0.08);
-    return { latitude, longitude, latitudeDelta, longitudeDelta };
-  }, [places, centerLat, centerLng]);
+  }, [fitAll]);
 
   const fallback = (
     <MapUnavailable
@@ -114,21 +199,89 @@ export function AtlasMap({
     <View style={[styles.wrap, { backgroundColor: theme.map }]}>
       <MapErrorBoundary fallback={fallback} onError={() => setMapFailed(true)}>
         <MapView
+          ref={mapRef}
           style={StyleSheet.absoluteFill}
           provider={Platform.OS === "android" ? PROVIDER_GOOGLE : undefined}
-          initialRegion={initialRegion}
-          mapType="standard"
+          initialRegion={region}
+          onRegionChangeComplete={setRegion}
+          onPress={(event: MapPressEvent) => {
+            if (event.nativeEvent.action !== "marker-press") {
+              onMapPress?.(event.nativeEvent.coordinate);
+            }
+          }}
+          onPoiClick={(event) => {
+            const placeId = event.nativeEvent.placeId;
+            if (placeId) onPoiPress?.(placeId, event.nativeEvent.coordinate);
+          }}
         >
-          {places.map((place) => (
-            <Marker
-              key={place.id}
-              coordinate={{ latitude: place.lat, longitude: place.lng }}
-              onPress={() => onSelect(place.id)}
-              tracksViewChanges={selectedId === place.id}
-            >
-              <PlacePin place={place} selected={selectedId === place.id} />
-            </Marker>
-          ))}
+          {clusters.map((cluster) => {
+            if (cluster.members.length === 1) {
+              const place = cluster.members[0]!;
+              const list = listById.get(place.listId) ?? null;
+              const focused = selectedId === place.id;
+              return (
+                <Marker
+                  key={place.id}
+                  coordinate={{ latitude: place.lat, longitude: place.lng }}
+                  onPress={() => onSelect(place.id)}
+                  tracksViewChanges={trackPins || focused}
+                  zIndex={focused ? 500 : 1}
+                >
+                  <PlacePin
+                    place={place}
+                    list={list}
+                    mapContext={emojiContext}
+                    selected={focused}
+                    visited={place.visited}
+                    label={focused ? place.name : null}
+                    size={44}
+                  />
+                </Marker>
+              );
+            }
+            const clusterKey = cluster.id;
+            const fanned = expandedCluster === clusterKey;
+            if (!fanned) {
+              const head = cluster.members[0]!;
+              const list = listById.get(head.listId) ?? null;
+              const { slices } = pinProps(head, list, emojiContext.countryCode);
+              const icon = presentSlices(slices)[0]?.key ?? head.icon;
+              return (
+                <Marker
+                  key={clusterKey}
+                  coordinate={{ latitude: cluster.lat, longitude: cluster.lng }}
+                  onPress={() => setExpandedCluster(clusterKey)}
+                  tracksViewChanges={trackPins}
+                  zIndex={50}
+                >
+                  <ClusterBubble count={cluster.members.length} icon={icon} />
+                </Marker>
+              );
+            }
+            return cluster.members.map((place, index) => {
+              const offset = fanOffset(index, cluster.members.length, 0.00035);
+              return (
+                <Marker
+                  key={place.id}
+                  coordinate={{ latitude: cluster.lat + offset.y, longitude: cluster.lng + offset.x }}
+                  onPress={() => {
+                    setExpandedCluster(null);
+                    onSelect(place.id);
+                  }}
+                  tracksViewChanges={trackPins || selectedId === place.id}
+                >
+                  <PlacePin
+                    place={place}
+                    list={listById.get(place.listId) ?? null}
+                    mapContext={emojiContext}
+                    selected={selectedId === place.id}
+                    visited={place.visited}
+                    size={40}
+                  />
+                </Marker>
+              );
+            });
+          })}
           {(peoplePins ?? []).map((pin) => (
             <Marker
               key={`person-${pin.userId}`}
@@ -142,27 +295,19 @@ export function AtlasMap({
           ))}
         </MapView>
       </MapErrorBoundary>
+      <View style={styles.recenterWrap} pointerEvents="box-none">
+        <RecenterButton onFit={fitAll} onLocate={recenterUser} />
+      </View>
+      {legendSlot ? <View style={styles.legendWrap}>{legendSlot}</View> : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  wrap: {
-    flex: 1,
-    minHeight: 220,
-  },
-  fallback: {
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: 24,
-    gap: 8,
-  },
-  fallbackTitle: {
-    fontSize: 16,
-  },
-  fallbackBody: {
-    fontSize: 14,
-    lineHeight: 20,
-    textAlign: "center",
-  },
+  wrap: { flex: 1, minHeight: 220 },
+  fallback: { alignItems: "center", justifyContent: "center", paddingHorizontal: 24, gap: 8 },
+  fallbackTitle: { fontSize: 16 },
+  fallbackBody: { fontSize: 14, lineHeight: 20, textAlign: "center" },
+  recenterWrap: { position: "absolute", right: 12, bottom: 12, zIndex: 25 },
+  legendWrap: { position: "absolute", left: 12, bottom: 12, zIndex: 25, maxWidth: "72%" },
 });

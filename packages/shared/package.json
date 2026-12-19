@@ -11,7 +11,16 @@
     "./domain/atlas-mutations": "./src/domain/atlas-mutations.ts",
     "./places/composition-types": "./src/places/composition-types.ts",
     "./places/filter-tags": "./src/places/filter-tags.ts",
+    "./places/composition": "./src/places/composition.ts",
+    "./places/locale": "./src/places/locale.ts",
+    "./places/pin-view": "./src/places/pin-view.ts",
+    "./places/taxonomy": "./src/places/taxonomy.ts",
+    "./icons/catalog": "./src/icons/catalog.ts",
+    "./icons/present": "./src/icons/present.ts",
+    "./icons/cluster": "./src/icons/cluster.ts",
     "./icons/mode": "./src/icons/mode.ts",
+    "./ai/launch": "./src/ai/launch.ts",
+    "./collab/model": "./src/collab/model.ts",
     "./theme": "./src/theme/tokens.ts"
   }
 }

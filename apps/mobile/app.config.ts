@@ -20,6 +20,7 @@ const plugins: ExpoConfig["plugins"] = [
     },
   ],
   "expo-dev-client",
+  "expo-web-browser",
   [
     "expo-location",
     {

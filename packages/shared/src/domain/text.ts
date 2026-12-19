@@ -1,5 +1,6 @@
-import { DomainError } from "./errors";
 import { normalizeIconSlug, normalizeTags } from "../places/tag-utils";
+import { toPriceLevel } from "../places/taxonomy";
+import { DomainError } from "./errors";
 
 export function nowIso(): string {
   return new Date().toISOString();
@@ -84,6 +85,42 @@ export function assertMapKind(kind: string): asserts kind is "trip" | "hometown"
   if (kind !== "trip" && kind !== "hometown") {
     throw new DomainError("INVALID", "Map kind must be trip or hometown.");
   }
+}
+
+export function formatReviewCount(count: number | null): string | null {
+  if (count == null) return null;
+  if (count >= 1000) {
+    const compact = count >= 10000 ? Math.round(count / 1000) : Math.round(count / 100) / 10;
+    return `${compact}k reviews`;
+  }
+  return `${count} review${count === 1 ? "" : "s"}`;
+}
+
+export function hoursForToday(lines: string[], now = new Date()): string | null {
+  if (lines.length === 0) return null;
+  const day = now.toLocaleDateString("en-US", { weekday: "long" }).toLowerCase();
+  return lines.find((line) => line.toLowerCase().startsWith(day)) ?? lines[0] ?? null;
+}
+
+export function priceLabel(level: unknown): string | null {
+  if (level === "PRICE_LEVEL_FREE" || level === "Free") return "Free";
+  const value = toPriceLevel(level);
+  if (value == null) return null;
+  return "£".repeat(value);
+}
+
+export function googlePlaceUrl(place: {
+  lat: number;
+  lng: number;
+  googlePlaceId: string | null;
+  googleMapsUrl: string | null;
+}): string {
+  if (place.googleMapsUrl) return place.googleMapsUrl;
+  const query = `${place.lat},${place.lng}`;
+  if (place.googlePlaceId && !place.googlePlaceId.startsWith("demo:")) {
+    return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}&query_place_id=${encodeURIComponent(place.googlePlaceId)}`;
+  }
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
 }
 
 export function distanceMeters(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {

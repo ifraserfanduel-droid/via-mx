@@ -7,7 +7,8 @@
     "start": "expo start",
     "android": "expo start --android",
     "ios": "expo start --ios",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "lint": "expo lint"
   },
   "dependencies": {
     "@expo-google-fonts/lora": "^0.4.2",
@@ -18,6 +19,7 @@
     "@via-mx/shared": "*",
     "expo": "~58.1.4",
     "expo-apple-authentication": "~8.0.8",
+    "expo-clipboard": "~58.0.4",
     "expo-constants": "~18.0.13",
     "expo-crypto": "~15.0.8",
     "expo-dev-client": "~6.0.20",
@@ -29,6 +31,7 @@
     "expo-splash-screen": "~31.0.13",
     "expo-status-bar": "~58.0.6",
     "expo-system-ui": "~6.0.9",
+    "expo-web-browser": "~58.1.0",
     "react": "19.3.0",
     "react-native": "0.88.2",
     "react-native-gesture-handler": "~3.3.0",

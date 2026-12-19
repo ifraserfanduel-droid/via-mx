@@ -10,7 +10,10 @@ export interface ThemeTokens {
   hairline: string;
   map: string;
   lilac: string;
+  /** Semantic accent (filters, links). */
   rose: string;
+  /** Brand pink used for Ask AI and primary CTAs — #E54877 on web. */
+  brand: string;
 }
 
 export const lightTheme: ThemeTokens = {
@@ -21,6 +24,7 @@ export const lightTheme: ThemeTokens = {
   map: "#E0F2FE",
   lilac: "#7C3AED",
   rose: "#E11D48",
+  brand: "#E54877",
 };
 
 export const darkTheme: ThemeTokens = {
@@ -31,6 +35,7 @@ export const darkTheme: ThemeTokens = {
   map: "#1E293B",
   lilac: "#A78BFA",
   rose: "#E11D48",
+  brand: "#E54877",
 };
 
 export function themeForScheme(scheme: ColorScheme): ThemeTokens {

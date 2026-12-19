@@ -1,18 +1,32 @@
-import { Linking, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { openAiInAppBrowser } from "@/lib/ai/in-app-browser";
 import { AI_GUIDE_URL, MCP_URL } from "@/lib/env-web";
 import { useTheme } from "@/providers/ThemeProvider";
 
-export function ConnectAiSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
+export function ConnectAiSheet({
+  visible,
+  onClose,
+  onRefresh,
+}: {
+  visible: boolean;
+  onClose: () => void;
+  onRefresh?: () => void;
+}) {
   const theme = useTheme();
 
+  function close() {
+    onClose();
+    onRefresh?.();
+  }
+
   return (
-    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
+    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={close}>
       <SafeAreaView style={[styles.root, { backgroundColor: theme.bg }]}>
         <View style={[styles.header, { borderBottomColor: theme.hairline }]}>
           <Text style={[styles.title, { color: theme.text, fontFamily: "Lora_600SemiBold" }]}>Connect your AI</Text>
-          <Pressable onPress={onClose}>
+          <Pressable onPress={close}>
             <Text style={{ color: theme.muted, fontFamily: "SourceSans3_400Regular" }}>Close</Text>
           </Pressable>
         </View>
@@ -21,18 +35,18 @@ export function ConnectAiSheet({ visible, onClose }: { visible: boolean; onClose
             Via-MX does not include an in-app chat. Connect Claude, ChatGPT, or Grok to the Via-MX MCP server, then plan trips and add places from your assistant.
           </Text>
           <Pressable
-            onPress={() => void Linking.openURL(AI_GUIDE_URL)}
+            onPress={() => void openAiInAppBrowser(AI_GUIDE_URL)}
             style={[styles.linkRow, { borderColor: theme.hairline }]}
             accessibilityRole="link"
           >
-            <Text style={{ color: theme.rose, fontFamily: "SourceSans3_600SemiBold" }}>Open AI setup guide</Text>
+            <Text style={{ color: theme.brand, fontFamily: "SourceSans3_600SemiBold" }}>Open AI setup guide</Text>
           </Pressable>
           <Pressable
-            onPress={() => void Linking.openURL(MCP_URL)}
+            onPress={() => void openAiInAppBrowser(MCP_URL)}
             style={[styles.linkRow, { borderColor: theme.hairline }]}
             accessibilityRole="link"
           >
-            <Text style={{ color: theme.rose, fontFamily: "SourceSans3_600SemiBold" }}>MCP server URL</Text>
+            <Text style={{ color: theme.brand, fontFamily: "SourceSans3_600SemiBold" }}>MCP server URL</Text>
             <Text style={{ color: theme.muted, fontSize: 12, marginTop: 4 }} numberOfLines={2}>
               {MCP_URL}
             </Text>
