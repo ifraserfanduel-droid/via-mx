@@ -1,10 +1,11 @@
 import type { AtlasSnapshot } from "@via-mx/shared/domain/types";
-import { Linking, Pressable, StyleSheet, Text, View } from "react-native";
+import { choosePlanDay, tripTodayIso } from "@via-mx/shared/plan/dates";
+import { googlePlaceDirectionsUrl, defaultTravelMode, type TravelMode } from "@via-mx/shared/maps/route";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 
-import { googlePlaceUrl } from "@via-mx/shared/domain/text";
+import { openAiInAppBrowser } from "@/lib/ai/in-app-browser";
 import { useTheme } from "@/providers/ThemeProvider";
 
-/** Simplified Today tab: shows today's day plan stops (by trip start date). */
 export function TodayTab({
   snapshot,
   onSelectPlace,
@@ -13,17 +14,21 @@ export function TodayTab({
   onSelectPlace: (placeId: string) => void;
 }) {
   const theme = useTheme();
-  const today = new Date().toISOString().slice(0, 10);
-  const day =
-    snapshot.days.find((d) => d.date === today) ??
-    snapshot.days.find((d) => !d.date && d.dayNumber === 1) ??
-    snapshot.days[0];
+  const today = tripTodayIso(snapshot.map.centerLng || 0);
+  const { day, kind } = choosePlanDay(snapshot.days, today);
   const stops = day
-    ? snapshot.stops
-        .filter((stop) => stop.dayId === day.id)
-        .sort((a, b) => a.sortOrder - b.sortOrder)
+    ? snapshot.stops.filter((stop) => stop.dayId === day.id).sort((a, b) => a.sortOrder - b.sortOrder)
     : [];
   const placeById = new Map(snapshot.places.map((place) => [place.id, place]));
+
+  const heading =
+    kind === "today"
+      ? "Today"
+      : kind === "next"
+        ? "Up next"
+        : kind === "last"
+          ? "Last day"
+          : "Your trip";
 
   if (!day) {
     return (
@@ -35,16 +40,23 @@ export function TodayTab({
     );
   }
 
+  const prevPlace = stops.length > 0 ? placeById.get(stops[0]!.placeId) ?? null : null;
+
   return (
     <View style={styles.wrap}>
-      <Text style={[styles.heading, { color: theme.text, fontFamily: "Lora_600SemiBold" }]}>{day.title || `Day ${day.dayNumber}`}</Text>
+      <Text style={[styles.heading, { color: theme.text, fontFamily: "Lora_600SemiBold" }]}>{heading}</Text>
+      <Text style={{ color: theme.muted, fontFamily: "SourceSans3_400Regular" }}>
+        {day.title || `Day ${day.dayNumber}`}
+        {day.date ? ` · ${day.date}` : ""}
+      </Text>
       {stops.length === 0 ? (
         <Text style={{ color: theme.muted, fontFamily: "SourceSans3_400Regular" }}>No stops scheduled for this day yet.</Text>
       ) : (
         stops.map((stop, index) => {
           const place = placeById.get(stop.placeId);
           if (!place) return null;
-          const directions = googlePlaceUrl(place);
+          const origin = index === 0 ? prevPlace : placeById.get(stops[index - 1]!.placeId) ?? null;
+          const mode: TravelMode = (stop.travelMode as TravelMode | null) ?? defaultTravelMode(place, origin);
           return (
             <View key={stop.id} style={[styles.stop, { borderColor: theme.hairline }]}>
               <Text style={{ color: theme.lilac, fontFamily: "SourceSans3_600SemiBold" }}>Stop {index + 1}</Text>
@@ -54,7 +66,10 @@ export function TodayTab({
               {stop.timeLabel || stop.plannedStart ? (
                 <Text style={{ color: theme.muted, fontSize: 13 }}>{stop.timeLabel ?? stop.plannedStart}</Text>
               ) : null}
-              <Pressable onPress={() => void Linking.openURL(directions)} style={{ marginTop: 8 }}>
+              <Pressable
+                onPress={() => void openAiInAppBrowser(googlePlaceDirectionsUrl(place, mode))}
+                style={{ marginTop: 8 }}
+              >
                 <Text style={{ color: theme.brand, fontFamily: "SourceSans3_600SemiBold", borderBottomWidth: 2, borderBottomColor: theme.brand }}>
                   Directions
                 </Text>

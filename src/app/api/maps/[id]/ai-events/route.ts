@@ -1,20 +1,20 @@
-import { getActor } from "@/lib/auth/context";
+import { getActorForRequest } from "@/lib/auth/context";
 import { listMapEvents, readThreadUrl, recordPromptLaunch } from "@/lib/ai/activity";
 import { isPreferredAi } from "@/lib/ai/launch";
 import { DomainError } from "@/lib/domain/errors";
 import { loadProfile } from "@/lib/profile/service";
 
-async function ownerMap(mapId: string) {
-  const actor = await getActor();
+async function ownerMap(request: Request, mapId: string) {
+  const actor = await getActorForRequest(request);
   if (!actor) return { ok: false as const, response: Response.json({ error: "Sign in to continue." }, { status: 401 }) };
   const map = await actor.repo.getMapForOwner(actor.userId, mapId);
   if (!map) return { ok: false as const, response: Response.json({ error: "Map not found." }, { status: 404 }) };
   return { ok: true as const, actor };
 }
 
-export async function GET(_request: Request, context: { params: Promise<{ id: string }> }) {
+export async function GET(request: Request, context: { params: Promise<{ id: string }> }) {
   const { id } = await context.params;
-  const owned = await ownerMap(id);
+  const owned = await ownerMap(request, id);
   if (!owned.ok) return owned.response;
   const [events, thread, profile] = await Promise.all([
     listMapEvents(owned.actor.userId, id, 50),
@@ -26,7 +26,7 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
 
 export async function POST(request: Request, context: { params: Promise<{ id: string }> }) {
   const { id } = await context.params;
-  const owned = await ownerMap(id);
+  const owned = await ownerMap(request, id);
   if (!owned.ok) return owned.response;
   const body = (await request.json().catch(() => null)) as { provider?: unknown; prompt_text?: unknown; summary?: unknown } | null;
   const provider = typeof body?.provider === "string" ? body.provider.trim() : "";

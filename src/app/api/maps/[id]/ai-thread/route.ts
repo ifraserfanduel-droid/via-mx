@@ -1,10 +1,10 @@
-import { getActor } from "@/lib/auth/context";
+import { getActorForRequest } from "@/lib/auth/context";
 import { parseThreadUrl, writeThreadUrl } from "@/lib/ai/activity";
 import { DomainError } from "@/lib/domain/errors";
 
 export async function PATCH(request: Request, context: { params: Promise<{ id: string }> }) {
   const { id } = await context.params;
-  const actor = await getActor();
+  const actor = await getActorForRequest(request);
   if (!actor) return Response.json({ error: "Sign in to continue." }, { status: 401 });
   const map = await actor.repo.getMapForOwner(actor.userId, id);
   if (!map) return Response.json({ error: "Map not found." }, { status: 404 });

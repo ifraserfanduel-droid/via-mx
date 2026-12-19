@@ -5,6 +5,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { ViaMxLogo } from "@/components/brand/ViaMxLogo";
 import { acceptInvite } from "@/lib/collab/invites";
+import { acceptInviteToken } from "@/lib/web-api";
 import { labelForUser } from "@/lib/collab/collab-data";
 import { webAppOrigin } from "@/lib/env-web";
 import { useAuth } from "@/providers/AuthProvider";
@@ -25,10 +26,15 @@ export default function JoinTripScreen() {
     setBusy(true);
     setError(null);
     try {
-      await acceptInvite(inviteToken, user.id, labelForUser(user));
+      await acceptInviteToken(inviteToken);
       router.replace("/home");
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Could not join this trip in the app.");
+    } catch {
+      try {
+        await acceptInvite(inviteToken, user.id, labelForUser(user));
+        router.replace("/home");
+      } catch (fallback) {
+        setError(fallback instanceof Error ? fallback.message : "Could not join this trip in the app.");
+      }
     } finally {
       setBusy(false);
     }

@@ -1,4 +1,5 @@
 import type { PlaceSearchResult } from "@via-mx/shared/domain/types";
+import { distanceMeters } from "@via-mx/shared/domain/text";
 
 import { googleMapsApiKey } from "@/lib/env";
 
@@ -107,6 +108,76 @@ export async function searchPlaces(input: PlaceSearchInput): Promise<PlaceSearch
   }
   const payload = (await response.json()) as { places?: GooglePlace[] };
   return (payload.places ?? []).map(mapGooglePlace).filter((place): place is PlaceSearchResult => place != null);
+}
+
+function droppedPin(lat: number, lng: number, address: string | null): PlaceSearchResult {
+  const label = address?.split(",")[0]?.trim();
+  return {
+    googlePlaceId: `geo:${lat.toFixed(5)},${lng.toFixed(5)}`,
+    name: label || "Dropped pin",
+    address,
+    lat,
+    lng,
+    rating: null,
+    userRatingsTotal: null,
+    priceLevel: null,
+    weekdayHours: [],
+    openNow: null,
+    website: null,
+    phone: null,
+    googleMapsUrl: null,
+    types: [],
+    source: "google",
+  };
+}
+
+async function reverseLabel(lat: number, lng: number): Promise<string | null> {
+  try {
+    const url = new URL("https://nominatim.openstreetmap.org/reverse");
+    url.searchParams.set("format", "jsonv2");
+    url.searchParams.set("lat", String(lat));
+    url.searchParams.set("lon", String(lng));
+    const response = await fetch(url, {
+      headers: { "User-Agent": "Via-MX-Mobile/1.0", Accept: "application/json" },
+    });
+    if (!response.ok) return null;
+    const payload = (await response.json()) as { display_name?: string };
+    return payload.display_name ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** Nearest place at a map coordinate (for long-press add). */
+export async function nearbyPlace(lat: number, lng: number): Promise<PlaceSearchResult> {
+  const key = googleMapsApiKey();
+  if (!key) {
+    return droppedPin(lat, lng, null);
+  }
+  const response = await fetch("https://places.googleapis.com/v1/places:searchNearby", {
+    method: "POST",
+    headers: placesHeaders(key, SEARCH_MASK, true),
+    body: JSON.stringify({
+      maxResultCount: 1,
+      rankPreference: "DISTANCE",
+      locationRestriction: {
+        circle: {
+          center: { latitude: lat, longitude: lng },
+          radius: 80,
+        },
+      },
+    }),
+  });
+  if (response.ok) {
+    const payload = (await response.json()) as { places?: GooglePlace[] };
+    const raw = payload.places?.[0];
+    const place = raw ? mapGooglePlace(raw) : null;
+    if (place && distanceMeters({ lat, lng }, place) <= 80) {
+      return place;
+    }
+  }
+  const address = await reverseLabel(lat, lng);
+  return droppedPin(lat, lng, address);
 }
 
 export async function lookupPlace(googlePlaceId: string): Promise<PlaceSearchResult | null> {

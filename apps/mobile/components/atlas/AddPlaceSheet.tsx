@@ -11,11 +11,13 @@ export function AddPlaceSheet({
   busy,
   onClose,
   onAdd,
+  onPasteLink,
 }: {
   visible: boolean;
   snapshot: AtlasSnapshot;
   busy?: boolean;
   onClose: () => void;
+  onPasteLink?: () => void;
   onAdd: (input: {
     listId: string;
     googlePlaceId: string;
@@ -23,6 +25,7 @@ export function AddPlaceSheet({
     lat: number;
     lng: number;
     address: string | null;
+    notes?: string;
   }) => void;
 }) {
   const theme = useTheme();
@@ -101,6 +104,13 @@ export function AddPlaceSheet({
         <Pressable onPress={() => void runSearch()} style={[styles.searchBtn, { backgroundColor: theme.brand }]}>
           <Text style={{ color: "#fff", fontFamily: "SourceSans3_600SemiBold" }}>Search</Text>
         </Pressable>
+        {onPasteLink ? (
+          <Pressable onPress={onPasteLink} style={{ marginTop: 10, alignItems: "center" }}>
+            <Text style={{ color: theme.brand, fontFamily: "SourceSans3_600SemiBold", borderBottomWidth: 2, borderBottomColor: theme.brand }}>
+              Paste a link
+            </Text>
+          </Pressable>
+        ) : null}
         <Text style={[styles.label, { color: theme.lilac, fontFamily: "SourceSans3_600SemiBold" }]}>List</Text>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.listRow}>
           {snapshot.lists.map((list) => (

@@ -1,9 +1,9 @@
 import type { DiscoverMap } from "@via-mx/shared/domain/types";
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { useRouter } from "expo-router";
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 
 import { discoverPublicMaps } from "@/lib/profile/discover";
-import { webAppOrigin } from "@/lib/env-web";
 import { useTheme } from "@/providers/ThemeProvider";
 
 export function DiscoverPanel({
@@ -14,6 +14,7 @@ export function DiscoverPanel({
   onOpenMap?: (mapId: string) => void;
 }) {
   const theme = useTheme();
+  const router = useRouter();
   const [allCities, setAllCities] = useState(!homeCity);
   const [city, setCity] = useState(homeCity ?? "");
   const [maps, setMaps] = useState<DiscoverMap[]>([]);
@@ -90,9 +91,9 @@ export function DiscoverPanel({
                 </Text>
               </Pressable>
             ) : null}
-            <Pressable onPress={() => void Linking.openURL(`${webAppOrigin()}/m/${map.slug}`)} accessibilityRole="link">
+            <Pressable onPress={() => router.push(`/m/${map.slug}`)} accessibilityRole="link">
               <Text style={{ color: theme.muted, fontFamily: "SourceSans3_400Regular", fontSize: 14, textDecorationLine: "underline" }}>
-                Open on web
+                Public page
               </Text>
             </Pressable>
           </View>

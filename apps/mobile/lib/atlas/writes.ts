@@ -29,6 +29,12 @@ export async function insertMap(map: MapRecord): Promise<void> {
   fail(error);
 }
 
+export async function deleteMap(ownerId: string, mapId: string): Promise<void> {
+  const { data, error } = await getSupabase().from("maps").delete().eq("id", mapId).eq("owner_id", ownerId).select("id");
+  fail(error);
+  if (!data?.length) throw new DomainError("NOT_FOUND", "Map not found.");
+}
+
 export async function patchMap(ownerId: string, mapId: string, patch: Partial<MapRecord>): Promise<void> {
   const { data, error } = await getSupabase()
     .from("maps")
@@ -97,6 +103,20 @@ export async function insertStop(stop: ItineraryStopRecord): Promise<void> {
 
 export async function deleteStopRow(stopId: string): Promise<void> {
   const { data, error } = await getSupabase().from("itinerary_stops").delete().eq("id", stopId).select("id");
+  fail(error);
+  if (!data?.length) throw new DomainError("NOT_FOUND", "Stop not found.");
+}
+
+export async function patchStop(stopId: string, patch: Partial<ItineraryStopRecord>): Promise<void> {
+  const row: Record<string, unknown> = {};
+  if (patch.timeLabel !== undefined) row.time_label = patch.timeLabel;
+  if (patch.notes !== undefined) row.notes = patch.notes;
+  if (patch.plannedStart !== undefined) row.planned_start = patch.plannedStart;
+  if (patch.travelMode !== undefined) row.travel_mode = patch.travelMode;
+  if (patch.locked !== undefined) row.locked = patch.locked;
+  if (patch.durationMin !== undefined) row.duration_min = patch.durationMin;
+  if (Object.keys(row).length === 0) return;
+  const { data, error } = await getSupabase().from("itinerary_stops").update(row).eq("id", stopId).select("id");
   fail(error);
   if (!data?.length) throw new DomainError("NOT_FOUND", "Stop not found.");
 }

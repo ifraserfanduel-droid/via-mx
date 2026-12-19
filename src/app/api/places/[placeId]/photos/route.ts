@@ -1,4 +1,4 @@
-import { getActor } from "@/lib/auth/context";
+import { getActorForRequest } from "@/lib/auth/context";
 import { placePhotos } from "@/lib/google/photos";
 import { isSupabaseConfigured } from "@/lib/env";
 import { createSupabaseRepository } from "@/lib/supabase/repository";
@@ -6,9 +6,9 @@ import { createClient } from "@/lib/supabase/server";
 import type { AtlasRepository } from "@/lib/domain/repository";
 import type { PlaceRecord } from "@/lib/domain/types";
 
-export async function GET(_request: Request, context: { params: Promise<{ placeId: string }> }) {
+export async function GET(request: Request, context: { params: Promise<{ placeId: string }> }) {
   const { placeId } = await context.params;
-  const found = await readablePlace(placeId);
+  const found = await readablePlace(request, placeId);
   if (!found) return Response.json({ error: "Place not found." }, { status: 404 });
   const photos = await placePhotos(found.repo, found.place);
   return Response.json(
@@ -17,8 +17,11 @@ export async function GET(_request: Request, context: { params: Promise<{ placeI
   );
 }
 
-async function readablePlace(placeId: string): Promise<{ repo: AtlasRepository; place: PlaceRecord } | null> {
-  const actor = await getActor();
+async function readablePlace(
+  request: Request,
+  placeId: string,
+): Promise<{ repo: AtlasRepository; place: PlaceRecord } | null> {
+  const actor = await getActorForRequest(request);
   if (actor) {
     const place = await actor.repo.getPlace(placeId);
     return place ? { repo: actor.repo, place } : null;

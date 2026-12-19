@@ -1,4 +1,4 @@
-import { getActor } from "@/lib/auth/context";
+import { getActorForRequest } from "@/lib/auth/context";
 import { DomainError } from "@/lib/domain/errors";
 import { PLATFORM_LABEL } from "@/lib/ai/platforms";
 import { isPreferredAi } from "@/lib/ai/launch";
@@ -6,8 +6,8 @@ import { buildTestRunPrompt, testRunSummaryLabel } from "@/lib/test-runs/prompt"
 import { createTestRun, listTestRuns, presentTestRunList } from "@/lib/test-runs/service";
 import { DEFAULT_TEST_AREA } from "@/lib/test-runs/types";
 
-export async function GET() {
-  const actor = await getActor();
+export async function GET(request: Request) {
+  const actor = await getActorForRequest(request);
   if (!actor) return Response.json({ error: "Sign in to continue." }, { status: 401 });
   try {
     const runs = await listTestRuns(actor.userId);
@@ -19,7 +19,7 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  const actor = await getActor();
+  const actor = await getActorForRequest(request);
   if (!actor) return Response.json({ error: "Sign in to continue." }, { status: 401 });
   const body = (await request.json().catch(() => null)) as {
     label?: unknown;

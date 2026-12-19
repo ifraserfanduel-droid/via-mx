@@ -56,3 +56,36 @@ export function dayIsOutside(day: Pick<TripDayRecord, "date">, start: string | n
   if (!isIsoDate(day.date) || !isIsoDate(start) || !isIsoDate(end)) return false;
   return day.date < start || day.date > end;
 }
+
+export function tripTimeZone(lng: number): string {
+  const offset = Math.max(-12, Math.min(14, Math.round(lng / 15)));
+  if (offset === 0) return "Etc/GMT";
+  return offset > 0 ? `Etc/GMT-${offset}` : `Etc/GMT+${-offset}`;
+}
+
+export function tripTodayIso(lng: number, now = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: tripTimeZone(lng),
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(now);
+}
+
+export type TodayKind = "today" | "next" | "last" | "empty";
+
+export function choosePlanDay<T extends { id: string; date: string | null; dayNumber: number }>(
+  days: T[],
+  today: string,
+): { day: T | null; kind: TodayKind } {
+  const ordered = [...days].sort((a, b) => a.dayNumber - b.dayNumber);
+  if (ordered.length === 0) return { day: null, kind: "empty" };
+  const dated = ordered.filter((day) => isIsoDate(day.date));
+  const match = dated.find((day) => day.date === today);
+  if (match) return { day: match, kind: "today" };
+  const upcoming = dated.find((day) => (day.date ?? "") > today);
+  if (upcoming) return { day: upcoming, kind: "next" };
+  const past = [...dated].reverse().find((day) => (day.date ?? "") < today);
+  if (past) return { day: past, kind: "last" };
+  return { day: ordered[0], kind: "next" };
+}

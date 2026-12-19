@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-import { getActor } from "@/lib/auth/context";
+import { getActorForRequest } from "@/lib/auth/context";
 import { issueAuthorizationCode, OAuthError } from "@/lib/auth/oauth";
 import { redirectWithQuery, resolveAuthorizeRequest } from "@/lib/auth/oauth-request";
 import { safeNext } from "@/lib/auth/safe-next";
@@ -18,7 +18,7 @@ export async function POST(request: Request) {
       return NextResponse.redirect(new URL("/login", request.url), 303);
     }
     const { request: authRequest, client } = await resolveAuthorizeRequest(fields);
-    const actor = await getActor();
+    const actor = await getActorForRequest(request);
     if (!actor || actor.mode !== "supabase") {
       const params = new URLSearchParams();
       for (const key of ["client_id", "redirect_uri", "response_type", "code_challenge", "code_challenge_method", "scope", "state"]) {

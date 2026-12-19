@@ -1,4 +1,5 @@
 import type { UserProfile } from "@via-mx/shared/domain/types";
+import type { IconMode } from "@via-mx/shared/icons/mode";
 import {
   BUDGETS,
   COMPANIONS,
@@ -16,7 +17,8 @@ import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { ChoiceChips } from "@/components/profile/ChoiceChips";
-import { saveTasteProfile } from "@/lib/profile/profile-store";
+import { saveIconMode, saveTasteProfile } from "@/lib/profile/profile-store";
+import { ViaIcon } from "@/components/icons/ViaIcon";
 import { useTheme } from "@/providers/ThemeProvider";
 
 const STEPS = 4;
@@ -55,6 +57,19 @@ export function TasteSurvey({
   const [privateFields, setPrivateFields] = useState(taste.privateFields ?? []);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const [iconMode, setIconMode] = useState<IconMode>(profile.iconMode ?? "coloured");
+
+  async function pickIconMode(next: IconMode) {
+    setIconMode(next);
+    if (editing) {
+      try {
+        const saved = await saveIconMode(userId, next);
+        onSaved(saved);
+      } catch (reason) {
+        setError(reason instanceof Error ? reason.message : "Could not save icon style.");
+      }
+    }
+  }
 
   async function finish() {
     setPending(true);
@@ -170,6 +185,38 @@ export function TasteSurvey({
               />
             </>
           )}
+          {editing ? (
+            <View style={styles.field}>
+              <Text style={[styles.label, { color: theme.lilac, textTransform: "uppercase", fontSize: 12 }]}>Icon style</Text>
+              <View style={styles.iconRow}>
+                {(["coloured", "mono"] as const).map((option) => {
+                  const selected = iconMode === option;
+                  return (
+                    <Pressable
+                      key={option}
+                      onPress={() => void pickIconMode(option)}
+                      style={[
+                        styles.iconCard,
+                        {
+                          borderColor: selected ? theme.brand : theme.hairline,
+                          backgroundColor: selected ? `${theme.brand}18` : theme.bg,
+                        },
+                      ]}
+                    >
+                      <Text style={{ fontFamily: "SourceSans3_600SemiBold", color: theme.text }}>
+                        {option === "coloured" ? "Coloured" : "Monochrome"}
+                      </Text>
+                      <View style={[styles.iconSamples, option === "mono" ? { opacity: 0.85 } : null]}>
+                        {(["tacos", "cocktail-bar", "coffee"] as const).map((name) => (
+                          <ViaIcon key={name} name={name} size={20} />
+                        ))}
+                      </View>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+          ) : null}
           {error ? <Text style={{ color: theme.rose, marginTop: 8 }}>{error}</Text> : null}
           <View style={styles.actions}>
             {!editing && step > 1 ? (
@@ -230,4 +277,7 @@ const styles = StyleSheet.create({
   tall: { minHeight: 80, textAlignVertical: "top" },
   actions: { marginTop: 16, gap: 8 },
   btn: { borderRadius: 8, paddingVertical: 12, alignItems: "center", borderWidth: 1, borderColor: "transparent" },
+  iconRow: { flexDirection: "row", gap: 8 },
+  iconCard: { flex: 1, borderWidth: 1, borderRadius: 12, padding: 12, gap: 8 },
+  iconSamples: { flexDirection: "row", justifyContent: "center", gap: 6 },
 });

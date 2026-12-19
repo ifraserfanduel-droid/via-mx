@@ -1,10 +1,10 @@
-import { getActor } from "@/lib/auth/context";
+import { getActorForRequest } from "@/lib/auth/context";
 import { parsePreferredAi } from "@/lib/ai/activity";
 import { DomainError } from "@/lib/domain/errors";
 import { savePreferredAi } from "@/lib/profile/service";
 
 export async function PATCH(request: Request) {
-  const actor = await getActor();
+  const actor = await getActorForRequest(request);
   if (!actor) return Response.json({ error: "Sign in to continue." }, { status: 401 });
   const body = (await request.json().catch(() => null)) as { preferred_ai?: unknown } | null;
   try {

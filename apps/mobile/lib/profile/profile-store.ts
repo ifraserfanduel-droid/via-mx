@@ -47,6 +47,11 @@ export async function saveUserProfile(userId: string, profile: UserProfile): Pro
 
 export type SaveTasteInput = { homeCity: string; taste: TasteProfile };
 
+export async function saveIconMode(userId: string, iconMode: UserProfile["iconMode"]): Promise<UserProfile> {
+  const existing = await loadUserProfile(userId);
+  return saveUserProfile(userId, { ...existing, iconMode });
+}
+
 export async function saveTasteProfile(userId: string, input: SaveTasteInput): Promise<UserProfile> {
   const homeCity = input.homeCity.trim();
   if (!homeCity) throw new DomainError("INVALID", "Add your home city to finish.");

@@ -90,7 +90,9 @@ export function AtlasMap({
   onSelect,
   onSelectPerson,
   onMapPress,
+  onLongPress,
   onPoiPress,
+  draftPin,
   legendSlot,
 }: {
   places: PlaceRecord[];
@@ -107,7 +109,9 @@ export function AtlasMap({
   onSelect: (id: string) => void;
   onSelectPerson?: (userId: string) => void;
   onMapPress?: (coordinate: { latitude: number; longitude: number }) => void;
+  onLongPress?: (coordinate: { latitude: number; longitude: number }) => void;
   onPoiPress?: (placeId: string, coordinate: { latitude: number; longitude: number }) => void;
+  draftPin?: { latitude: number; longitude: number } | null;
   legendSlot?: ReactNode;
 }) {
   const theme = useTheme();
@@ -209,6 +213,9 @@ export function AtlasMap({
               onMapPress?.(event.nativeEvent.coordinate);
             }
           }}
+          onLongPress={(event) => {
+            onLongPress?.(event.nativeEvent.coordinate);
+          }}
           onPoiClick={(event) => {
             const placeId = event.nativeEvent.placeId;
             if (placeId) onPoiPress?.(placeId, event.nativeEvent.coordinate);
@@ -282,6 +289,9 @@ export function AtlasMap({
               );
             });
           })}
+          {draftPin ? (
+            <Marker coordinate={draftPin} pinColor="#E54877" zIndex={400} />
+          ) : null}
           {(peoplePins ?? []).map((pin) => (
             <Marker
               key={`person-${pin.userId}`}

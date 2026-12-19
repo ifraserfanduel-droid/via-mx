@@ -1,8 +1,8 @@
-import { getActor } from "@/lib/auth/context";
+import { getActorForRequest } from "@/lib/auth/context";
 import { collabStatus, revokeInvite } from "@/lib/collab/service";
 
-export async function DELETE(_request: Request, context: { params: Promise<{ id: string; inviteId: string }> }) {
-  const actor = await getActor();
+export async function DELETE(request: Request, context: { params: Promise<{ id: string; inviteId: string }> }) {
+  const actor = await getActorForRequest(request);
   if (!actor) return Response.json({ error: "Sign in to continue." }, { status: 401 });
   const { id, inviteId } = await context.params;
   try {

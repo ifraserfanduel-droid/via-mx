@@ -6,6 +6,9 @@ import type {
   OwnerStats,
   PlaceComposition,
   PlaceRecord,
+  PlanProposalRecord,
+  ProposalKind,
+  ProposalStatus,
   TripDayRecord,
 } from "@via-mx/shared/domain/types";
 
@@ -167,6 +170,37 @@ export async function listOwnedMaps(_userId: string): Promise<ClientMap[]> {
   return ((data ?? []) as Row[]).map((row) => mapFromRow(row));
 }
 
+const PROPOSAL_KINDS: ProposalKind[] = ["generate", "regenerate", "swap"];
+const PROPOSAL_STATUSES: ProposalStatus[] = ["pending", "accepted", "discarded", "failed"];
+
+function proposalFromRow(row: Row): PlanProposalRecord {
+  const kind = text(row.kind);
+  const status = text(row.status);
+  return {
+    id: String(row.id),
+    mapId: String(row.map_id),
+    createdBy: String(row.created_by),
+    kind: PROPOSAL_KINDS.includes(kind as ProposalKind) ? (kind as ProposalKind) : "generate",
+    status: PROPOSAL_STATUSES.includes(status as ProposalStatus) ? (status as ProposalStatus) : "pending",
+    input: row.input && typeof row.input === "object" ? (row.input as Record<string, unknown>) : {},
+    result: (row.result ?? { summary: "", notices: [], days: [], unplaced: [], swap: null }) as PlanProposalRecord["result"],
+    model: text(row.model),
+    createdAt: String(row.created_at),
+    decidedAt: text(row.decided_at),
+  };
+}
+
+export async function resolvePublicMapIdBySlug(slug: string): Promise<string | null> {
+  const { data, error } = await getSupabase()
+    .from("maps")
+    .select("id")
+    .eq("slug", slug)
+    .eq("is_public", true)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  return data?.id ? String(data.id) : null;
+}
+
 export async function loadAtlasSnapshot(mapId: string): Promise<AtlasSnapshot> {
   const supabase = getSupabase();
   const { data: mapRow, error: mapError } = await supabase.from("maps").select("*").eq("id", mapId).maybeSingle();
@@ -196,6 +230,19 @@ export async function loadAtlasSnapshot(mapId: string): Promise<AtlasSnapshot> {
   const lists = ((listsRes.data ?? []) as Row[]).map(listFromRow).sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name));
   const places = ((placesRes.data ?? []) as Row[]).map(placeFromRow);
 
+  const proposalRes = await supabase
+    .from("plan_proposals")
+    .select("*")
+    .eq("map_id", mapId)
+    .eq("status", "pending")
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (proposalRes.error && !proposalRes.error.message.includes("plan_proposals")) {
+    throw new Error(proposalRes.error.message);
+  }
+  const pendingProposal = proposalRes.data ? proposalFromRow(proposalRes.data as Row) : null;
+
   return {
     map: clientMap,
     lists,
@@ -206,7 +253,7 @@ export async function loadAtlasSnapshot(mapId: string): Promise<AtlasSnapshot> {
     notes: [],
     noteLinks: [],
     legs: [],
-    pendingProposal: null,
+    pendingProposal,
   };
 }
 

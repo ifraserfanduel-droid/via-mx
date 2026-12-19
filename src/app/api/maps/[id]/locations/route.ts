@@ -1,8 +1,8 @@
-import { getActor } from "@/lib/auth/context";
+import { getActorForRequest } from "@/lib/auth/context";
 import { clearLocation, collabStatus, listLocations, saveLocation } from "@/lib/collab/service";
 
-export async function GET(_request: Request, context: { params: Promise<{ id: string }> }) {
-  const actor = await getActor();
+export async function GET(request: Request, context: { params: Promise<{ id: string }> }) {
+  const actor = await getActorForRequest(request);
   if (!actor) return Response.json({ error: "Sign in to continue." }, { status: 401 });
   const { id } = await context.params;
   try {
@@ -13,7 +13,7 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
 }
 
 export async function POST(request: Request, context: { params: Promise<{ id: string }> }) {
-  const actor = await getActor();
+  const actor = await getActorForRequest(request);
   if (!actor) return Response.json({ error: "Sign in to continue." }, { status: 401 });
   const { id } = await context.params;
   const body = (await request.json().catch(() => null)) as {
@@ -41,8 +41,8 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   }
 }
 
-export async function DELETE(_request: Request, context: { params: Promise<{ id: string }> }) {
-  const actor = await getActor();
+export async function DELETE(request: Request, context: { params: Promise<{ id: string }> }) {
+  const actor = await getActorForRequest(request);
   if (!actor) return Response.json({ error: "Sign in to continue." }, { status: 401 });
   const { id } = await context.params;
   try {

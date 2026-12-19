@@ -1,0 +1,94 @@
+import type { PlanProposalRecord } from "@via-mx/shared/domain/types";
+
+import { webAppOrigin } from "@/lib/env-web";
+import { getSupabase } from "@/lib/supabase";
+
+async function bearerHeaders(extra?: HeadersInit): Promise<HeadersInit> {
+  const { data } = await getSupabase().auth.getSession();
+  const token = data.session?.access_token;
+  if (!token) throw new Error("Sign in to continue.");
+  return {
+    Authorization: `Bearer ${token}`,
+    "Content-Type": "application/json",
+    ...extra,
+  };
+}
+
+async function apiJson<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(`${webAppOrigin()}${path}`, {
+    ...init,
+    headers: await bearerHeaders(init?.headers),
+  });
+  const body = (await res.json().catch(() => ({}))) as { error?: string } & T;
+  if (!res.ok) throw new Error(body.error ?? `Request failed (${res.status})`);
+  return body;
+}
+
+export async function previewImportedLink(mapId: string, url: string) {
+  return apiJson<{ preview: unknown; query: string | null; results: unknown[] }>(`/api/maps/${mapId}/sources/preview`, {
+    method: "POST",
+    body: JSON.stringify({ url }),
+  });
+}
+
+export async function commitImportedLink(
+  mapId: string,
+  input: Record<string, unknown>,
+) {
+  return apiJson<{ ok: boolean }>(`/api/maps/${mapId}/sources/commit`, {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+}
+
+export async function generatePlan(mapId: string, dayId?: string | null) {
+  return apiJson<{ proposal: PlanProposalRecord }>(`/api/maps/${mapId}/plan/generate`, {
+    method: "POST",
+    body: JSON.stringify({ dayId: dayId ?? null }),
+  });
+}
+
+export async function swapPlanStop(mapId: string, stopId: string) {
+  return apiJson<{ proposal: PlanProposalRecord }>(`/api/maps/${mapId}/plan/swap`, {
+    method: "POST",
+    body: JSON.stringify({ stopId }),
+  });
+}
+
+export async function acceptPlanProposal(mapId: string, proposalId: string, choice?: number | null) {
+  return apiJson<{ ok: true }>(`/api/maps/${mapId}/plan/proposals/${proposalId}/accept`, {
+    method: "POST",
+    body: JSON.stringify({ choice: choice ?? null }),
+  });
+}
+
+export async function discardPlanProposal(mapId: string, proposalId: string) {
+  return apiJson<{ ok: true }>(`/api/maps/${mapId}/plan/proposals/${proposalId}/discard`, {
+    method: "POST",
+    body: JSON.stringify({}),
+  });
+}
+
+export async function refreshPlanLegs(mapId: string, dayId?: string | null) {
+  return apiJson<{ days: unknown[]; stops: unknown[] }>(`/api/maps/${mapId}/plan/legs`, {
+    method: "POST",
+    body: JSON.stringify({ dayId: dayId ?? null }),
+  });
+}
+
+export async function acceptInviteToken(token: string) {
+  return apiJson<{ mapId: string; status: string }>(`/api/invites/${encodeURIComponent(token)}/accept`, {
+    method: "POST",
+    body: JSON.stringify({}),
+  });
+}
+
+export async function fetchPlacePhotos(placeId: string) {
+  return apiJson<{ photos: { name: string; authorAttributions?: { displayName?: string }[] }[] }>(
+    `/api/places/${encodeURIComponent(placeId)}/photos`,
+  );
+}
+
+export function placePhotoUrl(photoName: string): string {
+  return `${webAppOrigin()}/api/places/photos/media?name=${encodeURIComponent(photoName)}`;
+}

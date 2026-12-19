@@ -1,6 +1,8 @@
 import * as WebBrowser from "expo-web-browser";
 import { Platform } from "react-native";
 
+import { isPartialBrowserSupported, openPartialBrowser } from "via-partial-browser";
+
 /** Brand AI entry points — always open in browser (not ChatGPT app) for MCP connect. */
 export const CHATGPT_PLUGINS_URL = "https://chatgpt.com/#settings/Connectors";
 
@@ -14,10 +16,18 @@ export type AiBrowserPlatform = keyof typeof PLATFORM_CONNECT_URL;
 
 /**
  * Open a provider URL in an in-app browser sheet when supported.
- * expo-web-browser on Android uses Chrome Custom Tabs; height is OS-controlled (typically ~partial sheet on recent Chrome).
- * Falls back to full-screen in-app browser when partial customization is unavailable.
+ * On Android tries partial-height Custom Tabs first, then expo-web-browser PAGE_SHEET, then FULL_SCREEN.
  */
 export async function openAiInAppBrowser(url: string): Promise<WebBrowser.WebBrowserResult> {
+  if (Platform.OS === "android" && isPartialBrowserSupported()) {
+    try {
+      await openPartialBrowser(url, { heightRatio: 0.65 });
+      return { type: WebBrowser.WebBrowserResultType.OPENED };
+    } catch {
+      // fall through
+    }
+  }
+
   const options: WebBrowser.WebBrowserOpenOptions = {
     presentationStyle: WebBrowser.WebBrowserPresentationStyle.PAGE_SHEET,
     controlsColor: "#E54877",

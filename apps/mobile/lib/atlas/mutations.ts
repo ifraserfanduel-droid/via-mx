@@ -21,11 +21,12 @@ import {
   type UpdatePlaceInput,
 } from "@via-mx/shared/domain/atlas-mutations";
 import { DomainError, isDomainError } from "@via-mx/shared/domain/errors";
-import type { AtlasSnapshot, ClientMap, ListRecord, PlaceRecord } from "@via-mx/shared/domain/types";
+import type { AtlasSnapshot, ClientMap, ItineraryStopRecord, ListRecord, PlaceRecord } from "@via-mx/shared/domain/types";
 
 import { loadAtlasSnapshot, listOwnedMaps } from "@/lib/atlas/load-atlas";
 import {
   deleteDayRow,
+  deleteMap,
   deletePlaceRow,
   deleteStopRow,
   insertDay,
@@ -37,6 +38,7 @@ import {
   patchList,
   patchMap,
   patchPlace,
+  patchStop,
   setStopOrder,
   touchMapUpdated,
 } from "@/lib/atlas/writes";
@@ -77,6 +79,16 @@ export function createAtlasMutations(ownerId: string, getSnapshot: () => AtlasSn
         const map = buildNewMap(ownerId, id, input);
         await insertMap(map);
         return reload(id);
+      });
+    },
+
+    async deleteMap(mapId: string) {
+      return wrap(async () => {
+        await deleteMap(ownerId, mapId);
+        const maps = await listOwnedMaps(ownerId);
+        const nextId = maps[0]?.id;
+        if (!nextId) throw new DomainError("NOT_FOUND", "No maps left.");
+        return reload(nextId);
       });
     },
 
@@ -236,6 +248,20 @@ export function createAtlasMutations(ownerId: string, getSnapshot: () => AtlasSn
           .sort((a, b) => a.sortOrder - b.sortOrder)
           .map((item) => item.id);
         await setStopOrder(stop.dayId, remaining);
+        await touchMapUpdated(snapshot.map.id, ownerId);
+        return reload(snapshot.map.id);
+      });
+    },
+
+    async updateStopPlan(
+      stopId: string,
+      patch: { timeLabel?: string | null; plannedStart?: string | null; travelMode?: ItineraryStopRecord["travelMode"] },
+    ) {
+      return wrap(async () => {
+        const snapshot = getSnapshot();
+        if (!snapshot) throw new DomainError("NOT_FOUND", "Map not loaded.");
+        if (!snapshot.stops.some((stop) => stop.id === stopId)) throw new DomainError("NOT_FOUND", "Stop not found.");
+        await patchStop(stopId, patch);
         await touchMapUpdated(snapshot.map.id, ownerId);
         return reload(snapshot.map.id);
       });

@@ -4,6 +4,7 @@ import { mapEmojiContext } from "@via-mx/shared/places/locale";
 import { tagLabel } from "@via-mx/shared/places/taxonomy";
 import { Linking, Pressable, StyleSheet, Text, View } from "react-native";
 
+import { PlacePhotos } from "@/components/atlas/PlacePhotos";
 import { PlacePin } from "@/components/atlas/PlacePin";
 import { useTheme } from "@/providers/ThemeProvider";
 
@@ -52,11 +53,7 @@ export function PlaceCard({
           <Text style={{ color: theme.text, fontFamily: "Lora_600SemiBold", fontSize: 28, lineHeight: 34 }}>{place.name}</Text>
         </View>
       </View>
-      <View style={[styles.photos, { backgroundColor: theme.map, borderColor: theme.hairline }]}>
-        <Text style={{ color: theme.muted, fontFamily: "SourceSans3_400Regular" }}>
-          {place.photoRefs && place.photoRefs.length > 0 ? `${place.photoRefs.length} photos` : "Photos"}
-        </Text>
-      </View>
+      <PlacePhotos googlePlaceId={place.googlePlaceId} />
       <View style={styles.actions}>
         {onShowOnMap ? (
           <Pressable onPress={onShowOnMap} style={[styles.actionBtn, { borderColor: theme.hairline }]} accessibilityRole="button">

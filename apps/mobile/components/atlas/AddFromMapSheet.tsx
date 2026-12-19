@@ -1,0 +1,173 @@
+import type { AtlasSnapshot, ListRecord, PlaceRecord, PlaceSearchResult } from "@via-mx/shared/domain/types";
+import { useEffect, useState } from "react";
+import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+
+import { nearbyPlace } from "@/lib/google/places";
+import { useTheme } from "@/providers/ThemeProvider";
+
+export type MapPick =
+  | { status: "loading"; label: string; point: { lat: number; lng: number } }
+  | { status: "ready"; place: PlaceSearchResult; point: { lat: number; lng: number } }
+  | { status: "error"; message: string; point: { lat: number; lng: number } };
+
+export function AddFromMapSheet({
+  visible,
+  pick,
+  snapshot,
+  busy,
+  onClose,
+  onSave,
+}: {
+  visible: boolean;
+  pick: MapPick | null;
+  snapshot: AtlasSnapshot;
+  busy?: boolean;
+  onClose: () => void;
+  onSave: (input: {
+    listId: string;
+    name: string;
+    lat: number;
+    lng: number;
+    address: string | null;
+    googlePlaceId: string;
+    notes?: string;
+  }) => void;
+}) {
+  const theme = useTheme();
+  const [listId, setListId] = useState(snapshot.lists[0]?.id ?? "");
+  const [notes, setNotes] = useState("");
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!visible) return;
+    const timer = setTimeout(() => {
+      setListId(snapshot.lists[0]?.id ?? "");
+      setNotes("");
+      setError(null);
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [visible, snapshot.lists]);
+
+  const saved: PlaceRecord | null =
+    pick?.status === "ready"
+      ? (snapshot.places.find(
+          (place) =>
+            place.googlePlaceId === pick.place.googlePlaceId ||
+            (Math.abs(place.lat - pick.place.lat) < 0.0001 && Math.abs(place.lng - pick.place.lng) < 0.0001),
+        ) ?? null)
+      : null;
+
+  function submit() {
+    if (!pick || pick.status !== "ready") return;
+    if (!listId) {
+      setError("Create a list first.");
+      return;
+    }
+    onSave({
+      listId,
+      name: pick.place.name,
+      lat: pick.place.lat,
+      lng: pick.place.lng,
+      address: pick.place.address,
+      googlePlaceId: pick.place.googlePlaceId,
+      notes: notes.trim() || undefined,
+    });
+  }
+
+  return (
+    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
+      <View style={[styles.safe, { backgroundColor: theme.bg }]}>
+        <View style={styles.header}>
+          <Pressable onPress={onClose}>
+            <Text style={{ color: theme.muted }}>Cancel</Text>
+          </Pressable>
+          <Text style={[styles.title, { fontFamily: "Lora_600SemiBold", color: theme.text }]}>
+            {pick?.status === "loading" ? pick.label : "Add this spot"}
+          </Text>
+          <View style={{ width: 48 }} />
+        </View>
+        {!pick ? (
+          <Text style={{ color: theme.muted, padding: 16 }}>Long-press the map to pick a spot.</Text>
+        ) : pick.status === "loading" ? (
+          <View style={styles.center}>
+            <ActivityIndicator color={theme.brand} />
+            <Text style={{ color: theme.muted, marginTop: 12, fontFamily: "SourceSans3_400Regular" }}>Fetching the place…</Text>
+          </View>
+        ) : pick.status === "error" ? (
+          <Text style={{ color: theme.brand, padding: 16, fontFamily: "SourceSans3_400Regular" }}>{pick.message}</Text>
+        ) : (
+          <ScrollView contentContainerStyle={styles.body}>
+            <Text style={{ color: theme.text, fontFamily: "Lora_600SemiBold", fontSize: 22 }}>{pick.place.name}</Text>
+            {pick.place.address ? (
+              <Text style={{ color: theme.muted, marginTop: 4, fontFamily: "SourceSans3_400Regular" }}>{pick.place.address}</Text>
+            ) : null}
+            {pick.place.rating != null ? (
+              <Text style={{ color: theme.text, marginTop: 8, fontFamily: "SourceSans3_400Regular" }}>
+                {pick.place.rating.toFixed(1)}
+                {pick.place.userRatingsTotal ? ` · ${pick.place.userRatingsTotal} reviews` : ""}
+              </Text>
+            ) : null}
+            {saved ? (
+              <Text style={{ color: theme.muted, marginTop: 8, fontFamily: "SourceSans3_600SemiBold" }}>Already on this map.</Text>
+            ) : null}
+            <Text style={[styles.label, { color: theme.lilac }]}>List</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.listRow}>
+              {snapshot.lists.map((list: ListRecord) => (
+                <Pressable
+                  key={list.id}
+                  onPress={() => setListId(list.id)}
+                  style={[styles.chip, { borderColor: listId === list.id ? theme.brand : theme.hairline }]}
+                >
+                  <Text style={{ color: theme.text }}>{list.name}</Text>
+                </Pressable>
+              ))}
+            </ScrollView>
+            <Text style={[styles.label, { color: theme.lilac }]}>Notes</Text>
+            <TextInput
+              value={notes}
+              onChangeText={setNotes}
+              placeholder="Optional note"
+              placeholderTextColor={theme.muted}
+              multiline
+              style={[styles.notes, { borderColor: theme.hairline, color: theme.text }]}
+            />
+            {error ? <Text style={{ color: theme.brand }}>{error}</Text> : null}
+            <Pressable
+              disabled={busy || Boolean(saved)}
+              onPress={submit}
+              style={[styles.save, { backgroundColor: theme.brand, opacity: busy || saved ? 0.5 : 1 }]}
+            >
+              <Text style={{ color: "#fff", fontFamily: "SourceSans3_600SemiBold" }}>{saved ? "Already saved" : "Add to list"}</Text>
+            </Pressable>
+          </ScrollView>
+        )}
+      </View>
+    </Modal>
+  );
+}
+
+export async function resolveMapPick(point: { lat: number; lng: number }): Promise<MapPick> {
+  try {
+    const place = await nearbyPlace(point.lat, point.lng);
+    return { status: "ready", place, point };
+  } catch (reason) {
+    return {
+      status: "error",
+      message: reason instanceof Error ? reason.message : "Could not load this spot.",
+      point,
+    };
+  }
+}
+
+const styles = StyleSheet.create({
+  safe: { flex: 1 },
+  header: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", padding: 16 },
+  title: { fontSize: 18 },
+  center: { padding: 32, alignItems: "center" },
+  body: { padding: 16, gap: 10, paddingBottom: 40 },
+  label: { fontFamily: "SourceSans3_600SemiBold", fontSize: 12, textTransform: "uppercase", marginTop: 8 },
+  listRow: { gap: 8, paddingVertical: 4 },
+  chip: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
+  notes: { borderWidth: 1, borderRadius: 8, padding: 12, minHeight: 72, fontFamily: "SourceSans3_400Regular", textAlignVertical: "top" },
+  save: { borderRadius: 999, paddingVertical: 14, alignItems: "center", marginTop: 8 },
+});

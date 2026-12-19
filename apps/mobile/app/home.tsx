@@ -3,13 +3,16 @@ import { emptyFilters, visiblePlaces, type MapFilters } from "@via-mx/shared/dom
 import type { ClientMap, UserProfile } from "@via-mx/shared/domain/types";
 import { emptyProfile } from "@via-mx/shared/profile/model";
 import { mapEmojiContext } from "@via-mx/shared/places/locale";
-import { Redirect } from "expo-router";
+import { Redirect, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { AddFromMapSheet, resolveMapPick, type MapPick } from "@/components/atlas/AddFromMapSheet";
 import { AddPlaceSheet } from "@/components/atlas/AddPlaceSheet";
+import { PasteLinkSheet } from "@/components/atlas/PasteLinkSheet";
+import { TripChrome } from "@/components/atlas/TripChrome";
 import { AskAiButton } from "@/components/atlas/AskAiButton";
 import { AskAiSheet } from "@/components/atlas/AskAiSheet";
 import { AtlasMap } from "@/components/atlas/AtlasMap";
@@ -57,6 +60,7 @@ function pickMapId(maps: ClientMap[], view: AtlasView, current: string | null): 
 
 export default function HomeScreen() {
   const theme = useTheme();
+  const { openMapId } = useLocalSearchParams<{ openMapId?: string }>();
   const { loading, session, user, signOut } = useAuth();
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [maps, setMaps] = useState<ClientMap[]>([]);
@@ -81,6 +85,10 @@ export default function HomeScreen() {
   const [askOpen, setAskOpen] = useState(false);
   const [mapSwitcherOpen, setMapSwitcherOpen] = useState(false);
   const [addPlaceOpen, setAddPlaceOpen] = useState(false);
+  const [pasteLinkOpen, setPasteLinkOpen] = useState(false);
+  const [addFromMapOpen, setAddFromMapOpen] = useState(false);
+  const [mapPick, setMapPick] = useState<MapPick | null>(null);
+  const [draftPin, setDraftPin] = useState<{ latitude: number; longitude: number } | null>(null);
   const [sheetIndex, setSheetIndex] = useState(0);
   const [focusLat, setFocusLat] = useState<number | null>(null);
   const [focusLng, setFocusLng] = useState<number | null>(null);
@@ -194,6 +202,20 @@ export default function HomeScreen() {
     return stop;
   }, [mapId, reloadSnapshot]);
 
+  useEffect(() => {
+    const id = Array.isArray(openMapId) ? openMapId[0] : openMapId;
+    if (!id || !user || dataLoading) return;
+    void (async () => {
+      try {
+        await loadMap(id, maps.length);
+        setView("discover");
+        snapSheet(1);
+      } catch (error) {
+        setMutationError(error instanceof Error ? error.message : "Could not open this map.");
+      }
+    })();
+  }, [openMapId, user, dataLoading, loadMap, maps.length]);
+
   const journalTab: JournalTab =
     snapshot?.map.kind !== "trip" && (tab === "days" || tab === "plan" || tab === "today") ? "places" : tab;
 
@@ -262,6 +284,16 @@ export default function HomeScreen() {
   }
 
   const showMapChrome = view !== "discover" && snapshot;
+  const tripChrome = showMapChrome && snapshot!.map.kind === "trip";
+
+  async function startMapPick(coordinate: { latitude: number; longitude: number }) {
+    setDraftPin(coordinate);
+    const loading: MapPick = { status: "loading", label: "Add this spot", point: { lat: coordinate.latitude, lng: coordinate.longitude } };
+    setMapPick(loading);
+    setAddFromMapOpen(true);
+    const resolved = await resolveMapPick({ lat: coordinate.latitude, lng: coordinate.longitude });
+    setMapPick(resolved);
+  }
   const shown = snapshot ? visiblePlaces(snapshot, filters) : [];
   const tripMaps = maps.filter((map) => map.kind === "trip");
   const selectedPlace = snapshot?.places.find((place) => place.id === selectedId) ?? null;
@@ -292,37 +324,88 @@ export default function HomeScreen() {
     <GestureHandlerRootView style={styles.flex}>
       <View style={[styles.flex, { backgroundColor: theme.bg }]}>
         <SafeAreaView edges={["top"]} style={{ borderBottomColor: theme.hairline, borderBottomWidth: 1 }}>
-          <View style={styles.mapHeader}>
-            <View style={{ flex: 1 }}>
-              {showMapChrome || view === "discover" ? (
-                <Pressable onPress={() => showMapChrome && setMapSwitcherOpen(true)} disabled={!showMapChrome}>
-                  <Text style={[styles.mapTitle, { color: theme.text, fontFamily: "Lora_600SemiBold" }]}>
-                    {showMapChrome ? snapshot!.map.title : "Discover"}
-                  </Text>
+          {tripChrome ? (
+            <>
+              <View style={styles.headerActionsRow}>
+                <Pressable
+                  onPress={() => {
+                    setTasteEdit(true);
+                    setTasteOpen(true);
+                  }}
+                >
+                  <Text style={{ color: theme.muted, fontFamily: "SourceSans3_400Regular", fontSize: 13 }}>Profile</Text>
                 </Pressable>
-              ) : (
-                <ViaMxLogo variant="horizontal" height={28} />
-              )}
-              {showMapChrome ? (
-                <Text style={{ color: theme.muted, fontFamily: "SourceSans3_400Regular", fontSize: 13 }}>
-                  {snapshot!.map.destination ?? snapshot!.map.kind}
-                </Text>
-              ) : null}
-            </View>
-            <View style={styles.headerActions}>
-              <Pressable
-                onPress={() => {
-                  setTasteEdit(true);
-                  setTasteOpen(true);
+                <Pressable onPress={() => void signOut()}>
+                  <Text style={{ color: theme.muted, fontFamily: "SourceSans3_400Regular", fontSize: 13 }}>Sign out</Text>
+                </Pressable>
+              </View>
+              <TripChrome
+                snapshot={snapshot!}
+                maps={maps}
+                mapSwitcherOpen={mapSwitcherOpen}
+                onMapSwitcherOpen={() => setMapSwitcherOpen(true)}
+                onMapSwitcherClose={() => setMapSwitcherOpen(false)}
+                onSelectMap={(id) => {
+                  setMapSwitcherOpen(false);
+                  void loadMap(id, maps.length);
                 }}
-              >
-                <Text style={{ color: theme.muted, fontFamily: "SourceSans3_400Regular", fontSize: 13 }}>Profile</Text>
-              </Pressable>
-              <Pressable onPress={() => void signOut()}>
-                <Text style={{ color: theme.muted, fontFamily: "SourceSans3_400Regular", fontSize: 13 }}>Sign out</Text>
-              </Pressable>
+                onNewTrip={() => {
+                  setMapSwitcherOpen(false);
+                  setTripOpen(true);
+                }}
+                onDeleteMap={() => {
+                  if (!mutations || !user) return;
+                  void (async () => {
+                    setMutating(true);
+                    const result = await mutations.deleteMap(snapshot!.map.id);
+                    setMutating(false);
+                    if (!result.ok) {
+                      setMutationError(result.error);
+                      return;
+                    }
+                    const loadedMaps = await listOwnedMaps(user.id);
+                    setMaps(loadedMaps);
+                    setSnapshot(result.data);
+                    setStats(statsForSnapshot(result.data, loadedMaps.length));
+                    setActiveMapId(result.data.map.id);
+                  })();
+                }}
+                deleting={mutating}
+              />
+            </>
+          ) : (
+            <View style={styles.mapHeader}>
+              <View style={{ flex: 1 }}>
+                {showMapChrome || view === "discover" ? (
+                  <Pressable onPress={() => showMapChrome && setMapSwitcherOpen(true)} disabled={!showMapChrome}>
+                    <Text style={[styles.mapTitle, { color: theme.text, fontFamily: "Lora_600SemiBold" }]}>
+                      {showMapChrome ? snapshot!.map.title : "Discover"}
+                    </Text>
+                  </Pressable>
+                ) : (
+                  <ViaMxLogo variant="horizontal" height={28} />
+                )}
+                {showMapChrome ? (
+                  <Text style={{ color: theme.muted, fontFamily: "SourceSans3_400Regular", fontSize: 13 }}>
+                    {snapshot!.map.destination ?? snapshot!.map.kind}
+                  </Text>
+                ) : null}
+              </View>
+              <View style={styles.headerActions}>
+                <Pressable
+                  onPress={() => {
+                    setTasteEdit(true);
+                    setTasteOpen(true);
+                  }}
+                >
+                  <Text style={{ color: theme.muted, fontFamily: "SourceSans3_400Regular", fontSize: 13 }}>Profile</Text>
+                </Pressable>
+                <Pressable onPress={() => void signOut()}>
+                  <Text style={{ color: theme.muted, fontFamily: "SourceSans3_400Regular", fontSize: 13 }}>Sign out</Text>
+                </Pressable>
+              </View>
             </View>
-          </View>
+          )}
           <AtlasViewTabs value={view} onChange={setView} />
         </SafeAreaView>
 
@@ -366,6 +449,7 @@ export default function HomeScreen() {
               selectedPersonId={selectedPersonId}
               focusLat={focusLat}
               focusLng={focusLng}
+              draftPin={draftPin}
               onSelect={selectPlace}
               onSelectPerson={(userId) => {
                 setSelectedId(null);
@@ -374,10 +458,13 @@ export default function HomeScreen() {
               onMapPress={() => {
                 setSelectedId(null);
                 setSelectedPersonId(null);
+                setDraftPin(null);
               }}
-              onPoiPress={(placeId) => {
+              onLongPress={(coordinate) => void startMapPick(coordinate)}
+              onPoiPress={(placeId, coordinate) => {
                 const match = snapshot!.places.find((place) => place.googlePlaceId === placeId);
                 if (match) selectPlace(match.id);
+                else void startMapPick(coordinate);
               }}
               legendSlot={
                 <MapLegend
@@ -513,6 +600,9 @@ export default function HomeScreen() {
                       void applyMutation(mutations!.upsertTripDay(snapshot!.map.id, { dayNumber, title: `Day ${dayNumber}` }));
                     }}
                     onAddStop={(dayId, placeId) => void applyMutation(mutations!.addItineraryStop(dayId, placeId))}
+                    onRemoveStop={(stopId) => void applyMutation(mutations!.removeItineraryStop(stopId))}
+                    onReorderStop={(dayId, ordered) => void applyMutation(mutations!.reorderItineraryStops(dayId, ordered))}
+                    onUpdateStop={(stopId, patch) => void applyMutation(mutations!.updateStopPlan(stopId, patch))}
                   />
                 ) : null}
                 {journalTab === "today" && snapshot!.map.kind === "trip" ? (
@@ -525,6 +615,7 @@ export default function HomeScreen() {
                     planDayId={planDayId}
                     onDay={setPlanDayId}
                     onOpenConnect={() => setConnectOpen(true)}
+                    onReload={() => void reloadSnapshot()}
                     onSetupDays={(start, end) => {
                       if (!user) return;
                       void (async () => {
@@ -562,41 +653,89 @@ export default function HomeScreen() {
           </Pressable>
         ) : null}
 
-        <MapSwitcher
-          visible={mapSwitcherOpen}
-          title="Your maps"
-          maps={maps}
-          currentId={snapshot?.map.id ?? null}
-          onClose={() => setMapSwitcherOpen(false)}
-          onSelect={(id) => {
-            setMapSwitcherOpen(false);
-            void loadMap(id, maps.length);
-          }}
-          onNewTrip={() => {
-            setMapSwitcherOpen(false);
-            setTripOpen(true);
-          }}
-        />
+        {!tripChrome ? (
+          <MapSwitcher
+            visible={mapSwitcherOpen}
+            title="Your maps"
+            maps={maps}
+            currentId={snapshot?.map.id ?? null}
+            onClose={() => setMapSwitcherOpen(false)}
+            onSelect={(id) => {
+              setMapSwitcherOpen(false);
+              void loadMap(id, maps.length);
+            }}
+            onNewTrip={() => {
+              setMapSwitcherOpen(false);
+              setTripOpen(true);
+            }}
+          />
+        ) : null}
 
         {snapshot && mutations ? (
-          <AddPlaceSheet
-            visible={addPlaceOpen}
-            snapshot={snapshot}
-            busy={mutating}
-            onClose={() => setAddPlaceOpen(false)}
-            onAdd={(input) =>
-              void applyMutation(
-                mutations.addPlace({
-                  listId: input.listId,
-                  name: input.name,
-                  lat: input.lat,
-                  lng: input.lng,
-                  address: input.address,
-                  googlePlaceId: input.googlePlaceId,
-                }),
-              )
-            }
-          />
+          <>
+            <AddPlaceSheet
+              visible={addPlaceOpen}
+              snapshot={snapshot}
+              busy={mutating}
+              onClose={() => setAddPlaceOpen(false)}
+              onPasteLink={() => {
+                setAddPlaceOpen(false);
+                setPasteLinkOpen(true);
+              }}
+              onAdd={(input) => {
+                void (async () => {
+                  await applyMutation(
+                    mutations.addPlace({
+                      listId: input.listId,
+                      name: input.name,
+                      lat: input.lat,
+                      lng: input.lng,
+                      address: input.address,
+                      googlePlaceId: input.googlePlaceId,
+                      personalNotes: input.notes ?? null,
+                    }),
+                  );
+                  setAddPlaceOpen(false);
+                })();
+              }}
+            />
+            <AddFromMapSheet
+              visible={addFromMapOpen}
+              pick={mapPick}
+              snapshot={snapshot}
+              busy={mutating}
+              onClose={() => {
+                setAddFromMapOpen(false);
+                setMapPick(null);
+                setDraftPin(null);
+              }}
+              onSave={(input) => {
+                void (async () => {
+                  await applyMutation(
+                    mutations.addPlace({
+                      listId: input.listId,
+                      name: input.name,
+                      lat: input.lat,
+                      lng: input.lng,
+                      address: input.address,
+                      googlePlaceId: input.googlePlaceId,
+                      personalNotes: input.notes,
+                    }),
+                  );
+                  setAddFromMapOpen(false);
+                  setMapPick(null);
+                  setDraftPin(null);
+                })();
+              }}
+            />
+            <PasteLinkSheet
+              visible={pasteLinkOpen}
+              snapshot={snapshot}
+              busy={mutating}
+              onClose={() => setPasteLinkOpen(false)}
+              onCommitted={() => void reloadSnapshot()}
+            />
+          </>
         ) : null}
 
         <PeopleSheet
@@ -678,6 +817,13 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   headerActions: { flexDirection: "row", gap: 12, alignItems: "center", paddingTop: 4 },
+  headerActionsRow: {
+    flexDirection: "row",
+    gap: 12,
+    justifyContent: "flex-end",
+    paddingHorizontal: 16,
+    paddingTop: 4,
+  },
   mapTitle: { fontSize: 22 },
   mapArea: { flex: 1, minHeight: 200 },
   mapFloatTop: { position: "absolute", right: 12, top: 12, zIndex: 20 },

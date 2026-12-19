@@ -11,6 +11,7 @@ import type { AtlasRepository } from "@/lib/domain/repository";
 import { isServiceRoleConfigured, isSupabaseConfigured } from "@/lib/env";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseRepository } from "@/lib/supabase/repository";
+import { createSupabaseWithAccessToken, isLikelySupabaseJwt } from "@/lib/supabase/access-token";
 import { createClient } from "@/lib/supabase/server";
 
 export interface Actor {
@@ -20,6 +21,35 @@ export interface Actor {
   displayName: string | null;
   repo: AtlasRepository;
   demoKey: string | null;
+}
+
+async function actorFromSupabaseAccessToken(accessToken: string): Promise<Actor | null> {
+  if (!isLikelySupabaseJwt(accessToken) || !isSupabaseConfigured()) return null;
+  const supabase = createSupabaseWithAccessToken(accessToken);
+  const { data, error } = await supabase.auth.getUser(accessToken);
+  if (error || !data.user) return null;
+  const profile = await supabase.from("profiles").select("display_name").eq("id", data.user.id).maybeSingle();
+  const displayName =
+    profile.data && typeof profile.data.display_name === "string" ? profile.data.display_name : null;
+  return {
+    userId: data.user.id,
+    mode: "supabase",
+    email: data.user.email ?? null,
+    displayName,
+    repo: createSupabaseRepository(supabase),
+    demoKey: null,
+  };
+}
+
+/** Cookie session first; else `Authorization: Bearer` Supabase access JWT (mobile app). */
+export async function getActorForRequest(request: Request): Promise<Actor | null> {
+  const cookieActor = await getActor();
+  if (cookieActor) return cookieActor;
+  const header = request.headers.get("Authorization");
+  if (!header?.startsWith("Bearer ")) return null;
+  const token = header.slice("Bearer ".length).trim();
+  if (!token) return null;
+  return actorFromSupabaseAccessToken(token);
 }
 
 export async function getActor(): Promise<Actor | null> {
