@@ -26,7 +26,7 @@ function Navigation() {
     >
       <Stack.Screen name="index" options={{ headerShown: false }} />
       <Stack.Screen name="login" options={{ title: "Sign in", headerShown: false }} />
-      <Stack.Screen name="home" options={{ title: "Via-MX" }} />
+      <Stack.Screen name="home" options={{ title: "Via-MX", headerShown: false }} />
     </Stack>
   );
 }

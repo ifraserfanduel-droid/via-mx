@@ -2,6 +2,7 @@ import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { ViaMxLogo } from "@/components/brand/ViaMxLogo";
 import { SocialSignInButtons } from "@/components/SocialSignInButtons";
 import { isSupabaseConfigured } from "@/lib/env";
 import { useTheme } from "@/providers/ThemeProvider";
@@ -14,7 +15,7 @@ export default function LoginScreen() {
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: theme.bg }]}>
       <View style={styles.content}>
-        <Text style={[styles.wordmark, { color: theme.text, fontFamily: "Lora_600SemiBold" }]}>Via-MX</Text>
+        <ViaMxLogo variant="horizontal" height={40} />
         <Text style={[styles.kicker, { color: theme.lilac, fontFamily: "SourceSans3_600SemiBold" }]}>Trips and city guides</Text>
         <Text style={[styles.body, { color: theme.muted, fontFamily: "SourceSans3_400Regular" }]}>
           Native sign-in with Google or Apple. Your maps stay in the same Supabase account as the web app.
@@ -45,10 +46,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
     paddingTop: 48,
     gap: 20,
-  },
-  wordmark: {
-    fontSize: 36,
-    letterSpacing: -0.5,
   },
   kicker: {
     fontSize: 13,

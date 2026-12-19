@@ -20,6 +20,7 @@ import { DiscoverPanel } from "@/components/discover/DiscoverPanel";
 import { PlanTab } from "@/components/plan/PlanTab";
 import { TasteSurvey } from "@/components/profile/TasteSurvey";
 import { TripSurvey } from "@/components/profile/TripSurvey";
+import { ViaMxLogo } from "@/components/brand/ViaMxLogo";
 import { AtlasViewTabs, type AtlasView } from "@/components/shell/AtlasViewTabs";
 import { useTripCollab } from "@/hooks/useTripCollab";
 import { subscribeMapChanges } from "@/lib/collab/realtime";
@@ -238,9 +239,13 @@ export default function HomeScreen() {
         <SafeAreaView edges={["top"]} style={{ borderBottomColor: theme.hairline, borderBottomWidth: 1 }}>
           <View style={styles.mapHeader}>
             <View style={{ flex: 1 }}>
-              <Text style={[styles.mapTitle, { color: theme.text, fontFamily: "Lora_600SemiBold" }]}>
-                {showMapChrome ? snapshot!.map.title : view === "discover" ? "Discover" : "Via-MX"}
-              </Text>
+              {showMapChrome || view === "discover" ? (
+                <Text style={[styles.mapTitle, { color: theme.text, fontFamily: "Lora_600SemiBold" }]}>
+                  {showMapChrome ? snapshot!.map.title : "Discover"}
+                </Text>
+              ) : (
+                <ViaMxLogo variant="horizontal" height={28} />
+              )}
               {showMapChrome ? (
                 <Text style={{ color: theme.muted, fontFamily: "SourceSans3_400Regular", fontSize: 13 }}>
                   {snapshot!.map.destination ?? snapshot!.map.kind}

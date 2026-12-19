@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 
+import { OAuthProviderButtons } from "@/components/auth/oauth-provider-buttons";
 import { ViaMxLogo } from "@/components/brand/ViaMxLogo";
 import { ViaIcon } from "@/components/icons/icon";
 import { Button, Field, controlClass } from "@/components/ui";
@@ -9,12 +10,12 @@ import { sendMagicLinkAction, signInWithPasswordAction, signUpWithPasswordAction
 
 type MailNotice = { email: string; kind: "signup" | "magic" };
 
-export function LoginForm({ nextPath = "/" }: { nextPath?: string }) {
+export function LoginForm({ nextPath = "/", initialError = null }: { nextPath?: string; initialError?: string | null }) {
   const [mode, setMode] = useState<"signin" | "signup">("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [notice, setNotice] = useState<MailNotice | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(initialError);
   const [pending, setPending] = useState(false);
 
   function dismissNotice() {
@@ -79,6 +80,12 @@ export function LoginForm({ nextPath = "/" }: { nextPath?: string }) {
               {mode === "signin" ? "Sign in" : "Create account"}
             </Button>
           </form>
+          <div className="flex items-center gap-3">
+            <div className="h-px flex-1 bg-line" />
+            <span className="text-xs text-muted">or</span>
+            <div className="h-px flex-1 bg-line" />
+          </div>
+          <OAuthProviderButtons nextPath={nextPath} disabled={pending} onError={setError} />
           <Button
             variant="line"
             className="w-full"
