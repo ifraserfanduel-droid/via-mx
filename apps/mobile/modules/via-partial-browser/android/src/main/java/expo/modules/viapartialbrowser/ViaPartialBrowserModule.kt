@@ -27,8 +27,7 @@ class ViaPartialBrowserModule : Module() {
 
       val builder = CustomTabsIntent.Builder()
       if (Build.VERSION.SDK_INT >= 34) {
-        builder.setInitialActivityHeightPx(heightPx)
-        builder.setActivityHeightResizeBehavior(CustomTabsIntent.ACTIVITY_HEIGHT_ADJUSTABLE)
+        builder.setInitialActivityHeightPx(heightPx, CustomTabsIntent.ACTIVITY_HEIGHT_ADJUSTABLE)
       }
       builder.setShowTitle(true)
       val tabs = builder.build()
