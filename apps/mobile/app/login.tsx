@@ -15,8 +15,12 @@ export default function LoginScreen() {
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: theme.bg }]}>
       <View style={styles.content}>
-        <ViaMxLogo variant="horizontal" height={40} />
-        <Text style={[styles.kicker, { color: theme.lilac, fontFamily: "SourceSans3_600SemiBold" }]}>Trips and city guides</Text>
+        <View style={styles.brandHeader}>
+          <ViaMxLogo variant="horizontal" height={40} />
+          <Text style={[styles.kicker, { color: theme.lilac, fontFamily: "SourceSans3_600SemiBold" }]}>
+            Trips and city guides
+          </Text>
+        </View>
         <Text style={[styles.body, { color: theme.muted, fontFamily: "SourceSans3_400Regular" }]}>
           Native sign-in with Google or Apple. Your maps stay in the same Supabase account as the web app.
         </Text>
@@ -47,11 +51,15 @@ const styles = StyleSheet.create({
     paddingTop: 48,
     gap: 20,
   },
+  brandHeader: {
+    alignItems: "center",
+    gap: 12,
+  },
   kicker: {
     fontSize: 13,
     textTransform: "uppercase",
     letterSpacing: 1.2,
-    marginTop: -8,
+    textAlign: "center",
   },
   body: {
     fontSize: 16,
