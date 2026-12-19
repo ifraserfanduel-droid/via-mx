@@ -7,6 +7,18 @@ const plugins: ExpoConfig["plugins"] = [
   "expo-secure-store",
   "expo-font",
   "expo-apple-authentication",
+  [
+    "expo-splash-screen",
+    {
+      backgroundColor: "#F0F7FA",
+      image: "./assets/splash-icon.png",
+      imageWidth: 200,
+      dark: {
+        image: "./assets/splash-icon.png",
+        backgroundColor: "#0F172A",
+      },
+    },
+  ],
   "expo-dev-client",
   [
     "expo-location",

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 
+import { ViaMxLogo } from "@/components/brand/ViaMxLogo";
 import { ViaIcon } from "@/components/icons/icon";
 import { PlacePin } from "@/components/map/place-pin";
 import { ICONS, type IconGroup, type IconName } from "@/lib/icons/catalog";
@@ -107,7 +108,7 @@ export default function IconsPage() {
   return (
     <main className="mx-auto max-w-6xl space-y-12 px-4 py-8 sm:px-8">
       <header>
-        <p className="text-xs font-semibold uppercase tracking-wide text-lilac">Via-MX</p>
+        <ViaMxLogo variant="horizontal" markSize={28} />
         <h1 className="mt-1 font-serif text-3xl text-ink">Talavera, frameless</h1>
         <p className="mt-2 max-w-2xl text-sm leading-6 text-muted">
           Each glyph is a flat redraw of its Noto emoji, painted in the Talavera palette. {icons.length} icons.

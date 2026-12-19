@@ -1,12 +1,15 @@
+import * as AppleAuthentication from "expo-apple-authentication";
 import { useState } from "react";
-import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, useColorScheme, View } from "react-native";
 
+import { GoogleLogo } from "@/components/GoogleLogo";
 import { signInWithAppleNative, isAppleSignInAvailable } from "@/lib/auth/apple-sign-in";
 import { signInWithGoogleNative } from "@/lib/auth/google-sign-in";
 import { useTheme } from "@/providers/ThemeProvider";
 
 export function SocialSignInButtons({ onError }: { onError: (message: string | null) => void }) {
   const theme = useTheme();
+  const scheme = useColorScheme();
   const [busy, setBusy] = useState<"google" | "apple" | null>(null);
 
   async function run(provider: "google" | "apple") {
@@ -18,38 +21,45 @@ export function SocialSignInButtons({ onError }: { onError: (message: string | n
   }
 
   const disabled = busy !== null;
+  const appleStyle =
+    scheme === "dark"
+      ? AppleAuthentication.AppleAuthenticationButtonStyle.WHITE
+      : AppleAuthentication.AppleAuthenticationButtonStyle.BLACK;
 
   return (
     <View style={styles.stack}>
       <Pressable
         accessibilityRole="button"
+        accessibilityLabel="Continue with Google"
         disabled={disabled}
         onPress={() => void run("google")}
         style={({ pressed }) => [
-          styles.row,
+          styles.google,
           { borderColor: theme.hairline, backgroundColor: theme.bg },
           pressed && !disabled ? styles.pressed : null,
         ]}
       >
-        {busy === "google" ? <ActivityIndicator color={theme.rose} /> : <Text style={[styles.provider, { color: theme.text }]}>Continue with Google</Text>}
+        {busy === "google" ? (
+          <ActivityIndicator color={theme.text} size="small" />
+        ) : (
+          <>
+            <GoogleLogo size={18} />
+            <Text style={[styles.googleLabel, { color: theme.text, fontFamily: "SourceSans3_600SemiBold" }]}>
+              Continue with Google
+            </Text>
+          </>
+        )}
       </Pressable>
       {isAppleSignInAvailable() ? (
-        <Pressable
-          accessibilityRole="button"
-          disabled={disabled}
-          onPress={() => void run("apple")}
-          style={({ pressed }) => [
-            styles.row,
-            styles.apple,
-            pressed && !disabled ? styles.pressed : null,
-          ]}
-        >
-          {busy === "apple" ? (
-            <ActivityIndicator color="#fff" />
-          ) : (
-            <Text style={[styles.provider, styles.appleText]}>Continue with Apple</Text>
-          )}
-        </Pressable>
+        <View pointerEvents={disabled ? "none" : "auto"} style={busy === "apple" ? styles.pressed : null}>
+          <AppleAuthentication.AppleAuthenticationButton
+            buttonType={AppleAuthentication.AppleAuthenticationButtonType.SIGN_IN}
+            buttonStyle={appleStyle}
+            cornerRadius={8}
+            style={styles.apple}
+            onPress={() => void run("apple")}
+          />
+        </View>
       ) : Platform.OS === "android" ? (
         <Text style={[styles.hint, { color: theme.muted }]}>Sign in with Apple is available on the iOS build.</Text>
       ) : null}
@@ -62,24 +72,24 @@ const styles = StyleSheet.create({
     gap: 12,
     width: "100%",
   },
-  row: {
-    minHeight: 48,
-    borderWidth: 1,
-    borderRadius: 4,
+  google: {
+    width: "100%",
+    flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    paddingHorizontal: 16,
+    gap: 10,
+    paddingHorizontal: 24,
+    paddingVertical: 10,
+    borderWidth: 1,
+    borderRadius: 12,
   },
-  apple: {
-    backgroundColor: "#000",
-    borderColor: "#000",
-  },
-  provider: {
+  googleLabel: {
     fontSize: 16,
     fontWeight: "600",
   },
-  appleText: {
-    color: "#fff",
+  apple: {
+    width: "100%",
+    height: 44,
   },
   hint: {
     fontSize: 14,
