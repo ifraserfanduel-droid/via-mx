@@ -1,11 +1,12 @@
 import type { PersonPin } from "@via-mx/shared/collab/model";
 import type { PlaceRecord } from "@via-mx/shared/domain/types";
-import { useMemo } from "react";
-import { Platform, StyleSheet, View } from "react-native";
+import { Component, type ErrorInfo, type ReactNode, useMemo, useState } from "react";
+import { Platform, StyleSheet, Text, View } from "react-native";
 import MapView, { Marker, PROVIDER_GOOGLE, type Region } from "react-native-maps";
 
 import { PersonPinMarker } from "@/components/atlas/PersonPinMarker";
 import { PlacePin } from "@/components/atlas/PlacePin";
+import { googleMapsApiKey } from "@/lib/env";
 import { useTheme } from "@/providers/ThemeProvider";
 
 const FALLBACK_REGION: Region = {
@@ -14,6 +15,40 @@ const FALLBACK_REGION: Region = {
   latitudeDelta: 0.08,
   longitudeDelta: 0.08,
 };
+
+class MapErrorBoundary extends Component<
+  { children: ReactNode; fallback: ReactNode; onError?: () => void },
+  { failed: boolean }
+> {
+  state = { failed: false };
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  componentDidCatch(_error: Error, _info: ErrorInfo) {
+    this.props.onError?.();
+  }
+
+  render() {
+    if (this.state.failed) return this.props.fallback;
+    return this.props.children;
+  }
+}
+
+function MapUnavailable({ message }: { message: string }) {
+  const theme = useTheme();
+  return (
+    <View style={[styles.wrap, styles.fallback, { backgroundColor: theme.map }]} accessibilityRole="text">
+      <Text style={[styles.fallbackTitle, { color: theme.text, fontFamily: "SourceSans3_600SemiBold" }]}>
+        Map unavailable
+      </Text>
+      <Text style={[styles.fallbackBody, { color: theme.muted, fontFamily: "SourceSans3_400Regular" }]}>
+        {message}
+      </Text>
+    </View>
+  );
+}
 
 export function AtlasMap({
   places,
@@ -35,6 +70,11 @@ export function AtlasMap({
   onSelectPerson?: (userId: string) => void;
 }) {
   const theme = useTheme();
+  const [mapFailed, setMapFailed] = useState(false);
+  const mapsKeyConfigured = Boolean(googleMapsApiKey());
+  // Android Google Maps crashes natively without com.google.android.geo.API_KEY — never mount MapView then.
+  const canMountMap = Platform.OS !== "android" || mapsKeyConfigured;
+
   const initialRegion = useMemo<Region>(() => {
     if (places.length === 0) {
       return {
@@ -56,36 +96,52 @@ export function AtlasMap({
     return { latitude, longitude, latitudeDelta, longitudeDelta };
   }, [places, centerLat, centerLng]);
 
+  const fallback = (
+    <MapUnavailable
+      message={
+        Platform.OS === "android" && !mapsKeyConfigured
+          ? "Add EXPO_PUBLIC_GOOGLE_MAPS_API_KEY to enable Google Maps on Android. Lists and planning still work below."
+          : "The map failed to load. Lists and planning still work below."
+      }
+    />
+  );
+
+  if (!canMountMap || mapFailed) {
+    return fallback;
+  }
+
   return (
     <View style={[styles.wrap, { backgroundColor: theme.map }]}>
-      <MapView
-        style={StyleSheet.absoluteFill}
-        provider={Platform.OS === "android" ? PROVIDER_GOOGLE : undefined}
-        initialRegion={initialRegion}
-        mapType="standard"
-      >
-        {places.map((place) => (
-          <Marker
-            key={place.id}
-            coordinate={{ latitude: place.lat, longitude: place.lng }}
-            onPress={() => onSelect(place.id)}
-            tracksViewChanges={selectedId === place.id}
-          >
-            <PlacePin place={place} selected={selectedId === place.id} />
-          </Marker>
-        ))}
-        {(peoplePins ?? []).map((pin) => (
-          <Marker
-            key={`person-${pin.userId}`}
-            coordinate={{ latitude: pin.lat, longitude: pin.lng }}
-            onPress={() => onSelectPerson?.(pin.userId)}
-            tracksViewChanges={selectedPersonId === pin.userId}
-            zIndex={900}
-          >
-            <PersonPinMarker pin={pin} selected={selectedPersonId === pin.userId} />
-          </Marker>
-        ))}
-      </MapView>
+      <MapErrorBoundary fallback={fallback} onError={() => setMapFailed(true)}>
+        <MapView
+          style={StyleSheet.absoluteFill}
+          provider={Platform.OS === "android" ? PROVIDER_GOOGLE : undefined}
+          initialRegion={initialRegion}
+          mapType="standard"
+        >
+          {places.map((place) => (
+            <Marker
+              key={place.id}
+              coordinate={{ latitude: place.lat, longitude: place.lng }}
+              onPress={() => onSelect(place.id)}
+              tracksViewChanges={selectedId === place.id}
+            >
+              <PlacePin place={place} selected={selectedId === place.id} />
+            </Marker>
+          ))}
+          {(peoplePins ?? []).map((pin) => (
+            <Marker
+              key={`person-${pin.userId}`}
+              coordinate={{ latitude: pin.lat, longitude: pin.lng }}
+              onPress={() => onSelectPerson?.(pin.userId)}
+              tracksViewChanges={selectedPersonId === pin.userId}
+              zIndex={900}
+            >
+              <PersonPinMarker pin={pin} selected={selectedPersonId === pin.userId} />
+            </Marker>
+          ))}
+        </MapView>
+      </MapErrorBoundary>
     </View>
   );
 }
@@ -94,5 +150,19 @@ const styles = StyleSheet.create({
   wrap: {
     flex: 1,
     minHeight: 220,
+  },
+  fallback: {
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 24,
+    gap: 8,
+  },
+  fallbackTitle: {
+    fontSize: 16,
+  },
+  fallbackBody: {
+    fontSize: 14,
+    lineHeight: 20,
+    textAlign: "center",
   },
 });
