@@ -1,16 +1,30 @@
+import { Redirect } from "expo-router";
 import { useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { ViaMxLogo } from "@/components/brand/ViaMxLogo";
 import { SocialSignInButtons } from "@/components/SocialSignInButtons";
-import { isSupabaseConfigured } from "@/lib/env";
+import { useAuth } from "@/providers/AuthProvider";
 import { useTheme } from "@/providers/ThemeProvider";
 
 export default function LoginScreen() {
   const theme = useTheme();
+  const { loading, configured, session } = useAuth();
   const [error, setError] = useState<string | null>(null);
-  const configured = isSupabaseConfigured();
+
+  // After Google/Apple sign-in, AuthProvider updates session but this screen used to stay mounted.
+  if (!loading && session) {
+    return <Redirect href="/home" />;
+  }
+
+  if (loading) {
+    return (
+      <View style={[styles.safe, styles.loading, { backgroundColor: theme.bg }]}>
+        <ActivityIndicator color={theme.rose} />
+      </View>
+    );
+  }
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: theme.bg }]}>
@@ -44,6 +58,10 @@ export default function LoginScreen() {
 const styles = StyleSheet.create({
   safe: {
     flex: 1,
+  },
+  loading: {
+    alignItems: "center",
+    justifyContent: "center",
   },
   content: {
     flex: 1,
