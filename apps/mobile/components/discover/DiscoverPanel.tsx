@@ -6,7 +6,13 @@ import { discoverPublicMaps } from "@/lib/profile/discover";
 import { webAppOrigin } from "@/lib/env-web";
 import { useTheme } from "@/providers/ThemeProvider";
 
-export function DiscoverPanel({ homeCity }: { homeCity: string | null }) {
+export function DiscoverPanel({
+  homeCity,
+  onOpenMap,
+}: {
+  homeCity: string | null;
+  onOpenMap?: (mapId: string) => void;
+}) {
   const theme = useTheme();
   const [allCities, setAllCities] = useState(!homeCity);
   const [city, setCity] = useState(homeCity ?? "");
@@ -76,15 +82,20 @@ export function DiscoverPanel({ homeCity }: { homeCity: string | null }) {
           <Text style={{ color: theme.muted, fontFamily: "SourceSans3_400Regular", fontSize: 13, marginTop: 4 }}>
             {map.destination || "Anywhere"} · {map.creatorName} · {map.placeCount} places
           </Text>
-          <Pressable
-            onPress={() => void Linking.openURL(`${webAppOrigin()}/m/${map.slug}`)}
-            style={{ marginTop: 10 }}
-            accessibilityRole="link"
-          >
-            <Text style={{ color: theme.rose, fontFamily: "SourceSans3_600SemiBold", borderBottomWidth: 2, borderBottomColor: theme.rose }}>
-              Open in browser
-            </Text>
-          </Pressable>
+          <View style={{ flexDirection: "row", gap: 16, marginTop: 10 }}>
+            {onOpenMap ? (
+              <Pressable onPress={() => onOpenMap(map.id)} accessibilityRole="button">
+                <Text style={{ color: theme.brand, fontFamily: "SourceSans3_600SemiBold", borderBottomWidth: 2, borderBottomColor: theme.brand }}>
+                  Open in app
+                </Text>
+              </Pressable>
+            ) : null}
+            <Pressable onPress={() => void Linking.openURL(`${webAppOrigin()}/m/${map.slug}`)} accessibilityRole="link">
+              <Text style={{ color: theme.muted, fontFamily: "SourceSans3_400Regular", fontSize: 14, textDecorationLine: "underline" }}>
+                Open on web
+              </Text>
+            </Pressable>
+          </View>
         </View>
       ))}
     </ScrollView>

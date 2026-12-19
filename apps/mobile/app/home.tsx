@@ -9,9 +9,12 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { AddPlaceSheet } from "@/components/atlas/AddPlaceSheet";
 import { AskAiButton } from "@/components/atlas/AskAiButton";
 import { AskAiSheet } from "@/components/atlas/AskAiSheet";
 import { AtlasMap } from "@/components/atlas/AtlasMap";
+import { MapSwitcher } from "@/components/atlas/MapSwitcher";
+import { TodayTab } from "@/components/atlas/TodayTab";
 import { DaysTab } from "@/components/atlas/DaysTab";
 import { FilterBar } from "@/components/atlas/FilterBar";
 import { LiveLocationPill, PeopleButton, PeopleSheet } from "@/components/atlas/PeopleSheet";
@@ -39,7 +42,7 @@ import type { AtlasSnapshot, OwnerStats } from "@via-mx/shared/domain/types";
 import { useAuth } from "@/providers/AuthProvider";
 import { useTheme } from "@/providers/ThemeProvider";
 
-type JournalTab = "places" | "days" | "plan" | "visited";
+type JournalTab = "places" | "days" | "plan" | "today" | "visited";
 
 function pickMapId(maps: ClientMap[], view: AtlasView, current: string | null): string | null {
   if (view === "discover") return null;
@@ -76,6 +79,8 @@ export default function HomeScreen() {
   const [tripOpen, setTripOpen] = useState(false);
   const [connectOpen, setConnectOpen] = useState(false);
   const [askOpen, setAskOpen] = useState(false);
+  const [mapSwitcherOpen, setMapSwitcherOpen] = useState(false);
+  const [addPlaceOpen, setAddPlaceOpen] = useState(false);
   const [sheetIndex, setSheetIndex] = useState(0);
   const [focusLat, setFocusLat] = useState<number | null>(null);
   const [focusLng, setFocusLng] = useState<number | null>(null);
@@ -190,7 +195,7 @@ export default function HomeScreen() {
   }, [mapId, reloadSnapshot]);
 
   const journalTab: JournalTab =
-    snapshot?.map.kind !== "trip" && (tab === "days" || tab === "plan") ? "places" : tab;
+    snapshot?.map.kind !== "trip" && (tab === "days" || tab === "plan" || tab === "today") ? "places" : tab;
 
   function snapSheet(index: number) {
     setSheetIndex(index);
@@ -268,6 +273,7 @@ export default function HomeScreen() {
           { id: "places", label: "Places" },
           { id: "days", label: "Days" },
           { id: "plan", label: "Plan" },
+          { id: "today", label: "Today" },
           { id: "visited", label: "Visited" },
         ]
       : [
@@ -289,9 +295,11 @@ export default function HomeScreen() {
           <View style={styles.mapHeader}>
             <View style={{ flex: 1 }}>
               {showMapChrome || view === "discover" ? (
-                <Text style={[styles.mapTitle, { color: theme.text, fontFamily: "Lora_600SemiBold" }]}>
-                  {showMapChrome ? snapshot!.map.title : "Discover"}
-                </Text>
+                <Pressable onPress={() => showMapChrome && setMapSwitcherOpen(true)} disabled={!showMapChrome}>
+                  <Text style={[styles.mapTitle, { color: theme.text, fontFamily: "Lora_600SemiBold" }]}>
+                    {showMapChrome ? snapshot!.map.title : "Discover"}
+                  </Text>
+                </Pressable>
               ) : (
                 <ViaMxLogo variant="horizontal" height={28} />
               )}
@@ -429,7 +437,20 @@ export default function HomeScreen() {
         >
           {view === "discover" ? (
             <BottomSheetScrollView contentContainerStyle={styles.sheet}>
-              <DiscoverPanel homeCity={profile?.homeCity ?? null} />
+              <DiscoverPanel
+                homeCity={profile?.homeCity ?? null}
+                onOpenMap={(id) => {
+                  void (async () => {
+                    try {
+                      await loadMap(id, maps.length);
+                      setView("trips");
+                      snapSheet(1);
+                    } catch (error) {
+                      setMutationError(error instanceof Error ? error.message : "Could not open this map.");
+                    }
+                  })();
+                }}
+              />
             </BottomSheetScrollView>
           ) : showMapChrome ? (
             selectedPlace ? (
@@ -494,6 +515,9 @@ export default function HomeScreen() {
                     onAddStop={(dayId, placeId) => void applyMutation(mutations!.addItineraryStop(dayId, placeId))}
                   />
                 ) : null}
+                {journalTab === "today" && snapshot!.map.kind === "trip" ? (
+                  <TodayTab snapshot={snapshot!} onSelectPlace={selectPlace} />
+                ) : null}
                 {journalTab === "plan" && snapshot!.map.kind === "trip" ? (
                   <PlanTab
                     snapshot={snapshot!}
@@ -527,10 +551,52 @@ export default function HomeScreen() {
           )}
         </BottomSheet>
 
+        {showMapChrome && mutations ? (
+          <Pressable onPress={() => setAddPlaceOpen(true)} style={[styles.fab, { backgroundColor: theme.brand }]}>
+            <Text style={{ color: "#fff", fontFamily: "SourceSans3_600SemiBold" }}>+ Place</Text>
+          </Pressable>
+        ) : null}
         {view === "trips" && snapshot ? (
-          <Pressable onPress={() => setTripOpen(true)} style={[styles.fab, { backgroundColor: theme.text }]}>
+          <Pressable onPress={() => setTripOpen(true)} style={[styles.fabTrip, { backgroundColor: theme.text }]}>
             <Text style={{ color: "#fff", fontFamily: "SourceSans3_600SemiBold" }}>+ Trip</Text>
           </Pressable>
+        ) : null}
+
+        <MapSwitcher
+          visible={mapSwitcherOpen}
+          title="Your maps"
+          maps={maps}
+          currentId={snapshot?.map.id ?? null}
+          onClose={() => setMapSwitcherOpen(false)}
+          onSelect={(id) => {
+            setMapSwitcherOpen(false);
+            void loadMap(id, maps.length);
+          }}
+          onNewTrip={() => {
+            setMapSwitcherOpen(false);
+            setTripOpen(true);
+          }}
+        />
+
+        {snapshot && mutations ? (
+          <AddPlaceSheet
+            visible={addPlaceOpen}
+            snapshot={snapshot}
+            busy={mutating}
+            onClose={() => setAddPlaceOpen(false)}
+            onAdd={(input) =>
+              void applyMutation(
+                mutations.addPlace({
+                  listId: input.listId,
+                  name: input.name,
+                  lat: input.lat,
+                  lng: input.lng,
+                  address: input.address,
+                  googlePlaceId: input.googlePlaceId,
+                }),
+              )
+            }
+          />
         ) : null}
 
         <PeopleSheet
@@ -628,6 +694,15 @@ const styles = StyleSheet.create({
     position: "absolute",
     right: 16,
     bottom: "46%",
+    borderRadius: 24,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    zIndex: 30,
+  },
+  fabTrip: {
+    position: "absolute",
+    right: 16,
+    bottom: "38%",
     borderRadius: 24,
     paddingHorizontal: 16,
     paddingVertical: 10,

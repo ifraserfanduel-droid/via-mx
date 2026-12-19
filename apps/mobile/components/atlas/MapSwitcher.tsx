@@ -1,0 +1,92 @@
+import type { ClientMap } from "@via-mx/shared/domain/types";
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+
+import { StoredIcon } from "@/components/icons/ViaIcon";
+import { useTheme } from "@/providers/ThemeProvider";
+
+export function MapSwitcher({
+  visible,
+  title,
+  maps,
+  currentId,
+  onClose,
+  onSelect,
+  onNewTrip,
+}: {
+  visible: boolean;
+  title: string;
+  maps: ClientMap[];
+  currentId: string | null;
+  onClose: () => void;
+  onSelect: (mapId: string) => void;
+  onNewTrip: () => void;
+}) {
+  const theme = useTheme();
+  const hometown = maps.filter((map) => map.kind === "hometown");
+  const trips = maps.filter((map) => map.kind === "trip");
+
+  return (
+    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
+      <View style={[styles.safe, { backgroundColor: theme.bg }]}>
+        <View style={styles.header}>
+          <Pressable onPress={onClose}>
+            <Text style={{ color: theme.muted, fontFamily: "SourceSans3_400Regular" }}>Close</Text>
+          </Pressable>
+          <Text style={[styles.title, { color: theme.text, fontFamily: "Lora_600SemiBold" }]}>{title}</Text>
+          <View style={{ width: 48 }} />
+        </View>
+        <ScrollView contentContainerStyle={styles.list}>
+          {hometown.length > 0 ? (
+            <Text style={[styles.section, { color: theme.lilac, fontFamily: "SourceSans3_600SemiBold" }]}>Local</Text>
+          ) : null}
+          {hometown.map((map) => (
+            <MapRow key={map.id} map={map} current={map.id === currentId} onPress={() => onSelect(map.id)} />
+          ))}
+          <Text style={[styles.section, { color: theme.lilac, fontFamily: "SourceSans3_600SemiBold" }]}>Trips</Text>
+          {trips.map((map) => (
+            <MapRow key={map.id} map={map} current={map.id === currentId} onPress={() => onSelect(map.id)} />
+          ))}
+          <Pressable onPress={onNewTrip} style={[styles.newTrip, { backgroundColor: theme.brand }]}>
+            <Text style={{ color: "#fff", fontFamily: "SourceSans3_600SemiBold" }}>+ Plan a trip</Text>
+          </Pressable>
+        </ScrollView>
+      </View>
+    </Modal>
+  );
+}
+
+function MapRow({ map, current, onPress }: { map: ClientMap; current: boolean; onPress: () => void }) {
+  const theme = useTheme();
+  return (
+    <Pressable
+      onPress={onPress}
+      style={[styles.row, { borderColor: current ? theme.brand : theme.hairline, backgroundColor: theme.bg }]}
+    >
+      <StoredIcon value={map.coverEmoji} size={24} />
+      <View style={{ flex: 1 }}>
+        <Text style={{ color: theme.text, fontFamily: "SourceSans3_600SemiBold" }}>{map.title}</Text>
+        <Text style={{ color: theme.muted, fontSize: 13, fontFamily: "SourceSans3_400Regular" }}>
+          {map.destination ?? map.kind}
+        </Text>
+      </View>
+      {current ? <Text style={{ color: theme.brand, fontFamily: "SourceSans3_600SemiBold" }}>●</Text> : null}
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  safe: { flex: 1, paddingTop: 16 },
+  header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16, paddingBottom: 8 },
+  title: { fontSize: 18 },
+  list: { padding: 16, gap: 8, paddingBottom: 40 },
+  section: { fontSize: 12, textTransform: "uppercase", letterSpacing: 1, marginTop: 8, marginBottom: 4 },
+  row: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    borderWidth: 1,
+    borderRadius: 8,
+    padding: 12,
+  },
+  newTrip: { marginTop: 16, borderRadius: 999, paddingVertical: 12, alignItems: "center" },
+});
