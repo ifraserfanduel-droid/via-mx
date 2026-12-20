@@ -3,6 +3,7 @@ import type {
   AtlasSnapshot,
   ItineraryStopRecord,
   ListRecord,
+  NoteSourceLink,
   PlaceNoteRecord,
   PlaceRecord,
   PlaceSourceRecord,
@@ -19,6 +20,7 @@ import { PasteLinkPanel } from "@/components/atlas/PasteLinkPanel";
 import { PinIconPicker, PricePicker, TagPicker } from "@/components/atlas/PlaceAttributes";
 import { PlacePhotos } from "@/components/atlas/PlacePhotos";
 import { PlacePin } from "@/components/atlas/PlacePin";
+import { notesForPlace } from "@/lib/sources/notes-for-place";
 import { useTheme } from "@/providers/ThemeProvider";
 
 export function PlaceCard({
@@ -27,6 +29,7 @@ export function PlaceCard({
   map,
   sources = [],
   notes = [],
+  noteLinks = [],
   days = [],
   stops = [],
   busy,
@@ -47,6 +50,7 @@ export function PlaceCard({
   map: { countryCode?: string | null; centerLat: number; centerLng: number; id?: string };
   sources?: PlaceSourceRecord[];
   notes?: PlaceNoteRecord[];
+  noteLinks?: NoteSourceLink[];
   days?: TripDayRecord[];
   stops?: ItineraryStopRecord[];
   busy?: boolean;
@@ -84,8 +88,9 @@ export function PlaceCard({
   const reviews = formatReviewCount(place.userRatingsTotal);
   const price = priceLabel(place.priceLevel);
   const placeSources = sources.filter((source) => source.placeId === place.id);
-  const placeNotes = notes.filter((note) => note.placeId === place.id);
-  const hasNotes = Boolean(place.researchNotes || place.personalNotes || placeSources.length > 0 || placeNotes.length > 0);
+  const recorded = notesForPlace(place.id, notes, sources, noteLinks);
+  const showHeardSection =
+    placeSources.length > 0 || recorded.length > 0 || Boolean(place.researchNotes?.trim());
 
   function confirmDuplicate(day: string) {
     const duplicate = stops.some((stop) => stop.dayId === day && stop.placeId === place.id);
@@ -113,7 +118,10 @@ export function PlaceCard({
           <Text style={{ color: theme.text, fontFamily: "Lora_600SemiBold", fontSize: 28, lineHeight: 34 }}>{place.name}</Text>
         </View>
       </View>
-      <PlacePhotos googlePlaceId={place.googlePlaceId} />
+      {onSaveComposition ? (
+        <CompositionEditor place={place} map={map} busy={busy} onSave={onSaveComposition} />
+      ) : null}
+      <PlacePhotos place={place} />
       <View style={styles.actions}>
         {onShowOnMap ? (
           <Pressable onPress={onShowOnMap} style={[styles.actionBtn, { borderColor: theme.hairline }]} accessibilityRole="button">
@@ -175,15 +183,6 @@ export function PlaceCard({
             </Text>
           ))
         : null}
-      {onSaveComposition ? (
-        <CompositionEditor
-          place={place}
-          map={map}
-          busy={busy}
-          onSave={onSaveComposition}
-        />
-      ) : null}
-
       {onPasteCommitted && snapshot ? (
         <Pressable onPress={() => setPasting((v) => !v)} style={{ minHeight: 44, justifyContent: "center" }}>
           <Text style={{ color: theme.brand, fontFamily: "SourceSans3_600SemiBold" }}>Paste a link</Text>
@@ -210,33 +209,44 @@ export function PlaceCard({
           ))}
         </View>
       ) : null}
-      {hasNotes ? (
-        <View style={styles.notes}>
-          <Text style={{ color: theme.lilac, fontFamily: "SourceSans3_600SemiBold", fontSize: 12, letterSpacing: 1, textTransform: "uppercase" }}>
-            Where we heard about it
-          </Text>
-          {placeSources.map((source) => (
-            <View key={source.id} style={[styles.noteCard, { backgroundColor: theme.map }]}>
-              <Text style={{ color: theme.text, fontFamily: "SourceSans3_600SemiBold", fontSize: 14 }}>
-                {source.title || source.authorName || source.sourceType}
-              </Text>
-              {source.snippet ? (
-                <Text style={{ color: theme.muted, fontFamily: "SourceSans3_400Regular", fontSize: 13, marginTop: 4 }}>{source.snippet}</Text>
-              ) : null}
-            </View>
-          ))}
-          {placeNotes.map((note) => (
-            <View key={note.id} style={[styles.noteCard, { backgroundColor: theme.map }]}>
-              <Text style={{ color: theme.text, fontFamily: "SourceSans3_400Regular", fontSize: 14, lineHeight: 20 }}>{note.body}</Text>
-            </View>
-          ))}
-          {place.researchNotes && !placeNotes.some((note) => note.body === place.researchNotes?.trim()) ? (
-            <View style={[styles.noteCard, { backgroundColor: theme.map }]}>
-              <Text style={{ color: theme.text, fontFamily: "SourceSans3_400Regular", fontSize: 14, lineHeight: 20 }}>{place.researchNotes}</Text>
-            </View>
-          ) : null}
-        </View>
-      ) : null}
+      <View style={styles.notes}>
+        <Text style={{ color: theme.lilac, fontFamily: "SourceSans3_600SemiBold", fontSize: 12, letterSpacing: 1, textTransform: "uppercase" }}>
+          Where we heard about it
+        </Text>
+        {!showHeardSection ? (
+          <Text style={{ color: theme.muted, fontFamily: "SourceSans3_400Regular", fontSize: 14 }}>No source recorded yet.</Text>
+        ) : null}
+        {placeSources.map((source) => (
+          <View key={source.id} style={[styles.noteCard, { backgroundColor: theme.map }]}>
+            <Text style={{ color: theme.text, fontFamily: "SourceSans3_600SemiBold", fontSize: 14 }}>
+              {source.aiClientName || source.title || source.authorName || source.sourceType}
+            </Text>
+            {source.snippet ? (
+              <Text style={{ color: theme.muted, fontFamily: "SourceSans3_400Regular", fontSize: 13, marginTop: 4 }}>{source.snippet}</Text>
+            ) : null}
+          </View>
+        ))}
+        {recorded.map(({ note, sources: attached, missing }) => (
+          <View key={note.id} style={[styles.noteCard, { backgroundColor: theme.map }]}>
+            <Text style={{ color: theme.text, fontFamily: "SourceSans3_400Regular", fontSize: 14, lineHeight: 20 }}>{note.body}</Text>
+            {missing ? (
+              <Text style={{ color: theme.muted, fontFamily: "SourceSans3_400Regular", fontSize: 12, marginTop: 4 }}>Source not recorded</Text>
+            ) : (
+              attached.map((source) => (
+                <Text key={source.id} style={{ color: theme.muted, fontFamily: "SourceSans3_600SemiBold", fontSize: 12, marginTop: 4 }}>
+                  {source.aiClientName || source.title || source.authorName || source.sourceType}
+                </Text>
+              ))
+            )}
+          </View>
+        ))}
+        {place.researchNotes && !recorded.some((item) => item.note.body === place.researchNotes?.trim()) ? (
+          <View style={[styles.noteCard, { backgroundColor: theme.map }]}>
+            <Text style={{ color: theme.text, fontFamily: "SourceSans3_400Regular", fontSize: 14, lineHeight: 20 }}>{place.researchNotes}</Text>
+            <Text style={{ color: theme.muted, fontFamily: "SourceSans3_400Regular", fontSize: 12, marginTop: 4 }}>Source not recorded</Text>
+          </View>
+        ) : null}
+      </View>
 
       {days.length > 0 && onAddToDay ? (
         <View style={styles.section}>

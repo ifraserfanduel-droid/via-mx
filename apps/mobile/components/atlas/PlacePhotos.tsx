@@ -1,43 +1,46 @@
+import type { PlacePhotoRef, PlaceRecord } from "@via-mx/shared/domain/types";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Image, ScrollView, StyleSheet, Text, View } from "react-native";
 
 import { fetchPlacePhotos, placePhotoUrl } from "@/lib/web-api";
 import { useTheme } from "@/providers/ThemeProvider";
 
-export function PlacePhotos({ googlePlaceId }: { googlePlaceId: string | null }) {
+export function PlacePhotos({ place }: { place: PlaceRecord }) {
   const theme = useTheme();
-  const [photos, setPhotos] = useState<{ name: string; author?: string }[]>([]);
+  const [placeId, setPlaceId] = useState(place.id);
+  const [fetched, setFetched] = useState<PlacePhotoRef[] | null>(null);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+
+  if (place.id !== placeId) {
+    setPlaceId(place.id);
+    setFetched(null);
+    setLoading(false);
+  }
+
+  const cached = Array.isArray(place.photoRefs) ? place.photoRefs : null;
+  const photos = cached ?? fetched;
 
   useEffect(() => {
-    if (!googlePlaceId || googlePlaceId.startsWith("geo:") || googlePlaceId.startsWith("demo:")) {
-      const timer = setTimeout(() => {
-        setPhotos([]);
-        setLoading(false);
-        setError(null);
-      }, 0);
-      return () => clearTimeout(timer);
-    }
+    if (Array.isArray(place.photoRefs)) return;
     let cancel = false;
     const kickoff = setTimeout(() => {
-      setLoading(true);
-      setError(null);
+      if (!cancel) setLoading(true);
     }, 0);
-    void fetchPlacePhotos(googlePlaceId)
+    void fetchPlacePhotos(place.id)
       .then((result) => {
         if (cancel) return;
-        setPhotos(
-          (result.photos ?? []).slice(0, 8).map((photo) => ({
-            name: photo.name,
-            author: photo.authorAttributions?.[0]?.displayName,
+        const next = (result.photos ?? []).slice(0, 2).map((photo) => ({
+          name: photo.name,
+          attributions: (photo.attributions ?? photo.authorAttributions ?? []).map((author) => ({
+            displayName: author.displayName ?? "",
+            uri: null,
+            photoUri: null,
           })),
-        );
+        }));
+        setFetched(next);
       })
-      .catch((reason) => {
-        if (cancel) return;
-        setError(reason instanceof Error ? reason.message : "Photos unavailable");
-        setPhotos([]);
+      .catch(() => {
+        if (!cancel) setFetched([]);
       })
       .finally(() => {
         if (!cancel) setLoading(false);
@@ -46,17 +49,9 @@ export function PlacePhotos({ googlePlaceId }: { googlePlaceId: string | null })
       cancel = true;
       clearTimeout(kickoff);
     };
-  }, [googlePlaceId]);
+  }, [place.id, place.photoRefs]);
 
-  if (!googlePlaceId || googlePlaceId.startsWith("geo:")) {
-    return (
-      <View style={[styles.placeholder, { backgroundColor: theme.map, borderColor: theme.hairline }]}>
-        <Text style={{ color: theme.muted, fontFamily: "SourceSans3_400Regular" }}>No photos</Text>
-      </View>
-    );
-  }
-
-  if (loading) {
+  if (loading && !photos) {
     return (
       <View style={[styles.placeholder, { backgroundColor: theme.map, borderColor: theme.hairline }]}>
         <ActivityIndicator color={theme.brand} />
@@ -64,19 +59,19 @@ export function PlacePhotos({ googlePlaceId }: { googlePlaceId: string | null })
     );
   }
 
-  if (error || photos.length === 0) {
-    return (
-      <View style={[styles.placeholder, { backgroundColor: theme.map, borderColor: theme.hairline }]}>
-        <Text style={{ color: theme.muted, fontFamily: "SourceSans3_400Regular" }}>{error ?? "Photos"}</Text>
-      </View>
-    );
-  }
+  const shown = (photos ?? []).slice(0, 2);
+  if (shown.length === 0) return null;
 
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
-      {photos.map((photo) => (
+      {shown.map((photo) => (
         <View key={photo.name} style={styles.slide}>
-          <Image source={{ uri: placePhotoUrl(photo.name) }} style={styles.image} accessibilityLabel={photo.author ?? "Place photo"} />
+          <Image source={{ uri: placePhotoUrl(photo.name) }} style={styles.image} accessibilityLabel="Place photo" />
+          {photo.attributions[0]?.displayName ? (
+            <Text style={{ color: theme.muted, fontFamily: "SourceSans3_400Regular", fontSize: 11, marginTop: 4 }} numberOfLines={1}>
+              Photo: {photo.attributions[0].displayName}
+            </Text>
+          ) : null}
         </View>
       ))}
     </ScrollView>
@@ -92,6 +87,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   row: { gap: 8 },
-  slide: { width: 200, height: 140, borderRadius: 12, overflow: "hidden" },
-  image: { width: "100%", height: "100%" },
+  slide: { width: 200 },
+  image: { width: 200, height: 140, borderRadius: 12 },
 });

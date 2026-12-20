@@ -610,6 +610,7 @@ export default function HomeScreen() {
                   map={snapshot!.map}
                   sources={snapshot!.sources}
                   notes={snapshot!.notes}
+                  noteLinks={snapshot!.noteLinks}
                   days={snapshot!.days}
                   stops={snapshot!.stops}
                   busy={mutating}

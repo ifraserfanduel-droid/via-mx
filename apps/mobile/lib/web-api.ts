@@ -99,9 +99,10 @@ export async function acceptInviteToken(token: string) {
   });
 }
 
-export async function fetchPlacePhotos(placeId: string) {
-  return apiJson<{ photos: { name: string; authorAttributions?: { displayName?: string }[] }[] }>(
-    `/api/places/${encodeURIComponent(placeId)}/photos`,
+/** Via-MX place row id (UUID), not Google place id. */
+export async function fetchPlacePhotos(viaPlaceId: string) {
+  return apiJson<{ photos: { name: string; attributions?: { displayName?: string }[]; authorAttributions?: { displayName?: string }[] }[] }>(
+    `/api/places/${encodeURIComponent(viaPlaceId)}/photos`,
   );
 }
 

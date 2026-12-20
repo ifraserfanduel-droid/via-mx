@@ -3,12 +3,19 @@ import type {
   ClientMap,
   ItineraryStopRecord,
   ListRecord,
+  NoteSourceLink,
   OwnerStats,
   PlaceComposition,
+  PlaceNoteRecord,
+  PlacePhotoAttribution,
+  PlacePhotoRef,
   PlaceRecord,
+  PlaceSourceRecord,
   PlanProposalRecord,
   ProposalKind,
   ProposalStatus,
+  SourceType,
+  SourceVia,
   TripDayRecord,
 } from "@via-mx/shared/domain/types";
 
@@ -30,6 +37,85 @@ function bool(value: unknown): boolean {
 
 function strings(value: unknown): string[] {
   return Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
+}
+
+const SOURCE_TYPES: SourceType[] = ["google", "x", "reddit", "instagram", "tiktok", "youtube", "blog", "friend", "ai_client"];
+const SOURCE_VIAS: SourceVia[] = ["app", "paste_link", "mcp", "discovery", "import"];
+
+function isPlacePhotoName(name: string): boolean {
+  if (name.length < 16 || name.length > 1500 || name.includes("..")) return false;
+  const match = /^places\/([^/]+)\/photos\/([^/]+)$/.exec(name);
+  if (!match) return false;
+  return /^[A-Za-z0-9_-]+$/.test(match[1]) && /^[A-Za-z0-9_-]+$/.test(match[2]);
+}
+
+function photoAttributions(value: unknown): PlacePhotoAttribution[] {
+  if (!Array.isArray(value)) return [];
+  const attributions: PlacePhotoAttribution[] = [];
+  for (const item of value) {
+    if (!item || typeof item !== "object") continue;
+    const record = item as Record<string, unknown>;
+    const displayName = typeof record.displayName === "string" ? record.displayName.trim() : "";
+    if (!displayName) continue;
+    attributions.push({
+      displayName,
+      uri: typeof record.uri === "string" ? record.uri : null,
+      photoUri: typeof record.photoUri === "string" ? record.photoUri : null,
+    });
+    if (attributions.length === 3) break;
+  }
+  return attributions;
+}
+
+function photoRefsFromJson(value: unknown): PlacePhotoRef[] | null {
+  if (!Array.isArray(value)) return null;
+  const photos: PlacePhotoRef[] = [];
+  for (const item of value) {
+    if (!item || typeof item !== "object") continue;
+    const record = item as Record<string, unknown>;
+    const name = typeof record.name === "string" ? record.name : "";
+    if (!isPlacePhotoName(name)) continue;
+    photos.push({ name, attributions: photoAttributions(record.attributions) });
+    if (photos.length === 2) break;
+  }
+  return photos.length > 0 ? photos : null;
+}
+
+function sourceFromRow(row: Row): PlaceSourceRecord {
+  const type = text(row.source_type);
+  const via = text(row.added_via);
+  return {
+    id: String(row.id),
+    mapId: String(row.map_id),
+    placeId: String(row.place_id),
+    sourceType: SOURCE_TYPES.includes(type as SourceType) ? (type as SourceType) : "blog",
+    url: text(row.url),
+    canonicalUrl: text(row.canonical_url),
+    externalId: text(row.external_id),
+    authorName: text(row.author_name),
+    authorHandle: text(row.author_handle),
+    title: text(row.title),
+    snippet: text(row.snippet),
+    publishedAt: text(row.published_at),
+    capturedAt: String(row.captured_at ?? row.created_at),
+    addedBy: text(row.added_by),
+    addedVia: SOURCE_VIAS.includes(via as SourceVia) ? (via as SourceVia) : "app",
+    aiClientName: text(row.ai_client_name),
+    metadata: row.metadata && typeof row.metadata === "object" && !Array.isArray(row.metadata) ? (row.metadata as Record<string, unknown>) : {},
+    createdAt: String(row.created_at),
+  };
+}
+
+function noteFromRow(row: Row): PlaceNoteRecord {
+  return {
+    id: String(row.id),
+    placeId: String(row.place_id),
+    kind: row.kind === "research" ? "research" : "personal",
+    body: String(row.body ?? ""),
+    addedBy: text(row.added_by),
+    createdAt: String(row.created_at),
+    updatedAt: String(row.updated_at ?? row.created_at),
+  };
 }
 
 function parseComposition(value: unknown): PlaceComposition | null {
@@ -118,7 +204,7 @@ function placeFromRow(row: Row): PlaceRecord {
     visitedOn: text(row.visited_on),
     isFavorite: bool(row.is_favorite),
     addedBy: text(row.added_by),
-    photoRefs: null,
+    photoRefs: photoRefsFromJson(row.photo_refs),
     composition: parseComposition(row.composition),
     openingPeriods: row.opening_periods ?? null,
     hoursFetchedAt: text(row.hours_fetched_at),
@@ -229,6 +315,29 @@ export async function loadAtlasSnapshot(mapId: string): Promise<AtlasSnapshot> {
 
   const lists = ((listsRes.data ?? []) as Row[]).map(listFromRow).sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name));
   const places = ((placesRes.data ?? []) as Row[]).map(placeFromRow);
+  const placeIds = places.map((place) => place.id);
+
+  const [sourcesRes, notesRes] = await Promise.all([
+    supabase.from("place_sources").select("*").eq("map_id", mapId),
+    placeIds.length > 0
+      ? supabase.from("place_notes").select("*").in("place_id", placeIds)
+      : Promise.resolve({ data: [] as Row[], error: null }),
+  ]);
+  if (sourcesRes.error) throw new Error(sourcesRes.error.message);
+  if (notesRes.error) throw new Error(notesRes.error.message);
+
+  const sources = ((sourcesRes.data ?? []) as Row[]).map(sourceFromRow);
+  const notes = ((notesRes.data ?? []) as Row[]).map(noteFromRow);
+  let noteLinks: NoteSourceLink[] = [];
+  const noteIds = notes.map((note) => note.id);
+  if (noteIds.length > 0) {
+    const linksRes = await supabase.from("note_sources").select("*").in("note_id", noteIds);
+    if (linksRes.error) throw new Error(linksRes.error.message);
+    noteLinks = ((linksRes.data ?? []) as Row[]).map((row) => ({
+      noteId: String(row.note_id),
+      sourceId: String(row.source_id),
+    }));
+  }
 
   const proposalRes = await supabase
     .from("plan_proposals")
@@ -249,9 +358,9 @@ export async function loadAtlasSnapshot(mapId: string): Promise<AtlasSnapshot> {
     places,
     days,
     stops,
-    sources: [],
-    notes: [],
-    noteLinks: [],
+    sources,
+    notes,
+    noteLinks,
     legs: [],
     pendingProposal,
   };
