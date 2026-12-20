@@ -10,8 +10,8 @@ function normalizePath(url: string): string {
   try {
     const parsed = new URL(url);
     const host = parsed.hostname.toLowerCase().replace(/^www\./, "");
-    const path = parsed.pathname.replace(/\/+$/, "") || "/";
-    return `${host}${path}`;
+    const path = parsed.pathname.replace(/\/+$/, "");
+    return path ? `${host}${path}` : host;
   } catch {
     return "";
   }

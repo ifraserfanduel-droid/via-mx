@@ -26,4 +26,5 @@ test("isProviderEntryUrl distinguishes home from chat", () => {
   assert.equal(isProviderEntryUrl("https://claude.ai/new", "claude"), true);
   assert.equal(isProviderEntryUrl("https://claude.ai/chat/11111111-2222-3333-4444-555555555555", "claude"), false);
   assert.equal(isProviderEntryUrl("https://chatgpt.com/", "chatgpt"), true);
+  assert.equal(isProviderEntryUrl("https://claude.ai/", "claude"), true);
 });

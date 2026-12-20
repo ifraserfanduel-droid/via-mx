@@ -5,6 +5,7 @@ import { isAiProviderSignInHost, shouldHideEmbeddedOAuthButtons } from "./hide-e
 
 test("shouldHideEmbeddedOAuthButtons only on AI provider hosts", () => {
   assert.equal(shouldHideEmbeddedOAuthButtons("https://claude.ai/login"), true);
+  assert.equal(shouldHideEmbeddedOAuthButtons("https://claude.ai/"), true);
   assert.equal(shouldHideEmbeddedOAuthButtons("https://www.chatgpt.com/"), true);
   assert.equal(shouldHideEmbeddedOAuthButtons("https://auth.openai.com/authorize"), true);
   assert.equal(shouldHideEmbeddedOAuthButtons("https://grok.com/sign-in"), true);

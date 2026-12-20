@@ -15,6 +15,18 @@ import { useTheme } from "@/providers/ThemeProvider";
 
 const PROVIDERS: PreferredAi[] = ["claude", "chatgpt", "grok"];
 
+function isCloudflareChallengePage(url: string, title?: string | null): boolean {
+  try {
+    const host = new URL(url).hostname.toLowerCase();
+    if (host.includes("challenges.cloudflare.com")) return true;
+    if (/\/cdn-cgi\/challenge/i.test(url)) return true;
+  } catch {
+    // ignore
+  }
+  const t = (title ?? "").toLowerCase();
+  return t.includes("just a moment") || t.includes("performing security verification");
+}
+
 export type ProviderLoadState = Record<PreferredAi, { loading: boolean; error: string | null }>;
 
 export const INITIAL_PROVIDER_LOAD: ProviderLoadState = {
@@ -33,7 +45,8 @@ export function AiHubProviderWebViews({
   remountEpoch,
 }: {
   mapId: string;
-  activeProvider: PreferredAi;
+  /** When null (Via-MX tab), WebViews stay mounted but hidden. */
+  activeProvider: PreferredAi | null;
   bodyHeight: number;
   sources: Partial<Record<PreferredAi, string>>;
   loadByProvider: ProviderLoadState;
@@ -64,7 +77,7 @@ export function AiHubProviderWebViews({
       if (isPersistableConversationUrl(nav.url) && providerFromUrl(nav.url) === provider) {
         void rememberConversationUrl(mapId, nav.url);
       }
-      if (!nav.loading) {
+      if (!nav.loading || isCloudflareChallengePage(nav.url, nav.title)) {
         inFlightRef.current[provider] = false;
         patchLoad(provider, { loading: false, error: null });
       }
@@ -72,24 +85,25 @@ export function AiHubProviderWebViews({
     [mapId, patchLoad],
   );
 
-  const activeLoad = loadByProvider[activeProvider];
-  const activeUri = sources[activeProvider];
+  const activeLoad = activeProvider ? loadByProvider[activeProvider] : null;
+  const activeUri = activeProvider ? sources[activeProvider] : undefined;
+  const showOverlays = activeProvider != null;
 
   return (
     <View style={[styles.webSlot, { height: bodyHeight }]}>
-      {!activeUri ? (
+      {showOverlays && !activeUri ? (
         <View style={styles.feedback}>
           <ActivityIndicator color="#E54877" size="large" />
           <Text style={[styles.loadingLabel, { color: theme.muted }]}>Preparing…</Text>
         </View>
       ) : null}
-      {activeLoad.error ? (
+      {showOverlays && activeLoad?.error ? (
         <View style={styles.feedback}>
           <Text style={[styles.feedbackTitle, { color: theme.text }]}>Could not open this page</Text>
           <Text style={[styles.feedbackBody, { color: theme.muted }]}>{activeLoad.error}</Text>
         </View>
       ) : null}
-      {activeLoad.loading && !activeLoad.error && activeUri ? (
+      {showOverlays && activeLoad?.loading && !activeLoad.error && activeUri ? (
         <View style={styles.feedback} pointerEvents="none">
           <ActivityIndicator color="#E54877" size="large" />
           <Text style={[styles.loadingLabel, { color: theme.muted }]}>Loading…</Text>
@@ -98,7 +112,7 @@ export function AiHubProviderWebViews({
       {PROVIDERS.map((provider) => {
         const uri = sources[provider];
         if (!uri) return null;
-        const visible = provider === activeProvider;
+        const visible = activeProvider != null && provider === activeProvider;
         const hideOAuth = shouldHideEmbeddedOAuthButtons(uri);
         const oauthInjection = hideOAuth ? HIDE_EMBEDDED_OAUTH_BUTTONS_SCRIPT : undefined;
         const epoch = remountEpoch[provider] ?? 0;

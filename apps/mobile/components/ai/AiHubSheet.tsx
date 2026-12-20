@@ -244,15 +244,7 @@ export function AiHubSheet({
                   })}
                 </View>
               </View>
-              {hubTab === "via" ? (
-                <View style={{ height: bodyHeight }}>
-                  <AiHubSearchesPanel
-                    map={request.map}
-                    launchTargetProvider={launchTargetProvider}
-                    onLaunch={onLaunchPrompt}
-                  />
-                </View>
-              ) : activeProvider ? (
+              <View style={[styles.bodyStack, { height: bodyHeight }]}>
                 <AiHubProviderWebViews
                   mapId={request.mapId}
                   activeProvider={activeProvider}
@@ -262,7 +254,16 @@ export function AiHubSheet({
                   onLoadByProviderChange={setProviderLoad}
                   remountEpoch={remountEpoch}
                 />
-              ) : null}
+                {hubTab === "via" ? (
+                  <View style={[styles.viaOverlay, { height: bodyHeight, backgroundColor: theme.bg }]}>
+                    <AiHubSearchesPanel
+                      map={request.map}
+                      launchTargetProvider={launchTargetProvider}
+                      onLaunch={onLaunchPrompt}
+                    />
+                  </View>
+                ) : null}
+              </View>
             </View>
           </BottomSheet>
         ) : null}
@@ -282,4 +283,6 @@ const styles = StyleSheet.create({
   tab: { flex: 1, alignItems: "center", justifyContent: "center", paddingVertical: 6, minHeight: 48 },
   tabProvider: { alignItems: "center", gap: 2, paddingHorizontal: 2 },
   tabLabel: { fontSize: 9, fontFamily: "SourceSans3_600SemiBold", textAlign: "center" },
+  bodyStack: { position: "relative", width: "100%" },
+  viaOverlay: { position: "absolute", left: 0, right: 0, top: 0, zIndex: 3 },
 });
