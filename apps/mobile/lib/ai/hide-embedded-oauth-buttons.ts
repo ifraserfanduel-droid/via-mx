@@ -28,10 +28,44 @@ export const HIDE_EMBEDDED_OAUTH_BUTTONS_SCRIPT = `
   if (!allowed) return true;
 
   var OAUTH_LABEL = /(?:continue|sign in|sign up|log in)\\s+with\\s+(?:google|apple)\\b/i;
-  var PROTECTED_LABEL = /\\b(?:email|e-mail|verification|verify|code|password|magic link)\\b/i;
+  var OAUTH_HINT = /\\b(?:google|apple)\\b|oauth|sso|social/i;
+  var PROTECTED_LABEL = /\\b(?:email|e-mail|verification|verify|code|password|magic link|phone)\\b/i;
+  var MAX_WRAPPER_LIFT = 10;
 
   function compactText(value) {
     return (value || "").replace(/\\s+/g, " ").trim();
+  }
+
+  function isHiddenFlag(el) {
+    return (
+      el.getAttribute("data-viamx-oauth-hidden") ||
+      el.getAttribute("data-viamx-oauth-wrapper-hidden") ||
+      el.getAttribute("data-viamx-oauth-skeleton-hidden")
+    );
+  }
+
+  function isControl(el) {
+    if (!el || el.nodeType !== 1) return false;
+    var tag = el.tagName;
+    if (tag === "BUTTON" || tag === "A") return true;
+    var role = el.getAttribute("role");
+    return role === "button" || role === "link";
+  }
+
+  function oauthHints(el) {
+    return compactText(
+      [
+        el.getAttribute("aria-label"),
+        el.getAttribute("title"),
+        el.getAttribute("data-provider"),
+        el.getAttribute("data-testid"),
+        el.getAttribute("id"),
+        el.getAttribute("name"),
+        typeof el.className === "string" ? el.className : "",
+      ]
+        .filter(Boolean)
+        .join(" "),
+    );
   }
 
   function controlLabel(el) {
@@ -44,27 +78,116 @@ export const HIDE_EMBEDDED_OAUTH_BUTTONS_SCRIPT = `
     return compactText(parts.filter(Boolean).join(" "));
   }
 
-  function isControl(el) {
-    if (!el || el.nodeType !== 1) return false;
-    var tag = el.tagName;
-    if (tag === "BUTTON" || tag === "A") return true;
-    var role = el.getAttribute("role");
-    return role === "button" || role === "link";
-  }
-
   function shouldHideOAuth(el) {
-    if (!isControl(el)) return false;
+    if (!el || el.nodeType !== 1 || isHiddenFlag(el)) return false;
+    var tag = el.tagName;
+    var role = el.getAttribute("role");
+    var isBtnLike = tag === "BUTTON" || tag === "A" || role === "button" || role === "link";
+    if (!isBtnLike) return false;
     var label = controlLabel(el);
-    if (!label || label.length > 120) return false;
-    if (PROTECTED_LABEL.test(label)) return false;
-    return OAUTH_LABEL.test(label);
+    if (label && PROTECTED_LABEL.test(label)) return false;
+    if (label && OAUTH_LABEL.test(label)) return true;
+    var hints = oauthHints(el);
+    if (hints && PROTECTED_LABEL.test(hints)) return false;
+    if (OAUTH_LABEL.test(hints)) return true;
+    if (OAUTH_HINT.test(hints) && (!label || label.length < 4)) return true;
+    return false;
   }
 
   function hide(el, flag) {
     try {
       el.style.setProperty("display", "none", "important");
+      el.style.setProperty("visibility", "hidden", "important");
+      el.style.setProperty("min-height", "0", "important");
+      el.style.setProperty("height", "0", "important");
+      el.style.setProperty("margin", "0", "important");
+      el.style.setProperty("padding", "0", "important");
+      el.style.setProperty("overflow", "hidden", "important");
       el.setAttribute(flag, "1");
+      el.setAttribute("aria-hidden", "true");
     } catch (e) {}
+  }
+
+  function isVisibleElement(el) {
+    if (!el || el.nodeType !== 1 || isHiddenFlag(el)) return false;
+    try {
+      var style = window.getComputedStyle(el);
+      if (style.display === "none" || style.visibility === "hidden" || style.opacity === "0") return false;
+      var rect = el.getBoundingClientRect();
+      return rect.width > 0 && rect.height > 0;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function containsProtectedContent(el) {
+    if (!el || !el.querySelector) return false;
+    if (
+      el.querySelector(
+        'input[type="email"], input[type="password"], input[inputmode="numeric"], input[autocomplete="one-time-code"]',
+      )
+    ) {
+      return true;
+    }
+    var inputs = el.querySelectorAll("input, textarea");
+    for (var ii = 0; ii < inputs.length; ii++) {
+      var inp = inputs[ii];
+      var name = (inp.getAttribute("name") || "") + (inp.getAttribute("autocomplete") || "") + (inp.getAttribute("id") || "");
+      if (/email/i.test(name)) return true;
+    }
+    var controls = el.querySelectorAll("button, a, [role='button'], [role='link'], label");
+    for (var i = 0; i < controls.length; i++) {
+      var c = controls[i];
+      if (isHiddenFlag(c)) continue;
+      var lab = controlLabel(c);
+      if (lab && PROTECTED_LABEL.test(lab)) return true;
+      if (shouldHideOAuth(c)) continue;
+      if (isControl(c) && lab && isVisibleElement(c)) return true;
+    }
+    var text = compactText(el.innerText || el.textContent);
+    if (text && PROTECTED_LABEL.test(text)) return true;
+    return false;
+  }
+
+  function onlyOAuthOrEmptyNodes(container, oauthRoot) {
+    var meaningful = false;
+    var children = container.children;
+    for (var i = 0; i < children.length; i++) {
+      var child = children[i];
+      if (oauthRoot.contains(child)) continue;
+      if (isHiddenFlag(child)) continue;
+      if (shouldHideOAuth(child)) continue;
+      if (!isVisibleElement(child)) continue;
+      if (isControl(child) || child.querySelector("input, textarea, select")) {
+        meaningful = true;
+        break;
+      }
+      var text = compactText(child.innerText || child.textContent);
+      if (text.length > 0) {
+        meaningful = true;
+        break;
+      }
+    }
+    return !meaningful;
+  }
+
+  function liftHideOAuthWrapper(oauthEl) {
+    var node = oauthEl;
+    var parent = node.parentElement;
+    var depth = 0;
+    while (parent && parent !== document.documentElement && depth < MAX_WRAPPER_LIFT) {
+      if (containsProtectedContent(parent)) break;
+      if (!onlyOAuthOrEmptyNodes(parent, node)) break;
+      hide(parent, "data-viamx-oauth-wrapper-hidden");
+      node = parent;
+      parent = parent.parentElement;
+      depth++;
+    }
+  }
+
+  function hideOAuthControl(el) {
+    hide(el, "data-viamx-oauth-hidden");
+    liftHideOAuthWrapper(el);
   }
 
   function isOrOnlyDivider(el) {
@@ -77,14 +200,52 @@ export const HIDE_EMBEDDED_OAUTH_BUTTONS_SCRIPT = `
     return true;
   }
 
+  function isOAuthSkeletonShell(el) {
+    if (!el || el.nodeType !== 1 || isHiddenFlag(el)) return false;
+    if (!isVisibleElement(el)) return false;
+    var tag = el.tagName;
+    if (tag !== "DIV" && tag !== "BUTTON" && tag !== "A") return false;
+    var role = el.getAttribute("role");
+    if (tag === "DIV" && role !== "button" && !el.querySelector("button, a, [role='button']")) {
+      var hints = oauthHints(el);
+      if (!OAUTH_HINT.test(hints)) return false;
+    }
+    if (containsProtectedContent(el)) return false;
+    var label = controlLabel(el);
+    if (label && PROTECTED_LABEL.test(label)) return false;
+    var skelHints = oauthHints(el);
+    var oauthish = OAUTH_LABEL.test(label) || OAUTH_LABEL.test(skelHints) || OAUTH_HINT.test(skelHints);
+    if (!oauthish) return false;
+    var innerOAuth = el.querySelector("button, a, [role='button'], [role='link']");
+    if (innerOAuth && shouldHideOAuth(innerOAuth)) return true;
+    if ((!label || label.length < 4) && OAUTH_HINT.test(skelHints)) return true;
+    return false;
+  }
+
   function scan(root) {
     if (!root || !root.querySelectorAll) return;
     try {
       var hidden = 0;
       root.querySelectorAll("button, a, [role='button'], [role='link']").forEach(function (el) {
-        if (el.getAttribute("data-viamx-oauth-hidden")) return;
+        if (isHiddenFlag(el)) return;
         if (shouldHideOAuth(el)) {
-          hide(el, "data-viamx-oauth-hidden");
+          hideOAuthControl(el);
+          hidden++;
+        }
+      });
+      root.querySelectorAll("div, button, a, [role='button']").forEach(function (el) {
+        if (isHiddenFlag(el)) return;
+        if (isOAuthSkeletonShell(el)) {
+          hide(el, "data-viamx-oauth-skeleton-hidden");
+          liftHideOAuthWrapper(el);
+          hidden++;
+        }
+      });
+      root.querySelectorAll("div, button, a, [role='button']").forEach(function (el) {
+        if (isHiddenFlag(el)) return;
+        if (isEmptyOAuthChrome(el)) {
+          hide(el, "data-viamx-oauth-skeleton-hidden");
+          liftHideOAuthWrapper(el);
           hidden++;
         }
       });
@@ -94,6 +255,41 @@ export const HIDE_EMBEDDED_OAUTH_BUTTONS_SCRIPT = `
         });
       }
     } catch (e) {}
+  }
+
+  function isEmptyOAuthChrome(el) {
+    if (!el || el.nodeType !== 1 || isHiddenFlag(el)) return false;
+    if (containsProtectedContent(el)) return false;
+    if (!isVisibleElement(el)) return false;
+    var text = compactText(el.innerText || el.textContent);
+    if (text && PROTECTED_LABEL.test(text)) return false;
+    if (text.length >= 4) return false;
+    try {
+      var rect = el.getBoundingClientRect();
+      if (rect.height < 32 || rect.height > 100 || rect.width < 180) return false;
+    } catch (e) {
+      return false;
+    }
+    var visibleInside = el.querySelectorAll("button, a, input, textarea, select");
+    for (var i = 0; i < visibleInside.length; i++) {
+      var inner = visibleInside[i];
+      if (isHiddenFlag(inner)) continue;
+      if (isVisibleElement(inner)) return false;
+    }
+    if (el.querySelector("[data-viamx-oauth-hidden]")) return true;
+    var hints = oauthHints(el);
+    if (OAUTH_HINT.test(hints)) return true;
+    var sib = el.previousElementSibling;
+    while (sib) {
+      if (isHiddenFlag(sib) || sib.querySelector("[data-viamx-oauth-hidden]")) return true;
+      sib = sib.previousElementSibling;
+    }
+    sib = el.nextElementSibling;
+    while (sib) {
+      if (isHiddenFlag(sib) || sib.querySelector("[data-viamx-oauth-hidden]")) return true;
+      sib = sib.nextElementSibling;
+    }
+    return false;
   }
 
   function boot() {
@@ -113,7 +309,7 @@ export const HIDE_EMBEDDED_OAUTH_BUTTONS_SCRIPT = `
         scan(document.documentElement);
       });
     });
-    observer.observe(document.documentElement, { childList: true, subtree: true });
+    observer.observe(document.documentElement, { childList: true, subtree: true, attributes: true, characterData: true });
   }
 
   if (document.readyState === "loading") {
