@@ -12,7 +12,9 @@ import {
 import { TRIP_TYPE_CARDS } from "@via-mx/shared/trips/route";
 import type { TripType } from "@via-mx/shared/domain/types";
 import { useState } from "react";
-import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+
+import { AppModal } from "@/components/ui/AppModal";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { ChoiceChips } from "@/components/profile/ChoiceChips";
@@ -81,7 +83,7 @@ export function TripSurvey({
   const named = draft.stops.some((stop) => stop.name.trim());
 
   return (
-    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
+    <AppModal visible={visible} animationType="slide" presentationStyle="pageSheet" onClose={onClose}>
       <SafeAreaView style={[styles.root, { backgroundColor: theme.bg }]}>
         <View style={[styles.header, { borderBottomColor: theme.hairline }]}>
           <Text style={[styles.title, { color: theme.text, fontFamily: "Lora_600SemiBold" }]}>Plan a trip</Text>
@@ -161,7 +163,7 @@ export function TripSurvey({
           </ScrollView>
         )}
       </SafeAreaView>
-    </Modal>
+    </AppModal>
   );
 }
 

@@ -13,7 +13,9 @@ import {
   toggleChip,
 } from "@via-mx/shared/profile/model";
 import { useState } from "react";
-import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+
+import { AppModal } from "@/components/ui/AppModal";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { ChoiceChips } from "@/components/profile/ChoiceChips";
@@ -105,7 +107,7 @@ export function TasteSurvey({
   }
 
   return (
-    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
+    <AppModal visible={visible} animationType="slide" presentationStyle="pageSheet" onClose={onClose}>
       <SafeAreaView style={[styles.root, { backgroundColor: theme.bg }]}>
         <View style={[styles.header, { borderBottomColor: theme.hairline, paddingHorizontal: 12, paddingVertical: 8 }]}>
           <Text style={[styles.title, { color: theme.text, fontFamily: "Lora_600SemiBold" }]}>
@@ -255,7 +257,7 @@ export function TasteSurvey({
           </View>
         </ScrollView>
       </SafeAreaView>
-    </Modal>
+    </AppModal>
   );
 }
 

@@ -9,7 +9,9 @@ import {
 import type { ClientMap } from "@via-mx/shared/domain/types";
 import { resolveIconKey } from "@via-mx/shared/icons/catalog";
 import { useEffect, useState } from "react";
-import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+
+import { AppModal } from "@/components/ui/AppModal";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { ViaIcon } from "@/components/icons/ViaIcon";
@@ -85,7 +87,7 @@ export function AskAiSheet({
   }
 
   return (
-    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={close}>
+    <AppModal visible={visible} animationType="slide" presentationStyle="pageSheet" onClose={close}>
       <SafeAreaView style={[styles.root, { backgroundColor: theme.bg }]}>
         <View style={[styles.header, { borderBottomColor: theme.hairline }]}>
           <Text style={[styles.title, { color: theme.text, fontFamily: "Lora_600SemiBold" }]}>Ask AI</Text>
@@ -200,7 +202,7 @@ export function AskAiSheet({
           </Pressable>
         </ScrollView>
       </SafeAreaView>
-    </Modal>
+    </AppModal>
   );
 }
 

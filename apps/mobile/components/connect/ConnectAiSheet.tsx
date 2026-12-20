@@ -1,4 +1,6 @@
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+
+import { AppModal } from "@/components/ui/AppModal";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { openAiInAppBrowser } from "@/lib/ai/in-app-browser";
@@ -23,7 +25,7 @@ export function ConnectAiSheet({
   }
 
   return (
-    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={close}>
+    <AppModal visible={visible} animationType="slide" presentationStyle="pageSheet" onClose={close}>
       <SafeAreaView style={[styles.root, { backgroundColor: theme.bg }]}>
         <View style={[styles.header, { borderBottomColor: theme.hairline }]}>
           <Text style={[styles.title, { color: theme.text, fontFamily: "Lora_600SemiBold" }]}>Connect your AI</Text>
@@ -52,7 +54,7 @@ export function ConnectAiSheet({
           </Pressable>
         </ScrollView>
       </SafeAreaView>
-    </Modal>
+    </AppModal>
   );
 }
 

@@ -1,6 +1,8 @@
 import type { AtlasSnapshot, PlaceSearchResult } from "@via-mx/shared/domain/types";
 import { useState } from "react";
-import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+
+import { AppModal } from "@/components/ui/AppModal";
 
 import { commitImportedLink, previewImportedLink } from "@/lib/web-api";
 import { CloseHitTarget } from "@/components/ui/CloseHitTarget";
@@ -102,16 +104,13 @@ export function PasteLinkSheet({
     }
   }
 
+  function dismiss() {
+    reset();
+    onClose();
+  }
+
   return (
-    <Modal
-      visible={visible}
-      animationType="slide"
-      presentationStyle="pageSheet"
-      onRequestClose={() => {
-        reset();
-        onClose();
-      }}
-    >
+    <AppModal visible={visible} animationType="slide" presentationStyle="pageSheet" onClose={dismiss}>
       <View style={[styles.safe, { backgroundColor: theme.bg }]}>
         <View style={styles.header}>
           <CloseHitTarget
@@ -210,7 +209,7 @@ export function PasteLinkSheet({
           ) : null}
         </ScrollView>
       </View>
-    </Modal>
+    </AppModal>
   );
 }
 

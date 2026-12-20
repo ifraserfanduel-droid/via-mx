@@ -1,6 +1,8 @@
 import type { AtlasSnapshot } from "@via-mx/shared/domain/types";
 import { useCallback, useState } from "react";
-import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+
+import { AppModal } from "@/components/ui/AppModal";
 
 import { lookupPlace, searchPlaces } from "@/lib/google/places";
 import { CloseHitTarget } from "@/components/ui/CloseHitTarget";
@@ -84,7 +86,7 @@ export function AddPlaceSheet({
   }
 
   return (
-    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
+    <AppModal visible={visible} animationType="slide" presentationStyle="pageSheet" onClose={onClose}>
       <View style={[styles.safe, { backgroundColor: theme.bg }]}>
         <View style={styles.header}>
           <CloseHitTarget onPress={onClose} textStyle={{ color: theme.muted, fontFamily: "SourceSans3_600SemiBold", fontSize: 16 }} />
@@ -141,7 +143,7 @@ export function AddPlaceSheet({
           ))}
         </ScrollView>
       </View>
-    </Modal>
+    </AppModal>
   );
 }
 

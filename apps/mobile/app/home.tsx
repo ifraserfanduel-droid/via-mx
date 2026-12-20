@@ -9,6 +9,8 @@ import { mapEmojiContext } from "@via-mx/shared/places/locale";
 import { Redirect, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { useHardwareBack } from "@/hooks/useHardwareBack";
+import { planHomeBackPress } from "@/lib/navigation/home-back";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import Animated, { useAnimatedStyle, useSharedValue } from "react-native-reanimated";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
@@ -94,6 +96,7 @@ export default function HomeScreen() {
   const [addPlaceOpen, setAddPlaceOpen] = useState(false);
   const [pasteLinkOpen, setPasteLinkOpen] = useState(false);
   const [addFromMapOpen, setAddFromMapOpen] = useState(false);
+  const [filterSheetOpen, setFilterSheetOpen] = useState(false);
   const [mapPick, setMapPick] = useState<MapPick | null>(null);
   const [draftPin, setDraftPin] = useState<{ latitude: number; longitude: number } | null>(null);
   const [sheetIndex, setSheetIndex] = useState(0);
@@ -247,6 +250,86 @@ export default function HomeScreen() {
     bottomSheetRef.current?.snapToIndex(index);
   }
 
+  const onHardwareBack = useCallback(() => {
+    const result = planHomeBackPress({
+      pasteLinkOpen,
+      addFromMapOpen,
+      addPlaceOpen,
+      selectedPersonId,
+      askOpen,
+      connectOpen,
+      peopleOpen,
+      tasteOpen,
+      tripOpen,
+      mapSwitcherOpen,
+      filterSheetOpen,
+      selectedPlaceId: selectedId,
+      sheetIndex,
+    });
+    if (!result.handled) return false;
+    switch (result.action) {
+      case "closePasteLink":
+        setPasteLinkOpen(false);
+        break;
+      case "closeAddFromMap":
+        setAddFromMapOpen(false);
+        setMapPick(null);
+        setDraftPin(null);
+        break;
+      case "closeAddPlace":
+        setAddPlaceOpen(false);
+        break;
+      case "closePersonCard":
+        setSelectedPersonId(null);
+        break;
+      case "closeAskAi":
+        setAskOpen(false);
+        break;
+      case "closeConnectAi":
+        setConnectOpen(false);
+        break;
+      case "closePeople":
+        setPeopleOpen(false);
+        break;
+      case "closeTaste":
+        setTasteOpen(false);
+        setTasteEdit(false);
+        break;
+      case "closeTrip":
+        setTripOpen(false);
+        break;
+      case "closeMapSwitcher":
+        setMapSwitcherOpen(false);
+        break;
+      case "closeFilterSheet":
+        setFilterSheetOpen(false);
+        break;
+      case "closePlaceCard":
+        setSelectedId(null);
+        break;
+      case "collapseBottomSheet":
+        snapSheet(0);
+        break;
+    }
+    return true;
+  }, [
+    pasteLinkOpen,
+    addFromMapOpen,
+    addPlaceOpen,
+    selectedPersonId,
+    askOpen,
+    connectOpen,
+    peopleOpen,
+    tasteOpen,
+    tripOpen,
+    mapSwitcherOpen,
+    filterSheetOpen,
+    selectedId,
+    sheetIndex,
+  ]);
+
+  useHardwareBack(onHardwareBack);
+
   function toggleSheet() {
     snapSheet(sheetIndex >= 1 ? 0 : 1);
   }
@@ -375,7 +458,13 @@ export default function HomeScreen() {
         ];
 
   const sheetFilterHeader = showMapChrome ? (
-    <FilterBar snapshot={snapshot!} filters={filters} onChange={setFilters} />
+    <FilterBar
+      snapshot={snapshot!}
+      filters={filters}
+      onChange={setFilters}
+      filterSheetOpen={filterSheetOpen}
+      onFilterSheetOpenChange={setFilterSheetOpen}
+    />
   ) : null;
 
   const sheetCloseBar =

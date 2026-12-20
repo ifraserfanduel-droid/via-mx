@@ -1,5 +1,7 @@
 import { relativeTime, type PersonPin } from "@via-mx/shared/collab/model";
-import { Linking, Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import { Linking, Pressable, StyleSheet, Text, View } from "react-native";
+
+import { AppModal } from "@/components/ui/AppModal";
 
 import { CloseHitTarget } from "@/components/ui/CloseHitTarget";
 import { useTheme } from "@/providers/ThemeProvider";
@@ -9,7 +11,7 @@ export function PersonCard({ pin, onClose }: { pin: PersonPin; onClose: () => vo
   const directions = `https://www.google.com/maps/dir/?api=1&destination=${pin.lat},${pin.lng}`;
 
   return (
-    <Modal visible transparent animationType="fade" onRequestClose={onClose}>
+    <AppModal visible transparent animationType="fade" onClose={onClose}>
       <Pressable style={styles.backdrop} onPress={onClose}>
         <Pressable style={[styles.card, { backgroundColor: theme.bg, borderColor: theme.hairline }]} onPress={() => undefined}>
           <View style={styles.header}>
@@ -27,7 +29,7 @@ export function PersonCard({ pin, onClose }: { pin: PersonPin; onClose: () => vo
           </Pressable>
         </Pressable>
       </Pressable>
-    </Modal>
+    </AppModal>
   );
 }
 

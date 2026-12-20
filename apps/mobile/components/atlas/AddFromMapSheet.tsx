@@ -1,6 +1,8 @@
 import type { AtlasSnapshot, ListRecord, PlaceRecord, PlaceSearchResult } from "@via-mx/shared/domain/types";
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+
+import { AppModal } from "@/components/ui/AppModal";
 
 import { HeardFrom, emptyHeard, heardSource } from "@/components/atlas/HeardFrom";
 import { nearbyPlace } from "@/lib/google/places";
@@ -93,7 +95,7 @@ export function AddFromMapSheet({
   }
 
   return (
-    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
+    <AppModal visible={visible} animationType="slide" presentationStyle="pageSheet" onClose={onClose}>
       <View style={[styles.safe, { backgroundColor: theme.bg }]}>
         <View style={styles.header}>
           <CloseHitTarget
@@ -179,7 +181,7 @@ export function AddFromMapSheet({
           </ScrollView>
         )}
       </View>
-    </Modal>
+    </AppModal>
   );
 }
 

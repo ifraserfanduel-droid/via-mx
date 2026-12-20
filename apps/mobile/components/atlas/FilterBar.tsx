@@ -16,12 +16,19 @@ export function FilterBar({
   snapshot,
   filters,
   onChange,
+  filterSheetOpen,
+  onFilterSheetOpenChange,
 }: {
   snapshot: AtlasSnapshot;
   filters: MapFilters;
   onChange: (filters: MapFilters) => void;
+  /** When set, filter sheet open state is controlled by the parent (for Android back). */
+  filterSheetOpen?: boolean;
+  onFilterSheetOpenChange?: (open: boolean) => void;
 }) {
-  const [open, setOpen] = useState(false);
+  const [internalOpen, setInternalOpen] = useState(false);
+  const open = filterSheetOpen ?? internalOpen;
+  const setOpen = onFilterSheetOpenChange ?? setInternalOpen;
   const shown = visiblePlaces(snapshot, filters);
   const count = activeFilterCount(filters);
 

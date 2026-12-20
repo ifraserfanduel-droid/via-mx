@@ -1,0 +1,34 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import { planHomeBackPress } from "./home-back.ts";
+
+const base = {
+  pasteLinkOpen: false,
+  addFromMapOpen: false,
+  addPlaceOpen: false,
+  selectedPersonId: null,
+  askOpen: false,
+  connectOpen: false,
+  peopleOpen: false,
+  tasteOpen: false,
+  tripOpen: false,
+  mapSwitcherOpen: false,
+  filterSheetOpen: false,
+  selectedPlaceId: null,
+  sheetIndex: 0,
+};
+
+test("planHomeBackPress prefers topmost overlay", () => {
+  assert.equal(planHomeBackPress({ ...base, askOpen: true, peopleOpen: true }).action, "closeAskAi");
+  assert.equal(planHomeBackPress({ ...base, pasteLinkOpen: true, addPlaceOpen: true }).action, "closePasteLink");
+});
+
+test("planHomeBackPress collapses sheet when nothing else is open", () => {
+  assert.equal(planHomeBackPress({ ...base, sheetIndex: 1 }).action, "collapseBottomSheet");
+  assert.equal(planHomeBackPress({ ...base, sheetIndex: 1, selectedPlaceId: "p1" }).action, "closePlaceCard");
+});
+
+test("planHomeBackPress yields when idle", () => {
+  assert.equal(planHomeBackPress(base).handled, false);
+});

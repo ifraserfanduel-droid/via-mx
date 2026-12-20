@@ -4,7 +4,9 @@ import { FILTER_TAGS, TAG_GROUPS, type TagGroup } from "@via-mx/shared/places/fi
 import { priceMarks } from "@via-mx/shared/places/taxonomy";
 import { emptyFilters, type MapFilters } from "@via-mx/shared/domain/filters";
 import type { AtlasSnapshot } from "@via-mx/shared/domain/types";
-import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+
+import { AppModal } from "@/components/ui/AppModal";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { StoredIcon, ViaIcon } from "@/components/icons/ViaIcon";
@@ -49,7 +51,7 @@ export function FilterSheet({
   }
 
   return (
-    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
+    <AppModal visible={visible} animationType="slide" presentationStyle="pageSheet" onClose={onClose}>
       <View style={styles.backdrop}>
         <SafeAreaView style={[styles.sheet, { backgroundColor: theme.bg }]}>
           <View style={styles.header}>
@@ -152,7 +154,7 @@ export function FilterSheet({
           </ScrollView>
         </SafeAreaView>
       </View>
-    </Modal>
+    </AppModal>
   );
 }
 

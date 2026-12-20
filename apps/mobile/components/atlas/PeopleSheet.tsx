@@ -2,7 +2,9 @@ import type { CollabInvite, CollabMember, InviteRole, MemberRole, ShareWindow } 
 import type { ClientMap, ShareScope } from "@via-mx/shared/domain/types";
 import * as Clipboard from "expo-clipboard";
 import { useEffect, useState } from "react";
-import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+
+import { AppModal } from "@/components/ui/AppModal";
 import Svg, { Circle, Path } from "react-native-svg";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -207,7 +209,7 @@ export function PeopleSheet({
   }
 
   return (
-    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
+    <AppModal visible={visible} animationType="slide" presentationStyle="pageSheet" onClose={onClose}>
       <SafeAreaView style={[styles.sheetRoot, { backgroundColor: theme.bg }]}>
         <View style={[styles.sheetHeader, { borderBottomColor: theme.hairline }]}>
           <Text style={[styles.sheetTitle, { color: theme.text, fontFamily: "Lora_600SemiBold" }]}>People</Text>
@@ -418,7 +420,7 @@ export function PeopleSheet({
           ) : null}
         </ScrollView>
       </SafeAreaView>
-    </Modal>
+    </AppModal>
   );
 }
 

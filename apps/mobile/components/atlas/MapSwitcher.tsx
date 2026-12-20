@@ -1,5 +1,7 @@
 import type { ClientMap } from "@via-mx/shared/domain/types";
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+
+import { AppModal } from "@/components/ui/AppModal";
 
 import { StoredIcon } from "@/components/icons/ViaIcon";
 import { CloseHitTarget } from "@/components/ui/CloseHitTarget";
@@ -29,7 +31,7 @@ export function MapSwitcher({
   const trips = maps.filter((map) => map.kind === "trip");
 
   return (
-    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
+    <AppModal visible={visible} animationType="slide" presentationStyle="pageSheet" onClose={onClose}>
       <View style={[styles.safe, { backgroundColor: theme.bg }]}>
         <View style={styles.header}>
           <CloseHitTarget onPress={onClose} textStyle={{ color: theme.muted, fontFamily: "SourceSans3_400Regular", fontSize: 16 }} />
@@ -59,7 +61,7 @@ export function MapSwitcher({
           </View>
         </ScrollView>
       </View>
-    </Modal>
+    </AppModal>
   );
 }
 
