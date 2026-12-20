@@ -183,8 +183,11 @@ export function AiHubSheet({
         setUrls((prev) => ({ ...prev, [activeProvider]: nav.url }));
         void rememberConversationUrl(request.mapId, nav.url);
       }
+      if (!nav.loading) {
+        webViewHandlers.onLoadEnd();
+      }
     },
-    [activeProvider, request],
+    [activeProvider, request, webViewHandlers],
   );
 
   return (
@@ -241,9 +244,9 @@ export function AiHubSheet({
                           active ? { borderBottomColor: brand, borderBottomWidth: 2 } : null,
                           launchDefault
                             ? {
-                                backgroundColor: "rgba(229, 72, 119, 0.14)",
+                                borderWidth: 1.5,
+                                borderColor: brand,
                                 borderRadius: 8,
-                                borderBottomColor: launchDefault && active ? brand : undefined,
                               }
                             : null,
                         ]}
@@ -264,17 +267,11 @@ export function AiHubSheet({
                               numberOfLines={1}
                               style={[
                                 styles.tabLabel,
-                                {
-                                  color: active || launchDefault ? theme.text : theme.muted,
-                                  fontFamily: launchDefault ? "SourceSans3_700Bold" : "SourceSans3_600SemiBold",
-                                },
+                                { color: active || launchDefault ? theme.text : theme.muted },
                               ]}
                             >
                               {tab.label}
                             </Text>
-                            {launchDefault ? (
-                              <Text style={[styles.defaultMarker, { color: brand }]}>Default</Text>
-                            ) : null}
                           </View>
                         ) : (
                           <Text style={{ color: active ? theme.brand : theme.muted, fontFamily: "SourceSans3_700Bold", fontSize: 12 }}>
@@ -309,7 +306,7 @@ export function AiHubSheet({
                     </View>
                   ) : null}
                   <WebView
-                    key={`${activeProvider}:${webUrl}`}
+                    key={activeProvider}
                     ref={webRef}
                     source={{ uri: webUrl }}
                     style={{ height: bodyHeight, width: "100%" }}
@@ -353,7 +350,6 @@ const styles = StyleSheet.create({
   tab: { flex: 1, alignItems: "center", justifyContent: "center", paddingVertical: 6, minHeight: 48 },
   tabProvider: { alignItems: "center", gap: 2, paddingHorizontal: 2 },
   tabLabel: { fontSize: 9, fontFamily: "SourceSans3_600SemiBold", textAlign: "center" },
-  defaultMarker: { fontSize: 8, fontFamily: "SourceSans3_700Bold", textTransform: "uppercase", letterSpacing: 0.3 },
   webSlot: { width: "100%", backgroundColor: "#fff" },
   feedback: {
     ...StyleSheet.absoluteFill,

@@ -16,6 +16,17 @@ function normalizePath(url: string): string {
   }
 }
 
+/** In-app prefilled new chat (Via-MX search launch). */
+export function isPrefilledLaunchUrl(url: string): boolean {
+  try {
+    const parsed = new URL(url);
+    if (!parsed.searchParams.has("q")) return false;
+    return providerFromUrl(url) !== null;
+  } catch {
+    return false;
+  }
+}
+
 /** Provider landing / new-chat URLs (not a resumed thread). */
 export function isProviderEntryUrl(url: string, provider?: PreferredAi | null): boolean {
   const who = provider ?? providerFromUrl(url);

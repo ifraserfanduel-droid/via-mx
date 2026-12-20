@@ -1,5 +1,5 @@
 import type { PreferredAi } from "@via-mx/shared/ai/launch";
-import { isPersistableConversationUrl } from "@via-mx/shared/ai/conversation-url";
+import { isPersistableConversationUrl, isPrefilledLaunchUrl } from "@via-mx/shared/ai/conversation-url";
 
 import { resolveConversationUrl } from "@/lib/ai/resolve-conversation-url";
 
@@ -16,6 +16,6 @@ export function pickConversationUrl(
   cached: string | undefined,
   resolved: string,
 ): string {
-  if (cached && isPersistableConversationUrl(cached)) return cached;
+  if (cached && (isPersistableConversationUrl(cached) || isPrefilledLaunchUrl(cached))) return cached;
   return resolved;
 }

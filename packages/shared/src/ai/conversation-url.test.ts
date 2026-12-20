@@ -3,6 +3,7 @@ import test from "node:test";
 
 import {
   isPersistableConversationUrl,
+  isPrefilledLaunchUrl,
   isProviderEntryUrl,
   providerFromUrl,
   providerHomeUrl,
@@ -14,6 +15,11 @@ test("providerFromUrl and persistable chat detection", () => {
   assert.equal(isPersistableConversationUrl("https://claude.ai/new"), false);
   assert.equal(providerFromUrl("https://chatgpt.com/c/11111111-2222-3333-4444-555555555555"), "chatgpt");
   assert.equal(providerHomeUrl("grok"), "https://grok.com/");
+});
+
+test("isPrefilledLaunchUrl detects Via-MX prefilled chats", () => {
+  assert.equal(isPrefilledLaunchUrl("https://chatgpt.com/?q=hello"), true);
+  assert.equal(isPrefilledLaunchUrl("https://claude.ai/chat/11111111-2222-3333-4444-555555555555"), false);
 });
 
 test("isProviderEntryUrl distinguishes home from chat", () => {
