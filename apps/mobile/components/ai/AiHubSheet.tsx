@@ -239,17 +239,7 @@ export function AiHubSheet({
                       <Pressable
                         key={tab.id}
                         onPress={() => void selectTab(tab.id)}
-                        style={[
-                          styles.tab,
-                          active ? { borderBottomColor: brand, borderBottomWidth: 2 } : null,
-                          launchDefault
-                            ? {
-                                borderWidth: 1.5,
-                                borderColor: brand,
-                                borderRadius: 8,
-                              }
-                            : null,
-                        ]}
+                        style={[styles.tab, active ? { borderBottomColor: brand, borderBottomWidth: 2 } : null]}
                         accessibilityRole="tab"
                         accessibilityLabel={
                           launchDefault ? `${tab.label}, default for Via-MX searches` : tab.label
@@ -261,13 +251,13 @@ export function AiHubSheet({
                             <AiBrandLogos
                               provider={tab.provider}
                               size={14}
-                              color={active || launchDefault ? theme.text : theme.muted}
+                              color={active ? theme.text : launchDefault ? brand : theme.muted}
                             />
                             <Text
                               numberOfLines={1}
                               style={[
                                 styles.tabLabel,
-                                { color: active || launchDefault ? theme.text : theme.muted },
+                                { color: active ? theme.text : theme.muted },
                               ]}
                             >
                               {tab.label}
