@@ -38,6 +38,7 @@ import { PlanTab } from "@/components/plan/PlanTab";
 import { TasteSurvey } from "@/components/profile/TasteSurvey";
 import { TripSurvey } from "@/components/profile/TripSurvey";
 import { ViaMxLogo } from "@/components/brand/ViaMxLogo";
+import { CloseHitTarget } from "@/components/ui/CloseHitTarget";
 import { AtlasViewTabs, type AtlasView } from "@/components/shell/AtlasViewTabs";
 import { useTripCollab } from "@/hooks/useTripCollab";
 import { subscribeMapChanges } from "@/lib/collab/realtime";
@@ -373,18 +374,19 @@ export default function HomeScreen() {
           { id: "visited", label: "Visited" },
         ];
 
-  const sheetHeader = showMapChrome ? (
-    <View>
-      {sheetIndex >= 1 ? (
-        <View style={styles.sheetCloseRow}>
-          <Pressable onPress={() => snapSheet(0)} accessibilityRole="button">
-            <Text style={{ color: theme.muted, fontFamily: "SourceSans3_600SemiBold", fontSize: 15 }}>Close</Text>
-          </Pressable>
-        </View>
-      ) : null}
-      <FilterBar snapshot={snapshot!} filters={filters} onChange={setFilters} />
-    </View>
+  const sheetFilterHeader = showMapChrome ? (
+    <FilterBar snapshot={snapshot!} filters={filters} onChange={setFilters} />
   ) : null;
+
+  const sheetCloseBar =
+    showMapChrome && sheetIndex >= 1 ? (
+      <View style={styles.sheetCloseRow}>
+        <CloseHitTarget
+          onPress={() => snapSheet(0)}
+          textStyle={{ color: theme.muted, fontFamily: "SourceSans3_600SemiBold", fontSize: 15 }}
+        />
+      </View>
+    ) : null;
 
   const sheetBodyHeader =
     showMapChrome && snapshot ? (
@@ -575,7 +577,7 @@ export default function HomeScreen() {
           )}
         >
           {view === "discover" ? (
-            <BottomSheetScrollView contentContainerStyle={styles.sheet}>
+            <BottomSheetScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.sheet}>
               <DiscoverPanel
                 homeCity={profile?.homeCity ?? null}
                 onOpenMap={(id) => {
@@ -593,8 +595,10 @@ export default function HomeScreen() {
             </BottomSheetScrollView>
           ) : showMapChrome ? (
             selectedPlace ? (
-              <BottomSheetScrollView>
-                {sheetHeader}
+              <>
+                {sheetCloseBar}
+                <BottomSheetScrollView keyboardShouldPersistTaps="handled">
+                {sheetFilterHeader}
                 {sheetBodyHeader}
                 <PlaceSearchBox
                   center={{ lat: snapshot!.map.centerLat, lng: snapshot!.map.centerLng }}
@@ -655,9 +659,11 @@ export default function HomeScreen() {
                   onAddToDay={(dayId) => void applyMutation(mutations!.addItineraryStop(dayId, selectedPlace.id))}
                 />
               </BottomSheetScrollView>
+              </>
             ) : journalTab === "places" ? (
               <View style={styles.sheet}>
-                {sheetHeader}
+                {sheetCloseBar}
+                {sheetFilterHeader}
                 {sheetBodyHeader}
                 <PlaceSearchBox
                   center={{ lat: snapshot!.map.centerLat, lng: snapshot!.map.centerLng }}
@@ -702,8 +708,10 @@ export default function HomeScreen() {
                 />
               </View>
             ) : (
-              <BottomSheetScrollView contentContainerStyle={styles.sheetBody}>
-                {sheetHeader}
+              <>
+                {sheetCloseBar}
+                <BottomSheetScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.sheetBody}>
+                {sheetFilterHeader}
                 {sheetBodyHeader}
                 <PlaceSearchBox
                   center={{ lat: snapshot!.map.centerLat, lng: snapshot!.map.centerLng }}
@@ -780,6 +788,7 @@ export default function HomeScreen() {
                 ) : null}
                 {journalTab === "visited" && stats ? <VisitedTab snapshot={snapshot!} stats={stats} onSelect={selectPlace} /> : null}
               </BottomSheetScrollView>
+              </>
             )
           ) : (
             <BottomSheetScrollView contentContainerStyle={styles.emptyTrips}>
@@ -975,7 +984,7 @@ const styles = StyleSheet.create({
   },
   recenterTop: { position: "absolute", right: 12, zIndex: 25 },
   legendSlot: { position: "absolute", left: 12, zIndex: 25, maxWidth: "72%" },
-  sheetCloseRow: { alignItems: "flex-end", paddingHorizontal: 16, paddingTop: 4 },
+  sheetCloseRow: { alignItems: "flex-end", paddingHorizontal: 12, paddingTop: 4, zIndex: 2 },
   sheet: { flex: 1 },
   sheetBody: { paddingBottom: 24 },
   mutationError: { paddingHorizontal: 16, paddingVertical: 6, fontSize: 14 },

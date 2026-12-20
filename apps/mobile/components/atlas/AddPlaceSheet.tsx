@@ -3,6 +3,7 @@ import { useCallback, useState } from "react";
 import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 
 import { lookupPlace, searchPlaces } from "@/lib/google/places";
+import { CloseHitTarget } from "@/components/ui/CloseHitTarget";
 import { useTheme } from "@/providers/ThemeProvider";
 
 export function AddPlaceSheet({
@@ -86,9 +87,7 @@ export function AddPlaceSheet({
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
       <View style={[styles.safe, { backgroundColor: theme.bg }]}>
         <View style={styles.header}>
-          <Pressable onPress={onClose}>
-            <Text style={{ color: theme.muted }}>Close</Text>
-          </Pressable>
+          <CloseHitTarget onPress={onClose} textStyle={{ color: theme.muted, fontFamily: "SourceSans3_600SemiBold", fontSize: 16 }} />
           <Text style={[styles.title, { fontFamily: "Lora_600SemiBold", color: theme.text }]}>Add place</Text>
           <View style={{ width: 40 }} />
         </View>

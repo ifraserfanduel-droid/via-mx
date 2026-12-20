@@ -8,6 +8,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { createInvite, listInvites, revokeInvite } from "@/lib/collab/invites";
 import { webAppOrigin } from "@/lib/env-web";
+import { CloseHitTarget } from "@/components/ui/CloseHitTarget";
 import { useTheme } from "@/providers/ThemeProvider";
 
 const WINDOWS: { id: ShareWindow; label: string }[] = [
@@ -210,9 +211,7 @@ export function PeopleSheet({
       <SafeAreaView style={[styles.sheetRoot, { backgroundColor: theme.bg }]}>
         <View style={[styles.sheetHeader, { borderBottomColor: theme.hairline }]}>
           <Text style={[styles.sheetTitle, { color: theme.text, fontFamily: "Lora_600SemiBold" }]}>People</Text>
-          <Pressable onPress={onClose} accessibilityRole="button">
-            <Text style={{ color: theme.muted, fontFamily: "SourceSans3_400Regular" }}>Close</Text>
-          </Pressable>
+          <CloseHitTarget onPress={onClose} textStyle={{ color: theme.muted, fontFamily: "SourceSans3_400Regular", fontSize: 16 }} />
         </View>
         <ScrollView contentContainerStyle={styles.sheetScroll}>
           {role === "owner" ? (

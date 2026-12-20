@@ -3,6 +3,7 @@ import { useState } from "react";
 import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 
 import { commitImportedLink, previewImportedLink } from "@/lib/web-api";
+import { CloseHitTarget } from "@/components/ui/CloseHitTarget";
 import { useTheme } from "@/providers/ThemeProvider";
 
 interface LinkPreview {
@@ -113,18 +114,18 @@ export function PasteLinkSheet({
     >
       <View style={[styles.safe, { backgroundColor: theme.bg }]}>
         <View style={styles.header}>
-          <Pressable
+          <CloseHitTarget
             onPress={() => {
               reset();
               onClose();
             }}
-          >
-            <Text style={{ color: theme.muted }}>Close</Text>
-          </Pressable>
+            textStyle={{ color: theme.muted, fontFamily: "SourceSans3_600SemiBold", fontSize: 16 }}
+            style={{ alignItems: "flex-start" }}
+          />
           <Text style={[styles.title, { fontFamily: "Lora_600SemiBold", color: theme.text }]}>Add from a link</Text>
           <View style={{ width: 40 }} />
         </View>
-        <ScrollView contentContainerStyle={styles.body}>
+        <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
           <TextInput
             value={url}
             onChangeText={setUrl}

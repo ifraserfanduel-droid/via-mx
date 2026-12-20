@@ -69,7 +69,7 @@ export function Modal({
           <h2 id="dialog-title" className="font-serif text-2xl tracking-tight">
             {title}
           </h2>
-          <button type="button" className="link-btn text-muted font-semibold" onClick={onClose} aria-label="Close">
+          <button type="button" className="link-btn -mr-2 min-h-11 min-w-11 shrink-0 text-muted font-semibold" onClick={onClose} aria-label="Close">
             Close
           </button>
         </div>

@@ -8,6 +8,7 @@ import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { StoredIcon, ViaIcon } from "@/components/icons/ViaIcon";
+import { CloseHitTarget } from "@/components/ui/CloseHitTarget";
 import { useTheme } from "@/providers/ThemeProvider";
 
 const ROSE = "#E11D48";
@@ -53,9 +54,7 @@ export function FilterSheet({
         <SafeAreaView style={[styles.sheet, { backgroundColor: theme.bg }]}>
           <View style={styles.header}>
             <Text style={[styles.title, { color: theme.text, fontFamily: "Lora_600SemiBold" }]}>Filters</Text>
-            <Pressable onPress={onClose} accessibilityRole="button">
-              <Text style={{ color: theme.muted, fontFamily: "SourceSans3_600SemiBold", fontSize: 16 }}>Close</Text>
-            </Pressable>
+            <CloseHitTarget onPress={onClose} textStyle={{ color: theme.muted, fontFamily: "SourceSans3_600SemiBold", fontSize: 16 }} />
           </View>
           <ScrollView contentContainerStyle={styles.scroll}>
             <Text style={[styles.meta, { color: theme.muted, fontFamily: "SourceSans3_400Regular" }]}>

@@ -9,13 +9,14 @@ import {
 import type { ClientMap } from "@via-mx/shared/domain/types";
 import { resolveIconKey } from "@via-mx/shared/icons/catalog";
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { ViaIcon } from "@/components/icons/ViaIcon";
+import { CloseHitTarget } from "@/components/ui/CloseHitTarget";
 import { openAiInAppBrowser, PLATFORM_CONNECT_URL } from "@/lib/ai/in-app-browser";
 import { AI_GUIDE_URL } from "@/lib/env-web";
-import { fetchAiEvents, fetchTestRuns, startTestRun, type TestRunListItem } from "@/lib/web-api";
+import { fetchAiEvents } from "@/lib/web-api";
 import { useTheme } from "@/providers/ThemeProvider";
 
 const PROVIDERS: { id: PreferredAi; label: string }[] = [
@@ -24,7 +25,7 @@ const PROVIDERS: { id: PreferredAi; label: string }[] = [
   { id: "grok", label: "Grok" },
 ];
 
-type AskTab = "ask" | "test" | "history";
+type AskTab = "ask" | "history";
 
 const PRESETS: { slug: string; shortLabel: string; description: string; icon: string }[] = [
   { slug: "michelin-spots", shortLabel: "Michelin & fine dining", description: "Celebrated tables worth planning around.", icon: "restaurant" },
@@ -33,8 +34,6 @@ const PRESETS: { slug: string; shortLabel: string; description: string; icon: st
   { slug: "museums-culture", shortLabel: "Museums & culture", description: "Galleries, exhibits, and slower afternoons.", icon: "museum" },
   { slug: "kid-friendly", shortLabel: "Kid-friendly", description: "Easier days with room to breathe.", icon: "kid-friendly" },
 ];
-
-const DEFAULT_TEST_AREA = "Shoreditch, London";
 
 export function AskAiSheet({
   visible,
@@ -55,11 +54,13 @@ export function AskAiSheet({
   const [custom, setCustom] = useState("");
   const [presetsOpen, setPresetsOpen] = useState(false);
   const [events, setEvents] = useState<AiEventJson[]>([]);
-  const [testRuns, setTestRuns] = useState<TestRunListItem[]>([]);
-  const [testArea, setTestArea] = useState(DEFAULT_TEST_AREA);
-  const [testBusy, setTestBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const asks = map ? quickAsks(map) : [];
+
+  useEffect(() => {
+    if (!preferredAi) return;
+    const t = setTimeout(() => setProvider(preferredAi), 0);
+    return () => clearTimeout(t);
+  }, [preferredAi]);
 
   useEffect(() => {
     if (!visible || !map) return;
@@ -74,39 +75,13 @@ export function AskAiSheet({
     };
   }, [visible, map?.id]);
 
-  useEffect(() => {
-    if (!visible || tab !== "test") return;
-    void fetchTestRuns()
-      .then((body) => setTestRuns(body.runs ?? []))
-      .catch(() => undefined);
-  }, [visible, tab]);
-
   function close() {
     onClose();
-    onRefresh?.();
+    if (onRefresh) queueMicrotask(() => onRefresh());
   }
 
   async function launch(prompt: string) {
     await openAiInAppBrowser(prefilledChatUrl(provider, prompt));
-  }
-
-  async function runTest() {
-    setTestBusy(true);
-    setError(null);
-    try {
-      const body = await startTestRun(testArea.trim() || DEFAULT_TEST_AREA, provider);
-      if (!body.prompt) {
-        setError(body.error ?? "Could not start that test run.");
-        return;
-      }
-      await launch(body.prompt);
-      const list = await fetchTestRuns();
-      setTestRuns(list.runs ?? []);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Test run failed.");
-    } finally {
-      setTestBusy(false);
-    }
   }
 
   return (
@@ -114,11 +89,12 @@ export function AskAiSheet({
       <SafeAreaView style={[styles.root, { backgroundColor: theme.bg }]}>
         <View style={[styles.header, { borderBottomColor: theme.hairline }]}>
           <Text style={[styles.title, { color: theme.text, fontFamily: "Lora_600SemiBold" }]}>Ask AI</Text>
-          <Pressable onPress={close}>
-            <Text style={{ color: theme.muted, fontFamily: "SourceSans3_400Regular" }}>Close</Text>
-          </Pressable>
+          <CloseHitTarget
+            onPress={close}
+            textStyle={{ color: theme.muted, fontFamily: "SourceSans3_400Regular", fontSize: 16 }}
+          />
         </View>
-        <ScrollView contentContainerStyle={styles.body}>
+        <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
           <View style={styles.row}>
             {PROVIDERS.map((item) => (
               <Pressable
@@ -134,7 +110,6 @@ export function AskAiSheet({
             {(
               [
                 ["ask", "Ask"],
-                ["test", "Test"],
                 ["history", "History"],
               ] as const
             ).map(([id, label]) => (
@@ -147,8 +122,6 @@ export function AskAiSheet({
               </Pressable>
             ))}
           </View>
-          {error ? <Text style={{ color: theme.rose }}>{error}</Text> : null}
-
           {tab === "ask" ? (
             <>
               <Text style={{ color: theme.text, fontFamily: "SourceSans3_400Regular", fontSize: 15, lineHeight: 22 }}>
@@ -204,35 +177,6 @@ export function AskAiSheet({
             </>
           ) : null}
 
-          {tab === "test" ? (
-            <View style={{ gap: 10 }}>
-              <Text style={{ color: theme.muted, fontFamily: "SourceSans3_400Regular" }}>
-                Run a research test in your assistant and compare results later.
-              </Text>
-              <TextInput
-                value={testArea}
-                onChangeText={setTestArea}
-                placeholder="Area to research"
-                placeholderTextColor={theme.muted}
-                style={[styles.input, { color: theme.text, borderColor: theme.hairline }]}
-              />
-              <Pressable
-                disabled={testBusy}
-                onPress={() => void runTest()}
-                style={[styles.primary, { backgroundColor: theme.brand, opacity: testBusy ? 0.5 : 1 }]}
-              >
-                <Text style={{ color: "#fff", fontFamily: "SourceSans3_600SemiBold" }}>Start test run</Text>
-              </Pressable>
-              {testBusy ? <ActivityIndicator color={theme.brand} /> : null}
-              {testRuns.slice(0, 5).map((run) => (
-                <View key={run.id} style={[styles.linkRow, { borderColor: theme.hairline }]}>
-                  <Text style={{ color: theme.text, fontFamily: "SourceSans3_600SemiBold" }}>{run.label}</Text>
-                  <Text style={{ color: theme.muted, fontSize: 12 }}>{run.status}</Text>
-                </View>
-              ))}
-            </View>
-          ) : null}
-
           {tab === "history" ? (
             <View style={{ gap: 8 }}>
               {events.length === 0 ? (
@@ -266,10 +210,11 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    padding: 16,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
     borderBottomWidth: 1,
   },
-  title: { fontSize: 22 },
+  title: { fontSize: 22, flex: 1 },
   body: { padding: 16, gap: 12 },
   row: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   chip: { borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8 },

@@ -19,6 +19,7 @@ import { ChoiceChips } from "@/components/profile/ChoiceChips";
 import { freshDraft, RouteEditor, type RouteDraft } from "@/components/profile/RouteEditor";
 import type { PlanTripInput } from "@/lib/profile/plan-trip";
 import { planTripForUser } from "@/lib/profile/plan-trip";
+import { CloseHitTarget } from "@/components/ui/CloseHitTarget";
 import { useTheme } from "@/providers/ThemeProvider";
 
 export function TripSurvey({
@@ -84,9 +85,7 @@ export function TripSurvey({
       <SafeAreaView style={[styles.root, { backgroundColor: theme.bg }]}>
         <View style={[styles.header, { borderBottomColor: theme.hairline }]}>
           <Text style={[styles.title, { color: theme.text, fontFamily: "Lora_600SemiBold" }]}>Plan a trip</Text>
-          <Pressable onPress={onClose}>
-            <Text style={{ color: theme.muted }}>Close</Text>
-          </Pressable>
+          <CloseHitTarget onPress={onClose} textStyle={{ color: theme.muted, fontFamily: "SourceSans3_600SemiBold", fontSize: 16 }} />
         </View>
         {step === 1 ? (
           <ScrollView contentContainerStyle={styles.scroll}>

@@ -4,6 +4,7 @@ import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, Text
 
 import { HeardFrom, emptyHeard, heardSource } from "@/components/atlas/HeardFrom";
 import { nearbyPlace } from "@/lib/google/places";
+import { CloseHitTarget } from "@/components/ui/CloseHitTarget";
 import { useTheme } from "@/providers/ThemeProvider";
 
 export type MapPick =
@@ -95,9 +96,12 @@ export function AddFromMapSheet({
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
       <View style={[styles.safe, { backgroundColor: theme.bg }]}>
         <View style={styles.header}>
-          <Pressable onPress={onClose}>
-            <Text style={{ color: theme.muted }}>Cancel</Text>
-          </Pressable>
+          <CloseHitTarget
+            onPress={onClose}
+            label="Cancel"
+            textStyle={{ color: theme.muted, fontFamily: "SourceSans3_600SemiBold", fontSize: 16 }}
+            style={{ alignItems: "flex-start" }}
+          />
           <Text style={[styles.title, { fontFamily: "Lora_600SemiBold", color: theme.text }]}>
             {pick?.status === "loading" ? pick.label : "Add this spot"}
           </Text>

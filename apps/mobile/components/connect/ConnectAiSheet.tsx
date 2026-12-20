@@ -3,6 +3,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { openAiInAppBrowser } from "@/lib/ai/in-app-browser";
 import { AI_GUIDE_URL, MCP_URL } from "@/lib/env-web";
+import { CloseHitTarget } from "@/components/ui/CloseHitTarget";
 import { useTheme } from "@/providers/ThemeProvider";
 
 export function ConnectAiSheet({
@@ -26,11 +27,9 @@ export function ConnectAiSheet({
       <SafeAreaView style={[styles.root, { backgroundColor: theme.bg }]}>
         <View style={[styles.header, { borderBottomColor: theme.hairline }]}>
           <Text style={[styles.title, { color: theme.text, fontFamily: "Lora_600SemiBold" }]}>Connect your AI</Text>
-          <Pressable onPress={close}>
-            <Text style={{ color: theme.muted, fontFamily: "SourceSans3_400Regular" }}>Close</Text>
-          </Pressable>
+          <CloseHitTarget onPress={close} textStyle={{ color: theme.muted, fontFamily: "SourceSans3_400Regular", fontSize: 16 }} />
         </View>
-        <ScrollView contentContainerStyle={styles.body}>
+        <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
           <Text style={{ color: theme.text, fontFamily: "SourceSans3_400Regular", fontSize: 15, lineHeight: 22 }}>
             Via-MX does not include an in-app chat. Connect Claude, ChatGPT, or Grok to the Via-MX MCP server, then plan trips and add places from your assistant.
           </Text>

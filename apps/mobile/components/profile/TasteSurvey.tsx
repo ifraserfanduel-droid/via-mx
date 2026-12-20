@@ -19,6 +19,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { ChoiceChips } from "@/components/profile/ChoiceChips";
 import { saveIconMode, saveTasteProfile } from "@/lib/profile/profile-store";
 import { ViaIcon } from "@/components/icons/ViaIcon";
+import { CloseHitTarget } from "@/components/ui/CloseHitTarget";
 import { useTheme } from "@/providers/ThemeProvider";
 
 const STEPS = 4;
@@ -106,15 +107,13 @@ export function TasteSurvey({
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
       <SafeAreaView style={[styles.root, { backgroundColor: theme.bg }]}>
-        <View style={[styles.header, { borderBottomColor: theme.hairline }]}>
+        <View style={[styles.header, { borderBottomColor: theme.hairline, paddingHorizontal: 12, paddingVertical: 8 }]}>
           <Text style={[styles.title, { color: theme.text, fontFamily: "Lora_600SemiBold" }]}>
             {editing ? "Profile" : "Taste profile"}
           </Text>
-          <Pressable onPress={onClose}>
-            <Text style={{ color: theme.muted }}>Close</Text>
-          </Pressable>
+          <CloseHitTarget onPress={onClose} textStyle={{ color: theme.muted, fontFamily: "SourceSans3_600SemiBold", fontSize: 16 }} />
         </View>
-        <ScrollView contentContainerStyle={styles.scroll}>
+        <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
           {!editing ? (
             <Text style={{ color: theme.muted, marginBottom: 12 }}>
               Step {step} of {STEPS}

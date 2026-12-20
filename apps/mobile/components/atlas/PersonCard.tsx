@@ -1,6 +1,7 @@
 import { relativeTime, type PersonPin } from "@via-mx/shared/collab/model";
 import { Linking, Modal, Pressable, StyleSheet, Text, View } from "react-native";
 
+import { CloseHitTarget } from "@/components/ui/CloseHitTarget";
 import { useTheme } from "@/providers/ThemeProvider";
 
 export function PersonCard({ pin, onClose }: { pin: PersonPin; onClose: () => void }) {
@@ -16,9 +17,7 @@ export function PersonCard({ pin, onClose }: { pin: PersonPin; onClose: () => vo
               <Text style={{ color: theme.text, fontFamily: "SourceSans3_600SemiBold", fontSize: 16 }}>{pin.name}</Text>
               <Text style={{ color: theme.muted, fontFamily: "SourceSans3_400Regular", fontSize: 12 }}>{relativeTime(pin.updatedAt)}</Text>
             </View>
-            <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Close">
-              <Text style={{ color: theme.muted, fontFamily: "SourceSans3_400Regular" }}>Close</Text>
-            </Pressable>
+            <CloseHitTarget onPress={onClose} textStyle={{ color: theme.muted, fontFamily: "SourceSans3_400Regular", fontSize: 16 }} />
           </View>
           {pin.statusNote ? (
             <Text style={{ color: theme.text, fontFamily: "SourceSans3_400Regular", fontSize: 14, marginTop: 8 }}>{pin.statusNote}</Text>

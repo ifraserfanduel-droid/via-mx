@@ -2,6 +2,7 @@ import type { ClientMap } from "@via-mx/shared/domain/types";
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
 import { StoredIcon } from "@/components/icons/ViaIcon";
+import { CloseHitTarget } from "@/components/ui/CloseHitTarget";
 import { useTheme } from "@/providers/ThemeProvider";
 
 export function MapSwitcher({
@@ -31,9 +32,7 @@ export function MapSwitcher({
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
       <View style={[styles.safe, { backgroundColor: theme.bg }]}>
         <View style={styles.header}>
-          <Pressable onPress={onClose}>
-            <Text style={{ color: theme.muted, fontFamily: "SourceSans3_400Regular" }}>Close</Text>
-          </Pressable>
+          <CloseHitTarget onPress={onClose} textStyle={{ color: theme.muted, fontFamily: "SourceSans3_400Regular", fontSize: 16 }} />
           <Text style={[styles.title, { color: theme.text, fontFamily: "Lora_600SemiBold" }]}>{title}</Text>
           <View style={{ width: 48 }} />
         </View>
