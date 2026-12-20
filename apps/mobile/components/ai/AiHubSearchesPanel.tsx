@@ -95,7 +95,7 @@ export function AiHubSearchesPanel({
       >
         <Text style={{ color: theme.text, fontFamily: "SourceSans3_700Bold", fontSize: 16 }}>{influencer.label}</Text>
         <Text style={{ color: theme.muted, fontSize: 13, fontFamily: "SourceSans3_400Regular", marginTop: 4 }}>
-          TikTok, Instagram, YouTube, X & Reddit — pin with MCP sources
+          Local recommendations from TikTok, Instagram, YouTube, X & Reddit
         </Text>
       </Pressable>
       <TextInput

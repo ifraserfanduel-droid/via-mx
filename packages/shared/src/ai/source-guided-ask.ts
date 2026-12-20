@@ -13,6 +13,8 @@ export type CityHintKey = "new-york" | "london" | "mexico-city" | "los-angeles" 
 export type IntentSpec = {
   label: string;
   intentPhrase: string;
+  /** Extra nuance shown in parentheses in the Intent section (not appended inline). */
+  intentDetail?: string;
   listHint: string;
   iconTags?: string[];
 };
@@ -32,7 +34,8 @@ const INTENT_SPECS: Record<SourceGuidedIntent, IntentSpec> = {
   },
   "authentic-local": {
     label: "Authentic local",
-    intentPhrase: "authentic local food — where residents actually eat, not tourist traps",
+    intentPhrase: "authentic local food",
+    intentDetail: "where residents actually eat, not tourist traps",
     listHint: "Local favorites",
     iconTags: ["restaurant", "local"],
   },
@@ -169,7 +172,8 @@ export function buildSourceGuidedAsk(map: ClientMap, intent: SourceGuidedIntent)
   const cityKey = normalizeCityHintKey(ctx.destination, map.title);
   const guidance = sourceGuidanceFor(cityKey, intent);
 
-  const intentBlock = `## Intent\nFind ${spec.intentPhrase} for someone using Via-MX map "${ctx.mapName}".`;
+  const intentTail = spec.intentDetail ? ` (${spec.intentDetail})` : "";
+  const intentBlock = `## Intent\nFind ${spec.intentPhrase}${intentTail} for someone using Via-MX map "${ctx.mapName}".`;
 
   const placeBlock = `## Place\nFocus on **${ctx.destination}**${ctx.stay ? ` (staying near **${ctx.stay}** when distance matters)` : ""}. Use the map destination and trip brief — not a generic guidebook city.`;
 
@@ -196,7 +200,7 @@ export function buildSourceGuidedAsk(map: ClientMap, intent: SourceGuidedIntent)
   }
 
   return [
-    `Using my Via-MX map "${ctx.mapName}", help me with: ${spec.intentPhrase}.`,
+    `Using my Via-MX map "${ctx.mapName}", help me find ${spec.intentPhrase}${intentTail}.`,
     "",
     intentBlock,
     "",

@@ -8,7 +8,7 @@ import { openAiInAppBrowser } from "@/lib/ai/in-app-browser";
 import { resolveConversationUrl } from "@/lib/ai/resolve-conversation-url";
 import { postAiPromptLaunch } from "@/lib/web-api";
 
-/** Open the Android AI hub on Claude's last conversation (device + map thread fallback). */
+/** Open the Android AI hub on Via-MX (searches); Claude last chat is restored when that tab is selected. */
 export async function openAiHubForMap(
   map: ClientMap,
   options?: {
@@ -16,26 +16,25 @@ export async function openAiHubForMap(
     pendingLaunch?: { provider: PreferredAi; prompt: string; summary: string };
   },
 ): Promise<WebBrowser.WebBrowserResult> {
-  const initialProvider: PreferredAi = "claude";
-  const initialUrl = await resolveConversationUrl(map.id, initialProvider);
+  const claudeResumeUrl = await resolveConversationUrl(map.id, "claude");
+  const pending = options?.pendingLaunch;
 
   if (Platform.OS === "android") {
     const hub = getAndroidAiHubOpener();
     if (hub) {
-      const pending = options?.pendingLaunch;
       return hub({
         mapId: map.id,
         map,
-        initialTab: pending ? pending.provider : initialProvider,
-        initialProvider: pending?.provider ?? initialProvider,
-        initialUrl: pending ? prefilledChatUrl(pending.provider, pending.prompt) : initialUrl,
+        initialTab: pending ? pending.provider : "via",
+        initialProvider: pending?.provider ?? "claude",
+        initialUrl: pending ? prefilledChatUrl(pending.provider, pending.prompt) : claudeResumeUrl,
         pendingLaunch: pending,
         onPreferredAi: options?.onPreferredAi,
       });
     }
   }
 
-  return openAiInAppBrowser(initialUrl);
+  return openAiInAppBrowser(claudeResumeUrl);
 }
 
 export async function launchPromptInAiHub(input: {

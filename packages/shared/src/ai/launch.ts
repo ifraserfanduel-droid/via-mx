@@ -61,17 +61,9 @@ export function quickAsks(map: ClientMap): { label: string; prompt: string }[] {
           ? `${opener}, suggest walkable spots near ${stay} and pin them on this map.\n${CLOSER}`
           : `${opener}, suggest walkable spots near where I am staying and pin them on this map.\n${CLOSER}`,
       },
-      {
-        label: "Hidden gems",
-        prompt: `${opener}, suggest hidden-gem spots in ${place} that match my Taste Profile and pin them on this map.\n${CLOSER}`,
-      },
     ];
   }
   return [
-    {
-      label: "Hidden gems",
-      prompt: `${opener}, suggest hidden-gem spots in ${place} that match my Taste Profile and pin them on this map.\n${CLOSER}`,
-    },
     {
       label: "Coffee & bakeries",
       prompt: buildSourceGuidedAsk(map, "coffee"),

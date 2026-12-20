@@ -23,11 +23,11 @@ import { postAiPromptLaunch } from "@/lib/web-api";
 import { useTheme } from "@/providers/ThemeProvider";
 
 const SHEET_HANDLE_HEIGHT = 24;
-const PROVIDER_TABS: { id: AiHubTab; provider?: PreferredAi; label: string }[] = [
+const HUB_TABS: { id: AiHubTab; provider?: PreferredAi; label: string }[] = [
+  { id: "via", label: "Via-MX" },
   { id: "claude", provider: "claude", label: "Claude" },
   { id: "chatgpt", provider: "chatgpt", label: "ChatGPT" },
   { id: "grok", provider: "grok", label: "Grok" },
-  { id: "via", label: "Via-MX" },
 ];
 
 export function AiHubSheet({
@@ -43,7 +43,7 @@ export function AiHubSheet({
   const webRef = useRef<InstanceType<typeof WebView>>(null);
   const visible = Boolean(request);
 
-  const [hubTab, setHubTab] = useState<AiHubTab>("claude");
+  const [hubTab, setHubTab] = useState<AiHubTab>("via");
   const [promptProvider, setPromptProvider] = useState<PreferredAi>("claude");
   const [urls, setUrls] = useState<Record<PreferredAi, string>>({
     claude: providerHomeUrl("claude"),
@@ -75,10 +75,12 @@ export function AiHubSheet({
     const provider = request.initialProvider;
     setHubTab(request.initialTab);
     setPromptProvider(request.pendingLaunch?.provider ?? provider);
-    setUrls((prev) => ({
-      ...prev,
-      [provider]: request.initialUrl,
-    }));
+    setUrls((prev) => {
+      if (request.initialTab === "via") {
+        return { ...prev, claude: request.initialUrl };
+      }
+      return { ...prev, [provider]: request.initialUrl };
+    });
     setSnapIndex(AI_BROWSER_DEFAULT_SNAP_INDEX);
     resetWebLoad();
     if (request.pendingLaunch) {
@@ -195,7 +197,7 @@ export function AiHubSheet({
                   <CloseHitTarget onPress={() => finish("cancel")} label="Close" />
                 </View>
                 <View style={styles.tabs}>
-                  {PROVIDER_TABS.map((tab) => {
+                  {HUB_TABS.map((tab) => {
                     const active = hubTab === tab.id;
                     return (
                       <Pressable
