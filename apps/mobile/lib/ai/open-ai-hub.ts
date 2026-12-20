@@ -47,7 +47,7 @@ export async function launchPromptInAiHub(input: {
   prompt: string;
   summary: string;
   setWebUrl: (url: string) => void;
-  setTab: (tab: "claude" | "chatgpt" | "grok") => void;
+  setTab: (tab: PreferredAi) => void;
 }): Promise<void> {
   const url = prefilledChatUrl(input.provider, input.prompt);
   input.setTab(input.provider);

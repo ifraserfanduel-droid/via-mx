@@ -1,4 +1,4 @@
-import type { PreferredAi } from "@via-mx/shared/ai/launch";
+import { PREFERRED_AIS, type PreferredAi } from "@via-mx/shared/ai/launch";
 import { providerFromUrl, isPersistableConversationUrl } from "@via-mx/shared/ai/conversation-url";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Platform, StyleSheet, Text, View } from "react-native";
@@ -13,7 +13,7 @@ import {
 import { rememberConversationUrl } from "@/lib/ai/resolve-conversation-url";
 import { useTheme } from "@/providers/ThemeProvider";
 
-const PROVIDERS: PreferredAi[] = ["claude", "chatgpt", "grok"];
+const PROVIDERS = PREFERRED_AIS;
 
 function isCloudflareChallengePage(url: string, title?: string | null): boolean {
   try {
@@ -38,11 +38,9 @@ function isTransientClaudeHttpError(statusCode: number, pageUrl: string): boolea
 
 export type ProviderLoadState = Record<PreferredAi, { loading: boolean; error: string | null }>;
 
-export const INITIAL_PROVIDER_LOAD: ProviderLoadState = {
-  claude: { loading: false, error: null },
-  chatgpt: { loading: false, error: null },
-  grok: { loading: false, error: null },
-};
+export const INITIAL_PROVIDER_LOAD: ProviderLoadState = Object.fromEntries(
+  PREFERRED_AIS.map((provider) => [provider, { loading: false, error: null }]),
+) as ProviderLoadState;
 
 export function AiHubProviderWebViews({
   mapId,

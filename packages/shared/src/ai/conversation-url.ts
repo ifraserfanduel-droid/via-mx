@@ -3,6 +3,7 @@ import type { PreferredAi } from "../domain/types";
 export function providerHomeUrl(provider: PreferredAi): string {
   if (provider === "claude") return "https://claude.ai/new";
   if (provider === "chatgpt") return "https://chatgpt.com/";
+  if (provider === "gemini") return "https://gemini.google.com/app";
   return "https://grok.com/";
 }
 
@@ -47,6 +48,9 @@ export function isProviderEntryUrl(url: string, provider?: PreferredAi | null): 
       norm.endsWith("accounts.x.ai/sign-in")
     );
   }
+  if (who === "gemini") {
+    return norm === "gemini.google.com" || norm === "gemini.google.com/app";
+  }
   return false;
 }
 
@@ -58,6 +62,7 @@ export function providerFromUrl(url: string): PreferredAi | null {
     if (host === "grok.com" || host.endsWith(".grok.com") || host === "accounts.x.ai" || host.endsWith(".x.ai")) {
       return "grok";
     }
+    if (host === "gemini.google.com" || host.endsWith(".gemini.google.com")) return "gemini";
   } catch {
     return null;
   }
@@ -79,6 +84,9 @@ export function isPersistableConversationUrl(url: string): boolean {
     if (provider === "grok") {
       if (parsed.searchParams.has("conversationId")) return true;
       return /\/chat\/[0-9a-f-]{8,}/i.test(parsed.pathname) || /\/i\/grok/i.test(parsed.pathname);
+    }
+    if (provider === "gemini") {
+      return /^\/app\/[a-z0-9_-]{8,}/i.test(parsed.pathname);
     }
   } catch {
     return false;

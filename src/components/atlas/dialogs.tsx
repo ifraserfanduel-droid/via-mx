@@ -26,7 +26,7 @@ import type { ApiKeyPublic, ClientMap, UserProfile } from "@/lib/domain/types";
 
 function rememberPreferred(
   id: AiPlatformId,
-  onPreferredAi?: (provider: "claude" | "chatgpt" | "grok") => void,
+  onPreferredAi?: (provider: "claude" | "chatgpt" | "grok" | "gemini") => void,
 ) {
   if (id === "other") return;
   onPreferredAi?.(id);
@@ -48,6 +48,10 @@ const CONNECT_STEPS: Record<AiPlatformId, string[]> = {
     `Open Grok and paste ${MCP_URL} (or add it under Connectors).`,
     "Tap Connect and sign in with Via-MX.",
   ],
+  gemini: [
+    "Open Gemini in your browser, then add the Via-MX MCP URL in Extensions or settings if your Gemini build supports connectors.",
+    `Paste ${MCP_URL} and sign in with Via-MX when prompted.`,
+  ],
   other: ["Copy the URL and add it in any AI app that supports remote MCP servers with OAuth."],
 };
 
@@ -66,6 +70,7 @@ function connectOpenLabel(platformId: AiPlatformId, os: ClientOs): string {
   if (platformId === "chatgpt") {
     return os === "desktop" ? "Open ChatGPT Plugins" : "Open Plugins in browser";
   }
+  if (platformId === "gemini") return "Open Gemini";
   return `Open ${PLATFORM_LABEL[platformId]}`;
 }
 
@@ -111,7 +116,7 @@ export function ConnectDialog({
   initialStep?: 1 | 2;
   initialPlatform?: AiPlatformId;
   onClose: () => void;
-  onPreferredAi?: (provider: "claude" | "chatgpt" | "grok") => void;
+  onPreferredAi?: (provider: "claude" | "chatgpt" | "grok" | "gemini") => void;
 }) {
   return (
     <Modal title="Connect your AI" onClose={onClose}>
@@ -135,7 +140,7 @@ export function ConnectPanel({
   map: ClientMap | null;
   initialStep?: 1 | 2;
   initialPlatform?: AiPlatformId;
-  onPreferredAi?: (provider: "claude" | "chatgpt" | "grok") => void;
+  onPreferredAi?: (provider: "claude" | "chatgpt" | "grok" | "gemini") => void;
 }) {
   const [label, setLabel] = useState("My assistant");
   const [keys, setKeys] = useState<ApiKeyPublic[]>([]);

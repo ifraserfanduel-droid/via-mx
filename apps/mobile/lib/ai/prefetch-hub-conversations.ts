@@ -2,12 +2,11 @@ import type { PreferredAi } from "@via-mx/shared/ai/launch";
 import { isPersistableConversationUrl, isPrefilledLaunchUrl } from "@via-mx/shared/ai/conversation-url";
 
 import { resolveConversationUrl } from "@/lib/ai/resolve-conversation-url";
-
-const PROVIDERS: PreferredAi[] = ["claude", "chatgpt", "grok"];
+import { PREFERRED_AIS } from "@via-mx/shared/ai/launch";
 
 export async function prefetchHubConversationUrls(mapId: string): Promise<Record<PreferredAi, string>> {
   const entries = await Promise.all(
-    PROVIDERS.map(async (provider) => [provider, await resolveConversationUrl(mapId, provider)] as const),
+    PREFERRED_AIS.map(async (provider) => [provider, await resolveConversationUrl(mapId, provider)] as const),
   );
   return Object.fromEntries(entries) as Record<PreferredAi, string>;
 }

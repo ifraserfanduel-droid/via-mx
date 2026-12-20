@@ -27,4 +27,10 @@ test("isProviderEntryUrl distinguishes home from chat", () => {
   assert.equal(isProviderEntryUrl("https://claude.ai/chat/11111111-2222-3333-4444-555555555555", "claude"), false);
   assert.equal(isProviderEntryUrl("https://chatgpt.com/", "chatgpt"), true);
   assert.equal(isProviderEntryUrl("https://claude.ai/", "claude"), true);
+  assert.equal(isProviderEntryUrl("https://gemini.google.com/app", "gemini"), true);
+});
+
+test("gemini thread URLs are persistable", () => {
+  assert.equal(isPersistableConversationUrl("https://gemini.google.com/app/a1b2c3d4e5f67890"), true);
+  assert.equal(isPersistableConversationUrl("https://gemini.google.com/app"), false);
 });

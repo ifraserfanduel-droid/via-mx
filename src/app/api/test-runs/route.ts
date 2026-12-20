@@ -30,7 +30,7 @@ export async function POST(request: Request) {
     typeof body?.area_query === "string" && body.area_query.trim() ? body.area_query.trim() : DEFAULT_TEST_AREA;
   const rawAi = typeof body?.ai_name === "string" ? body.ai_name.trim() : "";
   const aiName = isPreferredAi(rawAi.toLowerCase())
-    ? PLATFORM_LABEL[rawAi.toLowerCase() as "claude" | "chatgpt" | "grok"]
+    ? PLATFORM_LABEL[rawAi.toLowerCase() as keyof typeof PLATFORM_LABEL]
     : rawAi || "Claude";
   const label =
     typeof body?.label === "string" && body.label.trim()

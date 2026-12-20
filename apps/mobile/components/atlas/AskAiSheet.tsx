@@ -7,6 +7,7 @@ import {
   quickAsks,
   localInfluencersAsk,
   type AiEventJson,
+  PREFERRED_AIS,
   type PreferredAi,
 } from "@via-mx/shared/ai/launch";
 import type { ClientMap } from "@via-mx/shared/domain/types";
@@ -24,11 +25,16 @@ import { AI_GUIDE_URL } from "@/lib/env-web";
 import { fetchAiEvents } from "@/lib/web-api";
 import { useTheme } from "@/providers/ThemeProvider";
 
-const PROVIDERS: { id: PreferredAi; label: string }[] = [
-  { id: "claude", label: "Claude" },
-  { id: "chatgpt", label: "ChatGPT" },
-  { id: "grok", label: "Grok" },
-];
+const PROVIDER_LABELS: Record<PreferredAi, string> = {
+  claude: "Claude",
+  chatgpt: "ChatGPT",
+  grok: "Grok",
+  gemini: "Gemini",
+};
+const PROVIDERS: { id: PreferredAi; label: string }[] = PREFERRED_AIS.map((id) => ({
+  id,
+  label: PROVIDER_LABELS[id],
+}));
 
 type AskTab = "ask" | "history";
 

@@ -96,7 +96,7 @@ export interface TripBrief {
   extraNotes?: string;
 }
 
-export type PreferredAi = "claude" | "chatgpt" | "grok";
+export type PreferredAi = "claude" | "chatgpt" | "grok" | "gemini";
 
 export interface UserProfile {
   homeCity: string | null;

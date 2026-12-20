@@ -10,6 +10,7 @@ export const PLATFORM_CONNECT_URL = {
   chatgpt: CHATGPT_PLUGINS_URL,
   claude: "https://claude.ai/settings/connectors",
   grok: "https://grok.com",
+  gemini: "https://gemini.google.com/app",
 } as const;
 
 export type AiBrowserPlatform = keyof typeof PLATFORM_CONNECT_URL;

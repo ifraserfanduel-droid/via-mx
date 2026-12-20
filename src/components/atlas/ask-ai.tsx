@@ -7,12 +7,13 @@ import { ViaIcon } from "@/components/icons/icon";
 import { resolveIconKey } from "@/lib/icons/catalog";
 import { Button, Modal, controlClass } from "@/components/ui";
 import { openAsk } from "@/components/atlas/open-ask";
-import { customAsk, playbookPrompt, type AiEventJson, type PreferredAi } from "@/lib/ai/launch";
+import { customAsk, PREFERRED_AIS, playbookPrompt, type AiEventJson, type PreferredAi } from "@/lib/ai/launch";
 import { PLAYBOOKS, type PlaybookScope } from "@/lib/ai/playbooks";
 import { PLATFORM_LABEL, guessPlatform } from "@/lib/ai/platforms";
 import type { ClientMap, UserProfile } from "@/lib/domain/types";
 import { PIN_ICONS } from "@/lib/places/taxonomy";
-const PROVIDERS: PreferredAi[] = ["claude", "chatgpt", "grok"];
+
+const PROVIDERS: PreferredAi[] = PREFERRED_AIS;
 
 type AskTab = "ask" | "history";
 

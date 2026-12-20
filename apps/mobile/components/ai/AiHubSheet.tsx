@@ -1,8 +1,8 @@
 import BottomSheet from "@gorhom/bottom-sheet";
-import type { PreferredAi } from "@via-mx/shared/ai/launch";
+import { PREFERRED_AIS, type PreferredAi } from "@via-mx/shared/ai/launch";
 import { providerHomeUrl } from "@via-mx/shared/ai/conversation-url";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 
 import {
   AiHubProviderWebViews,
@@ -22,12 +22,25 @@ import { postAiPromptLaunch } from "@/lib/web-api";
 import { useTheme } from "@/providers/ThemeProvider";
 
 const SHEET_HANDLE_HEIGHT = 24;
+const AI_TAB_LABELS: Record<PreferredAi, string> = {
+  claude: "Claude",
+  chatgpt: "ChatGPT",
+  grok: "Grok",
+  gemini: "Gemini",
+};
+
 const HUB_TABS: { id: AiHubTab; provider?: PreferredAi; label: string }[] = [
   { id: "via", label: "Via-MX" },
-  { id: "claude", provider: "claude", label: "Claude" },
-  { id: "chatgpt", provider: "chatgpt", label: "ChatGPT" },
-  { id: "grok", provider: "grok", label: "Grok" },
+  ...PREFERRED_AIS.map((provider) => ({
+    id: provider as AiHubTab,
+    provider,
+    label: AI_TAB_LABELS[provider],
+  })),
 ];
+
+function providerFromHubTab(tab: AiHubTab): PreferredAi | null {
+  return tab === "via" ? null : tab;
+}
 
 export function AiHubSheet({
   request,
@@ -61,8 +74,7 @@ export function AiHubSheet({
   const sheetContentHeight = snapPoints[snapIndex] - SHEET_HANDLE_HEIGHT;
   const bodyHeight = Math.max(160, sheetContentHeight - chromeHeight);
 
-  const activeProvider: PreferredAi | null =
-    hubTab === "claude" || hubTab === "chatgpt" || hubTab === "grok" ? hubTab : null;
+  const activeProvider = providerFromHubTab(hubTab);
 
   useEffect(() => {
     if (!request) {
@@ -85,11 +97,9 @@ export function AiHubSheet({
     setSnapIndex(AI_BROWSER_DEFAULT_SNAP_INDEX);
     void (async () => {
       const resolved = await prefetchHubConversationUrls(request.mapId);
-      const merged: Record<PreferredAi, string> = {
-        claude: pickConversationUrl(providerHomeUrl("claude"), resolved.claude),
-        chatgpt: pickConversationUrl(providerHomeUrl("chatgpt"), resolved.chatgpt),
-        grok: pickConversationUrl(providerHomeUrl("grok"), resolved.grok),
-      };
+      const merged = Object.fromEntries(
+        PREFERRED_AIS.map((p) => [p, pickConversationUrl(providerHomeUrl(p), resolved[p])]),
+      ) as Record<PreferredAi, string>;
       if (request.pendingLaunch) {
         merged[request.pendingLaunch.provider] = request.initialUrl;
       } else if (request.initialTab !== "via") {
@@ -200,7 +210,12 @@ export function AiHubSheet({
                   <Text style={[styles.title, { color: theme.text, fontFamily: "Lora_600SemiBold" }]}>Ask AI</Text>
                   <CloseHitTarget onPress={beginDismiss} label="Close" />
                 </View>
-                <View style={styles.tabs}>
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={styles.tabs}
+                  style={styles.tabsScroll}
+                >
                   {HUB_TABS.map((tab) => {
                     const active = hubTab === tab.id;
                     const launchDefault =
@@ -242,7 +257,7 @@ export function AiHubSheet({
                       </Pressable>
                     );
                   })}
-                </View>
+                </ScrollView>
               </View>
               <View style={[styles.bodyStack, { height: bodyHeight }]}>
                 <AiHubProviderWebViews
@@ -279,8 +294,9 @@ const styles = StyleSheet.create({
   chrome: { borderBottomWidth: StyleSheet.hairlineWidth, paddingHorizontal: 12, paddingBottom: 4 },
   chromeTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: 4 },
   title: { fontSize: 18 },
-  tabs: { flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between", gap: 4, marginTop: 4 },
-  tab: { flex: 1, alignItems: "center", justifyContent: "center", paddingVertical: 6, minHeight: 48 },
+  tabsScroll: { marginTop: 4, flexGrow: 0 },
+  tabs: { flexDirection: "row", alignItems: "flex-end", gap: 2, paddingRight: 8 },
+  tab: { alignItems: "center", justifyContent: "center", paddingVertical: 6, minHeight: 48, minWidth: 56, paddingHorizontal: 6 },
   tabProvider: { alignItems: "center", gap: 2, paddingHorizontal: 2 },
   tabLabel: { fontSize: 9, fontFamily: "SourceSans3_600SemiBold", textAlign: "center" },
   bodyStack: { position: "relative", width: "100%" },

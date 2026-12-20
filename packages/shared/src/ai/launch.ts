@@ -20,12 +20,12 @@ export interface AiEventJson {
   created_at: string;
 }
 
-export const PREFERRED_AIS: PreferredAi[] = ["claude", "chatgpt", "grok"];
+export const PREFERRED_AIS: PreferredAi[] = ["claude", "chatgpt", "grok", "gemini"];
 
 const CLOSER = "Read get_ai_guide and get_user_profile first, then search_places before you pin anything.";
 
 export function isPreferredAi(value: string): value is PreferredAi {
-  return value === "claude" || value === "chatgpt" || value === "grok";
+  return value === "claude" || value === "chatgpt" || value === "grok" || value === "gemini";
 }
 
 /**
@@ -36,6 +36,7 @@ export function prefilledChatUrl(provider: PreferredAi, prompt: string): string 
   const q = encodeURIComponent(prompt);
   if (provider === "claude") return `https://claude.ai/new?q=${q}`;
   if (provider === "chatgpt") return `https://chatgpt.com/?q=${q}`;
+  if (provider === "gemini") return `https://gemini.google.com/app?q=${q}`;
   return `https://grok.com/?q=${q}`;
 }
 

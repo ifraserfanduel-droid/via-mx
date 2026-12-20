@@ -22,6 +22,7 @@ const PROVIDER_LABELS: Record<PreferredAi, string> = {
   claude: "Claude",
   chatgpt: "ChatGPT",
   grok: "Grok",
+  gemini: "Gemini",
 };
 
 export function AiHubSearchesPanel({
