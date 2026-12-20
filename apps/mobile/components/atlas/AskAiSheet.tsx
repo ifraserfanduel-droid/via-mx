@@ -43,12 +43,14 @@ export function AskAiSheet({
   preferredAi,
   onClose,
   onRefresh,
+  onPreferredAi,
 }: {
   visible: boolean;
   map: ClientMap | null;
   preferredAi?: PreferredAi | null;
   onClose: () => void;
   onRefresh?: () => void;
+  onPreferredAi?: (provider: PreferredAi) => void;
 }) {
   const theme = useTheme();
   const [provider, setProvider] = useState<PreferredAi>(preferredAi ?? "chatgpt");
@@ -82,6 +84,11 @@ export function AskAiSheet({
     if (onRefresh) queueMicrotask(() => onRefresh());
   }
 
+  function choose(next: PreferredAi) {
+    setProvider(next);
+    onPreferredAi?.(next);
+  }
+
   async function launch(prompt: string) {
     await openAiInAppBrowser(prefilledChatUrl(provider, prompt));
   }
@@ -101,7 +108,7 @@ export function AskAiSheet({
             {PROVIDERS.map((item) => (
               <Pressable
                 key={item.id}
-                onPress={() => setProvider(item.id)}
+                onPress={() => choose(item.id)}
                 style={[styles.chip, { backgroundColor: provider === item.id ? theme.text : theme.map }]}
               >
                 <Text style={{ color: provider === item.id ? "#fff" : theme.text, fontFamily: "SourceSans3_600SemiBold" }}>{item.label}</Text>

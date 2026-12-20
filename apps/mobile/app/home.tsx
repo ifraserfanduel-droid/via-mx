@@ -1,6 +1,6 @@
 import BottomSheet, { BottomSheetScrollView } from "@gorhom/bottom-sheet";
 import { LIST_COLORS } from "@/lib/demo/list-colors";
-import { prefilledChatUrl } from "@via-mx/shared/ai/launch";
+import { prefilledChatUrl, type PreferredAi } from "@via-mx/shared/ai/launch";
 import { openAiInAppBrowser } from "@/lib/ai/in-app-browser";
 import { emptyFilters, visiblePlaces, type MapFilters } from "@via-mx/shared/domain/filters";
 import type { ClientMap, UserProfile } from "@via-mx/shared/domain/types";
@@ -47,9 +47,9 @@ import { subscribeMapChanges } from "@/lib/collab/realtime";
 import { lookupPlace } from "@/lib/google/places";
 import { listOwnedMaps, loadAtlasSnapshot, statsForSnapshot } from "@/lib/atlas/load-atlas";
 import { createAtlasMutations, type MutationResult } from "@/lib/atlas/mutations";
-import { refreshPlanLegs } from "@/lib/web-api";
+import { patchPreferredAi, refreshPlanLegs } from "@/lib/web-api";
 import { ensureHometownMap } from "@/lib/profile/plan-trip";
-import { loadUserProfile } from "@/lib/profile/profile-store";
+import { loadUserProfile, savePreferredAi } from "@/lib/profile/profile-store";
 import type { AtlasSnapshot, OwnerStats } from "@via-mx/shared/domain/types";
 import { useAuth } from "@/providers/AuthProvider";
 import { useTheme } from "@/providers/ThemeProvider";
@@ -135,6 +135,19 @@ export default function HomeScreen() {
     setStats(statsForSnapshot(loaded, mapCount));
     setActiveMapId(id);
   }, []);
+
+  const applyPreferredAi = useCallback(
+    (next: PreferredAi) => {
+      setProfile((current) => (current ? { ...current, preferredAi: next } : current));
+      if (!user) return;
+      void patchPreferredAi(next).catch(() => {
+        void savePreferredAi(user.id, next)
+          .then(setProfile)
+          .catch(() => undefined);
+      });
+    },
+    [user],
+  );
 
   const applyMutation = useCallback(
     async (work: Promise<MutationResult<AtlasSnapshot>>) => {
@@ -1037,6 +1050,7 @@ export default function HomeScreen() {
           preferredAi={profile?.preferredAi ?? null}
           onClose={() => setAskOpen(false)}
           onRefresh={() => void reloadSnapshot()}
+          onPreferredAi={applyPreferredAi}
         />
       </View>
     </GestureHandlerRootView>

@@ -1,3 +1,4 @@
+import type { PreferredAi } from "@via-mx/shared/ai/launch";
 import { DomainError } from "@via-mx/shared/domain/errors";
 import type { TasteProfile, UserProfile } from "@via-mx/shared/domain/types";
 import { emptyProfile, normalizeProfile, normalizeTaste } from "@via-mx/shared/profile/model";
@@ -46,6 +47,11 @@ export async function saveUserProfile(userId: string, profile: UserProfile): Pro
 }
 
 export type SaveTasteInput = { homeCity: string; taste: TasteProfile };
+
+export async function savePreferredAi(userId: string, preferredAi: PreferredAi | null): Promise<UserProfile> {
+  const existing = await loadUserProfile(userId);
+  return saveUserProfile(userId, { ...existing, preferredAi });
+}
 
 export async function saveIconMode(userId: string, iconMode: UserProfile["iconMode"]): Promise<UserProfile> {
   const existing = await loadUserProfile(userId);

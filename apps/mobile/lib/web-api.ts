@@ -1,4 +1,4 @@
-import type { AiEventJson } from "@via-mx/shared/ai/launch";
+import type { AiEventJson, PreferredAi } from "@via-mx/shared/ai/launch";
 import type { PlanProposalRecord, PlanSettings } from "@via-mx/shared/domain/types";
 
 import { webAppOrigin } from "@/lib/env-web";
@@ -108,6 +108,13 @@ export async function fetchPlacePhotos(viaPlaceId: string) {
 
 export function placePhotoUrl(photoName: string): string {
   return `${webAppOrigin()}/api/places/photos/media?name=${encodeURIComponent(photoName)}`;
+}
+
+export async function patchPreferredAi(preferred: PreferredAi) {
+  return apiJson<{ preferred_ai?: PreferredAi | null }>("/api/profile", {
+    method: "PATCH",
+    body: JSON.stringify({ preferred_ai: preferred }),
+  });
 }
 
 export async function fetchAiEvents(mapId: string) {
