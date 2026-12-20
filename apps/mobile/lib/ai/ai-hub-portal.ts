@@ -1,0 +1,27 @@
+import type { ClientMap, PreferredAi } from "@via-mx/shared/domain/types";
+
+import type * as WebBrowser from "expo-web-browser";
+
+export type AiHubTab = "claude" | "chatgpt" | "grok" | "via";
+
+export type AiHubOpenRequest = {
+  mapId: string;
+  map: ClientMap;
+  initialTab: AiHubTab;
+  initialProvider: PreferredAi;
+  initialUrl: string;
+  pendingLaunch?: { provider: PreferredAi; prompt: string; summary: string };
+  onPreferredAi?: (provider: PreferredAi) => void;
+};
+
+type HubOpener = (request: AiHubOpenRequest) => Promise<WebBrowser.WebBrowserResult>;
+
+let hubOpener: HubOpener | null = null;
+
+export function setAndroidAiHubOpener(next: HubOpener | null): void {
+  hubOpener = next;
+}
+
+export function getAndroidAiHubOpener(): HubOpener | null {
+  return hubOpener;
+}

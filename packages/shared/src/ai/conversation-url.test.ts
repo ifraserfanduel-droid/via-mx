@@ -1,0 +1,12 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import { isPersistableConversationUrl, providerFromUrl, providerHomeUrl } from "./conversation-url.ts";
+
+test("providerFromUrl and persistable chat detection", () => {
+  assert.equal(providerFromUrl("https://claude.ai/chat/11111111-2222-3333-4444-555555555555"), "claude");
+  assert.equal(isPersistableConversationUrl("https://claude.ai/chat/11111111-2222-3333-4444-555555555555"), true);
+  assert.equal(isPersistableConversationUrl("https://claude.ai/new"), false);
+  assert.equal(providerFromUrl("https://chatgpt.com/c/11111111-2222-3333-4444-555555555555"), "chatgpt");
+  assert.equal(providerHomeUrl("grok"), "https://grok.com/");
+});

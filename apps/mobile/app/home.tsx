@@ -1,7 +1,7 @@
 import BottomSheet, { BottomSheetScrollView } from "@gorhom/bottom-sheet";
 import { LIST_COLORS } from "@/lib/demo/list-colors";
-import { prefilledChatUrl, type PreferredAi } from "@via-mx/shared/ai/launch";
-import { openAiInAppBrowser } from "@/lib/ai/in-app-browser";
+import { type PreferredAi } from "@via-mx/shared/ai/launch";
+import { openAiHubForMap } from "@/lib/ai/open-ai-hub";
 import { emptyFilters, visiblePlaces, type MapFilters } from "@via-mx/shared/domain/filters";
 import type { ClientMap, UserProfile } from "@via-mx/shared/domain/types";
 import { emptyProfile } from "@via-mx/shared/profile/model";
@@ -20,7 +20,6 @@ import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
 import { AddFromMapSheet, resolveMapPick, type MapPick } from "@/components/atlas/AddFromMapSheet";
 import { AddPlaceSheet } from "@/components/atlas/AddPlaceSheet";
 import { PasteLinkSheet } from "@/components/atlas/PasteLinkSheet";
-import { AskAiSheet } from "@/components/atlas/AskAiSheet";
 import { AtlasMap, type AtlasMapHandle } from "@/components/atlas/AtlasMap";
 import { MapControlRail } from "@/components/atlas/MapControlRail";
 import { PlaceSearchBox } from "@/components/atlas/PlaceSearchBox";
@@ -94,7 +93,6 @@ export default function HomeScreen() {
   const [tasteEdit, setTasteEdit] = useState(false);
   const [tripOpen, setTripOpen] = useState(false);
   const [connectOpen, setConnectOpen] = useState(false);
-  const [askOpen, setAskOpen] = useState(false);
   const [mapSwitcherOpen, setMapSwitcherOpen] = useState(false);
   const [addPlaceOpen, setAddPlaceOpen] = useState(false);
   const [pasteLinkOpen, setPasteLinkOpen] = useState(false);
@@ -273,7 +271,6 @@ export default function HomeScreen() {
       addFromMapOpen,
       addPlaceOpen,
       selectedPersonId,
-      askOpen,
       connectOpen,
       peopleOpen,
       tasteOpen,
@@ -301,9 +298,6 @@ export default function HomeScreen() {
         break;
       case "closePersonCard":
         setSelectedPersonId(null);
-        break;
-      case "closeAskAi":
-        setAskOpen(false);
         break;
       case "closeConnectAi":
         setConnectOpen(false);
@@ -338,7 +332,6 @@ export default function HomeScreen() {
     addFromMapOpen,
     addPlaceOpen,
     selectedPersonId,
-    askOpen,
     connectOpen,
     peopleOpen,
     tasteOpen,
@@ -644,7 +637,10 @@ export default function HomeScreen() {
               <MapControlRail
                 tucked={sheetIndex >= 1}
                 preferredAi={profile?.preferredAi ?? null}
-                onAskAi={() => setAskOpen(true)}
+                onAskAi={() => {
+                  if (!snapshot?.map) return;
+                  void openAiHubForMap(snapshot.map, { onPreferredAi: applyPreferredAi });
+                }}
                 showPing={sharedMap}
                 pingBusy={collab.busy}
                 onPing={() => void collab.ping()}
@@ -797,9 +793,13 @@ export default function HomeScreen() {
                     )
                   }
                   onUpdateList={(listId, patch) => void applyMutation(mutations!.updateList(listId, patch))}
-                  onAskAi={(prompt, _summary) => {
-                    const provider = profile?.preferredAi ?? "chatgpt";
-                    void openAiInAppBrowser(prefilledChatUrl(provider, prompt));
+                  onAskAi={(prompt, summary) => {
+                    if (!snapshot?.map) return;
+                    const provider = profile?.preferredAi ?? "claude";
+                    void openAiHubForMap(snapshot.map, {
+                      onPreferredAi: applyPreferredAi,
+                      pendingLaunch: { provider, prompt, summary },
+                    });
                   }}
                   onAddFromSearch={(input) =>
                     void applyMutation(
@@ -1052,14 +1052,6 @@ export default function HomeScreen() {
         ) : null}
 
         <ConnectAiSheet visible={connectOpen} onClose={() => setConnectOpen(false)} onRefresh={() => void reloadSnapshot()} />
-        <AskAiSheet
-          visible={askOpen}
-          map={snapshot?.map ?? null}
-          preferredAi={profile?.preferredAi ?? null}
-          onClose={() => setAskOpen(false)}
-          onRefresh={() => void reloadSnapshot()}
-          onPreferredAi={applyPreferredAi}
-        />
       </View>
     </GestureHandlerRootView>
   );

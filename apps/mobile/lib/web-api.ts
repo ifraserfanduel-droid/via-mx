@@ -121,6 +121,23 @@ export async function fetchAiEvents(mapId: string) {
   return apiJson<{ events?: AiEventJson[]; ai_thread_url?: string | null }>(`/api/maps/${mapId}/ai-events`);
 }
 
+export async function postAiPromptLaunch(
+  mapId: string,
+  body: { provider: PreferredAi; prompt_text: string; summary: string },
+) {
+  return apiJson<{ event?: AiEventJson }>(`/api/maps/${mapId}/ai-events`, {
+    method: "POST",
+    body: JSON.stringify(body),
+  });
+}
+
+export async function patchMapAiThread(mapId: string, aiThreadUrl: string) {
+  return apiJson<{ ai_thread_url?: string | null }>(`/api/maps/${mapId}/ai-thread`, {
+    method: "PATCH",
+    body: JSON.stringify({ ai_thread_url: aiThreadUrl }),
+  });
+}
+
 export interface TestRunListItem {
   id: string;
   label: string;

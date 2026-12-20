@@ -4,7 +4,6 @@ export type HomeBackInput = {
   addFromMapOpen: boolean;
   addPlaceOpen: boolean;
   selectedPersonId: string | null;
-  askOpen: boolean;
   connectOpen: boolean;
   peopleOpen: boolean;
   tasteOpen: boolean;
@@ -25,7 +24,6 @@ export type HomeBackAction =
   | "closeAddFromMap"
   | "closeAddPlace"
   | "closePersonCard"
-  | "closeAskAi"
   | "closeConnectAi"
   | "closePeople"
   | "closeTaste"
@@ -42,7 +40,6 @@ export function planHomeBackPress(input: HomeBackInput): HomeBackResult {
   if (input.addFromMapOpen) return { handled: true, action: "closeAddFromMap" };
   if (input.addPlaceOpen) return { handled: true, action: "closeAddPlace" };
   if (input.selectedPersonId) return { handled: true, action: "closePersonCard" };
-  if (input.askOpen) return { handled: true, action: "closeAskAi" };
   if (input.connectOpen) return { handled: true, action: "closeConnectAi" };
   if (input.peopleOpen) return { handled: true, action: "closePeople" };
   if (input.tasteOpen) return { handled: true, action: "closeTaste" };

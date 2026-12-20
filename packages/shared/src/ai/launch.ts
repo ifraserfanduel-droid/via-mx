@@ -115,6 +115,26 @@ export function playbookPrompt(input: {
   return `Run the Via-MX "${input.slug}" playbook${cuisineBit} on my map "${name}"${filterBit}. Call ${call} first.`;
 }
 
+/** Local influencer / social recommendations for the map destination (real map + MCP sources). */
+export function localInfluencersAsk(map: ClientMap): { label: string; prompt: string } {
+  const name = map.title.trim() || "this map";
+  const place = map.destination?.trim() || name;
+  return {
+    label: "Local influencers",
+    prompt: [
+      `Using my Via-MX map "${name}" in ${place}, find places to eat and drink that local influencers and creators recommend on TikTok, Instagram, YouTube, X, and Reddit.`,
+      "Search only real social posts and videos you can open — not listicles, blogs, or map aggregators.",
+      "For each place you pin through the Via-MX MCP connection, include sources: platform, post URL, creator handle, and a short note on what they recommend.",
+      "Only pin places backed by a social source you actually found; skip anything without a cited post.",
+      "Read get_ai_guide and get_user_profile first, then search_places where helpful before you pin anything.",
+    ].join("\n"),
+  };
+}
+
+export function viaMxBuiltInSearches(map: ClientMap): { label: string; prompt: string }[] {
+  return [localInfluencersAsk(map), ...quickAsks(map)];
+}
+
 export function customAsk(map: ClientMap, text: string): string {
   const request = text.trim().replace(/\s+/g, " ");
   const name = map.title.trim() || "this map";

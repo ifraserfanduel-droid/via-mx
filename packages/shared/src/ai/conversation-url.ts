@@ -1,0 +1,42 @@
+import type { PreferredAi } from "../domain/types";
+
+export function providerHomeUrl(provider: PreferredAi): string {
+  if (provider === "claude") return "https://claude.ai/new";
+  if (provider === "chatgpt") return "https://chatgpt.com/";
+  return "https://grok.com/";
+}
+
+export function providerFromUrl(url: string): PreferredAi | null {
+  try {
+    const host = new URL(url).hostname.toLowerCase().replace(/^www\./, "");
+    if (host === "claude.ai" || host.endsWith(".claude.ai")) return "claude";
+    if (host === "chatgpt.com" || host.endsWith(".chatgpt.com") || host === "auth.openai.com") return "chatgpt";
+    if (host === "grok.com" || host.endsWith(".grok.com") || host === "accounts.x.ai" || host.endsWith(".x.ai")) {
+      return "grok";
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+/** True when the URL looks like an ongoing chat thread worth resuming. */
+export function isPersistableConversationUrl(url: string): boolean {
+  const provider = providerFromUrl(url);
+  if (!provider) return false;
+  try {
+    const parsed = new URL(url);
+    if (provider === "claude") {
+      return /\/chat\/[0-9a-f-]{8,}/i.test(parsed.pathname);
+    }
+    if (provider === "chatgpt") {
+      return /\/c\/[0-9a-f-]{8,}/i.test(parsed.pathname) || /\/g\/[a-z0-9-]+\/c\/[0-9a-f-]{8,}/i.test(parsed.pathname);
+    }
+    if (provider === "grok") {
+      return /\/chat\/|\/c\//i.test(parsed.pathname) || parsed.searchParams.has("conversationId");
+    }
+  } catch {
+    return false;
+  }
+  return false;
+}

@@ -1,0 +1,315 @@
+import BottomSheet from "@gorhom/bottom-sheet";
+import type { PreferredAi } from "@via-mx/shared/ai/launch";
+import { isPersistableConversationUrl, providerFromUrl, providerHomeUrl } from "@via-mx/shared/ai/conversation-url";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ActivityIndicator, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import WebView from "react-native-webview";
+import type { WebViewNavigation } from "react-native-webview";
+
+import { AiHubSearchesPanel } from "@/components/ai/AiHubSearchesPanel";
+import { AI_BROWSER_DEFAULT_SNAP_INDEX } from "@/components/ai/AiInAppBrowserSheet";
+import { AppModal } from "@/components/ui/AppModal";
+import { CloseHitTarget } from "@/components/ui/CloseHitTarget";
+import { AiBrandLogos } from "@/components/icons/AiBrandLogos";
+import type { AiHubOpenRequest, AiHubTab } from "@/lib/ai/ai-hub-portal";
+import {
+  HIDE_EMBEDDED_OAUTH_BUTTONS_SCRIPT,
+  shouldHideEmbeddedOAuthButtons,
+} from "@/lib/ai/hide-embedded-oauth-buttons";
+import { launchPromptInAiHub } from "@/lib/ai/open-ai-hub";
+import { rememberConversationUrl, resolveConversationUrl } from "@/lib/ai/resolve-conversation-url";
+import { postAiPromptLaunch } from "@/lib/web-api";
+import { useTheme } from "@/providers/ThemeProvider";
+
+const SHEET_HANDLE_HEIGHT = 24;
+const PROVIDER_TABS: { id: AiHubTab; provider?: PreferredAi; label: string }[] = [
+  { id: "claude", provider: "claude", label: "Claude" },
+  { id: "chatgpt", provider: "chatgpt", label: "ChatGPT" },
+  { id: "grok", provider: "grok", label: "Grok" },
+  { id: "via", label: "Via-MX" },
+];
+
+export function AiHubSheet({
+  request,
+  onClose,
+}: {
+  request: AiHubOpenRequest | null;
+  onClose: (result: "cancel" | "dismiss") => void;
+}) {
+  const theme = useTheme();
+  const { height: windowHeight } = useWindowDimensions();
+  const sheetRef = useRef<BottomSheet>(null);
+  const webRef = useRef<InstanceType<typeof WebView>>(null);
+  const visible = Boolean(request);
+
+  const [hubTab, setHubTab] = useState<AiHubTab>("claude");
+  const [promptProvider, setPromptProvider] = useState<PreferredAi>("claude");
+  const [urls, setUrls] = useState<Record<PreferredAi, string>>({
+    claude: providerHomeUrl("claude"),
+    chatgpt: providerHomeUrl("chatgpt"),
+    grok: providerHomeUrl("grok"),
+  });
+  const [snapIndex, setSnapIndex] = useState(AI_BROWSER_DEFAULT_SNAP_INDEX);
+  const [chromeHeight, setChromeHeight] = useState(88);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  const snapPoints = useMemo(
+    () => [
+      Math.round(windowHeight * 0.5),
+      Math.round(windowHeight * 0.75),
+      Math.round(windowHeight * 0.92),
+    ],
+    [windowHeight],
+  );
+
+  const sheetContentHeight = snapPoints[snapIndex] - SHEET_HANDLE_HEIGHT;
+  const bodyHeight = Math.max(160, sheetContentHeight - chromeHeight);
+
+  const activeProvider: PreferredAi | null =
+    hubTab === "claude" || hubTab === "chatgpt" || hubTab === "grok" ? hubTab : null;
+  const webUrl = activeProvider ? urls[activeProvider] : null;
+
+  useEffect(() => {
+    if (!request) return;
+    const provider = request.initialProvider;
+    setHubTab(request.initialTab);
+    setPromptProvider(request.pendingLaunch?.provider ?? provider);
+    setUrls((prev) => ({
+      ...prev,
+      [provider]: request.initialUrl,
+    }));
+    setSnapIndex(AI_BROWSER_DEFAULT_SNAP_INDEX);
+    setLoading(true);
+    setLoadError(null);
+    if (request.pendingLaunch) {
+      void postAiPromptLaunch(request.mapId, {
+        provider: request.pendingLaunch.provider,
+        prompt_text: request.pendingLaunch.prompt,
+        summary: request.pendingLaunch.summary,
+      }).catch(() => undefined);
+    }
+  }, [request]);
+
+  const finish = useCallback(
+    (result: "cancel" | "dismiss") => {
+      sheetRef.current?.close();
+      onClose(result);
+    },
+    [onClose],
+  );
+
+  const selectTab = useCallback(
+    async (tab: AiHubTab) => {
+      if (!request) return;
+      if (tab === hubTab) return;
+      setHubTab(tab);
+      if (tab === "via") return;
+      const provider = tab;
+      const known = urls[provider];
+      const looksLikeHome = known === providerHomeUrl(provider);
+      const nextUrl = looksLikeHome ? await resolveConversationUrl(request.mapId, provider) : known;
+      setUrls((prev) => ({ ...prev, [provider]: nextUrl }));
+      setLoading(true);
+      setLoadError(null);
+      request.onPreferredAi?.(provider);
+    },
+    [hubTab, request, urls],
+  );
+
+  const hideEmbeddedOAuth = useMemo(
+    () => (webUrl ? shouldHideEmbeddedOAuthButtons(webUrl) : false),
+    [webUrl],
+  );
+  const oauthInjection = hideEmbeddedOAuth ? HIDE_EMBEDDED_OAUTH_BUTTONS_SCRIPT : undefined;
+
+  const onLaunchPrompt = useCallback(
+    (prompt: string, summary: string) => {
+      if (!request) return;
+      void launchPromptInAiHub({
+        mapId: request.mapId,
+        provider: promptProvider,
+        prompt,
+        summary,
+        setWebUrl: (url) => {
+          setUrls((prev) => ({ ...prev, [promptProvider]: url }));
+          setHubTab(promptProvider);
+          setLoading(true);
+          setLoadError(null);
+        },
+        setTab: (tab) => setHubTab(tab),
+      });
+      request.onPreferredAi?.(promptProvider);
+    },
+    [promptProvider, request],
+  );
+
+  const onNavChange = useCallback(
+    (nav: WebViewNavigation) => {
+      if (!request || !activeProvider) return;
+      if (shouldHideEmbeddedOAuthButtons(nav.url)) {
+        webRef.current?.injectJavaScript(HIDE_EMBEDDED_OAUTH_BUTTONS_SCRIPT);
+      }
+      if (isPersistableConversationUrl(nav.url) && providerFromUrl(nav.url) === activeProvider) {
+        setUrls((prev) => ({ ...prev, [activeProvider]: nav.url }));
+        void rememberConversationUrl(request.mapId, nav.url);
+      }
+    },
+    [activeProvider, request],
+  );
+
+  return (
+    <AppModal
+      visible={visible}
+      transparent
+      animationType="fade"
+      statusBarTranslucent
+      onClose={() => finish("cancel")}
+      onRequestClose={() => finish("cancel")}
+    >
+      <View style={styles.root}>
+        <Pressable style={styles.backdrop} accessibilityLabel="Close AI hub" onPress={() => finish("cancel")} />
+        {request ? (
+          <BottomSheet
+            ref={sheetRef}
+            index={AI_BROWSER_DEFAULT_SNAP_INDEX}
+            snapPoints={snapPoints}
+            enableDynamicSizing={false}
+            enableContentPanningGesture={hubTab === "via"}
+            enablePanDownToClose
+            bottomInset={0}
+            onChange={(index) => {
+              if (index >= 0) setSnapIndex(index);
+            }}
+            onClose={() => finish("dismiss")}
+            backgroundStyle={{ backgroundColor: theme.bg }}
+            handleIndicatorStyle={{ backgroundColor: theme.hairline }}
+          >
+            <View style={[styles.sheetBody, { height: sheetContentHeight }]}>
+              <View
+                style={[styles.chrome, { borderBottomColor: theme.hairline }]}
+                onLayout={(event) => {
+                  const h = Math.ceil(event.nativeEvent.layout.height);
+                  if (h > 0 && h !== chromeHeight) setChromeHeight(h);
+                }}
+              >
+                <View style={styles.chromeTop}>
+                  <Text style={[styles.title, { color: theme.text, fontFamily: "Lora_600SemiBold" }]}>Ask AI</Text>
+                  <CloseHitTarget onPress={() => finish("cancel")} label="Close" />
+                </View>
+                <View style={styles.tabs}>
+                  {PROVIDER_TABS.map((tab) => {
+                    const active = hubTab === tab.id;
+                    return (
+                      <Pressable
+                        key={tab.id}
+                        onPress={() => void selectTab(tab.id)}
+                        style={[styles.tab, active ? { borderBottomColor: theme.brand, borderBottomWidth: 2 } : null]}
+                        accessibilityRole="tab"
+                        accessibilityState={{ selected: active }}
+                      >
+                        {tab.provider ? (
+                          <AiBrandLogos provider={tab.provider} size={16} color={active ? theme.text : theme.muted} />
+                        ) : (
+                          <Text style={{ color: active ? theme.brand : theme.muted, fontFamily: "SourceSans3_700Bold", fontSize: 13 }}>
+                            Via-MX
+                          </Text>
+                        )}
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </View>
+              {hubTab === "via" ? (
+                <View style={{ height: bodyHeight }}>
+                  <AiHubSearchesPanel
+                    map={request.map}
+                    provider={promptProvider}
+                    onProviderChange={(p) => {
+                      setPromptProvider(p);
+                      request.onPreferredAi?.(p);
+                    }}
+                    onLaunch={onLaunchPrompt}
+                  />
+                </View>
+              ) : webUrl ? (
+                <View style={[styles.webSlot, { height: bodyHeight }]}>
+                  {loadError ? (
+                    <View style={styles.feedback}>
+                      <Text style={[styles.feedbackTitle, { color: theme.text }]}>Could not open this page</Text>
+                      <Text style={[styles.feedbackBody, { color: theme.muted }]}>{loadError}</Text>
+                    </View>
+                  ) : null}
+                  {loading && !loadError ? (
+                    <View style={styles.feedback} pointerEvents="none">
+                      <ActivityIndicator color="#E54877" size="large" />
+                      <Text style={[styles.loadingLabel, { color: theme.muted }]}>Loading…</Text>
+                    </View>
+                  ) : null}
+                  <WebView
+                    ref={webRef}
+                    source={{ uri: webUrl }}
+                    style={{ height: bodyHeight, width: "100%" }}
+                    javaScriptEnabled
+                    domStorageEnabled
+                    sharedCookiesEnabled
+                    thirdPartyCookiesEnabled
+                    setSupportMultipleWindows={false}
+                    nestedScrollEnabled
+                    injectedJavaScriptBeforeContentLoaded={oauthInjection ?? ""}
+                    injectedJavaScript={oauthInjection ?? ""}
+                    onLoadStart={() => {
+                      setLoading(true);
+                      setLoadError(null);
+                    }}
+                    onLoadEnd={() => {
+                      setLoading(false);
+                      if (hideEmbeddedOAuth) {
+                        webRef.current?.injectJavaScript(HIDE_EMBEDDED_OAUTH_BUTTONS_SCRIPT);
+                      }
+                    }}
+                    onNavigationStateChange={onNavChange}
+                    onError={(event: { nativeEvent: { description?: string } }) => {
+                      setLoading(false);
+                      setLoadError(event.nativeEvent.description || "The page failed to load in the in-app browser.");
+                    }}
+                    onHttpError={(event: { nativeEvent: { statusCode: number } }) => {
+                      if (event.nativeEvent.statusCode >= 400) {
+                        setLoading(false);
+                        setLoadError(`Server returned HTTP ${event.nativeEvent.statusCode}. Try again later.`);
+                      }
+                    }}
+                  />
+                </View>
+              ) : null}
+            </View>
+          </BottomSheet>
+        ) : null}
+      </View>
+    </AppModal>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1 },
+  backdrop: { ...StyleSheet.absoluteFill, backgroundColor: "rgba(15, 23, 42, 0.45)" },
+  sheetBody: { overflow: "hidden" },
+  chrome: { borderBottomWidth: StyleSheet.hairlineWidth, paddingHorizontal: 12, paddingBottom: 4 },
+  chromeTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: 4 },
+  title: { fontSize: 18 },
+  tabs: { flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between", gap: 4, marginTop: 4 },
+  tab: { flex: 1, alignItems: "center", justifyContent: "center", paddingVertical: 10, minHeight: 44 },
+  webSlot: { width: "100%", backgroundColor: "#fff" },
+  feedback: {
+    ...StyleSheet.absoluteFill,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 24,
+    gap: 12,
+    backgroundColor: "rgba(15, 23, 42, 0.92)",
+    zIndex: 2,
+  },
+  feedbackTitle: { fontSize: 16, fontFamily: "SourceSans3_600SemiBold", textAlign: "center" },
+  feedbackBody: { fontSize: 14, fontFamily: "SourceSans3_400Regular", textAlign: "center", lineHeight: 20 },
+  loadingLabel: { fontSize: 14, fontFamily: "SourceSans3_400Regular" },
+});

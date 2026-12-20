@@ -20,6 +20,7 @@
     "./icons/cluster": "./src/icons/cluster.ts",
     "./icons/mode": "./src/icons/mode.ts",
     "./ai/launch": "./src/ai/launch.ts",
+    "./ai/conversation-url": "./src/ai/conversation-url.ts",
     "./maps/route": "./src/maps/route.ts",
     "./plan/dates": "./src/plan/dates.ts",
     "./collab/model": "./src/collab/model.ts",

@@ -9,7 +9,6 @@ const base = {
   addFromMapOpen: false,
   addPlaceOpen: false,
   selectedPersonId: null,
-  askOpen: false,
   connectOpen: false,
   peopleOpen: false,
   tasteOpen: false,
@@ -21,11 +20,11 @@ const base = {
 };
 
 test("planHomeBackPress closes in-app AI browser first", () => {
-  assert.equal(planHomeBackPress({ ...base, aiBrowserOpen: true, askOpen: true }).action, "closeAiBrowser");
+  assert.equal(planHomeBackPress({ ...base, aiBrowserOpen: true, peopleOpen: true }).action, "closeAiBrowser");
 });
 
 test("planHomeBackPress prefers topmost overlay", () => {
-  assert.equal(planHomeBackPress({ ...base, askOpen: true, peopleOpen: true }).action, "closeAskAi");
+  assert.equal(planHomeBackPress({ ...base, connectOpen: true, peopleOpen: true }).action, "closeConnectAi");
   assert.equal(planHomeBackPress({ ...base, pasteLinkOpen: true, addPlaceOpen: true }).action, "closePasteLink");
 });
 
