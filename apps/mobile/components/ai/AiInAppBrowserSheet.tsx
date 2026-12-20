@@ -1,10 +1,15 @@
 import BottomSheet from "@gorhom/bottom-sheet";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
-import { WebView } from "react-native-webview";
+import WebView from "react-native-webview";
+import type { WebViewNavigation } from "react-native-webview";
 
 import { AppModal } from "@/components/ui/AppModal";
 import { CloseHitTarget } from "@/components/ui/CloseHitTarget";
+import {
+  HIDE_EMBEDDED_OAUTH_BUTTONS_SCRIPT,
+  shouldHideEmbeddedOAuthButtons,
+} from "@/lib/ai/hide-embedded-oauth-buttons";
 import { useTheme } from "@/providers/ThemeProvider";
 
 /** Default snap is 75% — three-quarter sheet (pixel snap points from window height). */
@@ -23,6 +28,7 @@ export function AiInAppBrowserSheet({
   const theme = useTheme();
   const { height: windowHeight } = useWindowDimensions();
   const sheetRef = useRef<BottomSheet>(null);
+  const webRef = useRef<InstanceType<typeof WebView>>(null);
   const visible = Boolean(url);
   const [snapIndex, setSnapIndex] = useState(AI_BROWSER_DEFAULT_SNAP_INDEX);
   const [toolbarHeight, setToolbarHeight] = useState(44);
@@ -67,6 +73,9 @@ export function AiInAppBrowserSheet({
       return "Browser";
     }
   }, [url]);
+
+  const hideEmbeddedOAuth = useMemo(() => (url ? shouldHideEmbeddedOAuthButtons(url) : false), [url]);
+  const oauthInjection = hideEmbeddedOAuth ? HIDE_EMBEDDED_OAUTH_BUTTONS_SCRIPT : undefined;
 
   return (
     <AppModal
@@ -128,6 +137,7 @@ export function AiInAppBrowserSheet({
                   </View>
                 ) : null}
                 <WebView
+                  ref={webRef}
                   source={{ uri: url }}
                   style={{ height: webViewportHeight, width: "100%" }}
                   javaScriptEnabled
@@ -136,16 +146,28 @@ export function AiInAppBrowserSheet({
                   thirdPartyCookiesEnabled
                   setSupportMultipleWindows={false}
                   nestedScrollEnabled
+                  injectedJavaScriptBeforeContentLoaded={oauthInjection ?? ""}
+                  injectedJavaScript={oauthInjection ?? ""}
                   onLoadStart={() => {
                     setLoading(true);
                     setLoadError(null);
                   }}
-                  onLoadEnd={() => setLoading(false)}
-                  onError={(event) => {
+                  onLoadEnd={() => {
+                    setLoading(false);
+                    if (hideEmbeddedOAuth) {
+                      webRef.current?.injectJavaScript(HIDE_EMBEDDED_OAUTH_BUTTONS_SCRIPT);
+                    }
+                  }}
+                  onNavigationStateChange={(nav: WebViewNavigation) => {
+                    if (shouldHideEmbeddedOAuthButtons(nav.url)) {
+                      webRef.current?.injectJavaScript(HIDE_EMBEDDED_OAUTH_BUTTONS_SCRIPT);
+                    }
+                  }}
+                  onError={(event: { nativeEvent: { description?: string } }) => {
                     setLoading(false);
                     setLoadError(event.nativeEvent.description || "The page failed to load in the in-app browser.");
                   }}
-                  onHttpError={(event) => {
+                  onHttpError={(event: { nativeEvent: { statusCode: number } }) => {
                     const status = event.nativeEvent.statusCode;
                     if (status >= 400) {
                       setLoading(false);
