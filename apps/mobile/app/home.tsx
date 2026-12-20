@@ -531,6 +531,7 @@ export default function HomeScreen() {
             <Animated.View style={mapRailStyle} pointerEvents="box-none">
               <MapControlRail
                 tucked={sheetIndex >= 1}
+                preferredAi={profile?.preferredAi ?? null}
                 onAskAi={() => setAskOpen(true)}
                 showPing={sharedMap}
                 pingBusy={collab.busy}

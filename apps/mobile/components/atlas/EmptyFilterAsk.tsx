@@ -2,6 +2,7 @@ import { describeFilters, playbookPrompt, type PreferredAi } from "@via-mx/share
 import { activeFilterCount, type MapFilters } from "@via-mx/shared/domain/filters";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
+import { AiBrandLogos } from "@/components/icons/AiBrandLogos";
 import { useTheme } from "@/providers/ThemeProvider";
 
 export function EmptyFilterAsk({
@@ -34,9 +35,10 @@ export function EmptyFilterAsk({
       </Text>
       <Pressable
         onPress={() => onAskAi(prompt, `Fill ${phrase}`)}
-        style={{ marginTop: 12, alignSelf: "flex-start" }}
+        style={{ marginTop: 12, alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: 8 }}
         accessibilityRole="button"
       >
+        <AiBrandLogos size={14} color={theme.text} />
         <Text style={{ color: theme.rose, fontFamily: "SourceSans3_600SemiBold", borderBottomWidth: 2, borderBottomColor: theme.rose }}>
           Ask AI to find them
         </Text>

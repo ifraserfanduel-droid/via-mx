@@ -1,5 +1,7 @@
 import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
 
+import type { PreferredAi } from "@via-mx/shared/ai/launch";
+
 import { AskAiButton } from "@/components/atlas/AskAiButton";
 import { useTheme } from "@/providers/ThemeProvider";
 
@@ -7,6 +9,7 @@ export function MapControlRail({
   style,
   tucked,
   onAskAi,
+  preferredAi = null,
   showPing,
   pingBusy,
   onPing,
@@ -15,6 +18,7 @@ export function MapControlRail({
   style?: StyleProp<ViewStyle>;
   tucked?: boolean;
   onAskAi: () => void;
+  preferredAi?: PreferredAi | null;
   showPing?: boolean;
   pingBusy?: boolean;
   onPing?: () => void;
@@ -30,7 +34,7 @@ export function MapControlRail({
           <Text style={[styles.floatLabel, { color: theme.text, fontFamily: "SourceSans3_600SemiBold" }]}>Share location</Text>
         </Pressable>
       ) : null}
-      <AskAiButton onPress={onAskAi} />
+      <AskAiButton onPress={onAskAi} preferredAi={preferredAi} />
       {showPing && onPing ? (
         <Pressable
           onPress={onPing}

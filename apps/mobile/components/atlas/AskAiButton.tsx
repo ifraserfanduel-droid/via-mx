@@ -1,12 +1,23 @@
 import { Pressable, StyleSheet, Text, type StyleProp, type ViewStyle } from "react-native";
 
+import type { PreferredAi } from "@via-mx/shared/ai/launch";
+
+import { AiBrandLogos } from "@/components/icons/AiBrandLogos";
 import { ViaIcon } from "@/components/icons/ViaIcon";
 import { IconPaintOverrides } from "@/components/icons/paint";
 
 const BRAND = "#E54877";
 const BORDER = "#A53456";
 
-export function AskAiButton({ onPress, style }: { onPress: () => void; style?: StyleProp<ViewStyle> }) {
+export function AskAiButton({
+  onPress,
+  style,
+  preferredAi = null,
+}: {
+  onPress: () => void;
+  style?: StyleProp<ViewStyle>;
+  preferredAi?: PreferredAi | null;
+}) {
   return (
     <Pressable
       onPress={onPress}
@@ -17,6 +28,7 @@ export function AskAiButton({ onPress, style }: { onPress: () => void; style?: S
       <IconPaintOverrides overrides={{ ochre: "#fff" }}>
         <ViaIcon name="ai" size={18} />
       </IconPaintOverrides>
+      {preferredAi ? <AiBrandLogos size={14} provider={preferredAi} /> : null}
       <Text style={styles.label}>Ask AI</Text>
     </Pressable>
   );
