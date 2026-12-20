@@ -18,6 +18,7 @@ import {
 } from "@/lib/ai/hide-embedded-oauth-buttons";
 import { launchPromptInAiHub } from "@/lib/ai/open-ai-hub";
 import { rememberConversationUrl, resolveConversationUrl } from "@/lib/ai/resolve-conversation-url";
+import { useWebViewSheetLoadState } from "@/lib/ai/webview-sheet-load";
 import { postAiPromptLaunch } from "@/lib/web-api";
 import { useTheme } from "@/providers/ThemeProvider";
 
@@ -51,8 +52,7 @@ export function AiHubSheet({
   });
   const [snapIndex, setSnapIndex] = useState(AI_BROWSER_DEFAULT_SNAP_INDEX);
   const [chromeHeight, setChromeHeight] = useState(88);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const { loading, loadError, reset: resetWebLoad, webViewHandlers } = useWebViewSheetLoadState();
 
   const snapPoints = useMemo(
     () => [
@@ -80,8 +80,7 @@ export function AiHubSheet({
       [provider]: request.initialUrl,
     }));
     setSnapIndex(AI_BROWSER_DEFAULT_SNAP_INDEX);
-    setLoading(true);
-    setLoadError(null);
+    resetWebLoad();
     if (request.pendingLaunch) {
       void postAiPromptLaunch(request.mapId, {
         provider: request.pendingLaunch.provider,
@@ -89,7 +88,7 @@ export function AiHubSheet({
         summary: request.pendingLaunch.summary,
       }).catch(() => undefined);
     }
-  }, [request]);
+  }, [request, resetWebLoad]);
 
   const finish = useCallback(
     (result: "cancel" | "dismiss") => {
@@ -110,11 +109,10 @@ export function AiHubSheet({
       const looksLikeHome = known === providerHomeUrl(provider);
       const nextUrl = looksLikeHome ? await resolveConversationUrl(request.mapId, provider) : known;
       setUrls((prev) => ({ ...prev, [provider]: nextUrl }));
-      setLoading(true);
-      setLoadError(null);
+      resetWebLoad();
       request.onPreferredAi?.(provider);
     },
-    [hubTab, request, urls],
+    [hubTab, request, resetWebLoad, urls],
   );
 
   const hideEmbeddedOAuth = useMemo(
@@ -134,14 +132,13 @@ export function AiHubSheet({
         setWebUrl: (url) => {
           setUrls((prev) => ({ ...prev, [promptProvider]: url }));
           setHubTab(promptProvider);
-          setLoading(true);
-          setLoadError(null);
+          resetWebLoad();
         },
         setTab: (tab) => setHubTab(tab),
       });
       request.onPreferredAi?.(promptProvider);
     },
-    [promptProvider, request],
+    [promptProvider, request, resetWebLoad],
   );
 
   const onNavChange = useCallback(
@@ -206,12 +203,24 @@ export function AiHubSheet({
                         onPress={() => void selectTab(tab.id)}
                         style={[styles.tab, active ? { borderBottomColor: theme.brand, borderBottomWidth: 2 } : null]}
                         accessibilityRole="tab"
+                        accessibilityLabel={tab.label}
                         accessibilityState={{ selected: active }}
                       >
                         {tab.provider ? (
-                          <AiBrandLogos provider={tab.provider} size={16} color={active ? theme.text : theme.muted} />
+                          <View style={styles.tabProvider}>
+                            <AiBrandLogos provider={tab.provider} size={14} color={active ? theme.text : theme.muted} />
+                            <Text
+                              numberOfLines={1}
+                              style={[
+                                styles.tabLabel,
+                                { color: active ? theme.text : theme.muted },
+                              ]}
+                            >
+                              {tab.label}
+                            </Text>
+                          </View>
                         ) : (
-                          <Text style={{ color: active ? theme.brand : theme.muted, fontFamily: "SourceSans3_700Bold", fontSize: 13 }}>
+                          <Text style={{ color: active ? theme.brand : theme.muted, fontFamily: "SourceSans3_700Bold", fontSize: 12 }}>
                             Via-MX
                           </Text>
                         )}
@@ -258,27 +267,16 @@ export function AiHubSheet({
                     nestedScrollEnabled
                     injectedJavaScriptBeforeContentLoaded={oauthInjection ?? ""}
                     injectedJavaScript={oauthInjection ?? ""}
-                    onLoadStart={() => {
-                      setLoading(true);
-                      setLoadError(null);
-                    }}
+                    onLoadStart={webViewHandlers.onLoadStart}
                     onLoadEnd={() => {
-                      setLoading(false);
+                      webViewHandlers.onLoadEnd();
                       if (hideEmbeddedOAuth) {
                         webRef.current?.injectJavaScript(HIDE_EMBEDDED_OAUTH_BUTTONS_SCRIPT);
                       }
                     }}
                     onNavigationStateChange={onNavChange}
-                    onError={(event: { nativeEvent: { description?: string } }) => {
-                      setLoading(false);
-                      setLoadError(event.nativeEvent.description || "The page failed to load in the in-app browser.");
-                    }}
-                    onHttpError={(event: { nativeEvent: { statusCode: number } }) => {
-                      if (event.nativeEvent.statusCode >= 400) {
-                        setLoading(false);
-                        setLoadError(`Server returned HTTP ${event.nativeEvent.statusCode}. Try again later.`);
-                      }
-                    }}
+                    onError={webViewHandlers.onError}
+                    onHttpError={webViewHandlers.onHttpError}
                   />
                 </View>
               ) : null}
@@ -298,7 +296,9 @@ const styles = StyleSheet.create({
   chromeTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: 4 },
   title: { fontSize: 18 },
   tabs: { flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between", gap: 4, marginTop: 4 },
-  tab: { flex: 1, alignItems: "center", justifyContent: "center", paddingVertical: 10, minHeight: 44 },
+  tab: { flex: 1, alignItems: "center", justifyContent: "center", paddingVertical: 6, minHeight: 48 },
+  tabProvider: { alignItems: "center", gap: 2, paddingHorizontal: 2 },
+  tabLabel: { fontSize: 9, fontFamily: "SourceSans3_600SemiBold", textAlign: "center" },
   webSlot: { width: "100%", backgroundColor: "#fff" },
   feedback: {
     ...StyleSheet.absoluteFill,

@@ -64,7 +64,7 @@ export function AiHubSearchesPanel({
   return (
     <ScrollView style={styles.scroll} contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
       <Text style={[styles.lead, { color: theme.muted, fontFamily: "SourceSans3_400Regular" }]}>
-        Sends a prefilled chat to {PROVIDERS.find((p) => p.id === provider)?.label} in the window above.
+        Sends a prefilled chat to the AI you pick ({PROVIDERS.find((p) => p.id === provider)?.label}).
       </Text>
       <View style={styles.row}>
         {PROVIDERS.map((item) => (

@@ -10,6 +10,7 @@ import {
   HIDE_EMBEDDED_OAUTH_BUTTONS_SCRIPT,
   shouldHideEmbeddedOAuthButtons,
 } from "@/lib/ai/hide-embedded-oauth-buttons";
+import { useWebViewSheetLoadState } from "@/lib/ai/webview-sheet-load";
 import { useTheme } from "@/providers/ThemeProvider";
 
 /** Default snap is 75% — three-quarter sheet (pixel snap points from window height). */
@@ -32,8 +33,7 @@ export function AiInAppBrowserSheet({
   const visible = Boolean(url);
   const [snapIndex, setSnapIndex] = useState(AI_BROWSER_DEFAULT_SNAP_INDEX);
   const [toolbarHeight, setToolbarHeight] = useState(44);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const { loading, loadError, reset: resetWebLoad, webViewHandlers } = useWebViewSheetLoadState();
 
   const snapPoints = useMemo(
     () => [
@@ -53,9 +53,8 @@ export function AiInAppBrowserSheet({
   useEffect(() => {
     if (!url) return;
     setSnapIndex(AI_BROWSER_DEFAULT_SNAP_INDEX);
-    setLoading(true);
-    setLoadError(null);
-  }, [url]);
+    resetWebLoad();
+  }, [url, resetWebLoad]);
 
   const finish = useCallback(
     (result: "cancel" | "dismiss") => {
@@ -148,12 +147,9 @@ export function AiInAppBrowserSheet({
                   nestedScrollEnabled
                   injectedJavaScriptBeforeContentLoaded={oauthInjection ?? ""}
                   injectedJavaScript={oauthInjection ?? ""}
-                  onLoadStart={() => {
-                    setLoading(true);
-                    setLoadError(null);
-                  }}
+                  onLoadStart={webViewHandlers.onLoadStart}
                   onLoadEnd={() => {
-                    setLoading(false);
+                    webViewHandlers.onLoadEnd();
                     if (hideEmbeddedOAuth) {
                       webRef.current?.injectJavaScript(HIDE_EMBEDDED_OAUTH_BUTTONS_SCRIPT);
                     }
@@ -163,17 +159,8 @@ export function AiInAppBrowserSheet({
                       webRef.current?.injectJavaScript(HIDE_EMBEDDED_OAUTH_BUTTONS_SCRIPT);
                     }
                   }}
-                  onError={(event: { nativeEvent: { description?: string } }) => {
-                    setLoading(false);
-                    setLoadError(event.nativeEvent.description || "The page failed to load in the in-app browser.");
-                  }}
-                  onHttpError={(event: { nativeEvent: { statusCode: number } }) => {
-                    const status = event.nativeEvent.statusCode;
-                    if (status >= 400) {
-                      setLoading(false);
-                      setLoadError(`Server returned HTTP ${status}. Try again or open this link in your browser.`);
-                    }
-                  }}
+                  onError={webViewHandlers.onError}
+                  onHttpError={webViewHandlers.onHttpError}
                 />
               </View>
             </View>
