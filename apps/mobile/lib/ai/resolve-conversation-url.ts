@@ -2,7 +2,10 @@ import type { PreferredAi } from "@via-mx/shared/ai/launch";
 import { providerFromUrl, providerHomeUrl } from "@via-mx/shared/ai/conversation-url";
 
 import { getStoredConversationUrl, setStoredConversationUrl } from "@/lib/ai/conversation-store";
+import { withTimeout } from "@/lib/ai/with-timeout";
 import { fetchAiEvents, patchMapAiThread } from "@/lib/web-api";
+
+const AI_EVENTS_TIMEOUT_MS = 4_000;
 
 export async function resolveConversationUrl(mapId: string, provider: PreferredAi): Promise<string> {
   const local = await getStoredConversationUrl(mapId, provider);
@@ -10,7 +13,10 @@ export async function resolveConversationUrl(mapId: string, provider: PreferredA
 
   if (provider === "claude") {
     try {
-      const body = await fetchAiEvents(mapId);
+      const body = await withTimeout(fetchAiEvents(mapId), AI_EVENTS_TIMEOUT_MS, {
+        events: [],
+        ai_thread_url: null,
+      });
       const thread = body.ai_thread_url?.trim();
       if (thread && providerFromUrl(thread) === "claude") {
         await setStoredConversationUrl(mapId, "claude", thread);

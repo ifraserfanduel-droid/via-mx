@@ -6,7 +6,7 @@ import {
   providerHomeUrl,
 } from "@via-mx/shared/ai/conversation-url";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import WebView from "react-native-webview";
 import type { WebViewNavigation } from "react-native-webview";
 
@@ -15,7 +15,7 @@ import { AI_BROWSER_DEFAULT_SNAP_INDEX } from "@/components/ai/AiInAppBrowserShe
 import { AppModal } from "@/components/ui/AppModal";
 import { CloseHitTarget } from "@/components/ui/CloseHitTarget";
 import { AiBrandLogos } from "@/components/icons/AiBrandLogos";
-import type { AiHubOpenRequest, AiHubTab } from "@/lib/ai/ai-hub-portal";
+import { setAndroidAiHubDismiss, type AiHubOpenRequest, type AiHubTab } from "@/lib/ai/ai-hub-portal";
 import {
   HIDE_EMBEDDED_OAUTH_BUTTONS_SCRIPT,
   shouldHideEmbeddedOAuthButtons,
@@ -118,13 +118,21 @@ export function AiHubSheet({
     }
   }, [request, resetWebLoad]);
 
-  const finish = useCallback(
+  const settleClosed = useCallback(
     (result: "cancel" | "dismiss") => {
-      sheetRef.current?.close();
       onClose(result);
     },
     [onClose],
   );
+
+  const beginDismiss = useCallback(() => {
+    sheetRef.current?.close();
+  }, []);
+
+  useEffect(() => {
+    setAndroidAiHubDismiss(beginDismiss);
+    return () => setAndroidAiHubDismiss(null);
+  }, [beginDismiss]);
 
   const selectTab = useCallback(
     async (tab: AiHubTab) => {
@@ -194,13 +202,13 @@ export function AiHubSheet({
     <AppModal
       visible={visible}
       transparent
-      animationType="fade"
+      animationType={Platform.OS === "android" ? "none" : "fade"}
       statusBarTranslucent
-      onClose={() => finish("cancel")}
-      onRequestClose={() => finish("cancel")}
+      onClose={beginDismiss}
+      onRequestClose={beginDismiss}
     >
       <View style={styles.root}>
-        <Pressable style={styles.backdrop} accessibilityLabel="Close AI hub" onPress={() => finish("cancel")} />
+        <Pressable style={styles.backdrop} accessibilityLabel="Close AI hub" onPress={beginDismiss} />
         {request ? (
           <BottomSheet
             ref={sheetRef}
@@ -213,7 +221,7 @@ export function AiHubSheet({
             onChange={(index) => {
               if (index >= 0) setSnapIndex(index);
             }}
-            onClose={() => finish("dismiss")}
+            onClose={() => settleClosed("dismiss")}
             backgroundStyle={{ backgroundColor: theme.bg }}
             handleIndicatorStyle={{ backgroundColor: theme.hairline }}
           >
@@ -227,7 +235,7 @@ export function AiHubSheet({
               >
                 <View style={styles.chromeTop}>
                   <Text style={[styles.title, { color: theme.text, fontFamily: "Lora_600SemiBold" }]}>Ask AI</Text>
-                  <CloseHitTarget onPress={() => finish("cancel")} label="Close" />
+                  <CloseHitTarget onPress={beginDismiss} label="Close" />
                 </View>
                 <View style={styles.tabs}>
                   {HUB_TABS.map((tab) => {

@@ -25,3 +25,13 @@ export function setAndroidAiHubOpener(next: HubOpener | null): void {
 export function getAndroidAiHubOpener(): HubOpener | null {
   return hubOpener;
 }
+
+let hubDismiss: (() => void) | null = null;
+
+export function setAndroidAiHubDismiss(handler: (() => void) | null): void {
+  hubDismiss = handler;
+}
+
+export function dismissAndroidAiHubSheet(): void {
+  hubDismiss?.();
+}

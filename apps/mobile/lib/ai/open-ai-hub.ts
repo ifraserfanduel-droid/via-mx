@@ -5,6 +5,8 @@ import { Platform } from "react-native";
 import { getAndroidAiHubOpener } from "@/lib/ai/ai-hub-portal";
 import { prefilledChatUrl } from "@via-mx/shared/ai/launch";
 import { openAiInAppBrowser } from "@/lib/ai/in-app-browser";
+import { providerHomeUrl } from "@via-mx/shared/ai/conversation-url";
+
 import { resolveConversationUrl } from "@/lib/ai/resolve-conversation-url";
 import { postAiPromptLaunch } from "@/lib/web-api";
 
@@ -16,7 +18,6 @@ export async function openAiHubForMap(
     pendingLaunch?: { provider: PreferredAi; prompt: string; summary: string };
   },
 ): Promise<WebBrowser.WebBrowserResult> {
-  const claudeResumeUrl = await resolveConversationUrl(map.id, "claude");
   const pending = options?.pendingLaunch;
 
   if (Platform.OS === "android") {
@@ -27,13 +28,16 @@ export async function openAiHubForMap(
         map,
         initialTab: pending ? pending.provider : "via",
         initialProvider: pending?.provider ?? "claude",
-        initialUrl: pending ? prefilledChatUrl(pending.provider, pending.prompt) : claudeResumeUrl,
+        initialUrl: pending
+          ? prefilledChatUrl(pending.provider, pending.prompt)
+          : providerHomeUrl("claude"),
         pendingLaunch: pending,
         onPreferredAi: options?.onPreferredAi,
       });
     }
   }
 
+  const claudeResumeUrl = await resolveConversationUrl(map.id, "claude");
   return openAiInAppBrowser(claudeResumeUrl);
 }
 

@@ -11,7 +11,7 @@ import {
   setAndroidAiInAppBrowserRequestClose,
   setAndroidAiBrowserOpenListener,
 } from "@/lib/ai/android-ai-browser-portal";
-import { setAndroidAiHubOpener } from "@/lib/ai/ai-hub-portal";
+import { dismissAndroidAiHubSheet, setAndroidAiHubDismiss, setAndroidAiHubOpener } from "@/lib/ai/ai-hub-portal";
 
 export function useAndroidAiBrowserOpen(): boolean {
   const [open, setOpen] = useState(false);
@@ -26,6 +26,8 @@ export function useAndroidAiBrowserOpen(): boolean {
 export function AiBrowserProvider({ children }: { children: React.ReactNode }) {
   const [url, setUrl] = useState<string | null>(null);
   const [hubRequest, setHubRequest] = useState<AiHubOpenRequest | null>(null);
+  const hubRequestRef = useRef<AiHubOpenRequest | null>(null);
+  hubRequestRef.current = hubRequest;
   const resolveRef = useRef<((result: WebBrowser.WebBrowserResult) => void) | null>(null);
 
   const settle = useCallback((type: WebBrowser.WebBrowserResultType) => {
@@ -58,6 +60,10 @@ export function AiBrowserProvider({ children }: { children: React.ReactNode }) {
     });
 
     setAndroidAiInAppBrowserRequestClose(() => {
+      if (hubRequestRef.current) {
+        dismissAndroidAiHubSheet();
+        return;
+      }
       settle(WebBrowser.WebBrowserResultType.CANCEL);
     });
 
@@ -65,6 +71,7 @@ export function AiBrowserProvider({ children }: { children: React.ReactNode }) {
       setAndroidAiInAppBrowserOpener(null);
       setAndroidAiHubOpener(null);
       setAndroidAiInAppBrowserRequestClose(null);
+      setAndroidAiHubDismiss(null);
     };
   }, [settle]);
 
