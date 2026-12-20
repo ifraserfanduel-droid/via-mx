@@ -13,6 +13,14 @@ test("shouldHideEmbeddedOAuthButtons only on AI provider hosts", () => {
   assert.equal(shouldHideEmbeddedOAuthButtons("https://via-mx.vercel.app/ai-guide.md"), false);
 });
 
+test("shouldHideEmbeddedOAuthButtons skips active chat threads", () => {
+  assert.equal(
+    shouldHideEmbeddedOAuthButtons("https://claude.ai/chat/550e8400-e29b-41d4-a716-446655440000"),
+    false,
+  );
+  assert.equal(shouldHideEmbeddedOAuthButtons("https://chatgpt.com/c/550e8400-e29b-41d4-a716-446655440000"), false);
+});
+
 test("isAiProviderSignInHost matches subdomains", () => {
   assert.equal(isAiProviderSignInHost("api.claude.ai"), true);
   assert.equal(isAiProviderSignInHost("google.com"), false);

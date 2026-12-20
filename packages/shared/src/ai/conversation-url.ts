@@ -9,8 +9,9 @@ export function providerHomeUrl(provider: PreferredAi): string {
 function normalizePath(url: string): string {
   try {
     const parsed = new URL(url);
+    const host = parsed.hostname.toLowerCase().replace(/^www\./, "");
     const path = parsed.pathname.replace(/\/+$/, "") || "/";
-    return `${parsed.hostname.toLowerCase()}${path}`;
+    return `${host}${path}`;
   } catch {
     return "";
   }

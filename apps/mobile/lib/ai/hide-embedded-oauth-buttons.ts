@@ -1,3 +1,10 @@
+import {
+  isPersistableConversationUrl,
+  isPrefilledLaunchUrl,
+  isProviderEntryUrl,
+  providerFromUrl,
+} from "@via-mx/shared/ai/conversation-url";
+
 /** Hostnames where we hide broken embedded OAuth buttons (never accounts.google.com). */
 const AI_PROVIDER_SIGN_IN_SUFFIXES = ["claude.ai", "chatgpt.com", "auth.openai.com", "grok.com", "accounts.x.ai"] as const;
 
@@ -8,7 +15,14 @@ export function isAiProviderSignInHost(hostname: string): boolean {
 
 export function shouldHideEmbeddedOAuthButtons(pageUrl: string): boolean {
   try {
-    return isAiProviderSignInHost(new URL(pageUrl).hostname);
+    const parsed = new URL(pageUrl);
+    if (!isAiProviderSignInHost(parsed.hostname)) return false;
+    if (isPersistableConversationUrl(pageUrl) || isPrefilledLaunchUrl(pageUrl)) return false;
+    const provider = providerFromUrl(pageUrl);
+    if (provider && isProviderEntryUrl(pageUrl, provider)) return true;
+    const path = parsed.pathname.toLowerCase();
+    if (/\/(?:login|log-in|sign-in|sign-up|signup|register|oauth|authorize)(?:\/|$)/i.test(path)) return true;
+    return false;
   } catch {
     return false;
   }
