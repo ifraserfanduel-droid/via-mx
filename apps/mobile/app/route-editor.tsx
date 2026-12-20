@@ -1,7 +1,9 @@
 import { Redirect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+
+import { useHardwareBack } from "@/hooks/useHardwareBack";
+import { ModalScreen } from "@/components/ui/ModalScreen";
 
 import { emptyStop, freshDraft, RouteEditor, type RouteDraft } from "@/components/profile/RouteEditor";
 import { loadAtlasSnapshot } from "@/lib/atlas/load-atlas";
@@ -117,6 +119,16 @@ export default function RouteEditorScreen() {
     }
   }
 
+  const onHardwareBack = useCallback(() => {
+    if (router.canGoBack()) {
+      router.back();
+      return true;
+    }
+    return false;
+  }, [router]);
+
+  useHardwareBack(onHardwareBack);
+
   if (!loading && !session) return <Redirect href="/login" />;
   if (loading || !id) {
     return (
@@ -127,7 +139,7 @@ export default function RouteEditorScreen() {
   }
 
   return (
-    <SafeAreaView style={[styles.safe, { backgroundColor: theme.bg }]}>
+    <ModalScreen style={{ backgroundColor: theme.bg }}>
       <View style={styles.header}>
         <Pressable onPress={() => router.back()}>
           <Text style={{ color: theme.muted }}>Back</Text>
@@ -141,7 +153,7 @@ export default function RouteEditorScreen() {
       <ScrollView contentContainerStyle={styles.scroll}>
         <RouteEditor draft={draft} onChange={setDraft} />
       </ScrollView>
-    </SafeAreaView>
+    </ModalScreen>
   );
 }
 

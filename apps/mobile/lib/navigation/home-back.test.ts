@@ -32,3 +32,9 @@ test("planHomeBackPress collapses sheet when nothing else is open", () => {
 test("planHomeBackPress yields when idle", () => {
   assert.equal(planHomeBackPress(base).handled, false);
 });
+
+test("planHomeBackPress closes Plan a trip modal", () => {
+  const result = planHomeBackPress({ ...base, tripOpen: true });
+  assert.equal(result.handled, true);
+  if (result.handled) assert.equal(result.action, "closeTrip");
+});

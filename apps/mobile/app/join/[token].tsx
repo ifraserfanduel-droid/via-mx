@@ -1,9 +1,10 @@
 import { Redirect, useLocalSearchParams, useRouter } from "expo-router";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { ActivityIndicator, Linking, Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { ViaMxLogo } from "@/components/brand/ViaMxLogo";
+import { useHardwareBack } from "@/hooks/useHardwareBack";
 import { acceptInvite } from "@/lib/collab/invites";
 import { acceptInviteToken } from "@/lib/web-api";
 import { labelForUser } from "@/lib/collab/collab-data";
@@ -20,6 +21,17 @@ export default function JoinTripScreen() {
   const [error, setError] = useState<string | null>(null);
   const inviteToken = Array.isArray(token) ? token[0] : token;
   const webJoinUrl = inviteToken ? `${webAppOrigin()}/join/${encodeURIComponent(inviteToken)}` : webAppOrigin();
+
+  const onHardwareBack = useCallback(() => {
+    if (router.canGoBack()) {
+      router.back();
+      return true;
+    }
+    router.replace("/home");
+    return true;
+  }, [router]);
+
+  useHardwareBack(onHardwareBack);
 
   async function joinNative() {
     if (!inviteToken || !user) return;

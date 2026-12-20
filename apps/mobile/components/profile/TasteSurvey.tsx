@@ -16,7 +16,7 @@ import { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 
 import { AppModal } from "@/components/ui/AppModal";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { ModalScreen } from "@/components/ui/ModalScreen";
 
 import { ChoiceChips } from "@/components/profile/ChoiceChips";
 import { saveIconMode, saveTasteProfile } from "@/lib/profile/profile-store";
@@ -108,7 +108,7 @@ export function TasteSurvey({
 
   return (
     <AppModal visible={visible} animationType="slide" presentationStyle="pageSheet" onClose={onClose}>
-      <SafeAreaView style={[styles.root, { backgroundColor: theme.bg }]}>
+      <ModalScreen style={{ backgroundColor: theme.bg }}>
         <View style={[styles.header, { borderBottomColor: theme.hairline, paddingHorizontal: 12, paddingVertical: 8 }]}>
           <Text style={[styles.title, { color: theme.text, fontFamily: "Lora_600SemiBold" }]}>
             {editing ? "Profile" : "Taste profile"}
@@ -256,7 +256,7 @@ export function TasteSurvey({
             ) : null}
           </View>
         </ScrollView>
-      </SafeAreaView>
+      </ModalScreen>
     </AppModal>
   );
 }

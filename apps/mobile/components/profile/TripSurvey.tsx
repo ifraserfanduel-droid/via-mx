@@ -15,7 +15,7 @@ import { useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 
 import { AppModal } from "@/components/ui/AppModal";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { ModalScreen } from "@/components/ui/ModalScreen";
 
 import { ChoiceChips } from "@/components/profile/ChoiceChips";
 import { freshDraft, RouteEditor, type RouteDraft } from "@/components/profile/RouteEditor";
@@ -84,7 +84,7 @@ export function TripSurvey({
 
   return (
     <AppModal visible={visible} animationType="slide" presentationStyle="pageSheet" onClose={onClose}>
-      <SafeAreaView style={[styles.root, { backgroundColor: theme.bg }]}>
+      <ModalScreen style={{ backgroundColor: theme.bg }}>
         <View style={[styles.header, { borderBottomColor: theme.hairline }]}>
           <Text style={[styles.title, { color: theme.text, fontFamily: "Lora_600SemiBold" }]}>Plan a trip</Text>
           <CloseHitTarget onPress={onClose} textStyle={{ color: theme.muted, fontFamily: "SourceSans3_600SemiBold", fontSize: 16 }} />
@@ -162,7 +162,7 @@ export function TripSurvey({
             </Pressable>
           </ScrollView>
         )}
-      </SafeAreaView>
+      </ModalScreen>
     </AppModal>
   );
 }
@@ -203,11 +203,12 @@ function payload(
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1 },
   header: {
     flexDirection: "row",
     justifyContent: "space-between",
-    padding: 16,
+    alignItems: "center",
+    paddingHorizontal: 16,
+    paddingBottom: 12,
     borderBottomWidth: 1,
   },
   title: { fontSize: 22 },
