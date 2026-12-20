@@ -1,8 +1,10 @@
+import { MOBILE_EXPERT_PRESETS } from "@via-mx/shared/ai/expert-presets";
 import {
   customAsk,
   localInfluencersAsk,
   playbookPrompt,
-  viaMxBuiltInSearches,
+  primaryIntentSearches,
+  quickAsks,
   type AiEventJson,
   type PreferredAi,
 } from "@via-mx/shared/ai/launch";
@@ -20,14 +22,6 @@ const PROVIDERS: { id: PreferredAi; label: string }[] = [
   { id: "chatgpt", label: "ChatGPT" },
   { id: "grok", label: "Grok" },
 ];
-
-const PRESETS = [
-  { slug: "michelin-spots", shortLabel: "Michelin & fine dining", description: "Celebrated tables worth planning around.", icon: "restaurant" },
-  { slug: "local-gems", shortLabel: "Local gems", description: "Neighborhood favorites that feel discovered.", icon: "hidden-gem" },
-  { slug: "bars-cocktails", shortLabel: "Bars & cocktails", description: "Great drinks and late-night energy.", icon: "cocktail-bar" },
-  { slug: "museums-culture", shortLabel: "Museums & culture", description: "Galleries, exhibits, and slower afternoons.", icon: "museum" },
-  { slug: "kid-friendly", shortLabel: "Kid-friendly", description: "Easier days with room to breathe.", icon: "kid-friendly" },
-] as const;
 
 export function AiHubSearchesPanel({
   map,
@@ -58,7 +52,8 @@ export function AiHubSearchesPanel({
     };
   }, [map.id]);
 
-  const builtIn = viaMxBuiltInSearches(map);
+  const intents = primaryIntentSearches(map);
+  const moreAsks = quickAsks(map);
   const influencer = localInfluencersAsk(map);
 
   return (
@@ -79,9 +74,24 @@ export function AiHubSearchesPanel({
           </Pressable>
         ))}
       </View>
+      <View style={styles.intentGrid}>
+        {intents.map((item) => (
+          <Pressable
+            key={item.label}
+            onPress={() => onLaunch(item.prompt, item.label)}
+            style={[styles.intentTile, { borderColor: theme.hairline, backgroundColor: theme.map }]}
+            accessibilityRole="button"
+            accessibilityLabel={`Search: ${item.label}`}
+          >
+            <Text style={{ color: theme.text, fontFamily: "SourceSans3_700Bold", fontSize: 14 }}>{item.label}</Text>
+          </Pressable>
+        ))}
+      </View>
       <Pressable
         onPress={() => onLaunch(influencer.prompt, influencer.label)}
         style={[styles.featureRow, { borderColor: theme.brand, backgroundColor: theme.map }]}
+        accessibilityRole="button"
+        accessibilityLabel={influencer.label}
       >
         <Text style={{ color: theme.text, fontFamily: "SourceSans3_700Bold", fontSize: 16 }}>{influencer.label}</Text>
         <Text style={{ color: theme.muted, fontSize: 13, fontFamily: "SourceSans3_400Regular", marginTop: 4 }}>
@@ -106,19 +116,17 @@ export function AiHubSearchesPanel({
       >
         <Text style={{ color: "#fff", fontFamily: "SourceSans3_600SemiBold" }}>Launch</Text>
       </Pressable>
-      {builtIn
-        .filter((ask) => ask.label !== influencer.label)
-        .map((ask) => (
-          <Pressable key={ask.label} onPress={() => onLaunch(ask.prompt, ask.label)} style={[styles.linkRow, { borderColor: theme.hairline }]}>
-            <Text style={{ color: theme.text, fontFamily: "SourceSans3_600SemiBold" }}>{ask.label}</Text>
-          </Pressable>
-        ))}
+      {moreAsks.map((ask) => (
+        <Pressable key={ask.label} onPress={() => onLaunch(ask.prompt, ask.label)} style={[styles.linkRow, { borderColor: theme.hairline }]}>
+          <Text style={{ color: theme.text, fontFamily: "SourceSans3_600SemiBold" }}>{ask.label}</Text>
+        </Pressable>
+      ))}
       <Pressable onPress={() => setPresetsOpen((v) => !v)} style={[styles.linkRow, { borderColor: theme.hairline }]}>
         <Text style={{ color: theme.text, fontFamily: "SourceSans3_600SemiBold" }}>Expert presets</Text>
         <Text style={{ color: theme.muted, fontSize: 12 }}>{presetsOpen ? "Hide" : "Show"}</Text>
       </Pressable>
       {presetsOpen
-        ? PRESETS.map((preset) => (
+        ? MOBILE_EXPERT_PRESETS.map((preset) => (
             <Pressable
               key={preset.slug}
               onPress={() => onLaunch(playbookPrompt({ slug: preset.slug, mapName: map.title }), preset.shortLabel)}
@@ -156,6 +164,17 @@ const styles = StyleSheet.create({
   lead: { fontSize: 14, lineHeight: 20 },
   row: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   chip: { borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 },
+  intentGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  intentTile: {
+    width: "48%",
+    flexGrow: 1,
+    minWidth: "46%",
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingVertical: 14,
+    paddingHorizontal: 10,
+    alignItems: "center",
+  },
   featureRow: { borderWidth: 1, borderRadius: 12, padding: 14 },
   input: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: 16 },
   primary: { borderRadius: 10, paddingVertical: 12, alignItems: "center" },

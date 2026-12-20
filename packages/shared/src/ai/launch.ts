@@ -1,6 +1,11 @@
 import type { MapFilters } from "../domain/filters";
 import type { ClientMap, PreferredAi } from "../domain/types";
 import { priceMarks, tagLabel } from "../places/taxonomy";
+import {
+  buildCustomSourceGuidedAsk,
+  buildSourceGuidedAsk,
+  primaryIntentSearches,
+} from "./source-guided-ask";
 
 export type { PreferredAi };
 
@@ -34,6 +39,7 @@ export function prefilledChatUrl(provider: PreferredAi, prompt: string): string 
   return `https://grok.com/?q=${q}`;
 }
 
+/** Trip / city shortcuts that still use playbooks or lighter prompts (not primary food intents). */
 export function quickAsks(map: ClientMap): { label: string; prompt: string }[] {
   const name = map.title.trim() || "this map";
   const place = map.destination?.trim() || name;
@@ -41,10 +47,6 @@ export function quickAsks(map: ClientMap): { label: string; prompt: string }[] {
   if (map.kind === "trip") {
     const stay = map.tripBrief.stayName?.trim();
     return [
-      {
-        label: "Top restaurants",
-        prompt: `${opener}, suggest top restaurants in ${place} that match my Taste Profile and pin them to a Food list.\n${CLOSER}`,
-      },
       {
         label: "Build itinerary",
         prompt: `${opener}, build a day-by-day itinerary for ${place} with trip days and stops that fit my Taste Profile.\n${CLOSER}`,
@@ -59,20 +61,20 @@ export function quickAsks(map: ClientMap): { label: string; prompt: string }[] {
           ? `${opener}, suggest walkable spots near ${stay} and pin them on this map.\n${CLOSER}`
           : `${opener}, suggest walkable spots near where I am staying and pin them on this map.\n${CLOSER}`,
       },
+      {
+        label: "Hidden gems",
+        prompt: `${opener}, suggest hidden-gem spots in ${place} that match my Taste Profile and pin them on this map.\n${CLOSER}`,
+      },
     ];
   }
   return [
     {
       label: "Hidden gems",
-      prompt: `${opener}, suggest 6 hidden-gem spots in ${place} that match my Taste Profile and pin them on this map.\n${CLOSER}`,
-    },
-    {
-      label: "Dinner spots",
-      prompt: `${opener}, suggest 6 hidden-gem dinner spots that match my Taste Profile and pin them to a Dinner list.\n${CLOSER}`,
+      prompt: `${opener}, suggest hidden-gem spots in ${place} that match my Taste Profile and pin them on this map.\n${CLOSER}`,
     },
     {
       label: "Coffee & bakeries",
-      prompt: `${opener}, suggest coffee shops and bakeries in ${place} that match my Taste Profile and pin them to a Coffee list.\n${CLOSER}`,
+      prompt: buildSourceGuidedAsk(map, "coffee"),
     },
     {
       label: "Weekend ideas",
@@ -115,30 +117,20 @@ export function playbookPrompt(input: {
   return `Run the Via-MX "${input.slug}" playbook${cuisineBit} on my map "${name}"${filterBit}. Call ${call} first.`;
 }
 
-/** Local influencer / social recommendations for the map destination (real map + MCP sources). */
 export function localInfluencersAsk(map: ClientMap): { label: string; prompt: string } {
-  const name = map.title.trim() || "this map";
-  const place = map.destination?.trim() || name;
   return {
     label: "Local influencers",
-    prompt: [
-      `Using my Via-MX map "${name}" in ${place}, find places to eat and drink that local influencers and creators recommend on TikTok, Instagram, YouTube, X, and Reddit.`,
-      "Search only real social posts and videos you can open — not listicles, blogs, or map aggregators.",
-      "For each place you pin through the Via-MX MCP connection, include sources: platform, post URL, creator handle, and a short note on what they recommend.",
-      "Only pin places backed by a social source you actually found; skip anything without a cited post.",
-      "Read get_ai_guide and get_user_profile first, then search_places where helpful before you pin anything.",
-    ].join("\n"),
+    prompt: buildSourceGuidedAsk(map, "local-influencers"),
   };
 }
 
+/** Food-intent searches (pizza, burgers, …) plus useful shortcuts. */
 export function viaMxBuiltInSearches(map: ClientMap): { label: string; prompt: string }[] {
-  return [localInfluencersAsk(map), ...quickAsks(map)];
+  return [...primaryIntentSearches(map), ...quickAsks(map)];
 }
 
 export function customAsk(map: ClientMap, text: string): string {
-  const request = text.trim().replace(/\s+/g, " ");
-  const name = map.title.trim() || "this map";
-  if (/^using my via-mx map/i.test(request)) return `${request}\n${CLOSER}`;
-  const sentence = /^[a-z]/.test(request) ? request : request.charAt(0).toLowerCase() + request.slice(1);
-  return `Using my Via-MX map "${name}", ${sentence}\n${CLOSER}`;
+  return buildCustomSourceGuidedAsk(map, text);
 }
+
+export { buildSourceGuidedAsk, primaryIntentSearches } from "./source-guided-ask";

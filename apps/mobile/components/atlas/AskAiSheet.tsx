@@ -1,8 +1,11 @@
+import { MOBILE_EXPERT_PRESETS } from "@via-mx/shared/ai/expert-presets";
 import {
   customAsk,
   playbookPrompt,
   prefilledChatUrl,
+  primaryIntentSearches,
   quickAsks,
+  localInfluencersAsk,
   type AiEventJson,
   type PreferredAi,
 } from "@via-mx/shared/ai/launch";
@@ -29,14 +32,6 @@ const PROVIDERS: { id: PreferredAi; label: string }[] = [
 
 type AskTab = "ask" | "history";
 
-const PRESETS: { slug: string; shortLabel: string; description: string; icon: string }[] = [
-  { slug: "michelin-spots", shortLabel: "Michelin & fine dining", description: "Celebrated tables worth planning around.", icon: "restaurant" },
-  { slug: "local-gems", shortLabel: "Local gems", description: "Neighborhood favorites that feel discovered.", icon: "hidden-gem" },
-  { slug: "bars-cocktails", shortLabel: "Bars & cocktails", description: "Great drinks and late-night energy.", icon: "cocktail-bar" },
-  { slug: "museums-culture", shortLabel: "Museums & culture", description: "Galleries, exhibits, and slower afternoons.", icon: "museum" },
-  { slug: "kid-friendly", shortLabel: "Kid-friendly", description: "Easier days with room to breathe.", icon: "kid-friendly" },
-];
-
 export function AskAiSheet({
   visible,
   map,
@@ -58,7 +53,9 @@ export function AskAiSheet({
   const [custom, setCustom] = useState("");
   const [presetsOpen, setPresetsOpen] = useState(false);
   const [events, setEvents] = useState<AiEventJson[]>([]);
-  const asks = map ? quickAsks(map) : [];
+  const asks = map
+    ? [localInfluencersAsk(map), ...primaryIntentSearches(map), ...quickAsks(map)]
+    : [];
 
   useEffect(() => {
     if (!preferredAi) return;
@@ -165,7 +162,7 @@ export function AskAiSheet({
                     <Text style={{ color: theme.muted, fontSize: 12 }}>{presetsOpen ? "Hide" : "Show"}</Text>
                   </Pressable>
                   {presetsOpen
-                    ? PRESETS.map((preset) => (
+                    ? MOBILE_EXPERT_PRESETS.map((preset) => (
                         <Pressable
                           key={preset.slug}
                           onPress={() => void launch(playbookPrompt({ slug: preset.slug, mapName: map.title }))}
