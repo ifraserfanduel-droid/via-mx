@@ -13,25 +13,25 @@ import type { ClientMap } from "@via-mx/shared/domain/types";
 import { useEffect, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 
+import { AiBrandLogos } from "@/components/icons/AiBrandLogos";
 import { ViaIcon } from "@/components/icons/ViaIcon";
 import { fetchAiEvents } from "@/lib/web-api";
 import { useTheme } from "@/providers/ThemeProvider";
 
-const PROVIDERS: { id: PreferredAi; label: string }[] = [
-  { id: "claude", label: "Claude" },
-  { id: "chatgpt", label: "ChatGPT" },
-  { id: "grok", label: "Grok" },
-];
+const PROVIDER_LABELS: Record<PreferredAi, string> = {
+  claude: "Claude",
+  chatgpt: "ChatGPT",
+  grok: "Grok",
+};
 
 export function AiHubSearchesPanel({
   map,
-  provider,
-  onProviderChange,
+  launchTargetProvider,
   onLaunch,
 }: {
   map: ClientMap;
-  provider: PreferredAi;
-  onProviderChange: (provider: PreferredAi) => void;
+  /** AI tab last opened; searches launch here until the user switches tabs above. */
+  launchTargetProvider: PreferredAi;
   onLaunch: (prompt: string, summary: string) => void;
 }) {
   const theme = useTheme();
@@ -58,22 +58,15 @@ export function AiHubSearchesPanel({
 
   return (
     <ScrollView style={styles.scroll} contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
-      <Text style={[styles.lead, { color: theme.muted, fontFamily: "SourceSans3_400Regular" }]}>
-        Sends a prefilled chat to the AI you pick ({PROVIDERS.find((p) => p.id === provider)?.label}).
-      </Text>
-      <View style={styles.row}>
-        {PROVIDERS.map((item) => (
-          <Pressable
-            key={item.id}
-            onPress={() => onProviderChange(item.id)}
-            style={[styles.chip, { backgroundColor: provider === item.id ? theme.text : theme.map }]}
-          >
-            <Text style={{ color: provider === item.id ? "#fff" : theme.text, fontFamily: "SourceSans3_600SemiBold" }}>
-              {item.label}
-            </Text>
-          </Pressable>
-        ))}
+      <View style={styles.leadRow} accessibilityLiveRegion="polite">
+        <Text style={[styles.lead, { color: theme.muted, fontFamily: "SourceSans3_400Regular", flex: 1 }]}>
+          Sends a prefilled chat to {PROVIDER_LABELS[launchTargetProvider]}.
+        </Text>
+        <AiBrandLogos provider={launchTargetProvider} size={18} color={theme.text} />
       </View>
+      <Text style={[styles.leadHint, { color: theme.muted, fontFamily: "SourceSans3_400Regular" }]}>
+        Open the Claude, ChatGPT, or Grok tab above to change where searches go.
+      </Text>
       <View style={styles.intentGrid}>
         {intents.map((item) => (
           <Pressable
@@ -161,9 +154,9 @@ export function AiHubSearchesPanel({
 const styles = StyleSheet.create({
   scroll: { flex: 1 },
   body: { padding: 16, gap: 10, paddingBottom: 28 },
+  leadRow: { flexDirection: "row", alignItems: "center", gap: 10 },
   lead: { fontSize: 14, lineHeight: 20 },
-  row: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  chip: { borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 },
+  leadHint: { fontSize: 12, lineHeight: 17, marginTop: -4 },
   intentGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   intentTile: {
     width: "48%",

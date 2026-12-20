@@ -16,6 +16,7 @@ import {
   HIDE_EMBEDDED_OAUTH_BUTTONS_SCRIPT,
   shouldHideEmbeddedOAuthButtons,
 } from "@/lib/ai/hide-embedded-oauth-buttons";
+import { getLastUsedAiProvider, setLastUsedAiProvider } from "@/lib/ai/last-used-ai-provider";
 import { launchPromptInAiHub } from "@/lib/ai/open-ai-hub";
 import { rememberConversationUrl, resolveConversationUrl } from "@/lib/ai/resolve-conversation-url";
 import { useWebViewSheetLoadState } from "@/lib/ai/webview-sheet-load";
@@ -44,7 +45,7 @@ export function AiHubSheet({
   const visible = Boolean(request);
 
   const [hubTab, setHubTab] = useState<AiHubTab>("via");
-  const [promptProvider, setPromptProvider] = useState<PreferredAi>("claude");
+  const [launchTargetProvider, setLaunchTargetProvider] = useState<PreferredAi>("claude");
   const [urls, setUrls] = useState<Record<PreferredAi, string>>({
     claude: providerHomeUrl("claude"),
     chatgpt: providerHomeUrl("chatgpt"),
@@ -74,7 +75,12 @@ export function AiHubSheet({
     if (!request) return;
     const provider = request.initialProvider;
     setHubTab(request.initialTab);
-    setPromptProvider(request.pendingLaunch?.provider ?? provider);
+    void (async () => {
+      const lastUsed = await getLastUsedAiProvider();
+      const target = request.pendingLaunch?.provider ?? lastUsed;
+      setLaunchTargetProvider(target);
+      if (request.pendingLaunch) await setLastUsedAiProvider(target);
+    })();
     setUrls((prev) => {
       if (request.initialTab === "via") {
         return { ...prev, claude: request.initialUrl };
@@ -112,6 +118,8 @@ export function AiHubSheet({
       const nextUrl = looksLikeHome ? await resolveConversationUrl(request.mapId, provider) : known;
       setUrls((prev) => ({ ...prev, [provider]: nextUrl }));
       resetWebLoad();
+      setLaunchTargetProvider(provider);
+      void setLastUsedAiProvider(provider);
       request.onPreferredAi?.(provider);
     },
     [hubTab, request, resetWebLoad, urls],
@@ -128,19 +136,20 @@ export function AiHubSheet({
       if (!request) return;
       void launchPromptInAiHub({
         mapId: request.mapId,
-        provider: promptProvider,
+        provider: launchTargetProvider,
         prompt,
         summary,
         setWebUrl: (url) => {
-          setUrls((prev) => ({ ...prev, [promptProvider]: url }));
-          setHubTab(promptProvider);
+          setUrls((prev) => ({ ...prev, [launchTargetProvider]: url }));
+          setHubTab(launchTargetProvider);
           resetWebLoad();
         },
         setTab: (tab) => setHubTab(tab),
       });
-      request.onPreferredAi?.(promptProvider);
+      void setLastUsedAiProvider(launchTargetProvider);
+      request.onPreferredAi?.(launchTargetProvider);
     },
-    [promptProvider, request, resetWebLoad],
+    [launchTargetProvider, request, resetWebLoad],
   );
 
   const onNavChange = useCallback(
@@ -235,11 +244,7 @@ export function AiHubSheet({
                 <View style={{ height: bodyHeight }}>
                   <AiHubSearchesPanel
                     map={request.map}
-                    provider={promptProvider}
-                    onProviderChange={(p) => {
-                      setPromptProvider(p);
-                      request.onPreferredAi?.(p);
-                    }}
+                    launchTargetProvider={launchTargetProvider}
                     onLaunch={onLaunchPrompt}
                   />
                 </View>
