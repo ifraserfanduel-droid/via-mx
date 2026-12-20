@@ -1,4 +1,5 @@
 export type HomeBackInput = {
+  aiBrowserOpen: boolean;
   pasteLinkOpen: boolean;
   addFromMapOpen: boolean;
   addPlaceOpen: boolean;
@@ -19,6 +20,7 @@ export type HomeBackResult =
   | { handled: false };
 
 export type HomeBackAction =
+  | "closeAiBrowser"
   | "closePasteLink"
   | "closeAddFromMap"
   | "closeAddPlace"
@@ -35,6 +37,7 @@ export type HomeBackAction =
 
 /** Topmost overlay first — mirrors visual stacking on the home screen. */
 export function planHomeBackPress(input: HomeBackInput): HomeBackResult {
+  if (input.aiBrowserOpen) return { handled: true, action: "closeAiBrowser" };
   if (input.pasteLinkOpen) return { handled: true, action: "closePasteLink" };
   if (input.addFromMapOpen) return { handled: true, action: "closeAddFromMap" };
   if (input.addPlaceOpen) return { handled: true, action: "closeAddPlace" };

@@ -4,6 +4,7 @@ import test from "node:test";
 import { planHomeBackPress } from "./home-back.ts";
 
 const base = {
+  aiBrowserOpen: false,
   pasteLinkOpen: false,
   addFromMapOpen: false,
   addPlaceOpen: false,
@@ -18,6 +19,10 @@ const base = {
   selectedPlaceId: null,
   sheetIndex: 0,
 };
+
+test("planHomeBackPress closes in-app AI browser first", () => {
+  assert.equal(planHomeBackPress({ ...base, aiBrowserOpen: true, askOpen: true }).action, "closeAiBrowser");
+});
 
 test("planHomeBackPress prefers topmost overlay", () => {
   assert.equal(planHomeBackPress({ ...base, askOpen: true, peopleOpen: true }).action, "closeAskAi");

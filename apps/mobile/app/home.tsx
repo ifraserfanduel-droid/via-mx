@@ -10,7 +10,9 @@ import { Redirect, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { useHardwareBack } from "@/hooks/useHardwareBack";
+import { closeAndroidAiInAppBrowser } from "@/lib/ai/android-ai-browser-portal";
 import { planHomeBackPress } from "@/lib/navigation/home-back";
+import { useAndroidAiBrowserOpen } from "@/providers/AiBrowserProvider";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import Animated, { useAnimatedStyle, useSharedValue } from "react-native-reanimated";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
@@ -69,6 +71,7 @@ function pickMapId(maps: ClientMap[], view: AtlasView, current: string | null): 
 
 export default function HomeScreen() {
   const theme = useTheme();
+  const aiBrowserOpen = useAndroidAiBrowserOpen();
   const { openMapId } = useLocalSearchParams<{ openMapId?: string }>();
   const { loading, session, user, signOut } = useAuth();
   const [profile, setProfile] = useState<UserProfile | null>(null);
@@ -265,6 +268,7 @@ export default function HomeScreen() {
 
   const onHardwareBack = useCallback(() => {
     const result = planHomeBackPress({
+      aiBrowserOpen,
       pasteLinkOpen,
       addFromMapOpen,
       addPlaceOpen,
@@ -281,6 +285,9 @@ export default function HomeScreen() {
     });
     if (!result.handled) return false;
     switch (result.action) {
+      case "closeAiBrowser":
+        closeAndroidAiInAppBrowser();
+        break;
       case "closePasteLink":
         setPasteLinkOpen(false);
         break;
@@ -326,6 +333,7 @@ export default function HomeScreen() {
     }
     return true;
   }, [
+    aiBrowserOpen,
     pasteLinkOpen,
     addFromMapOpen,
     addPlaceOpen,
