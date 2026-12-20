@@ -1,6 +1,10 @@
 import BottomSheet from "@gorhom/bottom-sheet";
 import type { PreferredAi } from "@via-mx/shared/ai/launch";
-import { isPersistableConversationUrl, providerFromUrl, providerHomeUrl } from "@via-mx/shared/ai/conversation-url";
+import {
+  isPersistableConversationUrl,
+  providerFromUrl,
+  providerHomeUrl,
+} from "@via-mx/shared/ai/conversation-url";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import WebView from "react-native-webview";
@@ -18,6 +22,7 @@ import {
 } from "@/lib/ai/hide-embedded-oauth-buttons";
 import { getLastUsedAiProvider, setLastUsedAiProvider } from "@/lib/ai/last-used-ai-provider";
 import { launchPromptInAiHub } from "@/lib/ai/open-ai-hub";
+import { pickConversationUrl, prefetchHubConversationUrls } from "@/lib/ai/prefetch-hub-conversations";
 import { rememberConversationUrl, resolveConversationUrl } from "@/lib/ai/resolve-conversation-url";
 import { useWebViewSheetLoadState } from "@/lib/ai/webview-sheet-load";
 import { postAiPromptLaunch } from "@/lib/web-api";
@@ -81,14 +86,29 @@ export function AiHubSheet({
       setLaunchTargetProvider(target);
       if (request.pendingLaunch) await setLastUsedAiProvider(target);
     })();
-    setUrls((prev) => {
-      if (request.initialTab === "via") {
-        return { ...prev, claude: request.initialUrl };
-      }
-      return { ...prev, [provider]: request.initialUrl };
+    setUrls({
+      claude: providerHomeUrl("claude"),
+      chatgpt: providerHomeUrl("chatgpt"),
+      grok: providerHomeUrl("grok"),
     });
     setSnapIndex(AI_BROWSER_DEFAULT_SNAP_INDEX);
     resetWebLoad();
+    void (async () => {
+      const resolved = await prefetchHubConversationUrls(request.mapId);
+      setUrls((prev) => {
+        const merged: Record<PreferredAi, string> = {
+          claude: pickConversationUrl(prev.claude, resolved.claude),
+          chatgpt: pickConversationUrl(prev.chatgpt, resolved.chatgpt),
+          grok: pickConversationUrl(prev.grok, resolved.grok),
+        };
+        if (request.pendingLaunch) {
+          merged[request.pendingLaunch.provider] = request.initialUrl;
+        } else if (request.initialTab !== "via") {
+          merged[provider] = request.initialUrl;
+        }
+        return merged;
+      });
+    })();
     if (request.pendingLaunch) {
       void postAiPromptLaunch(request.mapId, {
         provider: request.pendingLaunch.provider,
@@ -114,8 +134,9 @@ export function AiHubSheet({
       if (tab === "via") return;
       const provider = tab;
       const known = urls[provider];
-      const looksLikeHome = known === providerHomeUrl(provider);
-      const nextUrl = looksLikeHome ? await resolveConversationUrl(request.mapId, provider) : known;
+      const nextUrl = isPersistableConversationUrl(known)
+        ? known
+        : await resolveConversationUrl(request.mapId, provider);
       setUrls((prev) => ({ ...prev, [provider]: nextUrl }));
       resetWebLoad();
       setLaunchTargetProvider(provider);
@@ -208,27 +229,52 @@ export function AiHubSheet({
                 <View style={styles.tabs}>
                   {HUB_TABS.map((tab) => {
                     const active = hubTab === tab.id;
+                    const launchDefault =
+                      hubTab === "via" && tab.provider != null && tab.provider === launchTargetProvider;
+                    const brand = theme.brand;
                     return (
                       <Pressable
                         key={tab.id}
                         onPress={() => void selectTab(tab.id)}
-                        style={[styles.tab, active ? { borderBottomColor: theme.brand, borderBottomWidth: 2 } : null]}
+                        style={[
+                          styles.tab,
+                          active ? { borderBottomColor: brand, borderBottomWidth: 2 } : null,
+                          launchDefault
+                            ? {
+                                backgroundColor: "rgba(229, 72, 119, 0.14)",
+                                borderRadius: 8,
+                                borderBottomColor: launchDefault && active ? brand : undefined,
+                              }
+                            : null,
+                        ]}
                         accessibilityRole="tab"
-                        accessibilityLabel={tab.label}
-                        accessibilityState={{ selected: active }}
+                        accessibilityLabel={
+                          launchDefault ? `${tab.label}, default for Via-MX searches` : tab.label
+                        }
+                        accessibilityState={{ selected: active || launchDefault }}
                       >
                         {tab.provider ? (
                           <View style={styles.tabProvider}>
-                            <AiBrandLogos provider={tab.provider} size={14} color={active ? theme.text : theme.muted} />
+                            <AiBrandLogos
+                              provider={tab.provider}
+                              size={14}
+                              color={active || launchDefault ? theme.text : theme.muted}
+                            />
                             <Text
                               numberOfLines={1}
                               style={[
                                 styles.tabLabel,
-                                { color: active ? theme.text : theme.muted },
+                                {
+                                  color: active || launchDefault ? theme.text : theme.muted,
+                                  fontFamily: launchDefault ? "SourceSans3_700Bold" : "SourceSans3_600SemiBold",
+                                },
                               ]}
                             >
                               {tab.label}
                             </Text>
+                            {launchDefault ? (
+                              <Text style={[styles.defaultMarker, { color: brand }]}>Default</Text>
+                            ) : null}
                           </View>
                         ) : (
                           <Text style={{ color: active ? theme.brand : theme.muted, fontFamily: "SourceSans3_700Bold", fontSize: 12 }}>
@@ -263,6 +309,7 @@ export function AiHubSheet({
                     </View>
                   ) : null}
                   <WebView
+                    key={`${activeProvider}:${webUrl}`}
                     ref={webRef}
                     source={{ uri: webUrl }}
                     style={{ height: bodyHeight, width: "100%" }}
@@ -306,6 +353,7 @@ const styles = StyleSheet.create({
   tab: { flex: 1, alignItems: "center", justifyContent: "center", paddingVertical: 6, minHeight: 48 },
   tabProvider: { alignItems: "center", gap: 2, paddingHorizontal: 2 },
   tabLabel: { fontSize: 9, fontFamily: "SourceSans3_600SemiBold", textAlign: "center" },
+  defaultMarker: { fontSize: 8, fontFamily: "SourceSans3_700Bold", textTransform: "uppercase", letterSpacing: 0.3 },
   webSlot: { width: "100%", backgroundColor: "#fff" },
   feedback: {
     ...StyleSheet.absoluteFill,

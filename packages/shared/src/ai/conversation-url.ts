@@ -6,6 +6,38 @@ export function providerHomeUrl(provider: PreferredAi): string {
   return "https://grok.com/";
 }
 
+function normalizePath(url: string): string {
+  try {
+    const parsed = new URL(url);
+    const path = parsed.pathname.replace(/\/+$/, "") || "/";
+    return `${parsed.hostname.toLowerCase()}${path}`;
+  } catch {
+    return "";
+  }
+}
+
+/** Provider landing / new-chat URLs (not a resumed thread). */
+export function isProviderEntryUrl(url: string, provider?: PreferredAi | null): boolean {
+  const who = provider ?? providerFromUrl(url);
+  if (!who) return false;
+  const norm = normalizePath(url);
+  if (who === "claude") {
+    return norm === "claude.ai/new" || norm === "claude.ai" || norm === "claude.ai/chats";
+  }
+  if (who === "chatgpt") {
+    return norm === "chatgpt.com" || norm === "chatgpt.com/" || norm === "auth.openai.com";
+  }
+  if (who === "grok") {
+    return (
+      norm === "grok.com" ||
+      norm === "grok.com/" ||
+      norm === "accounts.x.ai" ||
+      norm.endsWith("accounts.x.ai/sign-in")
+    );
+  }
+  return false;
+}
+
 export function providerFromUrl(url: string): PreferredAi | null {
   try {
     const host = new URL(url).hostname.toLowerCase().replace(/^www\./, "");
@@ -33,7 +65,8 @@ export function isPersistableConversationUrl(url: string): boolean {
       return /\/c\/[0-9a-f-]{8,}/i.test(parsed.pathname) || /\/g\/[a-z0-9-]+\/c\/[0-9a-f-]{8,}/i.test(parsed.pathname);
     }
     if (provider === "grok") {
-      return /\/chat\/|\/c\//i.test(parsed.pathname) || parsed.searchParams.has("conversationId");
+      if (parsed.searchParams.has("conversationId")) return true;
+      return /\/chat\/[0-9a-f-]{8,}/i.test(parsed.pathname) || /\/i\/grok/i.test(parsed.pathname);
     }
   } catch {
     return false;
