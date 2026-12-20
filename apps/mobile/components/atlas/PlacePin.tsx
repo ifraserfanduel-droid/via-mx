@@ -4,9 +4,10 @@ import { mapEmojiContext } from "@via-mx/shared/places/locale";
 import { pinProps } from "@via-mx/shared/places/pin-view";
 import type { ListRecord, PlaceRecord } from "@via-mx/shared/domain/types";
 import { StyleSheet, Text, View } from "react-native";
-import Svg, { Circle, Line, Path } from "react-native-svg";
+import Svg, { Circle, G, Line, Path } from "react-native-svg";
 
-import { ViaIcon } from "@/components/icons/ViaIcon";
+import { GLYPHS } from "@/components/icons/glyphs";
+import type { IconName } from "@via-mx/shared/icons/catalog";
 
 const BOX = 56;
 const BRAND_PINK = "#E54877";
@@ -24,6 +25,19 @@ export function pinAccessibleName(
   if (state.selected) parts.push("selected");
   if (state.order) parts.push(`stop ${state.order}`);
   return parts.join(", ");
+}
+
+/** Glyph inside the pin disc Svg so Android map marker snapshots include the artwork. */
+function GlyphInDisc({ name, size, cx, cy }: { name: IconName; size: number; cx: number; cy: number }) {
+  const Glyph = GLYPHS[name];
+  const scale = size / 24;
+  const tx = cx - (24 * scale) / 2;
+  const ty = cy - (24 * scale) / 2;
+  return (
+    <G transform={`translate(${tx}, ${ty}) scale(${scale})`}>
+      <Glyph />
+    </G>
+  );
 }
 
 function wedgePath(cx: number, cy: number, radius: number, start: number, end: number): string {
@@ -46,16 +60,15 @@ function SingleDisc({
 }) {
   const family = iconFamily(icon);
   const scale = size / BOX;
+  const glyphSize = Math.round(26 * scale);
   return (
-    <View style={{ width: size, height: size }}>
+    <View style={{ width: size, height: size }} collapsable={false}>
       <Svg viewBox={`0 0 ${BOX} ${BOX}`} width={size} height={size}>
         <Circle cx="28" cy="28" r="23" fill={family.wash} />
         <Circle cx="28" cy="28" r="23" fill="none" stroke="#fff" strokeWidth="3" />
         {selected ? <Circle cx="28" cy="28" r="26" fill="none" stroke={BRAND_PINK} strokeWidth="2.5" /> : null}
+        <GlyphInDisc name={icon} size={glyphSize} cx={28} cy={28} />
       </Svg>
-      <View style={[styles.iconCenter, { width: size, height: size }]}>
-        <ViaIcon name={icon} size={Math.round(26 * scale)} />
-      </View>
     </View>
   );
 }
@@ -84,7 +97,7 @@ function SplitDisc({
   const scale = size / BOX;
 
   return (
-    <View style={{ width: size, height: size }}>
+    <View style={{ width: size, height: size }} collapsable={false}>
       <Svg viewBox={`0 0 ${BOX} ${BOX}`} width={size} height={size}>
         <Circle cx="28" cy="28" r="23" fill="#fff" />
         {wedges.map((wedge) => (
@@ -97,23 +110,16 @@ function SplitDisc({
         })}
         <Circle cx="28" cy="28" r="23" fill="none" stroke="#fff" strokeWidth="3" />
         {selected ? <Circle cx="28" cy="28" r="26" fill="none" stroke={BRAND_PINK} strokeWidth="2.5" /> : null}
+        {wedges.map((wedge) => {
+          const mid = wedge.start + wedge.sweep / 2;
+          const distance = radius * (wedge.sweep < 1.35 ? 0.62 : 0.54);
+          const iconSize = Math.round((wedge.sweep < 1.35 ? 13 : wedge.sweep < 2.4 ? 16 : 22) * scale);
+          const name = resolveIconKey(wedge.slice.key);
+          const cx = 28 + Math.cos(mid) * distance;
+          const cy = 28 + Math.sin(mid) * distance;
+          return <GlyphInDisc key={`${wedge.slice.key}-icon`} name={name} size={Math.max(11, iconSize)} cx={cx} cy={cy} />;
+        })}
       </Svg>
-      {wedges.map((wedge) => {
-        const mid = wedge.start + wedge.sweep / 2;
-        const distance = radius * (wedge.sweep < 1.35 ? 0.62 : 0.54);
-        const left = ((28 + Math.cos(mid) * distance) / BOX) * 100;
-        const top = ((28 + Math.sin(mid) * distance) / BOX) * 100;
-        const iconSize = Math.round((wedge.sweep < 1.35 ? 13 : wedge.sweep < 2.4 ? 16 : 22) * scale);
-        const name = resolveIconKey(wedge.slice.key);
-        return (
-          <View
-            key={`${wedge.slice.key}-icon`}
-            style={[styles.wedgeIcon, { left: `${left}%`, top: `${top}%`, marginLeft: -iconSize / 2, marginTop: -iconSize / 2 }]}
-          >
-            <ViaIcon name={name} size={Math.max(11, iconSize)} />
-          </View>
-        );
-      })}
     </View>
   );
 }
@@ -131,15 +137,13 @@ export function ClusterBubble({
   const family = iconFamily(name);
   const size = 48;
   return (
-    <View style={{ width: size, height: size }} accessibilityLabel={`${count} places`}>
+    <View style={{ width: size, height: size }} collapsable={false} accessibilityLabel={`${count} places`}>
       <Svg viewBox="0 0 48 48" width={size} height={size}>
         <Circle cx="24" cy="24" r="18" fill={family.wash} />
         <Circle cx="24" cy="24" r="18" fill="none" stroke="#fff" strokeWidth="3" />
         {selected ? <Circle cx="24" cy="24" r="21" fill="none" stroke={BRAND_PINK} strokeWidth="2.5" /> : null}
+        <GlyphInDisc name={name} size={16} cx={24} cy={24} />
       </Svg>
-      <View style={[styles.iconCenter, { width: size, height: size }]}>
-        <ViaIcon name={name} size={16} />
-      </View>
       <View style={[styles.clusterCount, { backgroundColor: family.ink }]}>
         <Text style={styles.clusterCountText}>{count}</Text>
       </View>
@@ -172,7 +176,11 @@ export function PlacePin({
   const focus = Boolean(selected);
 
   return (
-    <View style={[styles.pinWrap, focus ? styles.pinFocused : null]} accessibilityLabel={pinAccessibleName(place.name, shown, { visited, selected: focus, order: order?.n })}>
+    <View
+      style={[styles.pinWrap, focus ? styles.pinFocused : null]}
+      collapsable={false}
+      accessibilityLabel={pinAccessibleName(place.name, shown, { visited, selected: focus, order: order?.n })}
+    >
       {label ? (
         <View style={styles.nameLabel}>
           <Text style={styles.nameLabelText}>{label}</Text>
@@ -189,8 +197,10 @@ export function PlacePin({
         </View>
       ) : null}
       {visited ? (
-        <View style={styles.visitedBadge}>
-          <ViaIcon name="check" size={10} />
+        <View style={styles.visitedBadge} collapsable={false}>
+          <Svg width={10} height={10} viewBox="0 0 24 24">
+            <GlyphInDisc name="check" size={10} cx={12} cy={12} />
+          </Svg>
         </View>
       ) : null}
     </View>
@@ -213,16 +223,6 @@ const styles = StyleSheet.create({
   },
   pinFocused: {
     transform: [{ scale: 1.1 }],
-  },
-  iconCenter: {
-    position: "absolute",
-    left: 0,
-    top: 0,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  wedgeIcon: {
-    position: "absolute",
   },
   nameLabel: {
     position: "absolute",
