@@ -13,6 +13,7 @@ import {
   slugify,
   todayIso,
 } from "./text";
+import type { PlaceComposition } from "../places/composition-types";
 import type {
   ClientMap,
   ItineraryStopRecord,
@@ -46,6 +47,7 @@ export type UpdatePlaceInput = {
   tags?: string[];
   icon?: string | null;
   isFavorite?: boolean;
+  composition?: PlaceComposition | null;
 };
 
 export type CreateMapInput = {
@@ -194,6 +196,7 @@ export function buildPlacePatch(place: PlaceRecord, input: UpdatePlaceInput, nex
     tags: input.tags === undefined ? place.tags : cleanTags(input.tags),
     icon: input.icon === undefined ? place.icon : normalizeIconSlug(input.icon),
     isFavorite: input.isFavorite === undefined ? place.isFavorite : input.isFavorite,
+    composition: input.composition === undefined ? place.composition : input.composition,
     updatedAt: nowIso(),
   };
 }

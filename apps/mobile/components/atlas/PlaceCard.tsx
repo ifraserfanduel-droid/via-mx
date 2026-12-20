@@ -1,5 +1,6 @@
 import { formatReviewCount, googlePlaceUrl, hoursForToday, priceLabel, todayIso } from "@via-mx/shared/domain/text";
 import type {
+  AtlasSnapshot,
   ItineraryStopRecord,
   ListRecord,
   PlaceNoteRecord,
@@ -12,7 +13,9 @@ import { tagLabel } from "@via-mx/shared/places/taxonomy";
 import { useState } from "react";
 import { Alert, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 
+import { CompositionEditor } from "@/components/atlas/CompositionEditor";
 import { HeardFrom, emptyHeard, heardSource } from "@/components/atlas/HeardFrom";
+import { PasteLinkPanel } from "@/components/atlas/PasteLinkPanel";
 import { PinIconPicker, PricePicker, TagPicker } from "@/components/atlas/PlaceAttributes";
 import { PlacePhotos } from "@/components/atlas/PlacePhotos";
 import { PlacePin } from "@/components/atlas/PlacePin";
@@ -32,9 +35,12 @@ export function PlaceCard({
   onToggleVisited,
   onToggleFavorite,
   onSavePlace,
+  onSaveComposition,
   onDeletePlace,
   onAddToDay,
   onSaveNote,
+  onPasteCommitted,
+  snapshot,
 }: {
   place: PlaceRecord;
   list: ListRecord | undefined;
@@ -55,7 +61,10 @@ export function PlaceCard({
     priceLevel: number | null;
     visitedOn?: string | null;
   }) => void;
+  onSaveComposition?: (composition: { slices: { key: string; weight: number }[]; source: "user" }) => void;
   onDeletePlace?: () => void;
+  onPasteCommitted?: () => void;
+  snapshot?: AtlasSnapshot;
   onAddToDay?: (dayId: string) => void;
   onSaveNote?: (body: string) => void;
 }) {
@@ -69,6 +78,7 @@ export function PlaceCard({
   const [noteBody, setNoteBody] = useState("");
   const [dayId, setDayId] = useState(days[0]?.id ?? "");
   const [pickersOpen, setPickersOpen] = useState(false);
+  const [pasting, setPasting] = useState(false);
 
   const hours = hoursForToday(place.weekdayHours);
   const reviews = formatReviewCount(place.userRatingsTotal);
@@ -165,6 +175,32 @@ export function PlaceCard({
             </Text>
           ))
         : null}
+      {onSaveComposition ? (
+        <CompositionEditor
+          place={place}
+          map={map}
+          busy={busy}
+          onSave={onSaveComposition}
+        />
+      ) : null}
+
+      {onPasteCommitted && snapshot ? (
+        <Pressable onPress={() => setPasting((v) => !v)} style={{ minHeight: 44, justifyContent: "center" }}>
+          <Text style={{ color: theme.brand, fontFamily: "SourceSans3_600SemiBold" }}>Paste a link</Text>
+        </Pressable>
+      ) : null}
+      {pasting && onPasteCommitted && snapshot ? (
+        <PasteLinkPanel
+          snapshot={snapshot}
+          placeId={place.id}
+          busy={busy}
+          onDone={() => {
+            setPasting(false);
+            onPasteCommitted();
+          }}
+        />
+      ) : null}
+
       {place.tags.length > 0 ? (
         <View style={styles.tags}>
           {place.tags.map((tag) => (

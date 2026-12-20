@@ -1,5 +1,5 @@
 import type { AiEventJson } from "@via-mx/shared/ai/launch";
-import type { PlanProposalRecord } from "@via-mx/shared/domain/types";
+import type { PlanProposalRecord, PlanSettings } from "@via-mx/shared/domain/types";
 
 import { webAppOrigin } from "@/lib/env-web";
 import { getSupabase } from "@/lib/supabase";
@@ -67,6 +67,21 @@ export async function discardPlanProposal(mapId: string, proposalId: string) {
   return apiJson<{ ok: true }>(`/api/maps/${mapId}/plan/proposals/${proposalId}/discard`, {
     method: "POST",
     body: JSON.stringify({}),
+  });
+}
+
+export async function setupPlan(
+  mapId: string,
+  input: {
+    startDate: string;
+    endDate: string;
+    bases?: { date: string; name?: string | null; placeId?: string | null; lat?: number | null; lng?: number | null }[];
+    settings?: PlanSettings;
+  },
+) {
+  return apiJson<{ ok?: boolean }>(`/api/maps/${mapId}/plan/setup`, {
+    method: "POST",
+    body: JSON.stringify(input),
   });
 }
 

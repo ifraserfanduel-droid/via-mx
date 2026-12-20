@@ -1,104 +1,186 @@
 import type { AtlasSnapshot } from "@via-mx/shared/domain/types";
 import { choosePlanDay, tripTodayIso } from "@via-mx/shared/plan/dates";
-
-function labelDate(iso: string | null | undefined): string {
-  if (!iso) return "";
-  const date = new Date(`${iso}T12:00:00`);
-  if (Number.isNaN(date.getTime())) return iso;
-  return date.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
-}
 import { googlePlaceDirectionsUrl, defaultTravelMode, type TravelMode } from "@via-mx/shared/maps/route";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { useMemo } from "react";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
 import { openAiInAppBrowser } from "@/lib/ai/in-app-browser";
+import { scheduleDay } from "@/lib/plan/schedule";
 import { useTheme } from "@/providers/ThemeProvider";
 
 export function TodayTab({
   snapshot,
+  busy,
+  canEdit,
   onSelectPlace,
+  onMarkVisited,
+  onShare,
 }: {
   snapshot: AtlasSnapshot;
+  busy?: boolean;
+  canEdit?: boolean;
   onSelectPlace: (placeId: string) => void;
+  onMarkVisited?: (placeId: string, visitedOn: string) => void;
+  onShare?: () => void;
 }) {
   const theme = useTheme();
   const today = tripTodayIso(snapshot.map.centerLng || 0);
-  const { day, kind } = choosePlanDay(snapshot.days, today);
-  const stops = day
-    ? snapshot.stops.filter((stop) => stop.dayId === day.id).sort((a, b) => a.sortOrder - b.sortOrder)
-    : [];
-  const placeById = new Map(snapshot.places.map((place) => [place.id, place]));
+  const choice = choosePlanDay(snapshot.days, today);
+  const day = choice.day;
+  const places = useMemo(() => new Map(snapshot.places.map((place) => [place.id, place])), [snapshot.places]);
 
   if (!day) {
     return (
       <View style={styles.empty}>
         <Text style={[styles.pageTitle, { color: theme.text, fontFamily: "Lora_600SemiBold" }]}>Today</Text>
-        <Text style={{ color: theme.muted, fontFamily: "SourceSans3_400Regular", textAlign: "center", marginTop: 8 }}>
+        <Text style={{ color: theme.muted, fontFamily: "SourceSans3_400Regular", marginTop: 8 }}>
           This trip has no days yet. Build a plan first.
         </Text>
       </View>
     );
   }
 
+  const stops = snapshot.stops.filter((stop) => stop.dayId === day.id).sort((a, b) => a.sortOrder - b.sortOrder);
+  const scheduled = scheduleDay({
+    date: day.date,
+    dayStart: day.dayStart ?? snapshot.map.planSettings?.dayStart ?? "08:30",
+    transport: snapshot.map.planSettings?.transport ?? "walk_taxi",
+    base: day.baseLat != null && day.baseLng != null ? { lat: day.baseLat, lng: day.baseLng } : null,
+    stops: stops.flatMap((stop) => {
+      const place = places.get(stop.placeId);
+      return place
+        ? [
+            {
+              id: stop.id,
+              lat: place.lat,
+              lng: place.lng,
+              weekdayHours: place.weekdayHours,
+              timeLabel: stop.timeLabel,
+              durationMin: stop.durationMin,
+            },
+          ]
+        : [];
+    }),
+  });
+
+  const nextIndex = stops.findIndex((stop) => !places.get(stop.placeId)?.visited);
+  const nextStop = nextIndex >= 0 ? stops[nextIndex] : null;
+  const nextPlace = nextStop ? places.get(nextStop.placeId) : null;
+  const origin =
+    nextIndex > 0
+      ? places.get(stops[nextIndex - 1]!.placeId) ?? null
+      : day.baseLat != null && day.baseLng != null
+        ? { lat: day.baseLat, lng: day.baseLng }
+        : null;
+  const mode: TravelMode = nextPlace ? defaultTravelMode(nextPlace, origin) : "walking";
+
   const heading =
-    kind === "today"
+    choice.kind === "today"
       ? `Today · ${labelDate(day.date)}`
-      : kind === "next"
+      : choice.kind === "next"
         ? `Next day · ${labelDate(day.date)}`
         : `Last day · ${labelDate(day.date)}`;
   const note =
-    kind === "next"
+    choice.kind === "next"
       ? "Today is before this trip. Showing the next planned day."
-      : kind === "last"
+      : choice.kind === "last"
         ? "This trip's dates have passed. Showing the last planned day."
         : null;
 
-  const prevPlace = stops.length > 0 ? placeById.get(stops[0]!.placeId) ?? null : null;
-
   return (
-    <View style={styles.wrap}>
+    <ScrollView contentContainerStyle={styles.wrap}>
       <Text style={[styles.pageTitle, { color: theme.text, fontFamily: "Lora_600SemiBold" }]}>{heading}</Text>
       <Text style={{ color: theme.muted, fontFamily: "SourceSans3_400Regular", fontSize: 14 }}>
-        {day.title || `Day ${day.dayNumber}`} · {stops.length === 1 ? "1 stop" : `${stops.length} stops`}
+        Day {day.dayNumber} of {snapshot.days.length}
+        {day.title ? ` · ${day.title}` : ""}
       </Text>
-      {note ? (
-        <Text style={{ color: theme.muted, fontFamily: "SourceSans3_400Regular", fontSize: 13 }}>{note}</Text>
+      {note ? <Text style={{ color: theme.muted, fontSize: 13 }}>{note}</Text> : null}
+      {onShare ? (
+        <Pressable onPress={onShare} style={[styles.shareBtn, { backgroundColor: "#1F4E8C" }]}>
+          <Text style={{ color: "#fff", fontFamily: "SourceSans3_600SemiBold" }}>Share this plan</Text>
+        </Pressable>
       ) : null}
-      {stops.length === 0 ? (
-        <Text style={{ color: theme.muted, fontFamily: "SourceSans3_400Regular" }}>No stops scheduled for this day yet.</Text>
-      ) : (
-        stops.map((stop, index) => {
-          const place = placeById.get(stop.placeId);
-          if (!place) return null;
-          const origin = index === 0 ? prevPlace : placeById.get(stops[index - 1]!.placeId) ?? null;
-          const mode: TravelMode = (stop.travelMode as TravelMode | null) ?? defaultTravelMode(place, origin);
-          return (
-            <View key={stop.id} style={[styles.stop, { borderColor: theme.hairline }]}>
-              <Text style={{ color: theme.lilac, fontFamily: "SourceSans3_600SemiBold" }}>Stop {index + 1}</Text>
-              <Pressable onPress={() => onSelectPlace(place.id)}>
-                <Text style={{ color: theme.text, fontFamily: "SourceSans3_600SemiBold", fontSize: 16 }}>{place.name}</Text>
-              </Pressable>
-              {stop.timeLabel || stop.plannedStart ? (
-                <Text style={{ color: theme.muted, fontSize: 13 }}>{stop.timeLabel ?? stop.plannedStart}</Text>
-              ) : null}
+      {!canEdit ? (
+        <Text style={{ color: theme.muted, fontSize: 13 }}>Companions can follow Today. Editing stays with the host and editors.</Text>
+      ) : null}
+
+      {nextPlace && nextStop ? (
+        <View style={[styles.nextCard, { borderColor: theme.hairline, backgroundColor: theme.bg }]}>
+          <Text style={{ color: "#1F4E8C", fontSize: 12, fontFamily: "SourceSans3_600SemiBold", letterSpacing: 0.5 }}>
+            NEXT STOP · {nextIndex + 1} OF {stops.length}
+          </Text>
+          <Pressable onPress={() => onSelectPlace(nextPlace.id)}>
+            <Text style={{ fontFamily: "Lora_600SemiBold", fontSize: 24, color: theme.text, marginTop: 4 }}>{nextPlace.name}</Text>
+          </Pressable>
+          <Text style={{ color: theme.muted, fontSize: 14 }}>
+            {nextStop.timeLabel || scheduled.find((item) => item.id === nextStop.id)?.plannedStart || "Time open"}
+            {nextPlace.address ? ` · ${nextPlace.address}` : ""}
+          </Text>
+          <View style={styles.nextActions}>
+            <Pressable
+              onPress={() => void openAiInAppBrowser(googlePlaceDirectionsUrl(nextPlace, mode))}
+              style={[styles.directionsBtn, { backgroundColor: theme.brand }]}
+            >
+              <Text style={{ color: "#fff", fontFamily: "SourceSans3_600SemiBold" }}>Directions</Text>
+            </Pressable>
+            {canEdit && onMarkVisited ? (
               <Pressable
-                onPress={() => void openAiInAppBrowser(googlePlaceDirectionsUrl(place, mode))}
-                style={{ marginTop: 8 }}
+                disabled={busy}
+                onPress={() => onMarkVisited(nextPlace.id, today)}
+                style={[styles.markBtn, { backgroundColor: theme.text, opacity: busy ? 0.5 : 1 }]}
               >
-                <Text style={{ color: theme.brand, fontFamily: "SourceSans3_600SemiBold", borderBottomWidth: 2, borderBottomColor: theme.brand }}>
-                  Directions
-                </Text>
+                <Text style={{ color: "#fff", fontFamily: "SourceSans3_600SemiBold" }}>Mark visited</Text>
               </Pressable>
-            </View>
-          );
-        })
+            ) : null}
+          </View>
+          <Text style={{ color: theme.muted, fontSize: 12, marginTop: 8 }}>
+            Directions open in Google Maps. {mode === "walking" ? "This stop is a walk." : "This stop is a drive."}
+          </Text>
+        </View>
+      ) : (
+        <Text style={{ color: theme.muted, fontSize: 14, padding: 12, backgroundColor: theme.map, borderRadius: 12 }}>
+          Every stop on this day is marked visited.
+        </Text>
       )}
-    </View>
+
+      <Text style={{ fontFamily: "SourceSans3_600SemiBold", color: theme.text, marginTop: 8 }}>Rest of today</Text>
+      {stops.map((stop, index) => {
+        const place = places.get(stop.placeId);
+        if (!place) return null;
+        const time = place.visited ? "Visited" : stop.timeLabel || scheduled.find((item) => item.id === stop.id)?.plannedStart;
+        return (
+          <Pressable
+            key={stop.id}
+            onPress={() => onSelectPlace(place.id)}
+            style={[styles.restRow, { minHeight: 44 }]}
+          >
+            <Text style={{ color: theme.text, flex: 1 }}>
+              <Text style={{ color: theme.muted, fontSize: 12 }}>{index + 1} </Text>
+              {place.name}
+            </Text>
+            <Text style={{ color: theme.muted, fontSize: 12 }}>{time}</Text>
+          </Pressable>
+        );
+      })}
+    </ScrollView>
+  );
+}
+
+function labelDate(iso: string | null | undefined): string {
+  if (!iso) return "undated";
+  return new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }).format(
+    new Date(`${iso}T12:00:00Z`),
   );
 }
 
 const styles = StyleSheet.create({
-  wrap: { padding: 16, gap: 12 },
+  wrap: { padding: 16, gap: 12, paddingBottom: 40 },
   empty: { padding: 24 },
-  pageTitle: { fontSize: 22, lineHeight: 28 },
-  stop: { borderWidth: 1, borderRadius: 8, padding: 12, gap: 4 },
+  pageTitle: { fontSize: 24, lineHeight: 30 },
+  shareBtn: { borderRadius: 999, paddingVertical: 12, paddingHorizontal: 16, alignSelf: "flex-start" },
+  nextCard: { borderWidth: 1, borderRadius: 24, padding: 16, gap: 4 },
+  nextActions: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 12 },
+  directionsBtn: { borderRadius: 999, paddingVertical: 12, paddingHorizontal: 16 },
+  markBtn: { borderRadius: 999, paddingVertical: 12, paddingHorizontal: 16 },
+  restRow: { flexDirection: "row", alignItems: "center", gap: 12 },
 });

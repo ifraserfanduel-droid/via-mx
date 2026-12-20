@@ -44,7 +44,7 @@ import { subscribeMapChanges } from "@/lib/collab/realtime";
 import { lookupPlace } from "@/lib/google/places";
 import { listOwnedMaps, loadAtlasSnapshot, statsForSnapshot } from "@/lib/atlas/load-atlas";
 import { createAtlasMutations, type MutationResult } from "@/lib/atlas/mutations";
-import { setupTripPlan } from "@/lib/plan/setup-plan";
+import { refreshPlanLegs } from "@/lib/web-api";
 import { ensureHometownMap } from "@/lib/profile/plan-trip";
 import { loadUserProfile } from "@/lib/profile/profile-store";
 import type { AtlasSnapshot, OwnerStats } from "@via-mx/shared/domain/types";
@@ -118,6 +118,7 @@ export default function HomeScreen() {
 
   const mapId = view === "discover" ? null : snapshot?.map.id ?? activeMapId;
   const collab = useTripCollab(mapId, user);
+  const canEdit = collab.role === "owner" || collab.role === "editor";
 
   const mutations = useMemo(
     () => (user ? createAtlasMutations(user.id, () => snapshot) : null),
@@ -639,6 +640,11 @@ export default function HomeScreen() {
                       }),
                     )
                   }
+                  onSaveComposition={(composition) =>
+                    void applyMutation(mutations!.updatePlace(selectedPlace.id, { composition }))
+                  }
+                  snapshot={snapshot!}
+                  onPasteCommitted={() => void reloadSnapshot()}
                   onDeletePlace={() => {
                     void (async () => {
                       await applyMutation(mutations!.deletePlace(selectedPlace.id));
@@ -721,29 +727,53 @@ export default function HomeScreen() {
                   />
                 ) : null}
                 {journalTab === "today" && snapshot!.map.kind === "trip" ? (
-                  <TodayTab snapshot={snapshot!} onSelectPlace={selectPlace} />
+                  <TodayTab
+                    snapshot={snapshot!}
+                    busy={mutating}
+                    canEdit={canEdit}
+                    onSelectPlace={selectPlace}
+                    onShare={() => setPeopleOpen(true)}
+                    onMarkVisited={(placeId, visitedOn) =>
+                      void applyMutation(
+                        mutations!.markVisited(placeId, {
+                          visited: true,
+                          visitedOn,
+                        }),
+                      )
+                    }
+                  />
                 ) : null}
                 {journalTab === "plan" && snapshot!.map.kind === "trip" ? (
                   <PlanTab
                     snapshot={snapshot!}
                     busy={mutating}
                     planDayId={planDayId}
+                    canEdit={canEdit}
                     onDay={setPlanDayId}
-                    onOpenConnect={() => setConnectOpen(true)}
                     onReload={() => void reloadSnapshot()}
-                    onSetupDays={(start, end) => {
-                      if (!user) return;
-                      void (async () => {
-                        setMutating(true);
-                        try {
-                          const next = await setupTripPlan(user.id, snapshot!.map, start, end);
-                          setSnapshot(next);
-                        } catch (error) {
-                          setMutationError(error instanceof Error ? error.message : "Could not set up days.");
-                        } finally {
-                          setMutating(false);
-                        }
-                      })();
+                    onSelectPlace={selectPlace}
+                    onReorderStop={async (dayId, ordered) => {
+                      await applyMutation(mutations!.reorderItineraryStops(dayId, ordered));
+                    }}
+                    onMoveStopToDay={async (stopId, targetDayId, confirmDuplicate) => {
+                      await applyMutation(mutations!.moveStopToDay(stopId, targetDayId, confirmDuplicate));
+                    }}
+                    onAddStop={async (dayId, placeId, confirmDuplicate) => {
+                      await applyMutation(
+                        mutations!.addItineraryStop(dayId, placeId, { confirmDuplicate: confirmDuplicate }),
+                      );
+                      try {
+                        await refreshPlanLegs(snapshot!.map.id, dayId);
+                        await reloadSnapshot();
+                      } catch (error) {
+                        setMutationError(error instanceof Error ? error.message : "Could not refresh travel times.");
+                      }
+                    }}
+                    onRemoveStop={async (stopId) => {
+                      await applyMutation(mutations!.removeItineraryStop(stopId));
+                    }}
+                    onUpdateStop={async (stopId, patch) => {
+                      await applyMutation(mutations!.updateStopPlan(stopId, patch));
                     }}
                   />
                 ) : null}

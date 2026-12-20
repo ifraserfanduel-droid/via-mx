@@ -270,7 +270,12 @@ export function createAtlasMutations(ownerId: string, getSnapshot: () => AtlasSn
 
     async updateStopPlan(
       stopId: string,
-      patch: { timeLabel?: string | null; plannedStart?: string | null; travelMode?: ItineraryStopRecord["travelMode"] },
+      patch: {
+        timeLabel?: string | null;
+        plannedStart?: string | null;
+        travelMode?: ItineraryStopRecord["travelMode"];
+        locked?: boolean;
+      },
     ) {
       return wrap(async () => {
         const snapshot = getSnapshot();
