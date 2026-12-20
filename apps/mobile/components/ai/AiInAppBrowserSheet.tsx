@@ -1,15 +1,13 @@
 import BottomSheet, { BottomSheetView } from "@gorhom/bottom-sheet";
-import { useCallback, useEffect, useMemo, useRef } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useCallback, useMemo, useRef } from "react";
+import { ActivityIndicator, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { WebView } from "react-native-webview";
 
 import { AppModal } from "@/components/ui/AppModal";
 import { CloseHitTarget } from "@/components/ui/CloseHitTarget";
 import { useTheme } from "@/providers/ThemeProvider";
 
-export const AI_BROWSER_SNAP_POINTS = ["50%", "75%", "92%"] as const;
-/** Default snap is 75% — three-quarter sheet. */
+/** Default snap is 75% — three-quarter sheet (pixel snap points from window height). */
 export const AI_BROWSER_DEFAULT_SNAP_INDEX = 1;
 
 export function AiInAppBrowserSheet({
@@ -20,10 +18,18 @@ export function AiInAppBrowserSheet({
   onClose: (result: "cancel" | "dismiss") => void;
 }) {
   const theme = useTheme();
-  const insets = useSafeAreaInsets();
+  const { height: windowHeight } = useWindowDimensions();
   const sheetRef = useRef<BottomSheet>(null);
-  const snapPoints = useMemo(() => [...AI_BROWSER_SNAP_POINTS], []);
   const visible = Boolean(url);
+
+  const snapPoints = useMemo(
+    () => [
+      Math.round(windowHeight * 0.5),
+      Math.round(windowHeight * 0.75),
+      Math.round(windowHeight * 0.92),
+    ],
+    [windowHeight],
+  );
 
   const finish = useCallback(
     (result: "cancel" | "dismiss") => {
@@ -32,12 +38,6 @@ export function AiInAppBrowserSheet({
     },
     [onClose],
   );
-
-  useEffect(() => {
-    if (!visible) return;
-    const t = setTimeout(() => sheetRef.current?.snapToIndex(AI_BROWSER_DEFAULT_SNAP_INDEX), 0);
-    return () => clearTimeout(t);
-  }, [visible, url]);
 
   const hostLabel = useMemo(() => {
     if (!url) return "";
@@ -57,7 +57,7 @@ export function AiInAppBrowserSheet({
       onClose={() => finish("cancel")}
       onRequestClose={() => finish("cancel")}
     >
-      <View style={styles.root} pointerEvents="box-none">
+      <View style={styles.root}>
         <Pressable
           style={styles.backdrop}
           accessibilityLabel="Close browser"
@@ -68,22 +68,25 @@ export function AiInAppBrowserSheet({
             ref={sheetRef}
             index={AI_BROWSER_DEFAULT_SNAP_INDEX}
             snapPoints={snapPoints}
+            enableDynamicSizing={false}
+            enableContentPanningGesture={false}
             enablePanDownToClose
+            bottomInset={0}
             onClose={() => finish("dismiss")}
             backgroundStyle={{ backgroundColor: theme.bg }}
             handleIndicatorStyle={{ backgroundColor: theme.hairline }}
-            topInset={insets.top}
           >
-            <View style={[styles.toolbar, { borderBottomColor: theme.hairline }]}>
-              <Text style={[styles.host, { color: theme.muted }]} numberOfLines={1}>
-                {hostLabel}
-              </Text>
-              <CloseHitTarget onPress={() => finish("cancel")} label="Close" />
-            </View>
-            <BottomSheetView style={styles.webWrap}>
+            <BottomSheetView style={styles.sheetBody}>
+              <View style={[styles.toolbar, { borderBottomColor: theme.hairline }]}>
+                <Text style={[styles.host, { color: theme.muted }]} numberOfLines={1}>
+                  {hostLabel}
+                </Text>
+                <CloseHitTarget onPress={() => finish("cancel")} label="Close" />
+              </View>
               <WebView
                 source={{ uri: url }}
                 style={styles.web}
+                containerStyle={styles.webContainer}
                 javaScriptEnabled
                 domStorageEnabled
                 sharedCookiesEnabled
@@ -108,11 +111,14 @@ export function AiInAppBrowserSheet({
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    justifyContent: "flex-end",
   },
   backdrop: {
     ...StyleSheet.absoluteFill,
     backgroundColor: "rgba(15, 23, 42, 0.45)",
+  },
+  sheetBody: {
+    flex: 1,
+    paddingBottom: 0,
   },
   toolbar: {
     flexDirection: "row",
@@ -128,12 +134,12 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontFamily: "SourceSans3_600SemiBold",
   },
-  webWrap: {
+  webContainer: {
     flex: 1,
-    minHeight: 280,
   },
   web: {
     flex: 1,
+    width: "100%",
     backgroundColor: "transparent",
   },
   loading: {
