@@ -1,9 +1,19 @@
-import { formatReviewCount, googlePlaceUrl, hoursForToday, priceLabel } from "@via-mx/shared/domain/text";
-import type { ListRecord, PlaceNoteRecord, PlaceRecord, PlaceSourceRecord } from "@via-mx/shared/domain/types";
+import { formatReviewCount, googlePlaceUrl, hoursForToday, priceLabel, todayIso } from "@via-mx/shared/domain/text";
+import type {
+  ItineraryStopRecord,
+  ListRecord,
+  PlaceNoteRecord,
+  PlaceRecord,
+  PlaceSourceRecord,
+  TripDayRecord,
+} from "@via-mx/shared/domain/types";
 import { mapEmojiContext } from "@via-mx/shared/places/locale";
 import { tagLabel } from "@via-mx/shared/places/taxonomy";
-import { Linking, Pressable, StyleSheet, Text, View } from "react-native";
+import { useState } from "react";
+import { Alert, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 
+import { HeardFrom, emptyHeard, heardSource } from "@/components/atlas/HeardFrom";
+import { PinIconPicker, PricePicker, TagPicker } from "@/components/atlas/PlaceAttributes";
 import { PlacePhotos } from "@/components/atlas/PlacePhotos";
 import { PlacePin } from "@/components/atlas/PlacePin";
 import { useTheme } from "@/providers/ThemeProvider";
@@ -14,30 +24,70 @@ export function PlaceCard({
   map,
   sources = [],
   notes = [],
+  days = [],
+  stops = [],
   busy,
   onBack,
   onShowOnMap,
   onToggleVisited,
   onToggleFavorite,
+  onSavePlace,
+  onDeletePlace,
+  onAddToDay,
+  onSaveNote,
 }: {
   place: PlaceRecord;
   list: ListRecord | undefined;
-  map: { countryCode?: string | null; centerLat: number; centerLng: number };
+  map: { countryCode?: string | null; centerLat: number; centerLng: number; id?: string };
   sources?: PlaceSourceRecord[];
   notes?: PlaceNoteRecord[];
+  days?: TripDayRecord[];
+  stops?: ItineraryStopRecord[];
   busy?: boolean;
   onBack: () => void;
   onShowOnMap?: () => void;
   onToggleVisited?: () => void;
   onToggleFavorite?: () => void;
+  onSavePlace?: (patch: {
+    personalNotes: string;
+    icon: string | null;
+    tags: string[];
+    priceLevel: number | null;
+    visitedOn?: string | null;
+  }) => void;
+  onDeletePlace?: () => void;
+  onAddToDay?: (dayId: string) => void;
+  onSaveNote?: (body: string) => void;
 }) {
   const theme = useTheme();
+  const [personalNotes, setPersonalNotes] = useState(place.personalNotes ?? "");
+  const [visitedOn, setVisitedOn] = useState(place.visitedOn ?? todayIso());
+  const [icon, setIcon] = useState(place.icon);
+  const [tags, setTags] = useState(place.tags);
+  const [priceLevel, setPriceLevel] = useState(place.priceLevel);
+  const [heard, setHeard] = useState(emptyHeard);
+  const [noteBody, setNoteBody] = useState("");
+  const [dayId, setDayId] = useState(days[0]?.id ?? "");
+  const [pickersOpen, setPickersOpen] = useState(false);
+
   const hours = hoursForToday(place.weekdayHours);
   const reviews = formatReviewCount(place.userRatingsTotal);
   const price = priceLabel(place.priceLevel);
   const placeSources = sources.filter((source) => source.placeId === place.id);
   const placeNotes = notes.filter((note) => note.placeId === place.id);
   const hasNotes = Boolean(place.researchNotes || place.personalNotes || placeSources.length > 0 || placeNotes.length > 0);
+
+  function confirmDuplicate(day: string) {
+    const duplicate = stops.some((stop) => stop.dayId === day && stop.placeId === place.id);
+    if (!duplicate) {
+      onAddToDay?.(day);
+      return;
+    }
+    Alert.alert("Add again?", "That place is already on this day. Add it again?", [
+      { text: "Cancel", style: "cancel" },
+      { text: "Add", onPress: () => onAddToDay?.(day) },
+    ]);
+  }
 
   return (
     <View style={styles.scroll}>
@@ -147,20 +197,110 @@ export function PlaceCard({
           {place.researchNotes && !placeNotes.some((note) => note.body === place.researchNotes?.trim()) ? (
             <View style={[styles.noteCard, { backgroundColor: theme.map }]}>
               <Text style={{ color: theme.text, fontFamily: "SourceSans3_400Regular", fontSize: 14, lineHeight: 20 }}>{place.researchNotes}</Text>
-              {placeSources.length === 0 ? (
-                <Text style={{ color: theme.muted, fontFamily: "SourceSans3_400Regular", fontSize: 12, marginTop: 4 }}>Source not recorded</Text>
-              ) : null}
-            </View>
-          ) : null}
-          {place.personalNotes ? (
-            <View>
-              <Text style={{ color: theme.muted, fontFamily: "SourceSans3_600SemiBold", fontSize: 12, textTransform: "uppercase" }}>Notes</Text>
-              <Text style={{ color: theme.text, fontFamily: "SourceSans3_400Regular", fontSize: 14, lineHeight: 20, marginTop: 4 }}>
-                {place.personalNotes}
-              </Text>
             </View>
           ) : null}
         </View>
+      ) : null}
+
+      {days.length > 0 && onAddToDay ? (
+        <View style={styles.section}>
+          <Text style={[styles.sectionLabel, { color: theme.text, fontFamily: "SourceSans3_600SemiBold" }]}>Add to day</Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.dayRow}>
+            {days.map((day) => (
+              <Pressable
+                key={day.id}
+                onPress={() => {
+                  setDayId(day.id);
+                  confirmDuplicate(day.id);
+                }}
+                style={[styles.dayChip, { backgroundColor: dayId === day.id ? theme.text : theme.map }]}
+              >
+                <Text style={{ color: dayId === day.id ? "#fff" : theme.text, fontSize: 13 }}>
+                  Day {day.dayNumber}
+                  {day.title ? ` · ${day.title}` : ""}
+                </Text>
+              </Pressable>
+            ))}
+          </ScrollView>
+        </View>
+      ) : null}
+
+      {onSaveNote ? (
+        <View style={styles.section}>
+          <Text style={[styles.sectionLabel, { color: theme.text, fontFamily: "SourceSans3_600SemiBold" }]}>Add a note</Text>
+          <TextInput
+            value={noteBody}
+            onChangeText={setNoteBody}
+            multiline
+            placeholder="What stood out?"
+            placeholderTextColor={theme.muted}
+            style={[styles.notesInput, { borderColor: theme.hairline, color: theme.text }]}
+          />
+          <HeardFrom value={heard} onChange={setHeard} />
+          <Pressable
+            disabled={busy || (!noteBody.trim() && !heardSource(heard))}
+            onPress={() => {
+              onSaveNote(noteBody.trim());
+              setNoteBody("");
+              setHeard(emptyHeard);
+            }}
+            style={[styles.actionBtn, { backgroundColor: theme.text, borderColor: theme.text, opacity: busy ? 0.5 : 1 }]}
+          >
+            <Text style={{ color: "#fff", fontFamily: "SourceSans3_600SemiBold" }}>Save note</Text>
+          </Pressable>
+        </View>
+      ) : null}
+
+      {onSavePlace ? (
+        <View style={styles.section}>
+          <Text style={[styles.sectionLabel, { color: theme.text, fontFamily: "SourceSans3_600SemiBold" }]}>Your notes</Text>
+          <TextInput
+            value={personalNotes}
+            onChangeText={setPersonalNotes}
+            multiline
+            style={[styles.notesInput, { borderColor: theme.hairline, color: theme.text }]}
+          />
+          <Text style={[styles.sectionLabel, { color: theme.text, fontFamily: "SourceSans3_600SemiBold" }]}>Visit date</Text>
+          <TextInput
+            value={visitedOn}
+            onChangeText={setVisitedOn}
+            placeholder="YYYY-MM-DD"
+            placeholderTextColor={theme.muted}
+            style={[styles.dateInput, { borderColor: theme.hairline, color: theme.text }]}
+          />
+          <Pressable onPress={() => setPickersOpen((v) => !v)}>
+            <Text style={{ color: theme.brand, fontFamily: "SourceSans3_600SemiBold" }}>Pin, tags, and price</Text>
+          </Pressable>
+          {pickersOpen ? (
+            <View style={{ gap: 10 }}>
+              <PinIconPicker selectedId={icon} onSelect={setIcon} />
+              <TagPicker tags={tags} onChange={setTags} />
+              <PricePicker value={priceLevel} onChange={setPriceLevel} />
+            </View>
+          ) : null}
+          <Pressable
+            disabled={busy}
+            onPress={() => onSavePlace({ personalNotes, icon, tags, priceLevel, visitedOn })}
+            style={[styles.actionBtn, { borderColor: theme.hairline, opacity: busy ? 0.5 : 1 }]}
+          >
+            <Text style={{ color: theme.text, fontFamily: "SourceSans3_600SemiBold" }}>Save place</Text>
+          </Pressable>
+        </View>
+      ) : null}
+
+      {onDeletePlace ? (
+        <Pressable
+          disabled={busy}
+          onPress={() =>
+            Alert.alert("Remove place?", `Remove ${place.name} from this map?`, [
+              { text: "Cancel", style: "cancel" },
+              { text: "Remove", style: "destructive", onPress: onDeletePlace },
+            ])
+          }
+          style={{ marginTop: 8, opacity: busy ? 0.5 : 1 }}
+        >
+          <Text style={{ color: theme.rose, fontFamily: "SourceSans3_600SemiBold" }}>Remove place</Text>
+        </Pressable>
       ) : null}
     </View>
   );
@@ -170,13 +310,6 @@ const styles = StyleSheet.create({
   scroll: { padding: 16, gap: 12, paddingBottom: 40 },
   header: { flexDirection: "row", alignItems: "flex-start", gap: 12 },
   headerText: { flex: 1, minWidth: 0 },
-  photos: {
-    height: 120,
-    borderRadius: 12,
-    borderWidth: 1,
-    alignItems: "center",
-    justifyContent: "center",
-  },
   actions: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   actionBtn: {
     minHeight: 44,
@@ -190,4 +323,10 @@ const styles = StyleSheet.create({
   tag: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
   notes: { gap: 8 },
   noteCard: { borderRadius: 16, paddingHorizontal: 12, paddingVertical: 8 },
+  section: { gap: 8, marginTop: 4 },
+  sectionLabel: { fontSize: 14 },
+  notesInput: { borderWidth: 1, borderRadius: 8, padding: 12, minHeight: 72, fontFamily: "SourceSans3_400Regular", textAlignVertical: "top" },
+  dateInput: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 10, fontFamily: "SourceSans3_400Regular" },
+  dayRow: { gap: 8 },
+  dayChip: { borderRadius: 20, paddingHorizontal: 12, paddingVertical: 8 },
 });

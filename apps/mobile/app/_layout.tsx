@@ -1,5 +1,5 @@
 import { Lora_600SemiBold } from "@expo-google-fonts/lora";
-import { SourceSans3_400Regular, SourceSans3_600SemiBold } from "@expo-google-fonts/source-sans-3";
+import { SourceSans3_400Regular, SourceSans3_600SemiBold, SourceSans3_700Bold } from "@expo-google-fonts/source-sans-3";
 import { useFonts } from "expo-font";
 import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
@@ -39,6 +39,7 @@ export default function RootLayout() {
     Lora_600SemiBold,
     SourceSans3_400Regular,
     SourceSans3_600SemiBold,
+    SourceSans3_700Bold,
   });
 
   useEffect(() => {

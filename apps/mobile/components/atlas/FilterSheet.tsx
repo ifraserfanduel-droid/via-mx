@@ -1,14 +1,16 @@
-import React, { useState } from "react";
+import React, { useState, type ReactNode } from "react";
 import { matchIconKey } from "@via-mx/shared/icons/catalog";
-import { FILTER_TAGS, QUICK_FILTER_TAGS, TAG_GROUPS, type TagGroup } from "@via-mx/shared/places/filter-tags";
+import { FILTER_TAGS, TAG_GROUPS, type TagGroup } from "@via-mx/shared/places/filter-tags";
 import { priceMarks } from "@via-mx/shared/places/taxonomy";
-import { activeFilterCount, emptyFilters, type MapFilters } from "@via-mx/shared/domain/filters";
+import { emptyFilters, type MapFilters } from "@via-mx/shared/domain/filters";
 import type { AtlasSnapshot } from "@via-mx/shared/domain/types";
 import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { StoredIcon, ViaIcon } from "@/components/icons/ViaIcon";
 import { useTheme } from "@/providers/ThemeProvider";
+
+const ROSE = "#E11D48";
 
 const GROUP_LABEL: Record<TagGroup, string> = {
   Dietary: "Dietary",
@@ -36,8 +38,8 @@ export function FilterSheet({
   onClose: () => void;
 }) {
   const theme = useTheme();
-  const [tagQuery, setTagQuery] = useState("");
-  const needle = tagQuery.trim().toLowerCase();
+  const [sheetQuery, setSheetQuery] = useState("");
+  const needle = sheetQuery.trim().toLowerCase();
   const total = snapshot?.places.length ?? matchCount;
 
   function toggleTag(tagId: string) {
@@ -46,119 +48,86 @@ export function FilterSheet({
   }
 
   return (
-    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
-      <SafeAreaView style={[styles.safe, { backgroundColor: theme.bg }]}>
-        <View style={styles.header}>
-          <Pressable onPress={onClose} accessibilityRole="button">
-            <Text style={[styles.close, { color: theme.muted, fontFamily: "SourceSans3_400Regular" }]}>Close</Text>
-          </Pressable>
-          <Text style={[styles.title, { color: theme.text, fontFamily: "Lora_600SemiBold" }]}>Filters</Text>
-          <Pressable
-            onPress={() => {
-              onChange(emptyFilters);
-              setTagQuery("");
-            }}
-            accessibilityRole="button"
-          >
-            <Text style={[styles.clear, { color: theme.brand, fontFamily: "SourceSans3_600SemiBold" }]}>Clear all</Text>
-          </Pressable>
-        </View>
-        <Text style={[styles.meta, { color: theme.muted, fontFamily: "SourceSans3_400Regular" }]}>
-          Showing {matchCount} of {total} places. Every selected tag must match.
-        </Text>
-        <TextInput
-          value={filters.query}
-          onChangeText={(query) => onChange({ ...filters, query })}
-          placeholder="Search places by name"
-          placeholderTextColor={theme.muted}
-          accessibilityLabel="Filter places by name"
-          style={[styles.input, { color: theme.text, borderColor: theme.hairline, fontFamily: "SourceSans3_400Regular" }]}
-        />
-        <TextInput
-          value={tagQuery}
-          onChangeText={setTagQuery}
-          placeholder="Search tags"
-          placeholderTextColor={theme.muted}
-          style={[styles.input, { color: theme.text, borderColor: theme.hairline, fontFamily: "SourceSans3_400Regular" }]}
-        />
-        <ScrollView contentContainerStyle={styles.scroll}>
-          {snapshot && snapshot.lists.length > 0 ? (
-            <View style={styles.group}>
-              <Text style={[styles.groupLabel, { color: theme.lilac, fontFamily: "SourceSans3_600SemiBold" }]}>List</Text>
-              <View style={styles.chipWrap}>
+    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
+      <View style={styles.backdrop}>
+        <SafeAreaView style={[styles.sheet, { backgroundColor: theme.bg }]}>
+          <View style={styles.header}>
+            <Text style={[styles.title, { color: theme.text, fontFamily: "Lora_600SemiBold" }]}>Filters</Text>
+            <Pressable onPress={onClose} accessibilityRole="button">
+              <Text style={{ color: theme.muted, fontFamily: "SourceSans3_600SemiBold", fontSize: 16 }}>Close</Text>
+            </Pressable>
+          </View>
+          <ScrollView contentContainerStyle={styles.scroll}>
+            <Text style={[styles.meta, { color: theme.muted, fontFamily: "SourceSans3_400Regular" }]}>
+              Showing {matchCount} of {total} places. Every selected tag must match.
+            </Text>
+            <TextInput
+              value={sheetQuery}
+              onChangeText={(text) => {
+                setSheetQuery(text);
+                onChange({ ...filters, query: text });
+              }}
+              placeholder="Search places by name"
+              placeholderTextColor={theme.muted}
+              accessibilityLabel="Filter places by name"
+              style={[styles.input, { color: theme.text, borderColor: theme.hairline, fontFamily: "SourceSans3_400Regular" }]}
+            />
+            {snapshot && snapshot.lists.length > 0 ? (
+              <Section label="List" lilac={theme.lilac}>
                 {snapshot.lists.map((list) => (
-                  <Chip
+                  <TagLink
                     key={list.id}
-                    label={list.name}
                     active={filters.listId === list.id}
-                    icon={<StoredIcon value={list.emoji} size={16} />}
                     onPress={() => onChange({ ...filters, listId: filters.listId === list.id ? null : list.id })}
-                  />
+                  >
+                    <StoredIcon value={list.emoji} size={16} /> {list.name}
+                  </TagLink>
                 ))}
-              </View>
-            </View>
-          ) : null}
-          {snapshot?.map.kind === "trip" && snapshot.days.length > 0 ? (
-            <View style={styles.group}>
-              <Text style={[styles.groupLabel, { color: theme.lilac, fontFamily: "SourceSans3_600SemiBold" }]}>Day</Text>
-              <View style={styles.chipWrap}>
+              </Section>
+            ) : null}
+            {snapshot?.map.kind === "trip" && snapshot.days.length > 0 ? (
+              <Section label="Day" lilac={theme.lilac}>
                 {snapshot.days.map((day) => (
-                  <Chip
+                  <TagLink
                     key={day.id}
-                    label={`Day ${day.dayNumber}`}
                     active={filters.dayId === day.id}
                     onPress={() => onChange({ ...filters, dayId: filters.dayId === day.id ? null : day.id })}
-                  />
+                  >
+                    Day {day.dayNumber}
+                  </TagLink>
                 ))}
-              </View>
-            </View>
-          ) : null}
-          <View style={styles.quickRow}>
-            {QUICK_FILTER_TAGS.map((tag) => (
-              <Chip key={tag.id} label={tag.label} active={filters.tags.includes(tag.id)} onPress={() => toggleTag(tag.id)} />
-            ))}
-          </View>
-          {TAG_GROUPS.map((group) => {
-            const tags = FILTER_TAGS.filter(
-              (tag) => tag.group === group && (!needle || tag.label.toLowerCase().includes(needle) || tag.id.includes(needle)),
-            );
-            if (tags.length === 0) return null;
-            return (
-              <View key={group} style={styles.group}>
-                <Text style={[styles.groupLabel, { color: theme.lilac, fontFamily: "SourceSans3_600SemiBold" }]}>{GROUP_LABEL[group]}</Text>
-                <View style={styles.chipWrap}>
+              </Section>
+            ) : null}
+            {TAG_GROUPS.map((group) => {
+              const tags = FILTER_TAGS.filter((tag) => tag.group === group).filter(
+                (tag) => !needle || tag.label.toLowerCase().includes(needle) || tag.id.includes(needle),
+              );
+              if (tags.length === 0) return null;
+              return (
+                <Section key={group} label={GROUP_LABEL[group]} lilac={theme.lilac}>
                   {tags.map((tag) => {
                     const icon = matchIconKey(tag.id);
                     return (
-                      <Chip
-                        key={tag.id}
-                        label={tag.label}
-                        active={filters.tags.includes(tag.id)}
-                        icon={icon ? <ViaIcon name={icon} size={14} /> : undefined}
-                        onPress={() => toggleTag(tag.id)}
-                      />
+                      <TagLink key={tag.id} active={filters.tags.includes(tag.id)} onPress={() => toggleTag(tag.id)}>
+                        {icon ? <ViaIcon name={icon} size={14} /> : null} {tag.label}
+                      </TagLink>
                     );
                   })}
-                </View>
-              </View>
-            );
-          })}
-          <View style={styles.group}>
-            <Text style={[styles.groupLabel, { color: theme.lilac, fontFamily: "SourceSans3_600SemiBold" }]}>Price</Text>
-            <View style={styles.chipWrap}>
+                </Section>
+              );
+            })}
+            <Section label="Price" lilac={theme.lilac}>
               {[1, 2, 3, 4].map((level) => (
-                <Chip
+                <TagLink
                   key={level}
-                  label={priceMarks(level) ?? ""}
                   active={filters.price === level}
                   onPress={() => onChange({ ...filters, price: filters.price === level ? null : level })}
-                />
+                >
+                  {priceMarks(level)}
+                </TagLink>
               ))}
-            </View>
-          </View>
-          <View style={styles.group}>
-            <Text style={[styles.groupLabel, { color: theme.lilac, fontFamily: "SourceSans3_600SemiBold" }]}>Visit status</Text>
-            <View style={styles.chipWrap}>
+            </Section>
+            <Section label="Visit status" lilac={theme.lilac}>
               {(
                 [
                   ["all", "All"],
@@ -166,95 +135,88 @@ export function FilterSheet({
                   ["visited", "Visited"],
                 ] as const
               ).map(([value, label]) => (
-                <Chip key={value} label={label} active={filters.visit === value} onPress={() => onChange({ ...filters, visit: value })} />
+                <TagLink key={value} active={filters.visit === value} onPress={() => onChange({ ...filters, visit: value })}>
+                  {label}
+                </TagLink>
               ))}
-            </View>
-          </View>
-        </ScrollView>
-        <View style={[styles.footer, { borderTopColor: theme.hairline }]}>
-          <Text style={{ color: theme.muted, fontFamily: "SourceSans3_400Regular" }}>{activeFilterCount(filters)} active</Text>
-          <Pressable onPress={onClose} accessibilityRole="button">
-            <Text style={{ color: theme.brand, fontFamily: "SourceSans3_600SemiBold", borderBottomWidth: 2, borderBottomColor: theme.brand }}>
-              Apply
-            </Text>
-          </Pressable>
-        </View>
-      </SafeAreaView>
+            </Section>
+            <Pressable
+              onPress={() => {
+                onChange(emptyFilters);
+                setSheetQuery("");
+              }}
+              style={[styles.clearBtn, { borderColor: theme.hairline, backgroundColor: theme.bg }]}
+              accessibilityRole="button"
+            >
+              <Text style={{ color: theme.text, fontFamily: "SourceSans3_600SemiBold" }}>Clear all</Text>
+            </Pressable>
+          </ScrollView>
+        </SafeAreaView>
+      </View>
     </Modal>
   );
 }
 
-function Chip({
-  label,
-  active,
-  onPress,
-  icon,
-}: {
-  label: string;
-  active: boolean;
-  onPress: () => void;
-  icon?: React.ReactNode;
-}) {
+function Section({ label, lilac, children }: { label: string; lilac: string; children: ReactNode }) {
+  return (
+    <View style={styles.section}>
+      <Text style={[styles.sectionLabel, { color: lilac, fontFamily: "SourceSans3_600SemiBold" }]}>{label}</Text>
+      <View style={styles.tagRow}>{children}</View>
+    </View>
+  );
+}
+
+function TagLink({ active, onPress, children }: { active: boolean; onPress: () => void; children: ReactNode }) {
   const theme = useTheme();
   return (
-    <Pressable
-      onPress={onPress}
-      style={[
-        styles.chip,
-        {
-          borderColor: active ? theme.brand : theme.lilac,
-          borderStyle: "dotted",
-          backgroundColor: active ? `${theme.brand}14` : "transparent",
-        },
-      ]}
-    >
-      {icon}
-      <Text style={{ color: active ? theme.brand : theme.text, fontFamily: "SourceSans3_400Regular", fontSize: 14 }}>{label}</Text>
+    <Pressable onPress={onPress} accessibilityRole="button" style={styles.tagLink}>
+      <Text
+        style={{
+          color: active ? ROSE : theme.text,
+          fontFamily: active ? "SourceSans3_600SemiBold" : "SourceSans3_400Regular",
+          fontSize: 14,
+          textDecorationLine: "underline",
+          textDecorationColor: active ? ROSE : theme.hairline,
+        }}
+      >
+        {children}
+      </Text>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1 },
+  backdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.35)", justifyContent: "flex-end" },
+  sheet: { maxHeight: "92%", borderTopLeftRadius: 16, borderTopRightRadius: 16 },
   header: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     paddingHorizontal: 16,
-    paddingVertical: 12,
+    paddingVertical: 14,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: "rgba(0,0,0,0.08)",
   },
   title: { fontSize: 20 },
-  close: { fontSize: 16 },
-  clear: { fontSize: 15, borderBottomWidth: 2, paddingBottom: 1 },
-  meta: { paddingHorizontal: 16, marginBottom: 8, fontSize: 14 },
+  scroll: { padding: 16, paddingBottom: 32, gap: 16 },
+  meta: { fontSize: 14 },
   input: {
-    marginHorizontal: 16,
-    marginBottom: 12,
     borderWidth: 1,
     borderRadius: 4,
     paddingHorizontal: 12,
     paddingVertical: 10,
     fontSize: 16,
   },
-  scroll: { paddingHorizontal: 16, paddingBottom: 24, gap: 16 },
-  quickRow: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  group: { gap: 8 },
-  groupLabel: { fontSize: 12, letterSpacing: 1, textTransform: "uppercase" },
-  chipWrap: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  chip: {
+  section: { gap: 8 },
+  sectionLabel: { fontSize: 12, letterSpacing: 1, textTransform: "uppercase" },
+  tagRow: { flexDirection: "row", flexWrap: "wrap", gap: 12 },
+  tagLink: { paddingVertical: 2 },
+  clearBtn: {
+    alignSelf: "flex-start",
     borderWidth: 1,
-    borderRadius: 16,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-  },
-  footer: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    padding: 16,
-    borderTopWidth: 1,
+    borderRadius: 8,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    marginTop: 8,
   },
 });

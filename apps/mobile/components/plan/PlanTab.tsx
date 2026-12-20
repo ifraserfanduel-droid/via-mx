@@ -67,17 +67,14 @@ export function PlanTab({
   return (
     <ScrollView contentContainerStyle={styles.scroll}>
       <Text style={[styles.heading, { color: theme.text, fontFamily: "Lora_600SemiBold" }]}>Plan your trip</Text>
+      <Text style={{ color: theme.muted, fontFamily: "SourceSans3_400Regular", marginBottom: 4 }}>
+        {snapshot.map.title} · uses the places saved on this map
+      </Text>
       <Text style={{ color: theme.muted, fontFamily: "SourceSans3_400Regular", marginBottom: 12 }}>
-        Build days from your route dates, add stops on the Days tab, then generate an AI plan.
+        Set trip dates, add stops on Days, then generate a plan or refresh travel times.
       </Text>
 
       <DaySetupForm startDefault={startDefault} endDefault={endDefault} busy={busy} onSubmit={onSetupDays} theme={theme} />
-
-      {snapshot.map.planSettings && Object.keys(snapshot.map.planSettings).length > 0 ? (
-        <Text style={{ color: theme.muted, fontSize: 13, marginBottom: 8 }}>
-          Plan settings saved on this trip (edit on web for full controls).
-        </Text>
-      ) : null}
 
       <Pressable onPress={onOpenConnect} style={[styles.connectBtn, { borderColor: theme.hairline }]}>
         <Text style={{ color: theme.rose, fontFamily: "SourceSans3_600SemiBold" }}>Connect AI (external)</Text>

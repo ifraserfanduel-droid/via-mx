@@ -2,6 +2,7 @@ import type { AtlasSnapshot, ListRecord, PlaceRecord, PlaceSearchResult } from "
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 
+import { HeardFrom, emptyHeard, heardSource } from "@/components/atlas/HeardFrom";
 import { nearbyPlace } from "@/lib/google/places";
 import { useTheme } from "@/providers/ThemeProvider";
 
@@ -25,6 +26,7 @@ export function AddFromMapSheet({
   onClose: () => void;
   onSave: (input: {
     listId: string;
+    newListName?: string;
     name: string;
     lat: number;
     lng: number;
@@ -34,15 +36,21 @@ export function AddFromMapSheet({
   }) => void;
 }) {
   const theme = useTheme();
-  const [listId, setListId] = useState(snapshot.lists[0]?.id ?? "");
+  const [listId, setListId] = useState(snapshot.lists[0]?.id ?? "new");
+  const [newListName, setNewListName] = useState("");
   const [notes, setNotes] = useState("");
+  const [heard, setHeard] = useState(emptyHeard);
+  const [nudge, setNudge] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!visible) return;
     const timer = setTimeout(() => {
-      setListId(snapshot.lists[0]?.id ?? "");
+      setListId(snapshot.lists[0]?.id ?? "new");
+      setNewListName("");
       setNotes("");
+      setHeard(emptyHeard);
+      setNudge(false);
       setError(null);
     }, 0);
     return () => clearTimeout(timer);
@@ -59,12 +67,21 @@ export function AddFromMapSheet({
 
   function submit() {
     if (!pick || pick.status !== "ready") return;
-    if (!listId) {
+    if (listId === "new" && !newListName.trim()) {
+      setError("Name your new list.");
+      return;
+    }
+    if (listId !== "new" && !listId) {
       setError("Create a list first.");
+      return;
+    }
+    if (!heardSource(heard) && !nudge) {
+      setNudge(true);
       return;
     }
     onSave({
       listId,
+      newListName: listId === "new" ? newListName.trim() : undefined,
       name: pick.place.name,
       lat: pick.place.lat,
       lng: pick.place.lng,
@@ -121,7 +138,23 @@ export function AddFromMapSheet({
                   <Text style={{ color: theme.text }}>{list.name}</Text>
                 </Pressable>
               ))}
+              <Pressable
+                onPress={() => setListId("new")}
+                style={[styles.chip, { borderColor: listId === "new" ? theme.brand : theme.hairline }]}
+              >
+                <Text style={{ color: theme.text }}>+ New list</Text>
+              </Pressable>
             </ScrollView>
+            {listId === "new" ? (
+              <TextInput
+                value={newListName}
+                onChangeText={setNewListName}
+                placeholder="List name"
+                placeholderTextColor={theme.muted}
+                style={[styles.notes, { borderColor: theme.hairline, color: theme.text, minHeight: 44 }]}
+              />
+            ) : null}
+            <HeardFrom value={heard} onChange={setHeard} nudge={nudge} />
             <Text style={[styles.label, { color: theme.lilac }]}>Notes</Text>
             <TextInput
               value={notes}

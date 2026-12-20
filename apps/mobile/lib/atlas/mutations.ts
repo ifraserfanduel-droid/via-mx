@@ -21,7 +21,9 @@ import {
   type UpdatePlaceInput,
 } from "@via-mx/shared/domain/atlas-mutations";
 import { DomainError, isDomainError } from "@via-mx/shared/domain/errors";
-import type { AtlasSnapshot, ClientMap, ItineraryStopRecord, ListRecord, PlaceRecord } from "@via-mx/shared/domain/types";
+import type { AtlasSnapshot, ClientMap, ItineraryStopRecord, ListRecord, PlaceRecord, ShareScope } from "@via-mx/shared/domain/types";
+import { nowIso } from "@via-mx/shared/domain/text";
+import { toPriceLevel } from "@via-mx/shared/places/tag-utils";
 
 import { loadAtlasSnapshot, listOwnedMaps } from "@/lib/atlas/load-atlas";
 import {
@@ -146,7 +148,7 @@ export function createAtlasMutations(ownerId: string, getSnapshot: () => AtlasSn
       });
     },
 
-    async updatePlace(placeId: string, input: UpdatePlaceInput) {
+    async updatePlace(placeId: string, input: UpdatePlaceInput & { priceLevel?: number | null; visitedOn?: string | null }) {
       return wrap(async () => {
         const snapshot = getSnapshot();
         if (!snapshot) throw new DomainError("NOT_FOUND", "Map not loaded.");
@@ -158,9 +160,22 @@ export function createAtlasMutations(ownerId: string, getSnapshot: () => AtlasSn
           nextListId = list.id;
         }
         const patch = buildPlacePatch(place, input, nextListId);
+        if (input.priceLevel !== undefined) {
+          patch.priceLevel = input.priceLevel == null ? null : toPriceLevel(input.priceLevel);
+        }
+        if (input.visitedOn !== undefined) {
+          patch.visitedOn = input.visitedOn;
+        }
         await patchPlace(placeId, patch);
         await touchMapUpdated(snapshot.map.id, ownerId);
         return reload(snapshot.map.id);
+      });
+    },
+
+    async shareMap(mapId: string, isPublic: boolean, shareScope: ShareScope) {
+      return wrap(async () => {
+        await patchMap(ownerId, mapId, { isPublic, shareScope, updatedAt: nowIso() });
+        return reload(mapId);
       });
     },
 
@@ -274,6 +289,33 @@ export function createAtlasMutations(ownerId: string, getSnapshot: () => AtlasSn
         const current = snapshot.stops.filter((stop) => stop.dayId === dayId).map((stop) => stop.id);
         assertReorderStops(current, orderedStopIds);
         await setStopOrder(dayId, orderedStopIds);
+        await touchMapUpdated(snapshot.map.id, ownerId);
+        return reload(snapshot.map.id);
+      });
+    },
+
+    async moveStopToDay(stopId: string, targetDayId: string, confirmDuplicate = false) {
+      return wrap(async () => {
+        const snapshot = getSnapshot();
+        if (!snapshot) throw new DomainError("NOT_FOUND", "Map not loaded.");
+        const stop = snapshot.stops.find((item) => item.id === stopId);
+        if (!stop) throw new DomainError("NOT_FOUND", "Stop not found.");
+        const targetDay = snapshot.days.find((day) => day.id === targetDayId);
+        if (!targetDay) throw new DomainError("NOT_FOUND", "Trip day not found.");
+        if (stop.dayId === targetDayId) return reload(snapshot.map.id);
+        const targetStops = snapshot.stops.filter((item) => item.dayId === targetDayId);
+        if (targetStops.some((item) => item.placeId === stop.placeId) && !confirmDuplicate) {
+          throw new DomainError("CONFIRM", "That place is already on that day. Move it anyway only if you mean to.");
+        }
+        await deleteStopRow(stopId);
+        const nextStop = { ...stop, dayId: targetDayId, sortOrder: targetStops.length };
+        await insertStop(nextStop);
+        const remaining = snapshot.stops
+          .filter((item) => item.dayId === stop.dayId && item.id !== stopId)
+          .sort((a, b) => a.sortOrder - b.sortOrder)
+          .map((item) => item.id);
+        await setStopOrder(stop.dayId, remaining);
+        await setStopOrder(targetDayId, [...targetStops.map((item) => item.id), nextStop.id]);
         await touchMapUpdated(snapshot.map.id, ownerId);
         return reload(snapshot.map.id);
       });

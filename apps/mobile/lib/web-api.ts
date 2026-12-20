@@ -1,3 +1,4 @@
+import type { AiEventJson } from "@via-mx/shared/ai/launch";
 import type { PlanProposalRecord } from "@via-mx/shared/domain/types";
 
 import { webAppOrigin } from "@/lib/env-web";
@@ -91,4 +92,28 @@ export async function fetchPlacePhotos(placeId: string) {
 
 export function placePhotoUrl(photoName: string): string {
   return `${webAppOrigin()}/api/places/photos/media?name=${encodeURIComponent(photoName)}`;
+}
+
+export async function fetchAiEvents(mapId: string) {
+  return apiJson<{ events?: AiEventJson[]; ai_thread_url?: string | null }>(`/api/maps/${mapId}/ai-events`);
+}
+
+export interface TestRunListItem {
+  id: string;
+  label: string;
+  area_query: string;
+  ai_name: string;
+  status: string;
+  created_at: string;
+}
+
+export async function fetchTestRuns() {
+  return apiJson<{ runs?: TestRunListItem[] }>("/api/test-runs");
+}
+
+export async function startTestRun(areaQuery: string, aiName: string) {
+  return apiJson<{ run?: TestRunListItem; prompt?: string; summary?: string; error?: string }>("/api/test-runs", {
+    method: "POST",
+    body: JSON.stringify({ area_query: areaQuery, ai_name: aiName }),
+  });
 }

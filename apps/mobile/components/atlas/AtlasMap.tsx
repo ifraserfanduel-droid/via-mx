@@ -4,14 +4,18 @@ import { mapEmojiContext } from "@via-mx/shared/places/locale";
 import { pinProps } from "@via-mx/shared/places/pin-view";
 import type { PersonPin } from "@via-mx/shared/collab/model";
 import type { ListRecord, PlaceRecord } from "@via-mx/shared/domain/types";
-import { Component, type ErrorInfo, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Component, forwardRef, useImperativeHandle, type ErrorInfo, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Platform, StyleSheet, Text, View } from "react-native";
 import MapView, { Marker, PROVIDER_GOOGLE, type MapPressEvent, type Region } from "react-native-maps";
 
 import { PersonPinMarker } from "@/components/atlas/PersonPinMarker";
 import { ClusterBubble, PlacePin } from "@/components/atlas/PlacePin";
-import { RecenterButton } from "@/components/map/RecenterButton";
 import { googleMapsApiKey } from "@/lib/env";
+
+export type AtlasMapHandle = {
+  fitAll: () => void;
+  locateUser: () => void;
+};
 import { useTheme } from "@/providers/ThemeProvider";
 
 const FALLBACK_REGION: Region = {
@@ -75,7 +79,7 @@ function regionForPlaces(places: PlaceRecord[], centerLat: number, centerLng: nu
   };
 }
 
-export function AtlasMap({
+export const AtlasMap = forwardRef(function AtlasMap({
   places,
   allPlaces,
   lists,
@@ -93,7 +97,6 @@ export function AtlasMap({
   onLongPress,
   onPoiPress,
   draftPin,
-  legendSlot,
 }: {
   places: PlaceRecord[];
   allPlaces?: PlaceRecord[];
@@ -112,8 +115,7 @@ export function AtlasMap({
   onLongPress?: (coordinate: { latitude: number; longitude: number }) => void;
   onPoiPress?: (placeId: string, coordinate: { latitude: number; longitude: number }) => void;
   draftPin?: { latitude: number; longitude: number } | null;
-  legendSlot?: ReactNode;
-}) {
+}, ref) {
   const theme = useTheme();
   const mapRef = useRef<MapView>(null);
   const [mapFailed, setMapFailed] = useState(false);
@@ -184,6 +186,8 @@ export function AtlasMap({
       fitAll();
     }
   }, [fitAll]);
+
+  useImperativeHandle(ref, () => ({ fitAll, locateUser: () => void recenterUser() }), [fitAll, recenterUser]);
 
   const fallback = (
     <MapUnavailable
@@ -305,19 +309,13 @@ export function AtlasMap({
           ))}
         </MapView>
       </MapErrorBoundary>
-      <View style={styles.recenterWrap} pointerEvents="box-none">
-        <RecenterButton onFit={fitAll} onLocate={recenterUser} />
-      </View>
-      {legendSlot ? <View style={styles.legendWrap}>{legendSlot}</View> : null}
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   wrap: { flex: 1, minHeight: 220 },
   fallback: { alignItems: "center", justifyContent: "center", paddingHorizontal: 24, gap: 8 },
   fallbackTitle: { fontSize: 16 },
   fallbackBody: { fontSize: 14, lineHeight: 20, textAlign: "center" },
-  recenterWrap: { position: "absolute", right: 12, bottom: 12, zIndex: 25 },
-  legendWrap: { position: "absolute", left: 12, bottom: 12, zIndex: 25, maxWidth: "72%" },
 });

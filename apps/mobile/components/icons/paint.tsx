@@ -1,3 +1,4 @@
+import { createContext, useContext, type ReactNode } from "react";
 import { Circle, Path } from "react-native-svg";
 
 export type Paint =
@@ -31,6 +32,17 @@ const PAINT_COLORS: Record<Paint, string> = {
   gold: "#fcd116",
 };
 
+const PaintOverridesContext = createContext<Partial<Record<Paint, string>>>({});
+
+export function IconPaintOverrides({ overrides, children }: { overrides: Partial<Record<Paint, string>>; children: ReactNode }) {
+  return <PaintOverridesContext.Provider value={overrides}>{children}</PaintOverridesContext.Provider>;
+}
+
+function resolvePaint(token: Paint): string {
+  const overrides = useContext(PaintOverridesContext);
+  return overrides[token] ?? PAINT_COLORS[token];
+}
+
 export function P({
   d,
   fill,
@@ -45,8 +57,8 @@ export function P({
   return (
     <Path
       d={d}
-      fill={fill ? PAINT_COLORS[fill] : "none"}
-      stroke={stroke ? PAINT_COLORS[stroke] : "none"}
+      fill={fill ? resolvePaint(fill) : "none"}
+      stroke={stroke ? resolvePaint(stroke) : "none"}
       strokeWidth={stroke ? sw : undefined}
       strokeLinecap="round"
       strokeLinejoin="round"
@@ -74,8 +86,8 @@ export function C({
       cx={cx}
       cy={cy}
       r={r}
-      fill={fill ? PAINT_COLORS[fill] : "none"}
-      stroke={stroke ? PAINT_COLORS[stroke] : "none"}
+      fill={fill ? resolvePaint(fill) : "none"}
+      stroke={stroke ? resolvePaint(stroke) : "none"}
       strokeWidth={stroke ? sw : undefined}
     />
   );

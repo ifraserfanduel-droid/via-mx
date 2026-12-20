@@ -1,7 +1,9 @@
 import type { CollabInvite, CollabMember, InviteRole, MemberRole, ShareWindow } from "@via-mx/shared/collab/model";
+import type { ClientMap, ShareScope } from "@via-mx/shared/domain/types";
 import * as Clipboard from "expo-clipboard";
 import { useEffect, useState } from "react";
 import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import Svg, { Circle, Path } from "react-native-svg";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { createInvite, listInvites, revokeInvite } from "@/lib/collab/invites";
@@ -15,28 +17,45 @@ const WINDOWS: { id: ShareWindow; label: string }[] = [
   { id: "off", label: "Off" },
 ];
 
-export function PeopleButton({ members, onPress }: { members: CollabMember[]; onPress: () => void }) {
+export function PeopleButton({ members, onPress, floating }: { members: CollabMember[]; onPress: () => void; floating?: boolean }) {
   const theme = useTheme();
   const shared = members.length > 1;
+  const face = shared ? (
+    <View style={styles.avatarStack}>
+      {members.slice(0, 3).map((member) => (
+        <View key={member.userId} style={[styles.tinyAvatar, { backgroundColor: member.avatarColor, borderColor: "#fff" }]}>
+          <Text style={styles.tinyInitials}>{member.initials}</Text>
+        </View>
+      ))}
+    </View>
+  ) : (
+    <PeopleIcon color={theme.text} />
+  );
+
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel="People"
-      style={[styles.peopleButton, { backgroundColor: `${theme.bg}f2`, borderColor: theme.hairline }]}
+      style={[
+        floating ? styles.peopleFloating : styles.peopleButton,
+        { backgroundColor: floating ? theme.bg : `${theme.bg}f2`, borderColor: theme.hairline },
+        shared && floating ? { paddingHorizontal: 6, width: undefined } : null,
+      ]}
     >
-      {shared ? (
-        <View style={styles.avatarStack}>
-          {members.slice(0, 3).map((member) => (
-            <View key={member.userId} style={[styles.tinyAvatar, { backgroundColor: member.avatarColor }]}>
-              <Text style={styles.tinyInitials}>{member.initials}</Text>
-            </View>
-          ))}
-        </View>
-      ) : (
-        <Text style={{ color: theme.text, fontFamily: "SourceSans3_600SemiBold", fontSize: 13 }}>People</Text>
-      )}
+      {face}
     </Pressable>
+  );
+}
+
+function PeopleIcon({ color }: { color: string }) {
+  return (
+    <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
+      <Circle cx={9} cy={8} r={2.4} stroke={color} strokeWidth={1.8} />
+      <Path d="M4.6 17.4c.6-2.3 2.3-3.5 4.4-3.5s3.8 1.2 4.4 3.5" stroke={color} strokeWidth={1.8} strokeLinecap="round" />
+      <Circle cx={16.4} cy={9} r={1.8} stroke={color} strokeWidth={1.8} />
+      <Path d="M15.4 13.9c1.5.3 2.6 1.2 3.2 2.6" stroke={color} strokeWidth={1.8} strokeLinecap="round" />
+    </Svg>
   );
 }
 
@@ -74,6 +93,7 @@ export function LiveLocationPill({
 export function PeopleSheet({
   visible,
   mapId,
+  map,
   userId,
   role,
   members,
@@ -81,14 +101,17 @@ export function PeopleSheet({
   note,
   status,
   busy,
+  shareBusy,
   onClose,
   onNote,
   onMode,
   onPing,
   onRemove,
+  onShareSave,
 }: {
   visible: boolean;
   mapId: string | null;
+  map?: ClientMap | null;
   userId: string | null;
   role: MemberRole;
   members: CollabMember[];
@@ -96,11 +119,13 @@ export function PeopleSheet({
   note: string;
   status: string | null;
   busy: boolean;
+  shareBusy?: boolean;
   onClose: () => void;
   onNote: (note: string) => void;
   onMode: (mode: ShareWindow) => void;
   onPing: () => void;
   onRemove: (userId: string) => void;
+  onShareSave?: (isPublic: boolean, scope: ShareScope) => void;
 }) {
   const theme = useTheme();
   const [inviteRole, setInviteRole] = useState<InviteRole>("editor");
@@ -108,8 +133,18 @@ export function PeopleSheet({
   const [inviteBusy, setInviteBusy] = useState(false);
   const [inviteStatus, setInviteStatus] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [publicCopied, setPublicCopied] = useState(false);
+  const [isPublic, setIsPublic] = useState(map?.isPublic ?? false);
+  const [scope, setScope] = useState<ShareScope>(map?.shareScope ?? "all");
   const invite = invites.find((item) => item.role === inviteRole) ?? null;
   const inviteUrl = invite ? `${webAppOrigin()}${invite.path}` : "";
+  const publicUrl = map ? `${webAppOrigin()}/m/${map.slug}` : "";
+
+  useEffect(() => {
+    if (!visible || !map) return;
+    setIsPublic(map.isPublic);
+    setScope(map.shareScope);
+  }, [visible, map?.id, map?.isPublic, map?.shareScope]);
 
   useEffect(() => {
     if (!visible || !mapId || role !== "owner") return;
@@ -329,6 +364,53 @@ export function PeopleSheet({
             <Text style={{ color: theme.text, fontFamily: "SourceSans3_600SemiBold" }}>Ping my location</Text>
           </Pressable>
 
+          {role === "owner" && map && onShareSave ? (
+            <View style={[styles.shareSection, { borderTopColor: theme.hairline }]}>
+              <Text style={[styles.sectionTitle, { color: theme.text, fontFamily: "SourceSans3_600SemiBold", marginTop: 16 }]}>
+                Public read-only link
+              </Text>
+              <Pressable
+                onPress={() => setIsPublic((v) => !v)}
+                style={styles.publicToggle}
+                accessibilityRole="switch"
+                accessibilityState={{ checked: isPublic }}
+              >
+                <Text style={{ color: theme.text, fontFamily: "SourceSans3_400Regular" }}>Public page</Text>
+                <Text style={{ color: theme.muted }}>{isPublic ? "On" : "Off"}</Text>
+              </Pressable>
+              <Text style={{ color: theme.muted, fontFamily: "SourceSans3_600SemiBold", fontSize: 13, marginTop: 8 }}>Who can see places</Text>
+              {(
+                [
+                  ["all", "All places on this map"],
+                  ["visited", "Only places marked visited"],
+                ] as const
+              ).map(([id, label]) => (
+                <Pressable key={id} onPress={() => setScope(id)} style={styles.scopeRow}>
+                  <Text style={{ color: scope === id ? theme.brand : theme.muted }}>{scope === id ? "●" : "○"}</Text>
+                  <Text style={{ color: theme.text, fontFamily: "SourceSans3_400Regular", flex: 1 }}>{label}</Text>
+                </Pressable>
+              ))}
+              <Text selectable style={{ color: theme.text, fontFamily: "SourceSans3_400Regular", fontSize: 13, marginTop: 8 }}>
+                {publicUrl}
+              </Text>
+              <View style={styles.modeRow}>
+                <Pressable
+                  disabled={shareBusy || busy}
+                  onPress={() => onShareSave(isPublic, scope)}
+                  style={[styles.brandBtn, { backgroundColor: theme.brand, opacity: shareBusy || busy ? 0.5 : 1 }]}
+                >
+                  <Text style={{ color: "#fff", fontFamily: "SourceSans3_600SemiBold" }}>Save sharing</Text>
+                </Pressable>
+                <Pressable
+                  onPress={() => void Clipboard.setStringAsync(publicUrl).then(() => setPublicCopied(true))}
+                  style={[styles.pingOutline, { borderColor: theme.hairline }]}
+                >
+                  <Text style={{ color: theme.text, fontFamily: "SourceSans3_600SemiBold" }}>{publicCopied ? "Copied" : "Copy link"}</Text>
+                </Pressable>
+              </View>
+            </View>
+          ) : null}
+
           {status ? (
             <Text style={{ color: theme.rose, fontFamily: "SourceSans3_400Regular", marginTop: 12, fontSize: 14 }}>{status}</Text>
           ) : null}
@@ -347,6 +429,19 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     alignItems: "center",
     justifyContent: "center",
+  },
+  peopleFloating: {
+    height: 40,
+    width: 40,
+    borderRadius: 20,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    shadowColor: "#000",
+    shadowOpacity: 0.12,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 3,
   },
   avatarStack: { flexDirection: "row", alignItems: "center" },
   tinyAvatar: {
@@ -421,4 +516,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 10,
   },
+  shareSection: { borderTopWidth: 1, marginTop: 8, paddingTop: 4 },
+  publicToggle: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingVertical: 8 },
+  scopeRow: { flexDirection: "row", gap: 8, alignItems: "center", paddingVertical: 6 },
 });

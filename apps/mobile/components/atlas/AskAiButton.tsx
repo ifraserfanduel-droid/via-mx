@@ -1,53 +1,50 @@
-import { Pressable, StyleSheet, Text, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Pressable, StyleSheet, Text, type StyleProp, type ViewStyle } from "react-native";
 
 import { ViaIcon } from "@/components/icons/ViaIcon";
-import { useTheme } from "@/providers/ThemeProvider";
+import { IconPaintOverrides } from "@/components/icons/paint";
 
-export function AskAiButton({ onPress, tucked }: { onPress: () => void; tucked?: boolean }) {
-  const theme = useTheme();
-  const insets = useSafeAreaInsets();
-  if (tucked) return null;
+const BRAND = "#E54877";
+const BORDER = "#A53456";
 
+export function AskAiButton({ onPress, style }: { onPress: () => void; style?: StyleProp<ViewStyle> }) {
   return (
-    <View style={[styles.wrap, { bottom: 12 + insets.bottom }]} pointerEvents="box-none">
-      <Pressable
-        onPress={onPress}
-        accessibilityRole="button"
-        accessibilityLabel="Ask AI"
-        style={[styles.btn, { backgroundColor: theme.brand }]}
-      >
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel="Ask AI"
+      style={[styles.btn, style]}
+    >
+      <IconPaintOverrides overrides={{ ochre: "#fff" }}>
         <ViaIcon name="ai" size={18} />
-        <Text style={styles.label}>Ask AI</Text>
-      </Pressable>
-    </View>
+      </IconPaintOverrides>
+      <Text style={styles.label}>Ask AI</Text>
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  wrap: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    alignItems: "center",
-    zIndex: 40,
-  },
   btn: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
-    paddingHorizontal: 20,
-    paddingVertical: 12,
+    justifyContent: "center",
+    gap: 7.2,
+    minHeight: 44,
+    paddingHorizontal: 16.8,
+    paddingVertical: 8,
     borderRadius: 999,
-    shadowColor: "#000",
-    shadowOpacity: 0.2,
-    shadowRadius: 6,
+    borderWidth: 1,
+    borderColor: BORDER,
+    backgroundColor: BRAND,
+    shadowColor: BRAND,
+    shadowOpacity: 0.35,
+    shadowRadius: 10,
     shadowOffset: { width: 0, height: 2 },
-    elevation: 4,
+    elevation: 6,
   },
   label: {
     color: "#fff",
     fontSize: 15,
-    fontFamily: "SourceSans3_600SemiBold",
+    fontFamily: "SourceSans3_700Bold",
+    letterSpacing: 0.15,
   },
 });

@@ -3,9 +3,14 @@ import { activeFilterCount, emptyFilters, visiblePlaces, type MapFilters } from 
 import type { AtlasSnapshot } from "@via-mx/shared/domain/types";
 import { QUICK_FILTER_TAGS } from "@via-mx/shared/places/filter-tags";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import Svg, { Circle, Path } from "react-native-svg";
 
 import { FilterSheet } from "@/components/atlas/FilterSheet";
-import { useTheme } from "@/providers/ThemeProvider";
+
+const INK = "#1F1D20";
+const INK_TEXT = "#F7F3EC";
+const CHIP_BORDER = "rgba(0,0,0,0.1)";
+const CHIP_TEXT = "#18181B";
 
 export function FilterBar({
   snapshot,
@@ -16,7 +21,6 @@ export function FilterBar({
   filters: MapFilters;
   onChange: (filters: MapFilters) => void;
 }) {
-  const theme = useTheme();
   const [open, setOpen] = useState(false);
   const shown = visiblePlaces(snapshot, filters);
   const count = activeFilterCount(filters);
@@ -29,32 +33,29 @@ export function FilterBar({
   return (
     <View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
-        <Pressable
-          onPress={() => setOpen(true)}
-          accessibilityRole="button"
-          style={[styles.chip, chipStyle(count > 0, theme)]}
-        >
-          <Text style={[styles.chipLabel, { color: count > 0 ? "#F7F3EC" : theme.text, fontFamily: "SourceSans3_600SemiBold" }]}>
+        <Pressable onPress={() => setOpen(true)} accessibilityRole="button" style={[styles.chip, chipStyle(count > 0)]}>
+          <SlidersIcon color={count > 0 ? INK_TEXT : CHIP_TEXT} />
+          <Text style={[styles.chipLabel, { color: count > 0 ? INK_TEXT : CHIP_TEXT, fontFamily: "SourceSans3_600SemiBold" }]}>
             Filter{count > 0 ? ` · ${count}` : ""}
           </Text>
         </Pressable>
         {QUICK_FILTER_TAGS.map((tag) => {
           const active = filters.tags.includes(tag.id);
           return (
-            <Pressable key={tag.id} onPress={() => toggleTag(tag.id)} accessibilityRole="button" style={[styles.chip, chipStyle(active, theme)]}>
-              <Text style={[styles.chipLabel, { color: active ? "#F7F3EC" : theme.text, fontFamily: "SourceSans3_600SemiBold" }]}>{tag.label}</Text>
+            <Pressable key={tag.id} onPress={() => toggleTag(tag.id)} accessibilityRole="button" style={[styles.chip, chipStyle(active)]}>
+              <Text style={[styles.chipLabel, { color: active ? INK_TEXT : CHIP_TEXT, fontFamily: "SourceSans3_600SemiBold" }]}>{tag.label}</Text>
             </Pressable>
           );
         })}
         <Pressable
           onPress={() => onChange({ ...filters, visit: filters.visit === "unvisited" ? "all" : "unvisited" })}
           accessibilityRole="button"
-          style={[styles.chip, chipStyle(filters.visit === "unvisited", theme)]}
+          style={[styles.chip, chipStyle(filters.visit === "unvisited")]}
         >
           <Text
             style={[
               styles.chipLabel,
-              { color: filters.visit === "unvisited" ? "#F7F3EC" : theme.text, fontFamily: "SourceSans3_600SemiBold" },
+              { color: filters.visit === "unvisited" ? INK_TEXT : CHIP_TEXT, fontFamily: "SourceSans3_600SemiBold" },
             ]}
           >
             Unvisited
@@ -63,11 +64,11 @@ export function FilterBar({
       </ScrollView>
       {count > 0 ? (
         <View style={styles.summary}>
-          <Text style={{ color: theme.muted, fontFamily: "SourceSans3_400Regular", fontSize: 12 }}>
+          <Text style={{ color: "#64748b", fontFamily: "SourceSans3_400Regular", fontSize: 12 }}>
             Showing {shown.length} of {snapshot.places.length}
           </Text>
           <Pressable onPress={() => onChange(emptyFilters)} accessibilityRole="button">
-            <Text style={{ color: theme.text, fontFamily: "SourceSans3_600SemiBold", fontSize: 12 }}>Clear</Text>
+            <Text style={{ color: INK, fontFamily: "SourceSans3_600SemiBold", fontSize: 12 }}>Clear</Text>
           </Pressable>
         </View>
       ) : null}
@@ -83,11 +84,20 @@ export function FilterBar({
   );
 }
 
-function chipStyle(active: boolean, theme: { text: string; hairline: string; bg: string }) {
-  return {
-    borderColor: active ? theme.text : theme.hairline,
-    backgroundColor: active ? theme.text : theme.bg,
-  };
+function chipStyle(active: boolean) {
+  return active
+    ? { borderColor: INK, backgroundColor: INK }
+    : { borderColor: CHIP_BORDER, backgroundColor: "#fff" };
+}
+
+function SlidersIcon({ color }: { color: string }) {
+  return (
+    <Svg width={14} height={14} viewBox="0 0 24 24" fill="none">
+      <Path d="M4 7h16M4 17h16" stroke={color} strokeWidth={1.8} strokeLinecap="round" />
+      <Circle cx={9} cy={7} r={2.2} fill={color} />
+      <Circle cx={15} cy={17} r={2.2} fill={color} />
+    </Svg>
+  );
 }
 
 const styles = StyleSheet.create({
@@ -95,8 +105,10 @@ const styles = StyleSheet.create({
   chip: {
     height: 32,
     flexShrink: 0,
+    flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
+    gap: 6,
     borderRadius: 999,
     borderWidth: 1,
     paddingHorizontal: 12,

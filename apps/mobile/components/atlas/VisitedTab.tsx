@@ -18,6 +18,7 @@ export function VisitedTab({
 
   return (
     <View style={styles.wrap}>
+      <Text style={[styles.title, { color: theme.text, fontFamily: "Lora_600SemiBold" }]}>Where you have been</Text>
       <View style={styles.stats}>
         <Stat label="Visited" value={String(stats.visited)} />
         <Stat label="Favorites" value={String(stats.favorites)} />
@@ -45,7 +46,10 @@ export function VisitedTab({
         renderItem={({ item }) => (
           <Pressable onPress={() => onSelect(item.id)} style={[styles.row, { borderColor: theme.hairline }]}>
             <Text style={[styles.name, { color: theme.text, fontFamily: "SourceSans3_600SemiBold" }]}>{item.name}</Text>
-            <Text style={{ color: theme.muted, fontFamily: "SourceSans3_400Regular", fontSize: 13 }}>{item.visitedOn ?? "Date not set"}</Text>
+            <Text style={{ color: theme.muted, fontFamily: "SourceSans3_400Regular", fontSize: 13 }}>
+              {item.visitedOn ?? "Date not set"}
+              {item.isFavorite ? " · Favorite" : ""}
+            </Text>
           </Pressable>
         )}
       />
@@ -65,7 +69,8 @@ function Stat({ label, value }: { label: string; value: string }) {
 
 const styles = StyleSheet.create({
   wrap: { flex: 1 },
-  stats: { flexDirection: "row", flexWrap: "wrap", gap: 8, paddingHorizontal: 16, paddingTop: 12 },
+  title: { fontSize: 20, paddingHorizontal: 16, paddingTop: 12, marginBottom: 4 },
+  stats: { flexDirection: "row", flexWrap: "wrap", gap: 8, paddingHorizontal: 16, paddingTop: 4 },
   stat: { width: "48%", borderWidth: 1, borderRadius: 4, padding: 12 },
   statLabel: { fontSize: 11, textTransform: "uppercase", letterSpacing: 0.8 },
   statValue: { fontSize: 24, marginTop: 4 },

@@ -1,5 +1,12 @@
 import type { AtlasSnapshot } from "@via-mx/shared/domain/types";
 import { choosePlanDay, tripTodayIso } from "@via-mx/shared/plan/dates";
+
+function labelDate(iso: string | null | undefined): string {
+  if (!iso) return "";
+  const date = new Date(`${iso}T12:00:00`);
+  if (Number.isNaN(date.getTime())) return iso;
+  return date.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
+}
 import { googlePlaceDirectionsUrl, defaultTravelMode, type TravelMode } from "@via-mx/shared/maps/route";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
@@ -21,34 +28,41 @@ export function TodayTab({
     : [];
   const placeById = new Map(snapshot.places.map((place) => [place.id, place]));
 
-  const heading =
-    kind === "today"
-      ? "Today"
-      : kind === "next"
-        ? "Up next"
-        : kind === "last"
-          ? "Last day"
-          : "Your trip";
-
   if (!day) {
     return (
       <View style={styles.empty}>
-        <Text style={{ color: theme.muted, fontFamily: "SourceSans3_400Regular", textAlign: "center" }}>
-          Add trip days in Plan to see today&apos;s route.
+        <Text style={[styles.pageTitle, { color: theme.text, fontFamily: "Lora_600SemiBold" }]}>Today</Text>
+        <Text style={{ color: theme.muted, fontFamily: "SourceSans3_400Regular", textAlign: "center", marginTop: 8 }}>
+          This trip has no days yet. Build a plan first.
         </Text>
       </View>
     );
   }
 
+  const heading =
+    kind === "today"
+      ? `Today · ${labelDate(day.date)}`
+      : kind === "next"
+        ? `Next day · ${labelDate(day.date)}`
+        : `Last day · ${labelDate(day.date)}`;
+  const note =
+    kind === "next"
+      ? "Today is before this trip. Showing the next planned day."
+      : kind === "last"
+        ? "This trip's dates have passed. Showing the last planned day."
+        : null;
+
   const prevPlace = stops.length > 0 ? placeById.get(stops[0]!.placeId) ?? null : null;
 
   return (
     <View style={styles.wrap}>
-      <Text style={[styles.heading, { color: theme.text, fontFamily: "Lora_600SemiBold" }]}>{heading}</Text>
-      <Text style={{ color: theme.muted, fontFamily: "SourceSans3_400Regular" }}>
-        {day.title || `Day ${day.dayNumber}`}
-        {day.date ? ` · ${day.date}` : ""}
+      <Text style={[styles.pageTitle, { color: theme.text, fontFamily: "Lora_600SemiBold" }]}>{heading}</Text>
+      <Text style={{ color: theme.muted, fontFamily: "SourceSans3_400Regular", fontSize: 14 }}>
+        {day.title || `Day ${day.dayNumber}`} · {stops.length === 1 ? "1 stop" : `${stops.length} stops`}
       </Text>
+      {note ? (
+        <Text style={{ color: theme.muted, fontFamily: "SourceSans3_400Regular", fontSize: 13 }}>{note}</Text>
+      ) : null}
       {stops.length === 0 ? (
         <Text style={{ color: theme.muted, fontFamily: "SourceSans3_400Regular" }}>No stops scheduled for this day yet.</Text>
       ) : (
@@ -85,6 +99,6 @@ export function TodayTab({
 const styles = StyleSheet.create({
   wrap: { padding: 16, gap: 12 },
   empty: { padding: 24 },
-  heading: { fontSize: 20 },
+  pageTitle: { fontSize: 22, lineHeight: 28 },
   stop: { borderWidth: 1, borderRadius: 8, padding: 12, gap: 4 },
 });

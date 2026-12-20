@@ -12,6 +12,7 @@ export function MapSwitcher({
   onClose,
   onSelect,
   onNewTrip,
+  onNewMap,
 }: {
   visible: boolean;
   title: string;
@@ -20,6 +21,7 @@ export function MapSwitcher({
   onClose: () => void;
   onSelect: (mapId: string) => void;
   onNewTrip: () => void;
+  onNewMap?: () => void;
 }) {
   const theme = useTheme();
   const hometown = maps.filter((map) => map.kind === "hometown");
@@ -46,9 +48,16 @@ export function MapSwitcher({
           {trips.map((map) => (
             <MapRow key={map.id} map={map} current={map.id === currentId} onPress={() => onSelect(map.id)} />
           ))}
-          <Pressable onPress={onNewTrip} style={[styles.newTrip, { backgroundColor: theme.brand }]}>
-            <Text style={{ color: "#fff", fontFamily: "SourceSans3_600SemiBold" }}>+ Plan a trip</Text>
-          </Pressable>
+          <View style={styles.newRow}>
+            {onNewMap ? (
+              <Pressable onPress={onNewMap} style={[styles.newTrip, { backgroundColor: theme.text, flex: 1 }]}>
+                <Text style={{ color: "#fff", fontFamily: "SourceSans3_600SemiBold" }}>+ New map</Text>
+              </Pressable>
+            ) : null}
+            <Pressable onPress={onNewTrip} style={[styles.newTrip, { backgroundColor: theme.brand, flex: 1 }]}>
+              <Text style={{ color: "#fff", fontFamily: "SourceSans3_600SemiBold" }}>+ Plan a trip</Text>
+            </Pressable>
+          </View>
         </ScrollView>
       </View>
     </Modal>
@@ -88,5 +97,6 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     padding: 12,
   },
-  newTrip: { marginTop: 16, borderRadius: 999, paddingVertical: 12, alignItems: "center" },
+  newRow: { flexDirection: "row", gap: 8, marginTop: 16 },
+  newTrip: { borderRadius: 999, paddingVertical: 12, alignItems: "center" },
 });

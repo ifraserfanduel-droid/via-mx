@@ -1,12 +1,13 @@
 import { useRef } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
+import Svg, { Circle, Path } from "react-native-svg";
 
-import { ViaIcon } from "@/components/icons/ViaIcon";
 import { useTheme } from "@/providers/ThemeProvider";
 
 export function RecenterButton({ onFit, onLocate }: { onFit: () => void; onLocate: () => void }) {
   const theme = useTheme();
   const holdTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const held = useRef(false);
 
   function clearHold() {
     if (holdTimer.current) {
@@ -18,37 +19,51 @@ export function RecenterButton({ onFit, onLocate }: { onFit: () => void; onLocat
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel="Recenter map. Hold to use your location."
-      onPress={() => onFit()}
+      accessibilityLabel="Fit to pins. Hold for my location."
+      onPress={() => {
+        if (held.current) {
+          held.current = false;
+          return;
+        }
+        onFit();
+      }}
       onPressIn={() => {
+        held.current = false;
         holdTimer.current = setTimeout(() => {
           holdTimer.current = null;
+          held.current = true;
           void onLocate();
         }, 500);
       }}
       onPressOut={clearHold}
-      style={[styles.btn, { backgroundColor: theme.bg, borderColor: theme.hairline }]}
+      style={[styles.btn, { backgroundColor: "#fff", borderColor: theme.hairline }]}
     >
-      <View style={styles.inner}>
-        <ViaIcon name="boot" size={20} />
-        <Text style={[styles.label, { color: theme.text, fontFamily: "SourceSans3_600SemiBold" }]}>Recenter</Text>
-      </View>
+      <CrosshairIcon color={theme.text} />
     </Pressable>
+  );
+}
+
+function CrosshairIcon({ color }: { color: string }) {
+  return (
+    <Svg width={20} height={20} viewBox="0 0 20 20" fill="none">
+      <Circle cx={10} cy={10} r={3.25} stroke={color} strokeWidth={1.6} />
+      <Path d="M10 1.5v3.25M10 15.25V18.5M1.5 10h3.25M15.25 10H18.5" stroke={color} strokeWidth={1.6} strokeLinecap="round" />
+    </Svg>
   );
 }
 
 const styles = StyleSheet.create({
   btn: {
-    borderRadius: 999,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: "center",
+    justifyContent: "center",
     borderWidth: 1,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
     shadowColor: "#000",
     shadowOpacity: 0.12,
-    shadowRadius: 4,
+    shadowRadius: 6,
     shadowOffset: { width: 0, height: 2 },
-    elevation: 3,
+    elevation: 4,
   },
-  inner: { flexDirection: "row", alignItems: "center", gap: 6 },
-  label: { fontSize: 13 },
 });

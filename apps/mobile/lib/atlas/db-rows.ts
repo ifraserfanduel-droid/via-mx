@@ -90,6 +90,7 @@ export function placePatchToRow(patch: Partial<PlaceRecord> & { updatedAt?: stri
   if ("visited" in patch && patch.visited !== undefined) row.visited = patch.visited;
   if ("visitedOn" in patch) row.visited_on = patch.visitedOn;
   if ("isFavorite" in patch && patch.isFavorite !== undefined) row.is_favorite = patch.isFavorite;
+  if ("priceLevel" in patch) row.price_level = patch.priceLevel;
   if (patch.updatedAt) row.updated_at = patch.updatedAt;
   return row;
 }

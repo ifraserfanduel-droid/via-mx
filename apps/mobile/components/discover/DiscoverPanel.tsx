@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "expo-router";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 
+import { StoredIcon } from "@/components/icons/ViaIcon";
 import { discoverPublicMaps } from "@/lib/profile/discover";
 import { useTheme } from "@/providers/ThemeProvider";
 
@@ -79,7 +80,10 @@ export function DiscoverPanel({
       ) : null}
       {maps.map((map) => (
         <View key={map.id} style={[styles.card, { backgroundColor: theme.map }]}>
-          <Text style={{ color: theme.text, fontFamily: "SourceSans3_600SemiBold", fontSize: 16 }}>{map.title}</Text>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+            <StoredIcon value={map.coverEmoji} size={20} />
+            <Text style={{ color: theme.text, fontFamily: "SourceSans3_600SemiBold", fontSize: 16, flex: 1 }}>{map.title}</Text>
+          </View>
           <Text style={{ color: theme.muted, fontFamily: "SourceSans3_400Regular", fontSize: 13, marginTop: 4 }}>
             {map.destination || "Anywhere"} · {map.creatorName} · {map.placeCount} places
           </Text>
@@ -87,7 +91,7 @@ export function DiscoverPanel({
             {onOpenMap ? (
               <Pressable onPress={() => onOpenMap(map.id)} accessibilityRole="button">
                 <Text style={{ color: theme.brand, fontFamily: "SourceSans3_600SemiBold", borderBottomWidth: 2, borderBottomColor: theme.brand }}>
-                  Open in app
+                  Open map
                 </Text>
               </Pressable>
             ) : null}

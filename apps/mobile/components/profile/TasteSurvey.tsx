@@ -31,6 +31,7 @@ export function TasteSurvey({
   mode = "onboarding",
   onClose,
   onSaved,
+  onSignOut,
 }: {
   visible: boolean;
   userId: string;
@@ -39,6 +40,7 @@ export function TasteSurvey({
   mode?: "onboarding" | "edit";
   onClose: () => void;
   onSaved: (profile: UserProfile) => void;
+  onSignOut?: () => void;
 }) {
   const theme = useTheme();
   const taste = profile.tasteProfile ?? emptyTaste();
@@ -244,6 +246,11 @@ export function TasteSurvey({
             {!editing ? (
               <Pressable onPress={onClose}>
                 <Text style={{ color: theme.muted, textAlign: "center", marginTop: 8 }}>Skip for now</Text>
+              </Pressable>
+            ) : null}
+            {editing && onSignOut ? (
+              <Pressable onPress={onSignOut} style={{ marginTop: 12 }}>
+                <Text style={{ color: theme.muted, textAlign: "center", fontFamily: "SourceSans3_600SemiBold" }}>Sign out</Text>
               </Pressable>
             ) : null}
           </View>

@@ -80,6 +80,56 @@ function requireKey(): string {
   return key;
 }
 
+export type PlaceSuggestion = { placeId: string; label: string; detail: string };
+
+export async function autocompletePlaces(input: {
+  input: string;
+  lat?: number;
+  lng?: number;
+}): Promise<PlaceSuggestion[]> {
+  const text = input.input.trim();
+  if (text.length < 2) return [];
+  const key = googleMapsApiKey();
+  if (!key) return [];
+  const body: Record<string, unknown> = { input: text };
+  if (input.lat != null && input.lng != null) {
+    body.locationBias = {
+      circle: {
+        center: { latitude: input.lat, longitude: input.lng },
+        radius: 8000,
+      },
+    };
+  }
+  const response = await fetch("https://places.googleapis.com/v1/places:autocomplete", {
+    method: "POST",
+    headers: placesHeaders(
+      key,
+      "suggestions.placePrediction.placeId,suggestions.placePrediction.text,suggestions.placePrediction.structuredFormat",
+      true,
+    ),
+    body: JSON.stringify(body),
+  });
+  if (!response.ok) return [];
+  const payload = (await response.json()) as {
+    suggestions?: Array<{
+      placePrediction?: {
+        placeId?: string;
+        text?: { text?: string };
+        structuredFormat?: { mainText?: { text?: string }; secondaryText?: { text?: string } };
+      };
+    }>;
+  };
+  return (payload.suggestions ?? [])
+    .map((row) => {
+      const pred = row.placePrediction;
+      if (!pred?.placeId) return null;
+      const label = pred.structuredFormat?.mainText?.text ?? pred.text?.text ?? "";
+      const detail = pred.structuredFormat?.secondaryText?.text ?? "";
+      return { placeId: pred.placeId, label, detail };
+    })
+    .filter((item): item is PlaceSuggestion => item != null && item.label.length > 0);
+}
+
 export async function searchPlaces(input: PlaceSearchInput): Promise<PlaceSearchResult[]> {
   const key = requireKey();
   const body: Record<string, unknown> = {
