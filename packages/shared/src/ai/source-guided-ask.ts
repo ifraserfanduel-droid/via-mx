@@ -1,6 +1,10 @@
 import type { ClientMap } from "../domain/types";
 
 export type SourceGuidedIntent =
+  | "eat"
+  | "drink"
+  | "things-to-do"
+  | "hidden-gems"
   | "pizza"
   | "burgers"
   | "authentic-local"
@@ -20,6 +24,33 @@ export type IntentSpec = {
 };
 
 const INTENT_SPECS: Record<SourceGuidedIntent, IntentSpec> = {
+  eat: {
+    label: "Eat",
+    intentPhrase: "the best places to eat",
+    intentDetail: "restaurants, counters and rooms worth planning around, matched to my taste",
+    listHint: "Eat",
+    iconTags: ["restaurant"],
+  },
+  drink: {
+    label: "Drink",
+    intentPhrase: "the best bars, coffee shops and drinks spots",
+    listHint: "Drink",
+    iconTags: ["bar", "coffee", "cocktail-bar"],
+  },
+  "things-to-do": {
+    label: "Things to do",
+    intentPhrase: "sights, activities and experiences",
+    intentDetail: "museums, walks, markets and things worth doing, not only restaurants",
+    listHint: "Things to do",
+    iconTags: ["museum", "activity", "hidden-gem"],
+  },
+  "hidden-gems": {
+    label: "Hidden gems",
+    intentPhrase: "local favourites off the tourist trail",
+    intentDetail: "neighbourhood places residents use, not postcard queues",
+    listHint: "Hidden gems",
+    iconTags: ["hidden-gem", "local-favourite"],
+  },
   pizza: {
     label: "Pizza",
     intentPhrase: "great pizza",
@@ -96,6 +127,43 @@ export function sourceGuidanceFor(cityKey: CityHintKey, intent: SourceGuidedInte
     };
   }
 
+  if (intent === "eat" || intent === "hidden-gems" || intent === "authentic-local") {
+    base.specialists.push(
+      "Residents and local food writers who focus on everyday neighbourhood spots, not visitor listicles.",
+    );
+    if (cityKey === "mexico-city") {
+      base.specialists.push(
+        "CDMX food writers, market-focused accounts, and trusted local creators covering fondas, cantinas and street food.",
+      );
+    }
+  }
+
+  if (intent === "drink") {
+    base.specialists.push(
+      "Local bar and coffee reviewers, natural-wine and cocktail communities, and neighbourhood pub guides from the current year.",
+    );
+  }
+
+  if (intent === "things-to-do") {
+    return {
+      categories: [
+        critics,
+        "Museum and culture listings, reputable city magazines, and respected local guides (not generic TripAdvisor roundups).",
+        social,
+        google,
+      ],
+      specialists: [
+        "Local culture writers and creators who cover exhibitions, walks, markets and experiences in this destination.",
+      ],
+    };
+  }
+
+  if (intent === "hidden-gems") {
+    base.categories.unshift(
+      "Neighbourhood guides and local magazines that cover places locals actually use.",
+    );
+  }
+
   if (intent === "pizza" && cityKey === "new-york") {
     base.specialists.push(
       "Dave Portnoy's One Bite pizza reviews and scores (find his current NY pizza coverage and rankings).",
@@ -116,16 +184,6 @@ export function sourceGuidanceFor(cityKey: CityHintKey, intent: SourceGuidedInte
   } else if (intent === "burgers") {
     base.specialists.push(
       "Local burger awards, burger-focused creators, and city burger roundups from the current year.",
-    );
-  }
-
-  if (intent === "authentic-local" && cityKey === "mexico-city") {
-    base.specialists.push(
-      "CDMX food writers, market-focused accounts, and trusted local creators covering tacos, fondas, and cantinas.",
-    );
-  } else if (intent === "authentic-local") {
-    base.specialists.push(
-      "Residents and local food writers who focus on everyday neighborhood spots, not visitor listicles.",
     );
   }
 
@@ -199,6 +257,13 @@ export function buildSourceGuidedAsk(map: ClientMap, intent: SourceGuidedIntent)
     );
   }
 
+  if (intent === "hidden-gems") {
+    sourceLines.push(
+      "",
+      `Call get_playbook("hidden-gems", { map_name: "${ctx.mapName}" }) first and follow it for icons, tags (hidden-gem, local-favourite) and note style.`,
+    );
+  }
+
   return [
     `Using my Via-MX map "${ctx.mapName}", help me find ${spec.intentPhrase}${intentTail}.`,
     "",
@@ -213,7 +278,7 @@ export function buildSourceGuidedAsk(map: ClientMap, intent: SourceGuidedIntent)
 }
 
 export function primaryIntentSearches(map: ClientMap): { label: string; prompt: string }[] {
-  const intents: SourceGuidedIntent[] = ["pizza", "burgers", "authentic-local", "date-night"];
+  const intents: SourceGuidedIntent[] = ["eat", "drink", "things-to-do", "hidden-gems"];
   return intents.map((id) => ({
     label: INTENT_SPECS[id].label,
     prompt: buildSourceGuidedAsk(map, id),
@@ -223,8 +288,8 @@ export function primaryIntentSearches(map: ClientMap): { label: string; prompt: 
 const CUSTOM_INTENT_RULES: { pattern: RegExp; intent: SourceGuidedIntent }[] = [
   { pattern: /\bpizza\b/i, intent: "pizza" },
   { pattern: /\bburger(s)?\b/i, intent: "burgers" },
-  { pattern: /\btaco(s)?\b/i, intent: "authentic-local" },
-  { pattern: /\bauthentic\b|\blocal food\b|\bwhere locals\b/i, intent: "authentic-local" },
+  { pattern: /\btaco(s)?\b/i, intent: "eat" },
+  { pattern: /\bauthentic\b|\blocal food\b|\bwhere locals\b/i, intent: "hidden-gems" },
   { pattern: /\bdate night\b|\bromantic\b|\banniversary\b/i, intent: "date-night" },
   { pattern: /\bcoffee\b|\bcaf[eé]\b|\bbaker(y|ies)\b/i, intent: "coffee" },
   { pattern: /\binfluencer(s)?\b|\btiktok\b|\binstagram\b/i, intent: "local-influencers" },
@@ -256,7 +321,7 @@ export function buildCustomSourceGuidedAsk(map: ClientMap, text: string): string
 
   const ctx = mapPlaceContext(map);
   const cityKey = normalizeCityHintKey(ctx.destination, map.title);
-  const guidance = sourceGuidanceFor(cityKey, "authentic-local");
+  const guidance = sourceGuidanceFor(cityKey, "eat");
   return [
     `Using my Via-MX map "${ctx.mapName}", ${request.charAt(0).toLowerCase() + request.slice(1)}`,
     "",

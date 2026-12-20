@@ -46,11 +46,14 @@ test("burgers prompt for London mentions burger awards and verification", () => 
   assert.match(prompt, /do not treat past headlines as fact/i);
 });
 
-test("authentic local intent uses parentheses not a dangling clause", () => {
-  const map = stubMap({ title: "CDMX", destination: "Mexico City" });
-  const prompt = buildSourceGuidedAsk(map, "authentic-local");
-  assert.match(prompt, /help me find authentic local food \(where residents actually eat, not tourist traps\)/);
-  assert.doesNotMatch(prompt, /tourist traps for someone/i);
+test("primary hub intents are broad eat drink things hidden gems", () => {
+  const map = stubMap({ title: "Mexico City trip", destination: "Mexico City" });
+  const eat = buildSourceGuidedAsk(map, "eat");
+  assert.match(eat, /best places to eat/i);
+  assert.match(eat, /search_places/);
+  const hidden = buildSourceGuidedAsk(map, "hidden-gems");
+  assert.match(hidden, /get_playbook\("hidden-gems"/);
+  assert.match(hidden, /tourist trail/i);
 });
 
 test("local influencers for Mexico City", () => {

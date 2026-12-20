@@ -116,7 +116,7 @@ export function localInfluencersAsk(map: ClientMap): { label: string; prompt: st
   };
 }
 
-/** Food-intent searches (pizza, burgers, …) plus useful shortcuts. */
+/** Hub intent tiles (Eat, Drink, …) plus useful shortcuts. */
 export function viaMxBuiltInSearches(map: ClientMap): { label: string; prompt: string }[] {
   return [...primaryIntentSearches(map), ...quickAsks(map)];
 }
