@@ -1,5 +1,5 @@
-import BottomSheet, { BottomSheetView } from "@gorhom/bottom-sheet";
-import { useCallback, useMemo, useRef } from "react";
+import BottomSheet from "@gorhom/bottom-sheet";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { WebView } from "react-native-webview";
 
@@ -9,6 +9,9 @@ import { useTheme } from "@/providers/ThemeProvider";
 
 /** Default snap is 75% — three-quarter sheet (pixel snap points from window height). */
 export const AI_BROWSER_DEFAULT_SNAP_INDEX = 1;
+
+/** @gorhom/bottom-sheet default handle height (indicator + padding). */
+const SHEET_HANDLE_HEIGHT = 24;
 
 export function AiInAppBrowserSheet({
   url,
@@ -21,6 +24,10 @@ export function AiInAppBrowserSheet({
   const { height: windowHeight } = useWindowDimensions();
   const sheetRef = useRef<BottomSheet>(null);
   const visible = Boolean(url);
+  const [snapIndex, setSnapIndex] = useState(AI_BROWSER_DEFAULT_SNAP_INDEX);
+  const [toolbarHeight, setToolbarHeight] = useState(44);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const snapPoints = useMemo(
     () => [
@@ -30,6 +37,19 @@ export function AiInAppBrowserSheet({
     ],
     [windowHeight],
   );
+
+  const webViewportHeight = useMemo(() => {
+    const sheetHeight = snapPoints[snapIndex] ?? snapPoints[AI_BROWSER_DEFAULT_SNAP_INDEX];
+    const belowHandle = sheetHeight - SHEET_HANDLE_HEIGHT;
+    return Math.max(160, belowHandle - toolbarHeight);
+  }, [snapIndex, snapPoints, toolbarHeight]);
+
+  useEffect(() => {
+    if (!url) return;
+    setSnapIndex(AI_BROWSER_DEFAULT_SNAP_INDEX);
+    setLoading(true);
+    setLoadError(null);
+  }, [url]);
 
   const finish = useCallback(
     (result: "cancel" | "dismiss") => {
@@ -72,35 +92,69 @@ export function AiInAppBrowserSheet({
             enableContentPanningGesture={false}
             enablePanDownToClose
             bottomInset={0}
+            onChange={(index) => {
+              if (index >= 0) setSnapIndex(index);
+            }}
             onClose={() => finish("dismiss")}
             backgroundStyle={{ backgroundColor: theme.bg }}
             handleIndicatorStyle={{ backgroundColor: theme.hairline }}
           >
-            <BottomSheetView style={styles.sheetBody}>
-              <View style={[styles.toolbar, { borderBottomColor: theme.hairline }]}>
+            <View
+              style={[styles.sheetBody, { height: snapPoints[snapIndex] - SHEET_HANDLE_HEIGHT }]}
+            >
+              <View
+                style={[styles.toolbar, { borderBottomColor: theme.hairline }]}
+                onLayout={(event) => {
+                  const h = Math.ceil(event.nativeEvent.layout.height);
+                  if (h > 0 && h !== toolbarHeight) setToolbarHeight(h);
+                }}
+              >
                 <Text style={[styles.host, { color: theme.muted }]} numberOfLines={1}>
                   {hostLabel}
                 </Text>
                 <CloseHitTarget onPress={() => finish("cancel")} label="Close" />
               </View>
-              <WebView
-                source={{ uri: url }}
-                style={styles.web}
-                containerStyle={styles.webContainer}
-                javaScriptEnabled
-                domStorageEnabled
-                sharedCookiesEnabled
-                thirdPartyCookiesEnabled
-                setSupportMultipleWindows={false}
-                nestedScrollEnabled
-                startInLoadingState
-                renderLoading={() => (
-                  <View style={styles.loading}>
-                    <ActivityIndicator color="#E54877" />
+              <View style={[styles.webSlot, { height: webViewportHeight }]}>
+                {loadError ? (
+                  <View style={styles.feedback}>
+                    <Text style={[styles.feedbackTitle, { color: theme.text }]}>Could not open this page</Text>
+                    <Text style={[styles.feedbackBody, { color: theme.muted }]}>{loadError}</Text>
                   </View>
-                )}
-              />
-            </BottomSheetView>
+                ) : null}
+                {loading && !loadError ? (
+                  <View style={styles.feedback} pointerEvents="none">
+                    <ActivityIndicator color="#E54877" size="large" />
+                    <Text style={[styles.loadingLabel, { color: theme.muted }]}>Loading…</Text>
+                  </View>
+                ) : null}
+                <WebView
+                  source={{ uri: url }}
+                  style={{ height: webViewportHeight, width: "100%" }}
+                  javaScriptEnabled
+                  domStorageEnabled
+                  sharedCookiesEnabled
+                  thirdPartyCookiesEnabled
+                  setSupportMultipleWindows={false}
+                  nestedScrollEnabled
+                  onLoadStart={() => {
+                    setLoading(true);
+                    setLoadError(null);
+                  }}
+                  onLoadEnd={() => setLoading(false)}
+                  onError={(event) => {
+                    setLoading(false);
+                    setLoadError(event.nativeEvent.description || "The page failed to load in the in-app browser.");
+                  }}
+                  onHttpError={(event) => {
+                    const status = event.nativeEvent.statusCode;
+                    if (status >= 400) {
+                      setLoading(false);
+                      setLoadError(`Server returned HTTP ${status}. Try again or open this link in your browser.`);
+                    }
+                  }}
+                />
+              </View>
+            </View>
           </BottomSheet>
         ) : null}
       </View>
@@ -117,14 +171,14 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(15, 23, 42, 0.45)",
   },
   sheetBody: {
-    flex: 1,
-    paddingBottom: 0,
+    overflow: "hidden",
   },
   toolbar: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     paddingHorizontal: 12,
+    paddingTop: 4,
     paddingBottom: 8,
     borderBottomWidth: StyleSheet.hairlineWidth,
     gap: 8,
@@ -134,17 +188,31 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontFamily: "SourceSans3_600SemiBold",
   },
-  webContainer: {
-    flex: 1,
-  },
-  web: {
-    flex: 1,
+  webSlot: {
     width: "100%",
-    backgroundColor: "transparent",
+    backgroundColor: "#fff",
   },
-  loading: {
+  feedback: {
     ...StyleSheet.absoluteFill,
     alignItems: "center",
     justifyContent: "center",
+    paddingHorizontal: 24,
+    gap: 12,
+    backgroundColor: "rgba(15, 23, 42, 0.92)",
+  },
+  feedbackTitle: {
+    fontSize: 16,
+    fontFamily: "SourceSans3_600SemiBold",
+    textAlign: "center",
+  },
+  feedbackBody: {
+    fontSize: 14,
+    fontFamily: "SourceSans3_400Regular",
+    textAlign: "center",
+    lineHeight: 20,
+  },
+  loadingLabel: {
+    fontSize: 14,
+    fontFamily: "SourceSans3_400Regular",
   },
 });
