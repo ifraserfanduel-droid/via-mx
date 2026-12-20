@@ -102,14 +102,16 @@ export function PlacesTab({
     ? `${filters.listId ?? ""}|${filters.visit}|${filters.dayId ?? ""}|${filters.price ?? ""}|${filters.query}|${filters.tags.join(",")}|${needle}`
     : "";
 
-  const [overrideSig, setOverrideSig] = useState(filterSig);
-  if (overrideSig !== filterSig) {
-    setOverrideSig(filterSig);
-    setOverrides({});
-  }
+  useEffect(() => {
+    const timer = setTimeout(() => setOverrides({}), 0);
+    return () => clearTimeout(timer);
+  }, [filterSig]);
 
   useEffect(() => {
-    setPreference(readListOpen(snapshot.map.id, snapshot.lists));
+    const timer = setTimeout(() => {
+      setPreference(readListOpen(snapshot.map.id, snapshot.lists));
+    }, 0);
+    return () => clearTimeout(timer);
   }, [snapshot.map.id, snapshot.lists]);
 
   function matchesFor(id: string) {

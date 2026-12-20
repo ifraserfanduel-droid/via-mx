@@ -142,9 +142,12 @@ export function PeopleSheet({
 
   useEffect(() => {
     if (!visible || !map) return;
-    setIsPublic(map.isPublic);
-    setScope(map.shareScope);
-  }, [visible, map?.id, map?.isPublic, map?.shareScope]);
+    const timer = setTimeout(() => {
+      setIsPublic(map.isPublic);
+      setScope(map.shareScope);
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [visible, map]);
 
   useEffect(() => {
     if (!visible || !mapId || role !== "owner") return;

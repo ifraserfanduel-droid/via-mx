@@ -16,12 +16,12 @@ export function PlaceSearchBox({
   const [hits, setHits] = useState<Awaited<ReturnType<typeof autocompletePlaces>>>([]);
   const [error, setError] = useState<string | null>(null);
 
+  const trimmed = query.trim();
+  const visibleHits = trimmed.length < 2 ? [] : hits;
+
   useEffect(() => {
     const text = query.trim();
-    if (text.length < 2) {
-      setHits([]);
-      return;
-    }
+    if (text.length < 2) return;
     let cancel = false;
     const timer = setTimeout(() => {
       void autocompletePlaces({ input: text, lat: center.lat || undefined, lng: center.lng || undefined })
@@ -59,9 +59,9 @@ export function PlaceSearchBox({
         style={[styles.input, { color: theme.text, borderColor: theme.hairline, fontFamily: "SourceSans3_400Regular" }]}
       />
       {error ? <Text style={{ color: theme.brand, fontSize: 13, marginTop: 4 }}>{error}</Text> : null}
-      {hits.length > 0 ? (
+      {visibleHits.length > 0 ? (
         <View style={[styles.menu, { borderColor: theme.hairline, backgroundColor: theme.bg }]}>
-          {hits.map((hit) => (
+          {visibleHits.map((hit) => (
             <Pressable
               key={hit.placeId}
               onPress={() => {
