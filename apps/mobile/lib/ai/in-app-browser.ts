@@ -14,11 +14,24 @@ export const PLATFORM_CONNECT_URL = {
 
 export type AiBrowserPlatform = keyof typeof PLATFORM_CONNECT_URL;
 
+/** Pin Custom Tabs to a real browser so claude.ai / chatgpt.com are not handed to installed AI apps. */
+async function androidCustomTabsBrowserPackage(): Promise<string | undefined> {
+  try {
+    const browsers = await WebBrowser.getCustomTabsSupportingBrowsersAsync();
+    return browsers.preferredBrowserPackage ?? browsers.defaultBrowserPackage ?? browsers.browserPackages[0];
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * Open a provider URL in an in-app browser sheet when supported.
  * On Android tries partial-height Custom Tabs first, then expo-web-browser PAGE_SHEET, then FULL_SCREEN.
  */
 export async function openAiInAppBrowser(url: string): Promise<WebBrowser.WebBrowserResult> {
+  const androidBrowserPackage =
+    Platform.OS === "android" ? await androidCustomTabsBrowserPackage() : undefined;
+
   if (Platform.OS === "android" && isPartialBrowserSupported()) {
     try {
       await openPartialBrowser(url, { heightRatio: 0.65 });
@@ -37,6 +50,8 @@ export async function openAiInAppBrowser(url: string): Promise<WebBrowser.WebBro
       ? {
           toolbarColor: "#0F172A",
           secondaryToolbarColor: "#E54877",
+          browserPackage: androidBrowserPackage,
+          createTask: false,
         }
       : {}),
   };
@@ -44,6 +59,11 @@ export async function openAiInAppBrowser(url: string): Promise<WebBrowser.WebBro
   try {
     return await WebBrowser.openBrowserAsync(url, options);
   } catch {
-    return WebBrowser.openBrowserAsync(url, { presentationStyle: WebBrowser.WebBrowserPresentationStyle.FULL_SCREEN });
+    return WebBrowser.openBrowserAsync(url, {
+      presentationStyle: WebBrowser.WebBrowserPresentationStyle.FULL_SCREEN,
+      ...(Platform.OS === "android"
+        ? { browserPackage: androidBrowserPackage, createTask: false, toolbarColor: "#0F172A" }
+        : {}),
+    });
   }
 }

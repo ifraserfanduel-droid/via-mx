@@ -31,7 +31,11 @@ class ViaPartialBrowserModule : Module() {
       }
       builder.setShowTitle(true)
       val tabs = builder.build()
-      tabs.launchUrl(activity, url.toUri())
+      val uri = url.toUri()
+      CustomTabsBrowserResolver.preferredPackage(activity)?.let { pkg ->
+        tabs.intent.setPackage(pkg)
+      }
+      tabs.launchUrl(activity, uri)
       return@AsyncFunction mapOf("type" to "opened")
     }
   }
