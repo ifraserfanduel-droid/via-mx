@@ -78,7 +78,7 @@ export function GoogleAtlas({
         gestureHandling="greedy"
         disableDefaultUI
         zoomControl
-        zoomControlOptions={{ position: 7 }}
+        zoomControlOptions={{ position: 8 }}
         clickableIcons={Boolean(onPickPlace)}
         onClick={(event) => {
           if (ignoreMapClick.current) {
@@ -97,7 +97,7 @@ export function GoogleAtlas({
       >
         <FitAndFollow places={places} selectedId={selectedId} center={center} placeQuery={placeQuery} route={route} cameraKey={cameraKey} focus={focus} quietId={quietId} />
         <HoldToDrop onPickPoint={onPickPoint} />
-        <div className={`absolute right-3 z-10 ${layout === "app" ? "top-[7.75rem]" : "top-[10.75rem]"}`}>
+        <div className={`absolute right-3 z-30 ${layout === "app" ? "top-[7.75rem]" : "top-[10.75rem]"}`}>
           <MapRecenter places={places} route={route} />
         </div>
         <RouteLine route={route} />

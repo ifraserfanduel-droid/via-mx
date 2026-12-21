@@ -57,6 +57,7 @@ export function BottomSheet({
     function onTouchStart(event: TouchEvent) {
       if (event.touches.length !== 1) return;
       const target = event.target as Element;
+      if (target.closest("[data-modal-root], [role='dialog']")) return;
       const fromHandle = Boolean(target.closest("[data-sheet-handle]"));
       const fromHeader = Boolean(target.closest("[data-sheet-header]"));
       const fromScroll = Boolean(scrollRef.current?.contains(target));
@@ -114,10 +115,16 @@ export function BottomSheet({
       if (!moved) {
         if (!drag.fromHandle) return;
         suppressClick.current = true;
+        window.setTimeout(() => {
+          suppressClick.current = false;
+        }, 400);
         onSheetRef.current(sheetState.current === "full" ? "peek" : "full");
         return;
       }
       suppressClick.current = true;
+      window.setTimeout(() => {
+        suppressClick.current = false;
+      }, 400);
       onSheetRef.current(snapSheet(drag.height, drag.latest));
     }
 
@@ -162,6 +169,9 @@ export function BottomSheet({
       setDragHeight(null);
       if (!moved) return;
       suppressClick.current = true;
+      window.setTimeout(() => {
+        suppressClick.current = false;
+      }, 400);
       onSheet(snapSheet(startHeight, latest));
     }
     handle.addEventListener("pointermove", move);
@@ -176,7 +186,7 @@ export function BottomSheet({
       ref={sheetRef}
       data-bottom-sheet
       data-sheet-state={dragHeight == null ? sheet : "dragging"}
-      className={`absolute inset-x-0 bottom-0 z-30 flex flex-col rounded-t-3xl border border-line bg-card/95 shadow-[var(--shadow)] backdrop-blur lg:hidden ${dragHeight == null ? "transition-[height] duration-200" : ""}`}
+      className={`absolute inset-x-0 bottom-0 z-50 flex flex-col rounded-t-3xl border border-line bg-card shadow-[var(--shadow)] lg:hidden ${dragHeight == null ? "transition-[height] duration-200" : ""}`}
       style={{
         height: dragHeight == null ? (sheet === "full" ? "100dvh" : "7.5rem") : `${dragHeight}px`,
         paddingTop: full ? "env(safe-area-inset-top)" : undefined,

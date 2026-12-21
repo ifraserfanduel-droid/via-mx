@@ -132,9 +132,20 @@ body {
   touch-action: none;
 }
 
+[data-sheet-header] [data-modal-root],
+[data-sheet-header] [role="dialog"] {
+  touch-action: pan-y;
+}
+
 [data-sheet-header] [data-filter-summary] {
   touch-action: pan-x;
   overscroll-behavior: none;
+}
+
+[data-map-legend-panel] {
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
 }
 
 [data-sheet-scroll] {

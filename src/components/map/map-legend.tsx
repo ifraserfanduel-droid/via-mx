@@ -106,7 +106,9 @@ export function MapLegend({
           role="group"
           aria-label="Map key"
           data-map-legend-panel
-          className="absolute bottom-full left-0 z-10 mb-1.5 flex max-h-[min(24rem,calc(100dvh-14rem))] w-max min-w-[10.5rem] max-w-[16rem] flex-col gap-1 overflow-y-auto rounded-2xl bg-card/95 p-1.5 shadow-md backdrop-blur"
+          className="absolute bottom-full left-0 z-10 mb-1.5 flex max-h-[min(20rem,calc(100dvh-16rem))] w-max min-w-[10.5rem] max-w-[16rem] flex-col gap-1 overflow-y-auto overscroll-contain rounded-2xl bg-card/95 p-1.5 shadow-md backdrop-blur [touch-action:pan-y] [-webkit-overflow-scrolling:touch]"
+          onWheel={(event) => event.stopPropagation()}
+          onTouchMove={(event) => event.stopPropagation()}
         >
           {keys.map((key) => {
             const name = resolveIconKey(key);
@@ -157,6 +159,5 @@ function legendKeys(places: PlaceRecord[], lists: ListRecord[], countryCode: str
   }
   return [...counts.entries()]
     .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-    .slice(0, 6)
     .map(([key]) => key);
 }

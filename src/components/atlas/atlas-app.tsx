@@ -518,7 +518,10 @@ export function AtlasApp({
               </div>
             )}
           </div>
-          <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-center justify-between gap-2 p-3 pr-[4.75rem] lg:hidden">
+          <div
+            className={`pointer-events-none absolute inset-x-0 top-0 z-20 flex items-center justify-between gap-2 p-3 pr-[4.75rem] lg:hidden ${sheet === "full" ? "max-lg:hidden" : ""}`}
+            data-map-chrome
+          >
             <div className="pointer-events-auto">
               <Wordmark tone="map" />
             </div>

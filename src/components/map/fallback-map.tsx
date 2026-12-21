@@ -363,7 +363,10 @@ export function FallbackMap({
           onFiltersChange={onFiltersChange}
         />
       </div>
-      <div className={`absolute right-3 z-10 flex flex-col gap-2 ${layout === "app" ? "top-3" : "top-16"}`}>
+      <div
+        className={`absolute right-3 z-30 flex flex-col gap-2 ${layout === "app" ? "top-[4.75rem] lg:top-3" : "top-16"}`}
+        data-map-zoom-stack
+      >
         <button
           type="button"
           className="grid h-11 w-11 place-items-center rounded-full bg-card shadow-md"

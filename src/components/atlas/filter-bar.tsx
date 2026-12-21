@@ -1,10 +1,19 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useState, useSyncExternalStore, type ReactNode } from "react";
 
 import { StoredIcon, ViaIcon } from "@/components/icons/icon";
 import { Button, Modal, controlClass } from "@/components/ui";
 import { activeFilterCount, emptyFilters, visiblePlaces, type MapFilters } from "@/lib/domain/filters";
+import {
+  DEFAULT_QUICK_FILTER_IDS,
+  QUICK_FILTER_LIMIT,
+  getQuickFilterIdsServerSnapshot,
+  getQuickFilterIdsSnapshot,
+  quickFilterLabel,
+  subscribeQuickFilterIds,
+  writeQuickFilterIds,
+} from "@/lib/domain/quick-filters";
 import type { AtlasSnapshot } from "@/lib/domain/types";
 import { matchIconKey } from "@/lib/icons/catalog";
 import { FILTER_TAGS, TAG_GROUPS, priceMarks } from "@/lib/places/taxonomy";
@@ -19,14 +28,6 @@ const groupLabel: Record<(typeof TAG_GROUPS)[number], string> = {
   "Place Type": "Place Type",
 };
 
-const QUICK_TAGS = [
-  { id: "great-cocktails", label: "Cocktails" },
-  { id: "wine-bar", label: "Wine Bar" },
-  { id: "vegan", label: "Vegan" },
-  { id: "steak", label: "Steak" },
-  { id: "outdoor-seating", label: "Outdoor" },
-] as const;
-
 export function FilterBar({
   snapshot,
   filters,
@@ -37,6 +38,9 @@ export function FilterBar({
   onChange: (filters: MapFilters) => void;
 }) {
   const [open, setOpen] = useState(false);
+  const [editQuick, setEditQuick] = useState(false);
+  const quickIds = useSyncExternalStore(subscribeQuickFilterIds, getQuickFilterIdsSnapshot, getQuickFilterIdsServerSnapshot);
+  const [draftQuickIds, setDraftQuickIds] = useState<string[]>([...DEFAULT_QUICK_FILTER_IDS]);
   const [sheetQuery, setSheetQuery] = useState("");
   const shown = visiblePlaces(snapshot, filters);
   const count = activeFilterCount(filters);
@@ -55,16 +59,16 @@ export function FilterBar({
             <SlidersIcon />
             Filter{count > 0 ? ` · ${count}` : ""}
           </button>
-          {QUICK_TAGS.map((tag) => (
+          {quickIds.map((id) => (
             <button
-              key={tag.id}
+              key={id}
               type="button"
-              data-active-filter={filters.tags.includes(tag.id) ? tag.id : undefined}
-              data-quick-filter={tag.id}
-              className={chipClass(filters.tags.includes(tag.id))}
-              onClick={() => toggleTag(tag.id)}
+              data-active-filter={filters.tags.includes(id) ? id : undefined}
+              data-quick-filter={id}
+              className={chipClass(filters.tags.includes(id))}
+              onClick={() => toggleTag(id)}
             >
-              {tag.label}
+              {quickFilterLabel(id)}
             </button>
           ))}
           <button
@@ -75,6 +79,17 @@ export function FilterBar({
             onClick={() => onChange({ ...filters, visit: filters.visit === "unvisited" ? "all" : "unvisited" })}
           >
             Unvisited
+          </button>
+          <button
+            type="button"
+            data-edit-quick-filters
+            className={chipClass(false)}
+            onClick={() => {
+              setDraftQuickIds(quickIds);
+              setEditQuick(true);
+            }}
+          >
+            Edit
           </button>
         </div>
         {count > 0 ? (
@@ -92,6 +107,59 @@ export function FilterBar({
           </span>
         )}
       </div>
+      {editQuick ? (
+        <Modal title="Quick filters" onClose={() => setEditQuick(false)}>
+          <div className="flex max-h-[min(70dvh,32rem)] flex-col" data-quick-filter-editor>
+            <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain pb-3 [touch-action:pan-y]">
+              <p className="text-sm text-muted">
+                Choose up to {QUICK_FILTER_LIMIT} tags for the pill row. Unvisited stays on the row.
+              </p>
+              {TAG_GROUPS.map((group) => {
+                const tags = FILTER_TAGS.filter((tag) => tag.group === group);
+                return (
+                  <section key={group}>
+                    <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-lilac">{groupLabel[group]}</p>
+                    <div className="flex flex-wrap gap-3">
+                      {tags.map((tag) => {
+                        const active = draftQuickIds.includes(tag.id);
+                        const blocked = !active && draftQuickIds.length >= QUICK_FILTER_LIMIT;
+                        return (
+                          <TagButton
+                            key={tag.id}
+                            active={active}
+                            onClick={() => {
+                              if (blocked) return;
+                              setDraftQuickIds((current) =>
+                                current.includes(tag.id) ? current.filter((id) => id !== tag.id) : [...current, tag.id],
+                              );
+                            }}
+                          >
+                            {quickFilterLabel(tag.id)}
+                          </TagButton>
+                        );
+                      })}
+                    </div>
+                  </section>
+                );
+              })}
+            </div>
+            <div className="flex shrink-0 flex-wrap justify-end gap-4 border-t border-line pt-3">
+              <Button
+                type="button"
+                onClick={() => {
+                  writeQuickFilterIds(draftQuickIds);
+                  setEditQuick(false);
+                }}
+              >
+                Save
+              </Button>
+              <Button type="button" variant="ghost" onClick={() => setDraftQuickIds([...DEFAULT_QUICK_FILTER_IDS])}>
+                Reset defaults
+              </Button>
+            </div>
+          </div>
+        </Modal>
+      ) : null}
       {open ? (
         <Modal title="Filters" onClose={() => setOpen(false)}>
           <div className="space-y-4">
