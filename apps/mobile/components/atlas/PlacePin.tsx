@@ -16,9 +16,9 @@ import {
 import Svg, { ClipPath, Defs, G, Path, Rect } from "react-native-svg";
 
 import { GLYPHS } from "@/components/icons/glyphs";
-import { useIconMode } from "@/components/icons/paint";
+import { IconPaintOverrides, useIconMode, useMonoFamily } from "@/components/icons/paint";
+import { useTheme } from "@/providers/ThemeProvider";
 import type { IconName } from "@via-mx/shared/icons/catalog";
-import { MONO_ICON_INK, MONO_PIN_WASH } from "@via-mx/shared/icons/mode";
 
 const BOX = 56;
 const BRAND_PINK = "#E54877";
@@ -45,9 +45,10 @@ function TileArt({ tile, fill, ink, selected }: { tile: TileGeometry; fill: stri
   );
 }
 
-function pinFamily(icon: ReturnType<typeof resolveIconKey>, mode: ReturnType<typeof useIconMode>) {
-  if (mode === "mono") return { ink: MONO_ICON_INK, wash: MONO_PIN_WASH };
-  return iconFamily(icon);
+function usePinFamily() {
+  const mode = useIconMode();
+  const mono = useMonoFamily();
+  return (icon: ReturnType<typeof resolveIconKey>) => (mode === "mono" ? mono : iconFamily(icon));
 }
 
 export function pinAccessibleName(
@@ -87,7 +88,7 @@ function SingleDisc({
   size: number;
   selected: boolean;
 }) {
-  const family = pinFamily(icon, useIconMode());
+  const family = usePinFamily()(icon);
   const scale = size / BOX;
   const glyphSize = Math.round(26 * scale);
   return (
@@ -112,8 +113,10 @@ function SplitDisc({
   const count = Math.min(slices.length, MAX_PIN_SECTIONS);
   const { sections, dividers } = splitLayout(count);
   const ordered = [...slices].sort((a, b) => b.weight - a.weight).slice(0, sections.length);
-  const mode = useIconMode();
-  const families = ordered.map((slice) => pinFamily(resolveIconKey(slice.key), mode));
+  const mono = useMonoFamily();
+  const splitInk = useIconMode() === "mono" ? mono.ink : SPLIT_INK;
+  const familyOf = usePinFamily();
+  const families = ordered.map((slice) => familyOf(resolveIconKey(slice.key)));
   const scale = size / BOX;
   const tile = tileShapes(PIN_TILE);
 
@@ -125,7 +128,7 @@ function SplitDisc({
             <Path d={tile.outline} />
           </ClipPath>
         </Defs>
-        <Path d={tile.shadow} fill={SPLIT_INK} fillOpacity={0.35} />
+        <Path d={tile.shadow} fill={splitInk} fillOpacity={0.35} />
         <G clipPath="url(#pin-tile-clip)">
           {ordered.map((slice, index) => (
             <Rect
@@ -137,10 +140,10 @@ function SplitDisc({
               fill={families[index].wash}
             />
           ))}
-          <Path d={dividers} stroke={SPLIT_INK} strokeWidth={2} fill="none" />
-          <Path d={tile.dots} fill={SPLIT_INK} fillOpacity={0.22} />
+          <Path d={dividers} stroke={splitInk} strokeWidth={2} fill="none" />
+          <Path d={tile.dots} fill={splitInk} fillOpacity={0.22} />
         </G>
-        <Path d={tile.outline} fill="none" stroke={SPLIT_INK} strokeWidth={2} />
+        <Path d={tile.outline} fill="none" stroke={splitInk} strokeWidth={2} />
         {selected ? (
           <Path
             d={tileOutlinePath(PIN_TILE.x - 3, PIN_TILE.y - 3, PIN_TILE.size + 6, PIN_TILE.cut + 1)}
@@ -172,8 +175,10 @@ export function ClusterBubble({
   icon?: string | null;
   selected?: boolean;
 }) {
+  const theme = useTheme();
+  const mode = useIconMode();
   const name = resolveIconKey(icon);
-  const family = pinFamily(name, useIconMode());
+  const family = usePinFamily()(name);
   const size = 48;
   return (
     <View style={{ width: size, height: size }} collapsable={false} accessibilityLabel={`${count} places`}>
@@ -182,7 +187,7 @@ export function ClusterBubble({
         <GlyphInDisc name={name} size={16} cx={23} cy={23} />
       </Svg>
       <View style={[styles.clusterCount, { backgroundColor: family.ink }]}>
-        <Text style={styles.clusterCountText}>{count}</Text>
+        <Text style={[styles.clusterCountText, { color: mode === "mono" ? theme.bg : "#fff" }]}>{count}</Text>
       </View>
     </View>
   );
@@ -211,6 +216,7 @@ export function PlacePin({
   const { slices } = pinProps(place, list ?? null, countryCode);
   const shown = presentSlices(slices);
   const focus = Boolean(selected);
+  const theme = useTheme();
 
   return (
     <View
@@ -219,8 +225,8 @@ export function PlacePin({
       accessibilityLabel={pinAccessibleName(place.name, shown, { visited, selected: focus, order: order?.n })}
     >
       {label ? (
-        <View style={styles.nameLabel}>
-          <Text style={styles.nameLabelText}>{label}</Text>
+        <View style={[styles.nameLabel, { backgroundColor: theme.text }]}>
+          <Text style={[styles.nameLabelText, { color: theme.bg }]}>{label}</Text>
         </View>
       ) : null}
       {shown.length >= 2 ? (
@@ -234,9 +240,11 @@ export function PlacePin({
         </View>
       ) : null}
       {visited ? (
-        <View style={styles.visitedBadge} collapsable={false}>
+        <View style={[styles.visitedBadge, { backgroundColor: theme.accent }]} collapsable={false}>
           <Svg width={10} height={10} viewBox="0 0 24 24">
-            <GlyphInDisc name="check" size={10} cx={12} cy={12} />
+            <IconPaintOverrides overrides={{ outline: theme.accentInk, green: theme.accentInk, ink: theme.accentInk }}>
+              <GlyphInDisc name="check" size={10} cx={12} cy={12} />
+            </IconPaintOverrides>
           </Svg>
         </View>
       ) : null}
@@ -265,14 +273,12 @@ const styles = StyleSheet.create({
     position: "absolute",
     bottom: "100%",
     marginBottom: 4,
-    backgroundColor: "#0F172A",
     borderRadius: 2,
     paddingHorizontal: 8,
     paddingVertical: 2,
     maxWidth: 200,
   },
   nameLabelText: {
-    color: "#fff",
     fontSize: 11,
     fontFamily: "PixelifySans_600SemiBold",
   },
@@ -299,7 +305,6 @@ const styles = StyleSheet.create({
     width: 16,
     height: 16,
     borderRadius: 2,
-    backgroundColor: MONO_ICON_INK,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -315,7 +320,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
   },
   clusterCountText: {
-    color: "#fff",
     fontSize: 10,
     fontWeight: "700",
     fontFamily: "PixelifySans_600SemiBold",

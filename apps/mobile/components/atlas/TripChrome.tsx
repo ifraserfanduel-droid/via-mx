@@ -52,7 +52,7 @@ export function TripChrome({
         </Pressable>
         <View style={styles.actions}>
           <Pressable onPress={() => router.push({ pathname: "/route-editor", params: { mapId: map.id } })}>
-            <Text style={{ color: theme.brand, fontFamily: "PixelifySans_600SemiBold", fontSize: 13 }}>Route</Text>
+            <Text style={{ color: theme.accent, fontFamily: "PixelifySans_600SemiBold", fontSize: 13 }}>Route</Text>
           </Pressable>
           <Pressable disabled={deleting} onPress={confirmDelete}>
             <Text style={{ color: theme.muted, fontFamily: "PixelifySans_400Regular", fontSize: 13 }}>Delete</Text>

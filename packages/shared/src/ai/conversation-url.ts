@@ -83,7 +83,7 @@ export function isPersistableConversationUrl(url: string): boolean {
     }
     if (provider === "grok") {
       if (parsed.searchParams.has("conversationId")) return true;
-      return /\/chat\/[0-9a-f-]{8,}/i.test(parsed.pathname) || /\/i\/grok/i.test(parsed.pathname);
+      return /\/(?:c|chat)\/[0-9a-f-]{8,}/i.test(parsed.pathname) || /\/i\/grok/i.test(parsed.pathname);
     }
     if (provider === "gemini") {
       return /^\/app\/[a-z0-9_-]{8,}/i.test(parsed.pathname);

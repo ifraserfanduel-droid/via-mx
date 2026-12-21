@@ -208,7 +208,7 @@ export function TasteSurvey({
                       style={[
                         styles.themeCard,
                         {
-                          borderColor: selected ? theme.text : theme.hairline,
+                          borderColor: selected ? theme.accent : theme.hairline,
                           backgroundColor: selected ? theme.surface : theme.bg,
                         },
                       ]}
@@ -220,6 +220,7 @@ export function TasteSurvey({
                             <View style={[styles.themeChip, { backgroundColor: colors.bg }]} />
                             <View style={[styles.themeChip, { backgroundColor: colors.surface }]} />
                             <View style={[styles.themeChip, { backgroundColor: colors.text }]} />
+                            <View style={[styles.themeChip, { backgroundColor: colors.accent }]} />
                           </View>
                         ))}
                       </View>
@@ -242,8 +243,8 @@ export function TasteSurvey({
                       style={[
                         styles.iconCard,
                         {
-                          borderColor: selected ? theme.brand : theme.hairline,
-                          backgroundColor: selected ? `${theme.brand}18` : theme.bg,
+                          borderColor: selected ? theme.accent : theme.hairline,
+                          backgroundColor: selected ? `${theme.accent}18` : theme.bg,
                         },
                       ]}
                     >
@@ -274,17 +275,17 @@ export function TasteSurvey({
               <Pressable
                 disabled={step === 1 && city.trim().length === 0}
                 onPress={() => setStep((value) => value + 1)}
-                style={[styles.btn, { backgroundColor: theme.text }]}
+                style={[styles.btn, { backgroundColor: theme.accent }]}
               >
-                <Text style={{ color: "#fff" }}>Next</Text>
+                <Text style={{ color: theme.accentInk }}>Next</Text>
               </Pressable>
             ) : (
               <Pressable
                 disabled={pending || city.trim().length === 0}
                 onPress={() => void finish()}
-                style={[styles.btn, { backgroundColor: theme.text, opacity: pending ? 0.5 : 1 }]}
+                style={[styles.btn, { backgroundColor: theme.accent, opacity: pending ? 0.5 : 1 }]}
               >
-                <Text style={{ color: "#fff" }}>{pending ? "Saving" : editing ? "Save profile" : "Save taste profile"}</Text>
+                <Text style={{ color: theme.accentInk }}>{pending ? "Saving" : editing ? "Save profile" : "Save taste profile"}</Text>
               </Pressable>
             )}
             {!editing ? (

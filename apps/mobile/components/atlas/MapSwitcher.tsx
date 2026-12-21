@@ -51,12 +51,12 @@ export function MapSwitcher({
           ))}
           <View style={styles.newRow}>
             {onNewMap ? (
-              <Pressable onPress={onNewMap} style={[styles.newTrip, { backgroundColor: theme.text, flex: 1 }]}>
-                <Text style={{ color: "#fff", fontFamily: "PixelifySans_600SemiBold" }}>+ New map</Text>
+              <Pressable onPress={onNewMap} style={[styles.newTrip, { backgroundColor: theme.accent, flex: 1 }]}>
+                <Text style={{ color: theme.accentInk, fontFamily: "PixelifySans_600SemiBold" }}>+ New map</Text>
               </Pressable>
             ) : null}
-            <Pressable onPress={onNewTrip} style={[styles.newTrip, { backgroundColor: theme.brand, flex: 1 }]}>
-              <Text style={{ color: "#fff", fontFamily: "PixelifySans_600SemiBold" }}>+ Plan a trip</Text>
+            <Pressable onPress={onNewTrip} style={[styles.newTrip, { backgroundColor: theme.accent, flex: 1 }]}>
+              <Text style={{ color: theme.accentInk, fontFamily: "PixelifySans_600SemiBold" }}>+ Plan a trip</Text>
             </Pressable>
           </View>
         </ScrollView>
@@ -70,7 +70,7 @@ function MapRow({ map, current, onPress }: { map: ClientMap; current: boolean; o
   return (
     <Pressable
       onPress={onPress}
-      style={[styles.row, { borderColor: current ? theme.brand : theme.hairline, backgroundColor: theme.bg }]}
+      style={[styles.row, { borderColor: current ? theme.accent : theme.hairline, backgroundColor: theme.bg }]}
     >
       <StoredIcon value={map.coverEmoji} size={24} />
       <View style={{ flex: 1 }}>
@@ -79,7 +79,7 @@ function MapRow({ map, current, onPress }: { map: ClientMap; current: boolean; o
           {map.destination ?? map.kind}
         </Text>
       </View>
-      {current ? <Text style={{ color: theme.brand, fontFamily: "PixelifySans_600SemiBold" }}>●</Text> : null}
+      {current ? <Text style={{ color: theme.accent, fontFamily: "PixelifySans_600SemiBold" }}>●</Text> : null}
     </Pressable>
   );
 }

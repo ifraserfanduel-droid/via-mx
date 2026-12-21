@@ -22,7 +22,7 @@ export function ChoiceChips({
               key={option}
               type="button"
               aria-pressed={on}
-              className={`h-10 rounded-full px-3 text-sm ${on ? "bg-ink text-white" : "bg-paper text-ink"}`}
+              className={`h-10 rounded-full px-3 text-sm ${on ? "bg-accent text-accent-ink" : "bg-paper text-ink"}`}
               onClick={() => onToggle(option)}
             >
               {option}

@@ -20,7 +20,7 @@ const silkscreen = Silkscreen({
 });
 
 export const viewport: Viewport = {
-  themeColor: "#a7b39b",
+  themeColor: "#c3cdb7",
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",

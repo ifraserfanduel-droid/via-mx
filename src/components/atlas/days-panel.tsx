@@ -68,7 +68,7 @@ export function DaysPanel({
           <button
             key={day.id}
             type="button"
-            className={`h-10 shrink-0 rounded-full px-3 text-sm ${day.id === active?.id ? "bg-ink text-white" : "bg-paper-2"}`}
+            className={`h-10 shrink-0 rounded-full px-3 text-sm ${day.id === active?.id ? "bg-accent text-accent-ink" : "bg-paper-2"}`}
             onClick={() => setDayId(day.id)}
           >
             Day {day.dayNumber}

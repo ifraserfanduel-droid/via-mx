@@ -85,9 +85,9 @@ export function LiveLocationPill({
         onPress={onPing}
         disabled={busy}
         accessibilityRole="button"
-        style={[styles.pingButton, { backgroundColor: theme.text, opacity: busy ? 0.5 : 1 }]}
+        style={[styles.pingButton, { backgroundColor: theme.accent, opacity: busy ? 0.5 : 1 }]}
       >
-        <Text style={{ color: "#fff", fontFamily: "PixelifySans_600SemiBold", fontSize: 14 }}>Ping</Text>
+        <Text style={{ color: theme.accentInk, fontFamily: "PixelifySans_600SemiBold", fontSize: 14 }}>Ping</Text>
       </Pressable>
     </View>
   );
@@ -236,9 +236,9 @@ export function PeopleSheet({
                       setCopied(false);
                     }}
                     accessibilityRole="button"
-                    style={[styles.modeChip, { backgroundColor: inviteRole === id ? theme.text : theme.map }]}
+                    style={[styles.modeChip, { backgroundColor: inviteRole === id ? theme.accent : theme.map }]}
                   >
-                    <Text style={{ color: inviteRole === id ? "#fff" : theme.text, fontFamily: "PixelifySans_400Regular", fontSize: 14 }}>{label}</Text>
+                    <Text style={{ color: inviteRole === id ? theme.accentInk : theme.text, fontFamily: "PixelifySans_400Regular", fontSize: 14 }}>{label}</Text>
                   </Pressable>
                 ))}
               </View>
@@ -265,10 +265,10 @@ export function PeopleSheet({
                   <Pressable
                     onPress={() => void onCreateInvite()}
                     disabled={inviteBusy || busy}
-                    style={[styles.brandBtn, { backgroundColor: theme.brand, opacity: inviteBusy || busy ? 0.5 : 1 }]}
+                    style={[styles.brandBtn, { backgroundColor: theme.accent, opacity: inviteBusy || busy ? 0.5 : 1 }]}
                     accessibilityRole="button"
                   >
-                    <Text style={{ color: "#fff", fontFamily: "PixelifySans_600SemiBold" }}>Create invite link</Text>
+                    <Text style={{ color: theme.accentInk, fontFamily: "PixelifySans_600SemiBold" }}>Create invite link</Text>
                   </Pressable>
                 )}
                 {invite ? (
@@ -283,7 +283,7 @@ export function PeopleSheet({
                 ) : null}
               </View>
               {inviteStatus ? (
-                <Text style={{ color: theme.brand, fontFamily: "PixelifySans_400Regular", fontSize: 14 }}>{inviteStatus}</Text>
+                <Text style={{ color: theme.accent, fontFamily: "PixelifySans_400Regular", fontSize: 14 }}>{inviteStatus}</Text>
               ) : null}
             </View>
           ) : null}
@@ -331,13 +331,13 @@ export function PeopleSheet({
                 style={[
                   styles.modeChip,
                   {
-                    backgroundColor: mode === item.id ? theme.text : theme.map,
+                    backgroundColor: mode === item.id ? theme.accent : theme.map,
                   },
                 ]}
               >
                 <Text
                   style={{
-                    color: mode === item.id ? "#fff" : theme.text,
+                    color: mode === item.id ? theme.accentInk : theme.text,
                     fontFamily: "PixelifySans_400Regular",
                     fontSize: 14,
                   }}
@@ -390,7 +390,7 @@ export function PeopleSheet({
                 ] as const
               ).map(([id, label]) => (
                 <Pressable key={id} onPress={() => setScope(id)} style={styles.scopeRow}>
-                  <Text style={{ color: scope === id ? theme.brand : theme.muted }}>{scope === id ? "●" : "○"}</Text>
+                  <Text style={{ color: scope === id ? theme.accent : theme.muted }}>{scope === id ? "●" : "○"}</Text>
                   <Text style={{ color: theme.text, fontFamily: "PixelifySans_400Regular", flex: 1 }}>{label}</Text>
                 </Pressable>
               ))}
@@ -401,9 +401,9 @@ export function PeopleSheet({
                 <Pressable
                   disabled={shareBusy || busy}
                   onPress={() => onShareSave(isPublic, scope)}
-                  style={[styles.brandBtn, { backgroundColor: theme.brand, opacity: shareBusy || busy ? 0.5 : 1 }]}
+                  style={[styles.brandBtn, { backgroundColor: theme.accent, opacity: shareBusy || busy ? 0.5 : 1 }]}
                 >
-                  <Text style={{ color: "#fff", fontFamily: "PixelifySans_600SemiBold" }}>Save sharing</Text>
+                  <Text style={{ color: theme.accentInk, fontFamily: "PixelifySans_600SemiBold" }}>Save sharing</Text>
                 </Pressable>
                 <Pressable
                   onPress={() => void Clipboard.setStringAsync(publicUrl).then(() => setPublicCopied(true))}

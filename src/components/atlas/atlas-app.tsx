@@ -952,7 +952,7 @@ function Journal({
           onChoose={onChoosePlace}
         />
       ) : null}
-      {error ? <p className="bg-[#f8e8e4] px-4 py-2 text-sm text-danger">{error}</p> : null}
+      {error ? <p className="bg-paper-2 px-4 py-2 text-sm text-danger">{error}</p> : null}
       {view === "discover" ? <DiscoverPanel homeCity={profile.homeCity} /> : null}
       {view === "trips" ? (
         <div className="space-y-2 border-b border-line px-4 py-3">
@@ -1112,7 +1112,7 @@ function MapSwitcher({
       </button>
       {open ? (
         <div
-          className="fixed inset-0 z-[60] flex items-end justify-center bg-ink/40 sm:items-center sm:p-6"
+          className="fixed inset-0 z-[60] flex items-end justify-center bg-black/60 sm:items-center sm:p-6"
           role="presentation"
           onMouseDown={() => setOpen(false)}
         >
@@ -1136,7 +1136,7 @@ function MapSwitcher({
               <button type="button" data-new-map className="h-11 rounded-full border border-line bg-card text-sm font-semibold" onClick={() => { setOpen(false); onNewMap(); }}>
                 New map
               </button>
-              <button type="button" data-new-trip className="h-11 rounded-full bg-[#E54877] text-sm font-semibold text-white" onClick={() => { setOpen(false); onNewTrip(); }}>
+              <button type="button" data-new-trip className="h-11 rounded-full bg-accent text-sm font-semibold text-accent-ink" onClick={() => { setOpen(false); onNewTrip(); }}>
                 New trip
               </button>
             </div>
@@ -1176,7 +1176,7 @@ function MapSwitchGroup({
               >
                 <StoredIcon value={map.coverEmoji} size={18} />
                 <span className="min-w-0 flex-1 truncate text-sm font-medium">{map.title}</span>
-                {current ? <StoredIcon value="check" size={16} className="text-[#E54877]" /> : <span className="w-4" />}
+                {current ? <StoredIcon value="check" size={16} className="text-accent" /> : <span className="w-4" />}
               </button>
             </li>
           );
@@ -1197,7 +1197,7 @@ function TabButton({ active, onClick, children }: { active: boolean; onClick: ()
 function SetupBanner({ missing, mode }: { missing: BootPayload["missing"]; mode: BootPayload["mode"] }) {
   const [open, setOpen] = useState(false);
   return (
-    <div className="border-b border-line bg-[#f8efe4] px-4 py-2 text-sm">
+    <div className="border-b border-line bg-paper-2 px-4 py-2 text-sm">
       <div className="flex items-center justify-between gap-3">
         <p>
           {mode === "demo" ? "Demo atlas is loaded locally." : "Setup is incomplete."}{" "}

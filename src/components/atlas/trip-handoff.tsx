@@ -82,7 +82,7 @@ export function TripHandoff({
             key={id}
             type="button"
             data-handoff-provider={id}
-            className={`h-9 rounded-full px-3 text-sm font-medium ${id === provider ? "bg-ink text-white" : "bg-paper text-ink"}`}
+            className={`h-9 rounded-full px-3 text-sm font-medium ${id === provider ? "bg-accent text-accent-ink" : "bg-paper text-ink"}`}
             onClick={() => choose(id)}
           >
             {PLATFORM_LABEL[id]}
@@ -92,7 +92,7 @@ export function TripHandoff({
       <button
         type="button"
         data-build-trip
-        className="mt-3 flex h-11 w-full items-center justify-center rounded-full bg-sea px-4 text-sm font-medium text-white"
+        className="mt-3 flex h-11 w-full items-center justify-center rounded-full bg-accent px-4 text-sm font-medium text-accent-ink"
         onClick={build}
       >
         {opened ? `Opened in ${label}` : `Build this trip with ${label}`}

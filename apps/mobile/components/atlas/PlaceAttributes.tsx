@@ -28,7 +28,7 @@ export function PinIconPicker({ selectedId, onSelect }: { selectedId: string | n
                 <Pressable
                   key={icon.id}
                   onPress={() => onSelect(active ? null : icon.id)}
-                  style={[styles.iconBtn, { backgroundColor: active ? theme.bg : theme.map, borderColor: active ? theme.brand : "transparent" }]}
+                  style={[styles.iconBtn, { backgroundColor: active ? theme.bg : theme.map, borderColor: active ? theme.accent : "transparent" }]}
                   accessibilityRole="button"
                   accessibilityLabel={icon.label}
                 >
@@ -57,7 +57,7 @@ export function ListEmojiPicker({ selected, onSelect }: { selected: string; onSe
                 <Pressable
                   key={icon.id}
                   onPress={() => onSelect(icon.id)}
-                  style={[styles.iconBtn, { backgroundColor: active ? theme.bg : theme.map, borderColor: active ? theme.brand : "transparent" }]}
+                  style={[styles.iconBtn, { backgroundColor: active ? theme.bg : theme.map, borderColor: active ? theme.accent : "transparent" }]}
                   accessibilityRole="button"
                 >
                   <IconTile name={resolveIconKey(icon.id)} size={22} />
@@ -81,10 +81,10 @@ export function PricePicker({ value, onChange }: { value: number | null; onChang
           <Pressable
             key={level}
             onPress={() => onChange(active ? null : level)}
-            style={[styles.chip, { backgroundColor: active ? theme.text : theme.map }]}
+            style={[styles.chip, { backgroundColor: active ? theme.accent : theme.map }]}
             accessibilityRole="button"
           >
-            <Text style={{ color: active ? "#fff" : theme.text, fontFamily: "PixelifySans_400Regular" }}>{priceMarks(level)}</Text>
+            <Text style={{ color: active ? theme.accentInk : theme.text, fontFamily: "PixelifySans_400Regular" }}>{priceMarks(level)}</Text>
           </Pressable>
         );
       })}
@@ -120,9 +120,9 @@ export function TagPicker({ tags, onChange }: { tags: string[]; onChange: (tags:
                 <Pressable
                   key={tag.id}
                   onPress={() => toggle(tag.id)}
-                  style={[styles.tagChip, { backgroundColor: active ? theme.brand : theme.map }]}
+                  style={[styles.tagChip, { backgroundColor: active ? theme.accent : theme.map }]}
                 >
-                  <Text style={{ color: active ? "#fff" : theme.text, fontSize: 12 }}>{tag.label}</Text>
+                  <Text style={{ color: active ? theme.accentInk : theme.text, fontSize: 12 }}>{tag.label}</Text>
                 </Pressable>
               );
             })}
@@ -130,8 +130,8 @@ export function TagPicker({ tags, onChange }: { tags: string[]; onChange: (tags:
         </View>
       ))}
       {tags.filter((tag) => !known.has(tag)).map((tag) => (
-        <Pressable key={tag} onPress={() => toggle(tag)} style={[styles.tagChip, { backgroundColor: theme.brand }]}>
-          <Text style={{ color: "#fff", fontSize: 12 }}>{tagLabel(tag)}</Text>
+        <Pressable key={tag} onPress={() => toggle(tag)} style={[styles.tagChip, { backgroundColor: theme.accent }]}>
+          <Text style={{ color: theme.accentInk, fontSize: 12 }}>{tagLabel(tag)}</Text>
         </Pressable>
       ))}
       <View style={styles.customRow}>

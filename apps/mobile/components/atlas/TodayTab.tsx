@@ -96,8 +96,8 @@ export function TodayTab({
       </Text>
       {note ? <Text style={{ color: theme.muted, fontSize: 13 }}>{note}</Text> : null}
       {onShare ? (
-        <Pressable onPress={onShare} style={[styles.shareBtn, { backgroundColor: "#1F4E8C" }]}>
-          <Text style={{ color: "#fff", fontFamily: "PixelifySans_600SemiBold" }}>Share this plan</Text>
+        <Pressable onPress={onShare} style={[styles.shareBtn, { backgroundColor: theme.accent }]}>
+          <Text style={{ color: theme.accentInk, fontFamily: "PixelifySans_600SemiBold" }}>Share this plan</Text>
         </Pressable>
       ) : null}
       {!canEdit ? (
@@ -106,7 +106,7 @@ export function TodayTab({
 
       {nextPlace && nextStop ? (
         <View style={[styles.nextCard, { borderColor: theme.hairline, backgroundColor: theme.bg }]}>
-          <Text style={{ color: "#1F4E8C", fontSize: 12, fontFamily: "PixelifySans_600SemiBold", letterSpacing: 0.5 }}>
+          <Text style={{ color: theme.accent, fontSize: 12, fontFamily: "PixelifySans_600SemiBold", letterSpacing: 0.5 }}>
             NEXT STOP · {nextIndex + 1} OF {stops.length}
           </Text>
           <Pressable onPress={() => onSelectPlace(nextPlace.id)}>
@@ -119,17 +119,17 @@ export function TodayTab({
           <View style={styles.nextActions}>
             <Pressable
               onPress={() => void openAiInAppBrowser(googlePlaceDirectionsUrl(nextPlace, mode))}
-              style={[styles.directionsBtn, { backgroundColor: theme.brand }]}
+              style={[styles.directionsBtn, { backgroundColor: theme.accent }]}
             >
-              <Text style={{ color: "#fff", fontFamily: "PixelifySans_600SemiBold" }}>Directions</Text>
+              <Text style={{ color: theme.accentInk, fontFamily: "PixelifySans_600SemiBold" }}>Directions</Text>
             </Pressable>
             {canEdit && onMarkVisited ? (
               <Pressable
                 disabled={busy}
                 onPress={() => onMarkVisited(nextPlace.id, today)}
-                style={[styles.markBtn, { backgroundColor: theme.text, opacity: busy ? 0.5 : 1 }]}
+                style={[styles.markBtn, { backgroundColor: theme.accent, opacity: busy ? 0.5 : 1 }]}
               >
-                <Text style={{ color: "#fff", fontFamily: "PixelifySans_600SemiBold" }}>Mark visited</Text>
+                <Text style={{ color: theme.accentInk, fontFamily: "PixelifySans_600SemiBold" }}>Mark visited</Text>
               </Pressable>
             ) : null}
           </View>

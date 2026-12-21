@@ -3,7 +3,7 @@ import { providerFromUrl, isPersistableConversationUrl } from "@via-mx/shared/ai
 import { useCallback, useEffect, useRef, useState, type MutableRefObject } from "react";
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 import WebView from "react-native-webview";
-import type { WebViewHttpErrorEvent, WebViewErrorEvent } from "react-native-webview/lib/WebViewTypes";
+import type { WebViewHttpErrorEvent, WebViewErrorEvent, WebViewMessageEvent } from "react-native-webview/lib/WebViewTypes";
 import type { WebViewNavigation } from "react-native-webview";
 
 import {
@@ -11,7 +11,15 @@ import {
   shouldHideEmbeddedOAuthButtons,
 } from "@/lib/ai/hide-embedded-oauth-buttons";
 import { logHubWebView } from "@/lib/ai/hub-webview-log";
+import {
+  fillScript,
+  guideScript,
+  parsePageMessage,
+  type FillJob,
+  type SetupStep,
+} from "@/lib/ai/page-assistant";
 import { rememberConversationUrl } from "@/lib/ai/resolve-conversation-url";
+import { MCP_URL } from "@/lib/env-web";
 import { useTheme } from "@/providers/ThemeProvider";
 
 const PROVIDERS = PREFERRED_AIS;
@@ -53,6 +61,11 @@ export function AiHubProviderWebViews({
   loadByProvider,
   onLoadByProviderChange,
   remountEpoch,
+  fillJob,
+  onFillResult,
+  guide,
+  onSetupStep,
+  onUrlChange,
 }: {
   mapId: string;
   activeProvider: PreferredAi | null;
@@ -63,6 +76,13 @@ export function AiHubProviderWebViews({
     updater: (prev: ProviderLoadState) => ProviderLoadState,
   ) => void;
   remountEpoch: Partial<Record<PreferredAi, number>>;
+  /** Text waiting to go into the active provider's message box. */
+  fillJob: FillJob | null;
+  onFillResult: (provider: PreferredAi, id: string, ok: boolean) => void;
+  /** Connector walkthrough for the active provider; null once it is connected. */
+  guide: { active: boolean } | null;
+  onSetupStep: (provider: PreferredAi, step: SetupStep) => void;
+  onUrlChange: (provider: PreferredAi, url: string) => void;
 }) {
   const theme = useTheme();
   const webRefs = useRef<Partial<Record<PreferredAi, InstanceType<typeof WebView>>>>({});
@@ -121,11 +141,35 @@ export function AiHubProviderWebViews({
     }
   }, [activeProvider]);
 
+  const guideActive = guide?.active ?? null;
+  const runAssistant = useCallback(() => {
+    if (!activeProvider || !settledRef.current[activeProvider]) return;
+    const web = webRefs.current[activeProvider];
+    if (fillJob) web?.injectJavaScript(fillScript(fillJob));
+    web?.injectJavaScript(
+      guideScript(guideActive === null ? null : { provider: activeProvider, url: MCP_URL, active: guideActive }),
+    );
+  }, [activeProvider, fillJob, guideActive]);
+
+  useEffect(() => {
+    runAssistant();
+  }, [runAssistant]);
+
+  const onPageMessage = useCallback(
+    (provider: PreferredAi, event: WebViewMessageEvent) => {
+      const message = parsePageMessage(event.nativeEvent.data);
+      if (message?.type === "viamx-fill") onFillResult(provider, message.id, message.ok);
+      if (message?.type === "viamx-step") onSetupStep(provider, message.step);
+    },
+    [onFillResult, onSetupStep],
+  );
+
   const makeNavChange = useCallback(
     (provider: PreferredAi) => (nav: WebViewNavigation) => {
       if (shouldHideEmbeddedOAuthButtons(nav.url)) {
         webRefs.current[provider]?.injectJavaScript(HIDE_EMBEDDED_OAUTH_BUTTONS_SCRIPT);
       }
+      onUrlChange(provider, nav.url);
       if (isPersistableConversationUrl(nav.url) && providerFromUrl(nav.url) === provider) {
         void rememberConversationUrl(mapId, nav.url);
       }
@@ -139,7 +183,7 @@ export function AiHubProviderWebViews({
         settleProvider(provider, "nav");
       }
     },
-    [mapId, settleProvider],
+    [mapId, onUrlChange, settleProvider],
   );
 
   const activeLoad = activeProvider ? loadByProvider[activeProvider] : null;
@@ -216,7 +260,9 @@ export function AiHubProviderWebViews({
               if (hideOAuth) {
                 webRefs.current[provider]?.injectJavaScript(HIDE_EMBEDDED_OAUTH_BUTTONS_SCRIPT);
               }
+              if (isActive) runAssistant();
             }}
+            onMessage={(event) => onPageMessage(provider, event)}
             onNavChange={makeNavChange(provider)}
             onError={(event: WebViewErrorEvent) => {
               inFlightRef.current[provider] = false;
@@ -265,6 +311,7 @@ function ProviderWebViewLayer({
   onLoadProgress,
   onLoadEnd,
   onNavChange,
+  onMessage,
   onError,
   onHttpError,
 }: {
@@ -283,6 +330,7 @@ function ProviderWebViewLayer({
   onLoadProgress: (progress: number) => void;
   onLoadEnd: () => void;
   onNavChange: (nav: WebViewNavigation) => void;
+  onMessage: (event: WebViewMessageEvent) => void;
   onError: (event: WebViewErrorEvent) => void;
   onHttpError: (event: WebViewHttpErrorEvent) => void;
 }) {
@@ -323,6 +371,7 @@ function ProviderWebViewLayer({
         onLoadProgress={({ nativeEvent }) => onLoadProgress(nativeEvent.progress)}
         onLoadEnd={onLoadEnd}
         onNavigationStateChange={onNavChange}
+        onMessage={onMessage}
         onError={onError}
         onHttpError={onHttpError}
       />

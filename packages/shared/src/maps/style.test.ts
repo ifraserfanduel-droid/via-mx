@@ -1,15 +1,32 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { PALETTES } from "../theme/tokens.ts";
-import { mapStyleForPalette, mapStyleJson } from "./style.ts";
+import { MAP_COLOURS, mapStyleForPalette, mapStyleJson } from "./style.ts";
 
 const NAMES = ["lcd-sage", "lcd-backlit", "pixel-paper"] as const;
 
-test("each palette's land colour is the palette's own map colour", () => {
+function luminance(hex: string): number {
+  const [r, g, b] = [1, 3, 5].map((i) => {
+    const c = parseInt(hex.slice(i, i + 2), 16) / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+}
+
+function contrast(a: string, b: string): number {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (hi! + 0.05) / (lo! + 0.05);
+}
+
+test("map detail stands out instead of washing into the land", () => {
   for (const name of NAMES) {
-    const base = mapStyleForPalette(name).find((rule) => !rule.featureType && rule.elementType === "geometry");
-    assert.equal(base?.stylers[0]?.color, PALETTES[name].map);
+    const c = MAP_COLOURS[name];
+    assert.ok(contrast(c.water, c.land) >= 1.6, `${name} water ${contrast(c.water, c.land)}`);
+    assert.ok(contrast(c.park, c.land) >= 1.35, `${name} park ${contrast(c.park, c.land)}`);
+    assert.ok(contrast(c.road, c.roadEdge) >= 2.4, `${name} road ${contrast(c.road, c.roadEdge)}`);
+    for (const ground of [c.land, c.built, c.park, c.halo]) {
+      assert.ok(contrast(c.label, ground) >= 7, `${name} label on ${ground} ${contrast(c.label, ground)}`);
+    }
   }
 });
 

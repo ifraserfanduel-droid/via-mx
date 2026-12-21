@@ -11,7 +11,7 @@ export default function Index() {
   if (loading) {
     return (
       <View style={{ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: theme.bg }}>
-        <ActivityIndicator color={theme.rose} />
+        <ActivityIndicator color={theme.accent} />
       </View>
     );
   }

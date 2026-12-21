@@ -22,9 +22,9 @@ function TileArt({ tile, fill, ink, selected }: { tile: TileGeometry; fill: stri
   const { outline, shadow, dots } = tileShapes(tile);
   return (
     <>
-      <path d={shadow} fill={ink} fillOpacity={0.35} />
-      <path className="pin-wash" d={outline} fill={fill} stroke={ink} strokeWidth={2} />
-      <path d={dots} fill={ink} fillOpacity={0.22} />
+      <path className="pin-mark" d={shadow} fill={ink} fillOpacity={0.35} />
+      <path className="pin-wash pin-edge" d={outline} fill={fill} stroke={ink} strokeWidth={2} />
+      <path className="pin-mark" d={dots} fill={ink} fillOpacity={0.22} />
       {selected ? (
         <path
           d={tileOutlinePath(tile.x - 3, tile.y - 3, tile.size + 6, tile.cut + 1)}
@@ -88,7 +88,7 @@ export function PlacePin({
       data-pin-selected={selected ? "true" : "false"}
     >
       {label ? (
-        <span data-pin-info className="absolute bottom-full left-1/2 z-10 mb-1 -translate-x-1/2 whitespace-nowrap rounded-[2px] bg-ink px-2 py-0.5 text-[11px] font-semibold text-white shadow">
+        <span data-pin-info className="absolute bottom-full left-1/2 z-10 mb-1 -translate-x-1/2 whitespace-nowrap rounded-[2px] bg-ink px-2 py-0.5 text-[11px] font-semibold text-paper shadow">
           {label}
         </span>
       ) : null}
@@ -171,7 +171,7 @@ function SplitDisc({
             <path d={tile.outline} />
           </clipPath>
         </defs>
-        <path d={tile.shadow} fill={SPLIT_INK} fillOpacity={0.35} />
+        <path className="pin-mark" d={tile.shadow} fill={SPLIT_INK} fillOpacity={0.35} />
         <g clipPath="url(#pin-tile-clip)">
           {ordered.map((slice, index) => (
             <rect
@@ -184,10 +184,10 @@ function SplitDisc({
               fill={families[index].wash}
             />
           ))}
-          <path d={dividers} stroke={SPLIT_INK} strokeWidth={2} fill="none" />
-          <path d={tile.dots} fill={SPLIT_INK} fillOpacity={0.22} />
+          <path className="pin-edge" d={dividers} stroke={SPLIT_INK} strokeWidth={2} fill="none" />
+          <path className="pin-mark" d={tile.dots} fill={SPLIT_INK} fillOpacity={0.22} />
         </g>
-        <path d={tile.outline} fill="none" stroke={SPLIT_INK} strokeWidth={2} />
+        <path className="pin-edge" d={tile.outline} fill="none" stroke={SPLIT_INK} strokeWidth={2} />
         {selected ? (
           <path
             d={tileOutlinePath(PIN_TILE.x - 3, PIN_TILE.y - 3, PIN_TILE.size + 6, PIN_TILE.cut + 1)}
@@ -253,7 +253,7 @@ export function ClusterBubble({
 export function RouteStopMark({ label, glyph }: { label: string; glyph?: IconName | null }) {
   return (
     <span
-      className="grid h-7 min-w-7 place-items-center rounded-full bg-ink px-1 text-[11px] font-semibold text-white shadow"
+      className="grid h-7 min-w-7 place-items-center rounded-full bg-ink px-1 text-[11px] font-semibold text-paper shadow"
       style={{ color: "#fff" }}
       data-icon-mode="mono"
     >

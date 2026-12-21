@@ -114,7 +114,7 @@ export function RouteBar({
         <button
           type="button"
           data-route-pill="all"
-          className={`h-10 shrink-0 rounded-full px-3 text-sm font-medium shadow-sm ${focus === "all" ? "bg-ink text-white" : "bg-card text-ink"}`}
+          className={`h-10 shrink-0 rounded-full px-3 text-sm font-medium shadow-sm ${focus === "all" ? "bg-accent text-accent-ink" : "bg-card text-ink"}`}
           onClick={() => onFocus("all")}
         >
           All stops
@@ -124,7 +124,7 @@ export function RouteBar({
             key={point.key}
             type="button"
             data-route-pill={point.key}
-            className={`h-10 shrink-0 rounded-full px-3 text-sm font-medium shadow-sm ${focus === point.key ? "bg-ink text-white" : "bg-card text-ink"}`}
+            className={`h-10 shrink-0 rounded-full px-3 text-sm font-medium shadow-sm ${focus === point.key ? "bg-accent text-accent-ink" : "bg-card text-ink"}`}
             onClick={() => {
               onFocus(point.key);
               if (!ideasOpen) onToggleIdeas();
@@ -137,7 +137,7 @@ export function RouteBar({
         <button
           type="button"
           data-must-see-toggle
-          className={`h-10 shrink-0 rounded-full px-3 text-sm font-medium shadow-sm ${ideasOpen ? "bg-sea text-white" : "bg-card text-sea"}`}
+          className={`h-10 shrink-0 rounded-full px-3 text-sm font-medium shadow-sm ${ideasOpen ? "bg-accent text-accent-ink" : "bg-card text-sea"}`}
           onClick={onToggleIdeas}
         >
           Must-See Ideas

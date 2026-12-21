@@ -28,9 +28,9 @@ export function ChoiceChips({
               onPress={() => onToggle(option)}
               accessibilityRole="button"
               accessibilityState={{ selected: on }}
-              style={[styles.chip, { backgroundColor: on ? theme.text : theme.map }]}
+              style={[styles.chip, { backgroundColor: on ? theme.accent : theme.map }]}
             >
-              <Text style={{ color: on ? "#fff" : theme.text, fontFamily: "PixelifySans_400Regular", fontSize: 14 }}>{option}</Text>
+              <Text style={{ color: on ? theme.accentInk : theme.text, fontFamily: "PixelifySans_400Regular", fontSize: 14 }}>{option}</Text>
             </Pressable>
           );
         })}

@@ -121,7 +121,7 @@ export function RouteEditor({
               key={card.id}
               type="button"
               data-trip-type={card.id}
-              className={`rounded-2xl border px-3 py-2 text-left text-sm ${draft.tripType === card.id ? "border-ink bg-ink text-white" : "border-line bg-paper"}`}
+              className={`rounded-2xl border px-3 py-2 text-left text-sm ${draft.tripType === card.id ? "border-accent bg-accent text-accent-ink" : "border-line bg-paper"}`}
               onClick={() => onChange({ ...draft, tripType: card.id })}
             >
               <StoredIcon value={card.icon} size={16} /> {card.label}

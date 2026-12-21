@@ -60,10 +60,10 @@ export function HeardFrom({
             <Pressable
               key={option.kind}
               onPress={() => onChange({ ...value, kind: active ? "" : option.kind })}
-              style={[styles.chip, { backgroundColor: active ? theme.brand : theme.map }]}
+              style={[styles.chip, { backgroundColor: active ? theme.accent : theme.map }]}
               accessibilityRole="button"
             >
-              <Text style={{ color: active ? "#fff" : theme.text, fontFamily: "PixelifySans_400Regular", fontSize: 14 }}>{option.label}</Text>
+              <Text style={{ color: active ? theme.accentInk : theme.text, fontFamily: "PixelifySans_400Regular", fontSize: 14 }}>{option.label}</Text>
             </Pressable>
           );
         })}

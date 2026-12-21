@@ -109,7 +109,7 @@ export function TripSurvey({
           <ScrollView contentContainerStyle={styles.scroll}>
             <Text style={{ color: theme.text, fontFamily: "PixelifySans_600SemiBold", marginBottom: 8 }}>{chosen?.label}</Text>
             <Pressable onPress={() => setStep(1)} style={{ marginBottom: 12 }}>
-              <Text style={{ color: theme.rose }}>Change type</Text>
+              <Text style={{ color: theme.accent }}>Change type</Text>
             </Pressable>
             <RouteEditor draft={draft} onChange={setDraft} />
             <View style={[styles.tasteBox, { backgroundColor: theme.map }]}>
@@ -119,7 +119,7 @@ export function TripSurvey({
                 {taste.budget || "Any budget"}
               </Text>
               <Pressable onPress={() => setTweak((value) => !value)} style={{ marginTop: 8 }}>
-                <Text style={{ color: theme.rose }}>{tweak ? "Use my usual taste" : "Tweak for this trip"}</Text>
+                <Text style={{ color: theme.accent }}>{tweak ? "Use my usual taste" : "Tweak for this trip"}</Text>
               </Pressable>
             </View>
             {tweak ? (
@@ -156,9 +156,9 @@ export function TripSurvey({
             <Pressable
               disabled={pending || !named}
               onPress={() => void create()}
-              style={[styles.create, { backgroundColor: theme.text, opacity: pending || !named ? 0.5 : 1 }]}
+              style={[styles.create, { backgroundColor: theme.accent, opacity: pending || !named ? 0.5 : 1 }]}
             >
-              {pending ? <ActivityIndicator color="#fff" /> : <Text style={{ color: "#fff", fontFamily: "PixelifySans_600SemiBold" }}>Create trip</Text>}
+              {pending ? <ActivityIndicator color={theme.accentInk} /> : <Text style={{ color: theme.accentInk, fontFamily: "PixelifySans_600SemiBold" }}>Create trip</Text>}
             </Pressable>
           </ScrollView>
         )}

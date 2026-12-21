@@ -95,7 +95,7 @@ export function PublicMapView({
                   <h2 className="font-serif text-xl">Itinerary</h2>
                   <div className="flex gap-2 overflow-x-auto">
                     {atlas.days.map((day) => (
-                      <button key={day.id} type="button" className={`h-10 shrink-0 rounded-full px-3 text-sm ${day.id === activeDay?.id ? "bg-ink text-white" : "bg-paper-2"}`} onClick={() => setDayId(day.id)}>
+                      <button key={day.id} type="button" className={`h-10 shrink-0 rounded-full px-3 text-sm ${day.id === activeDay?.id ? "bg-accent text-accent-ink" : "bg-paper-2"}`} onClick={() => setDayId(day.id)}>
                         Day {day.dayNumber}
                       </button>
                     ))}
@@ -146,7 +146,7 @@ export function PublicMapView({
             <button
               key={item.id}
               type="button"
-              className={`h-10 shrink-0 rounded-full px-3 text-sm shadow-sm ${filters.listId === item.id ? "bg-ink text-white" : "bg-card"}`}
+              className={`h-10 shrink-0 rounded-full px-3 text-sm shadow-sm ${filters.listId === item.id ? "bg-accent text-accent-ink" : "bg-card"}`}
               onClick={() => setFilters((current) => ({ ...current, listId: current.listId === item.id ? null : item.id }))}
             >
               <StoredIcon value={item.emoji} size={16} /> {item.name}

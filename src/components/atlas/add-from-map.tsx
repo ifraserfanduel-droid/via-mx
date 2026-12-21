@@ -104,7 +104,7 @@ export function AddFromMap({
           <button
             type="submit"
             data-add-to-list
-            className="h-12 w-full rounded-full bg-ink text-base font-semibold text-white disabled:opacity-50"
+            className="h-12 w-full rounded-full bg-accent text-base font-semibold text-accent-ink disabled:opacity-50"
             disabled={pending || (listId === "new" ? newListName.trim().length === 0 : !listId) || (saved != null && saved.listId === listId)}
           >
             {pending ? "Saving" : saved ? (saved.listId === listId ? `Already on ${savedList?.name ?? "this list"}` : "Move to this list") : "Add to list"}

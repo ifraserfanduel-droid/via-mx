@@ -1,9 +1,11 @@
 import { PixelifySans_400Regular, PixelifySans_600SemiBold, PixelifySans_700Bold } from "@expo-google-fonts/pixelify-sans";
 import { Silkscreen_700Bold } from "@expo-google-fonts/silkscreen";
 import { DEFAULT_ICON_MODE } from "@via-mx/shared/icons/mode";
+import { schemeOfPalette } from "@via-mx/shared/theme/mode";
 import { useFonts } from "expo-font";
 import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
+import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
 import { ActivityIndicator, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
@@ -11,14 +13,17 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { IconModeProvider } from "@/components/icons/paint";
 import { AiBrowserProvider } from "@/providers/AiBrowserProvider";
 import { AuthProvider } from "@/providers/AuthProvider";
-import { ThemeProvider, useTheme } from "@/providers/ThemeProvider";
+import { ThemeProvider, useTheme, useUiTheme } from "@/providers/ThemeProvider";
 
 SplashScreen.preventAutoHideAsync();
 
 function Navigation() {
   const theme = useTheme();
+  const { palette } = useUiTheme();
 
   return (
+    <>
+    <StatusBar style={schemeOfPalette(palette) === "dark" ? "light" : "dark"} />
     <Stack
       screenOptions={{
         headerStyle: { backgroundColor: theme.bg },
@@ -34,6 +39,7 @@ function Navigation() {
       <Stack.Screen name="route-editor" options={{ title: "Edit route" }} />
       <Stack.Screen name="m/[slug]" options={{ title: "Public map" }} />
     </Stack>
+    </>
   );
 }
 

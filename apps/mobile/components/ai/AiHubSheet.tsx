@@ -1,6 +1,11 @@
 import BottomSheet, { BottomSheetHandle } from "@gorhom/bottom-sheet";
-import { PREFERRED_AIS, type PreferredAi } from "@via-mx/shared/ai/launch";
-import { providerHomeUrl } from "@via-mx/shared/ai/conversation-url";
+import { connectorStarter, prefilledChatUrl, PREFERRED_AIS, type PreferredAi } from "@via-mx/shared/ai/launch";
+import {
+  isPersistableConversationUrl,
+  isPrefilledLaunchUrl,
+  isProviderEntryUrl,
+  providerHomeUrl,
+} from "@via-mx/shared/ai/conversation-url";
 import {
   memo,
   useCallback,
@@ -19,6 +24,7 @@ import {
   type ProviderLoadState,
 } from "@/components/ai/AiHubProviderWebViews";
 import { AiHubSearchesPanel } from "@/components/ai/AiHubSearchesPanel";
+import { AiSetupGuideBar } from "@/components/ai/AiSetupGuideBar";
 import { AppModal } from "@/components/ui/AppModal";
 import { CloseHitTarget } from "@/components/ui/CloseHitTarget";
 import { AiBrandLogos } from "@/components/icons/AiBrandLogos";
@@ -26,7 +32,9 @@ import { setAndroidAiHubDismiss, type AiHubOpenRequest, type AiHubTab } from "@/
 import { getLastUsedAiProvider, setLastUsedAiProvider } from "@/lib/ai/last-used-ai-provider";
 import { launchPromptInAiHub } from "@/lib/ai/open-ai-hub";
 import { pickConversationUrl, prefetchHubConversationUrls } from "@/lib/ai/prefetch-hub-conversations";
-import { postAiPromptLaunch } from "@/lib/web-api";
+import { hasUsedConnector, launchRoute, SETUP_URL, type SetupStep } from "@/lib/ai/page-assistant";
+import { getConnectedProviders, setConnectedProviders } from "@/lib/ai/setup-store";
+import { fetchAiEvents, postAiPromptLaunch } from "@/lib/web-api";
 import { useTheme } from "@/providers/ThemeProvider";
 
 /** @gorhom/bottom-sheet default handle: padding + indicator (measured chrome is added separately). */
@@ -39,6 +47,9 @@ const AI_TAB_LABELS: Record<PreferredAi, string> = {
   grok: "Grok",
   gemini: "Gemini",
 };
+
+const PROMPT_FILL_TIMEOUT_MS = 15_000;
+const STARTER_FILL_TIMEOUT_MS = 30_000;
 
 const HUB_TABS: { id: AiHubTab; provider?: PreferredAi; label: string }[] = [
   { id: "via", label: "Via-MX" },
@@ -76,6 +87,18 @@ export function AiHubSheet({
   const [snapIndex, setSnapIndex] = useState(AI_HUB_DEFAULT_SNAP_INDEX);
   const [handleHeight, setHandleHeight] = useState(SHEET_HANDLE_CHROME_OFFSET + 88);
 
+  /** Searches waiting to go into an existing thread. */
+  const [pendingPrompt, setPendingPrompt] = useState<Partial<Record<PreferredAi, { id: string; text: string }>>>({});
+  /** Providers whose message box already had its opening text handled since the hub opened. */
+  const [starterDone, setStarterDone] = useState<Partial<Record<PreferredAi, boolean>>>({});
+  const [connected, setConnected] = useState<PreferredAi[] | null>(null);
+  const [setupStep, setSetupStep] = useState<Partial<Record<PreferredAi, SetupStep>>>({});
+  const [guiding, setGuiding] = useState<Partial<Record<PreferredAi, boolean>>>({});
+  const [guideBarHeight, setGuideBarHeight] = useState(0);
+  const liveUrlRef = useRef<Partial<Record<PreferredAi, string>>>({});
+  const threadRef = useRef<Partial<Record<PreferredAi, string>>>({});
+  const promptCountRef = useRef(0);
+
   const snapPoints = useMemo(
     () => [Math.round(windowHeight * 0.75), Math.round(windowHeight * 0.92)],
     [windowHeight],
@@ -87,13 +110,33 @@ export function AiHubSheet({
 
   hubTabRef.current = hubTab;
 
+  const queuePrompt = useCallback((provider: PreferredAi, text: string) => {
+    promptCountRef.current += 1;
+    setPendingPrompt((prev) => ({ ...prev, [provider]: { id: `prompt-${promptCountRef.current}`, text } }));
+  }, []);
+
+  const loadInProvider = useCallback((provider: PreferredAi, url: string) => {
+    liveUrlRef.current[provider] = url;
+    setWebSources((prev) => ({ ...prev, [provider]: url }));
+    setRemountEpoch((prev) => ({ ...prev, [provider]: (prev[provider] ?? 0) + 1 }));
+    setProviderLoad((prev) => ({ ...prev, [provider]: { loading: true, error: null } }));
+  }, []);
+
   useEffect(() => {
+    liveUrlRef.current = {};
+    threadRef.current = {};
+    setPendingPrompt({});
+    setStarterDone({});
+    setSetupStep({});
+    setGuiding({});
+    setConnected(null);
     if (!request) {
       setWebSources({});
       setProviderLoad(INITIAL_PROVIDER_LOAD);
       setRemountEpoch({});
       return;
     }
+    let cancelled = false;
     const provider = request.initialProvider;
     setHubTab(request.initialTab);
     void (async () => {
@@ -108,11 +151,17 @@ export function AiHubSheet({
     setSnapIndex(AI_HUB_DEFAULT_SNAP_INDEX);
     void (async () => {
       const resolved = await prefetchHubConversationUrls(request.mapId);
+      if (cancelled) return;
       const merged = Object.fromEntries(
         PREFERRED_AIS.map((p) => [p, pickConversationUrl(providerHomeUrl(p), resolved[p])]),
       ) as Record<PreferredAi, string>;
+      for (const p of PREFERRED_AIS) {
+        if (isPersistableConversationUrl(merged[p])) threadRef.current[p] = merged[p];
+      }
       if (request.pendingLaunch) {
-        merged[request.pendingLaunch.provider] = request.initialUrl;
+        const target = request.pendingLaunch.provider;
+        if (threadRef.current[target]) queuePrompt(target, request.pendingLaunch.prompt);
+        else merged[target] = request.initialUrl;
       } else if (request.initialTab !== "via") {
         merged[provider] = request.initialUrl;
       }
@@ -125,7 +174,21 @@ export function AiHubSheet({
         summary: request.pendingLaunch.summary,
       }).catch(() => undefined);
     }
-  }, [request]);
+    void (async () => {
+      const [saved, activity] = await Promise.all([
+        getConnectedProviders(),
+        fetchAiEvents(request.mapId).catch(() => null),
+      ]);
+      if (cancelled) return;
+      const events = activity?.events ?? [];
+      const known = PREFERRED_AIS.filter((p) => saved.includes(p) || hasUsedConnector(events, p));
+      setConnected(known);
+      if (known.length > saved.length) void setConnectedProviders(known);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [queuePrompt, request]);
 
   const settleClosed = useCallback(
     (result: "cancel" | "dismiss") => {
@@ -164,23 +227,98 @@ export function AiHubSheet({
         provider: launchTargetProvider,
         prompt,
         summary,
-        setWebUrl: (url) => {
-          const p = launchTargetProvider;
-          setWebSources((prev) => ({ ...prev, [p]: url }));
-          setRemountEpoch((prev) => ({ ...prev, [p]: (prev[p] ?? 0) + 1 }));
-          setProviderLoad((prev) => ({
-            ...prev,
-            [p]: { loading: true, error: null },
-          }));
-          setHubTab(p);
+        setWebUrl: (url) => loadInProvider(launchTargetProvider, url),
+        continueThread: () => {
+          const thread = threadRef.current[launchTargetProvider];
+          const live = liveUrlRef.current[launchTargetProvider];
+          const route = launchRoute({
+            onThread: Boolean(live && isPersistableConversationUrl(live)),
+            onNewChat: Boolean(live && isProviderEntryUrl(live, launchTargetProvider)),
+            hasThread: Boolean(thread),
+          });
+          if (route === "new-chat") return false;
+          if (route === "reload-thread" && live && thread) loadInProvider(launchTargetProvider, thread);
+          queuePrompt(launchTargetProvider, prompt);
+          return true;
         },
         setTab: (tab) => setHubTab(tab),
       });
       void setLastUsedAiProvider(launchTargetProvider);
       request.onPreferredAi?.(launchTargetProvider);
     },
-    [launchTargetProvider, request],
+    [launchTargetProvider, loadInProvider, queuePrompt, request],
   );
+
+  const onUrlChange = useCallback((provider: PreferredAi, url: string) => {
+    liveUrlRef.current[provider] = url;
+    if (isPersistableConversationUrl(url)) threadRef.current[provider] = url;
+  }, []);
+
+  const onFillResult = useCallback(
+    (provider: PreferredAi, id: string, ok: boolean) => {
+      const prompt = pendingPrompt[provider];
+      if (prompt?.id === id) {
+        setPendingPrompt((prev) => ({ ...prev, [provider]: undefined }));
+        // The thread is gone or its page changed: open a new chat with the prompt instead.
+        if (!ok) loadInProvider(provider, prefilledChatUrl(provider, prompt.text));
+      }
+      if (ok) setStarterDone((prev) => ({ ...prev, [provider]: true }));
+    },
+    [loadInProvider, pendingPrompt],
+  );
+
+  const onSetupStep = useCallback((provider: PreferredAi, step: SetupStep) => {
+    setSetupStep((prev) => ({ ...prev, [provider]: step }));
+  }, []);
+
+  const markConnected = useCallback((provider: PreferredAi) => {
+    setGuiding((prev) => ({ ...prev, [provider]: false }));
+    const next = [...(connected ?? []).filter((p) => p !== provider), provider];
+    setConnected(next);
+    void setConnectedProviders(next);
+    // Setup happens on a settings page, so go back to the chat once it is finished.
+    const live = liveUrlRef.current[provider];
+    if (guiding[provider] && live && !isPersistableConversationUrl(live) && !isProviderEntryUrl(live, provider)) {
+      loadInProvider(provider, threadRef.current[provider] ?? providerHomeUrl(provider));
+    }
+  }, [connected, guiding, loadInProvider]);
+
+  const fillJob = useMemo(() => {
+    if (!activeProvider || !request) return null;
+    const prompt = pendingPrompt[activeProvider];
+    if (prompt) return { ...prompt, onlyIfEmpty: false, timeout: PROMPT_FILL_TIMEOUT_MS };
+    const source = webSources[activeProvider];
+    if (!source || starterDone[activeProvider] || isPrefilledLaunchUrl(source)) return null;
+    return {
+      id: `starter-${activeProvider}`,
+      text: connectorStarter(request.map),
+      onlyIfEmpty: true,
+      timeout: STARTER_FILL_TIMEOUT_MS,
+    };
+  }, [activeProvider, pendingPrompt, request, starterDone, webSources]);
+
+  const needsSetup = activeProvider != null && connected != null && !connected.includes(activeProvider);
+  const activeGuiding = activeProvider != null && guiding[activeProvider] === true;
+  const guide = useMemo(
+    () => (needsSetup ? { active: activeGuiding } : null),
+    [activeGuiding, needsSetup],
+  );
+  const activeStep = activeProvider ? setupStep[activeProvider] : undefined;
+  const guideBar =
+    needsSetup && activeProvider && activeStep ? (
+      <AiSetupGuideBar
+        key={activeProvider}
+        provider={activeProvider}
+        name={AI_TAB_LABELS[activeProvider]}
+        step={activeStep}
+        guiding={activeGuiding}
+        onStart={() => setGuiding((prev) => ({ ...prev, [activeProvider]: true }))}
+        onOpenSetup={() => loadInProvider(activeProvider, SETUP_URL[activeProvider])}
+        onDone={() => markConnected(activeProvider)}
+        onHeight={setGuideBarHeight}
+      />
+    ) : null;
+  const pageHeight = guideBar ? Math.max(160, bodyHeight - guideBarHeight) : bodyHeight;
 
   const renderHandle = useCallback(
     (props: ComponentProps<typeof BottomSheetHandle>) => (
@@ -206,7 +344,7 @@ export function AiHubSheet({
                 const active = hubTab === tab.id;
                 const launchDefault =
                   hubTab === "via" && tab.provider != null && tab.provider === launchTargetProvider;
-                const brand = theme.brand;
+                const brand = theme.accent;
                 return (
                   <Pressable
                     key={tab.id}
@@ -240,7 +378,7 @@ export function AiHubSheet({
                       <Text
                         numberOfLines={1}
                         style={{
-                          color: active ? theme.brand : theme.muted,
+                          color: active ? theme.accent : theme.muted,
                           fontFamily: "PixelifySans_700Bold",
                           fontSize: 12,
                         }}
@@ -289,14 +427,20 @@ export function AiHubSheet({
             backgroundStyle={{ backgroundColor: theme.bg }}
           >
             <View style={[styles.bodyStack, { height: bodyHeight }]} collapsable={false} removeClippedSubviews={false}>
+              {guideBar}
               <MemoizedProviderWebViews
                 mapId={request.mapId}
                 activeProvider={activeProvider}
-                bodyHeight={bodyHeight}
+                bodyHeight={pageHeight}
                 sources={webSources}
                 loadByProvider={providerLoad}
                 onLoadByProviderChange={setProviderLoad}
                 remountEpoch={remountEpoch}
+                fillJob={fillJob}
+                onFillResult={onFillResult}
+                guide={guide}
+                onSetupStep={onSetupStep}
+                onUrlChange={onUrlChange}
               />
               <View
                 style={[

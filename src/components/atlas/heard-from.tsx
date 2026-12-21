@@ -50,7 +50,7 @@ export function HeardFrom({
           <button
             key={kind}
             type="button"
-            className={`min-h-11 rounded-full px-3 text-sm ${value.kind === kind ? "bg-[#1F4E8C] text-white" : "bg-paper-2 text-ink"}`}
+            className={`min-h-11 rounded-full px-3 text-sm ${value.kind === kind ? "bg-accent text-accent-ink" : "bg-paper-2 text-ink"}`}
             onClick={() => onChange({ ...value, kind: value.kind === kind ? "" : kind })}
           >
             {label}

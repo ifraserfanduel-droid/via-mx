@@ -24,7 +24,7 @@ export function UnderlineTabs<T extends string>({
                 {
                   color: active ? theme.text : theme.muted,
                   fontFamily: active ? "PixelifySans_600SemiBold" : "PixelifySans_400Regular",
-                  borderBottomColor: active ? theme.rose : "transparent",
+                  borderBottomColor: active ? theme.accent : "transparent",
                 },
               ]}
             >

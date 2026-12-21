@@ -108,7 +108,7 @@ export function PasteLink({
             <textarea className={controlClass} rows={2} value={note} onChange={(event) => setNote(event.target.value)} />
           </label>
           {placeId ? (
-            <button type="button" className="inline-flex min-h-11 items-center rounded-full bg-[#1F4E8C] px-4 text-sm font-semibold text-white disabled:opacity-50" disabled={pending} onClick={() => save()}>
+            <button type="button" className="inline-flex min-h-11 items-center rounded-full bg-accent px-4 text-sm font-semibold text-accent-ink disabled:opacity-50" disabled={pending} onClick={() => save()}>
               Add this source
             </button>
           ) : (

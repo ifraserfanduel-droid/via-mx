@@ -34,3 +34,7 @@ test("gemini thread URLs are persistable", () => {
   assert.equal(isPersistableConversationUrl("https://gemini.google.com/app/a1b2c3d4e5f67890"), true);
   assert.equal(isPersistableConversationUrl("https://gemini.google.com/app"), false);
 });
+
+test("grok threads on the current /c/ path are resumed", () => {
+  assert.equal(isPersistableConversationUrl("https://grok.com/c/11111111-2222-3333-4444-555555555555"), true);
+});

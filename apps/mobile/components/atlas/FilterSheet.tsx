@@ -13,7 +13,6 @@ import { StoredIcon, ViaIcon } from "@/components/icons/ViaIcon";
 import { CloseHitTarget } from "@/components/ui/CloseHitTarget";
 import { useTheme } from "@/providers/ThemeProvider";
 
-const ROSE = "#E11D48";
 
 const GROUP_LABEL: Record<TagGroup, string> = {
   Dietary: "Dietary",
@@ -173,11 +172,11 @@ function TagLink({ active, onPress, children }: { active: boolean; onPress: () =
     <Pressable onPress={onPress} accessibilityRole="button" style={styles.tagLink}>
       <Text
         style={{
-          color: active ? ROSE : theme.text,
+          color: active ? theme.accent : theme.text,
           fontFamily: active ? "PixelifySans_600SemiBold" : "PixelifySans_400Regular",
           fontSize: 14,
           textDecorationLine: "underline",
-          textDecorationColor: active ? ROSE : theme.hairline,
+          textDecorationColor: active ? theme.accent : theme.hairline,
         }}
       >
         {children}

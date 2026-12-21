@@ -87,12 +87,12 @@ export function MapLegend({
                 <Pressable
                   key={key}
                   onPress={() => onChange(toggleLegendFilter(filters, tag))}
-                  style={[styles.row, { borderColor: theme.text, backgroundColor: active ? theme.text : theme.surface }]}
+                  style={[styles.row, { borderColor: theme.text, backgroundColor: active ? theme.accent : theme.surface }]}
                   accessibilityRole="button"
                   accessibilityState={{ selected: active }}
                 >
                   <IconTile name={name} size={18} />
-                  <Text style={[styles.rowLabel, { color: active ? theme.bg : theme.text, fontFamily: "PixelifySans_600SemiBold" }]}>{label}</Text>
+                  <Text style={[styles.rowLabel, { color: active ? theme.accentInk : theme.text, fontFamily: "PixelifySans_600SemiBold" }]}>{label}</Text>
                 </Pressable>
               );
             })}
@@ -115,7 +115,6 @@ const styles = StyleSheet.create({
     borderRadius: 2,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "#fff",
     shadowColor: "#000",
     shadowOpacity: 0.45,
     shadowRadius: 0,
@@ -144,7 +143,6 @@ const styles = StyleSheet.create({
     maxWidth: 256,
     maxHeight: 280,
     borderRadius: 2,
-    backgroundColor: "rgba(255,255,255,0.97)",
     padding: 6,
     shadowColor: "#000",
     shadowOpacity: 0.45,

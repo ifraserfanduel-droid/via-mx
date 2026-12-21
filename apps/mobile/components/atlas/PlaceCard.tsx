@@ -107,7 +107,7 @@ export function PlaceCard({
   return (
     <View style={styles.scroll}>
       <Pressable onPress={onBack} accessibilityRole="button">
-        <Text style={{ color: theme.brand, fontFamily: "PixelifySans_600SemiBold", fontSize: 14 }}>Back to list</Text>
+        <Text style={{ color: theme.accent, fontFamily: "PixelifySans_600SemiBold", fontSize: 14 }}>Back to list</Text>
       </Pressable>
       <View style={styles.header}>
         <PlacePin place={place} list={list} mapContext={mapEmojiContext(map)} selected visited={place.visited} size={44} />
@@ -130,10 +130,10 @@ export function PlaceCard({
         ) : null}
         <Pressable
           onPress={() => void Linking.openURL(googlePlaceUrl(place))}
-          style={[styles.actionBtn, { backgroundColor: theme.brand, borderColor: theme.brand }]}
+          style={[styles.actionBtn, { backgroundColor: theme.accent, borderColor: theme.accent }]}
           accessibilityRole="link"
         >
-          <Text style={{ color: "#fff", fontFamily: "PixelifySans_600SemiBold" }}>Directions</Text>
+          <Text style={{ color: theme.accentInk, fontFamily: "PixelifySans_600SemiBold" }}>Directions</Text>
         </Pressable>
       </View>
       <Text style={{ color: theme.text, fontFamily: "PixelifySans_400Regular", fontSize: 14 }}>
@@ -153,11 +153,11 @@ export function PlaceCard({
               onPress={onToggleVisited}
               style={[
                 styles.actionBtn,
-                { backgroundColor: place.visited ? theme.brand : "transparent", borderColor: place.visited ? theme.brand : theme.hairline, opacity: busy ? 0.5 : 1 },
+                { backgroundColor: place.visited ? theme.accent : "transparent", borderColor: place.visited ? theme.accent : theme.hairline, opacity: busy ? 0.5 : 1 },
               ]}
               accessibilityRole="button"
             >
-              <Text style={{ color: place.visited ? "#fff" : theme.text, fontFamily: "PixelifySans_600SemiBold" }}>
+              <Text style={{ color: place.visited ? theme.accentInk : theme.text, fontFamily: "PixelifySans_600SemiBold" }}>
                 {place.visited ? "Visited" : "Mark as visited"}
               </Text>
             </Pressable>
@@ -185,7 +185,7 @@ export function PlaceCard({
         : null}
       {onPasteCommitted && snapshot ? (
         <Pressable onPress={() => setPasting((v) => !v)} style={{ minHeight: 44, justifyContent: "center" }}>
-          <Text style={{ color: theme.brand, fontFamily: "PixelifySans_600SemiBold" }}>Paste a link</Text>
+          <Text style={{ color: theme.accent, fontFamily: "PixelifySans_600SemiBold" }}>Paste a link</Text>
         </Pressable>
       ) : null}
       {pasting && onPasteCommitted && snapshot ? (
@@ -259,9 +259,9 @@ export function PlaceCard({
                   setDayId(day.id);
                   confirmDuplicate(day.id);
                 }}
-                style={[styles.dayChip, { backgroundColor: dayId === day.id ? theme.text : theme.map }]}
+                style={[styles.dayChip, { backgroundColor: dayId === day.id ? theme.accent : theme.map }]}
               >
-                <Text style={{ color: dayId === day.id ? "#fff" : theme.text, fontSize: 13 }}>
+                <Text style={{ color: dayId === day.id ? theme.accentInk : theme.text, fontSize: 13 }}>
                   Day {day.dayNumber}
                   {day.title ? ` · ${day.title}` : ""}
                 </Text>
@@ -290,9 +290,9 @@ export function PlaceCard({
               setNoteBody("");
               setHeard(emptyHeard);
             }}
-            style={[styles.actionBtn, { backgroundColor: theme.text, borderColor: theme.text, opacity: busy ? 0.5 : 1 }]}
+            style={[styles.actionBtn, { backgroundColor: theme.accent, borderColor: theme.accent, opacity: busy ? 0.5 : 1 }]}
           >
-            <Text style={{ color: "#fff", fontFamily: "PixelifySans_600SemiBold" }}>Save note</Text>
+            <Text style={{ color: theme.accentInk, fontFamily: "PixelifySans_600SemiBold" }}>Save note</Text>
           </Pressable>
         </View>
       ) : null}
@@ -315,7 +315,7 @@ export function PlaceCard({
             style={[styles.dateInput, { borderColor: theme.hairline, color: theme.text }]}
           />
           <Pressable onPress={() => setPickersOpen((v) => !v)}>
-            <Text style={{ color: theme.brand, fontFamily: "PixelifySans_600SemiBold" }}>Pin, tags, and price</Text>
+            <Text style={{ color: theme.accent, fontFamily: "PixelifySans_600SemiBold" }}>Pin, tags, and price</Text>
           </Pressable>
           {pickersOpen ? (
             <View style={{ gap: 10 }}>

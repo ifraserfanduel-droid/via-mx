@@ -111,7 +111,7 @@ export function PlanPanel({
             })}
             <button
               type="button"
-              className={`min-h-11 shrink-0 rounded-full border border-line px-3 text-sm ${dayId === "all" ? "bg-ink text-white" : ""}`}
+              className={`min-h-11 shrink-0 rounded-full border border-line px-3 text-sm ${dayId === "all" ? "bg-accent text-accent-ink" : ""}`}
               onClick={() => onDay("all")}
             >
               All days
@@ -144,7 +144,7 @@ export function PlanPanel({
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
-            className="inline-flex min-h-11 items-center rounded-full bg-[#1F4E8C] px-4 text-sm font-semibold text-white disabled:opacity-50"
+            className="inline-flex min-h-11 items-center rounded-full bg-accent px-4 text-sm font-semibold text-accent-ink disabled:opacity-50"
             disabled={pending}
             onClick={() => onCommit(generatePlanAction(snapshot.map.id))}
           >
@@ -236,10 +236,10 @@ function PlanSetup({
       <div>
         <p className="text-xs font-semibold uppercase tracking-wide text-muted">How long</p>
         <div className="mt-2 flex gap-2">
-          <button type="button" className={`min-h-11 flex-1 rounded-full ${span === "one" ? "bg-[#1F4E8C] text-white" : "bg-card"}`} onClick={() => setSpan("one")}>
+          <button type="button" className={`min-h-11 flex-1 rounded-full ${span === "one" ? "bg-accent text-accent-ink" : "bg-card"}`} onClick={() => setSpan("one")}>
             One day
           </button>
-          <button type="button" className={`min-h-11 flex-1 rounded-full ${span === "range" ? "bg-[#1F4E8C] text-white" : "bg-card"}`} onClick={() => setSpan("range")}>
+          <button type="button" className={`min-h-11 flex-1 rounded-full ${span === "range" ? "bg-accent text-accent-ink" : "bg-card"}`} onClick={() => setSpan("range")}>
             Whole trip
           </button>
         </div>
@@ -264,7 +264,7 @@ function PlanSetup({
         <p className="text-xs font-semibold uppercase tracking-wide text-muted">Pace</p>
         <div className="mt-2 flex flex-wrap gap-2">
           {PACES.map((item) => (
-            <button key={item} type="button" className={`min-h-11 rounded-full px-3 text-sm ${pace === item ? "bg-[#1F4E8C] text-white" : "bg-card"}`} onClick={() => setPace(item)}>
+            <button key={item} type="button" className={`min-h-11 rounded-full px-3 text-sm ${pace === item ? "bg-accent text-accent-ink" : "bg-card"}`} onClick={() => setPace(item)}>
               {item}
             </button>
           ))}
@@ -274,7 +274,7 @@ function PlanSetup({
         <p className="text-xs font-semibold uppercase tracking-wide text-muted">Budget</p>
         <div className="mt-2 flex flex-wrap gap-2">
           {BUDGETS.map((item) => (
-            <button key={item} type="button" className={`min-h-11 rounded-full px-3 text-sm ${budget === item ? "bg-[#1F4E8C] text-white" : "bg-card"}`} onClick={() => setBudget(item)}>
+            <button key={item} type="button" className={`min-h-11 rounded-full px-3 text-sm ${budget === item ? "bg-accent text-accent-ink" : "bg-card"}`} onClick={() => setBudget(item)}>
               {item}
             </button>
           ))}
@@ -286,7 +286,7 @@ function PlanSetup({
       </label>
       <button
         type="button"
-        className={`min-h-11 rounded-full px-3 text-sm ${rankBySources ? "bg-[#1F4E8C] text-white" : "bg-card"}`}
+        className={`min-h-11 rounded-full px-3 text-sm ${rankBySources ? "bg-accent text-accent-ink" : "bg-card"}`}
         aria-pressed={rankBySources}
         onClick={() => setRankBySources((value) => !value)}
       >
@@ -296,7 +296,7 @@ function PlanSetup({
         <p className="text-xs font-semibold uppercase tracking-wide text-muted">Getting around</p>
         <div className="mt-2 flex flex-wrap gap-2">
           {TRANSPORTS.map((item) => (
-            <button key={item.id} type="button" className={`min-h-11 rounded-full px-3 text-sm ${transport === item.id ? "bg-ink text-white" : "bg-card"}`} onClick={() => setTransport(item.id)}>
+            <button key={item.id} type="button" className={`min-h-11 rounded-full px-3 text-sm ${transport === item.id ? "bg-accent text-accent-ink" : "bg-card"}`} onClick={() => setTransport(item.id)}>
               {item.label}
             </button>
           ))}
@@ -307,7 +307,7 @@ function PlanSetup({
       ) : null}
       <button
         type="submit"
-        className="inline-flex min-h-11 items-center rounded-full bg-[#E54877] px-4 text-sm font-semibold text-white disabled:opacity-50"
+        className="inline-flex min-h-11 items-center rounded-full bg-accent px-4 text-sm font-semibold text-accent-ink disabled:opacity-50"
         disabled={pending || !canEdit || !startDate}
       >
         Build it myself
@@ -456,7 +456,7 @@ function DayTimeline({
                   </div>
                 ) : null}
               </div>
-              {warning ? <p className="mt-1 text-xs text-[#C8452D]">{warning}</p> : null}
+              {warning ? <p className="mt-1 text-xs text-danger">{warning}</p> : null}
               {canEdit && snapshot.days.length > 1 ? (
                 <label className="mt-2 block text-xs text-muted">
                   Move to day
@@ -543,9 +543,9 @@ function ProposalCard({
   const places = new Map(snapshot.places.map((place) => [place.id, place]));
   const swap = proposal.result.swap;
   return (
-    <section className="space-y-3 rounded-2xl border border-[#1F4E8C] bg-paper p-3" data-plan-proposal>
+    <section className="space-y-3 rounded-2xl border border-accent bg-paper p-3" data-plan-proposal>
       <div>
-        <p className="text-xs font-semibold uppercase tracking-wide text-[#1F4E8C]">Proposal</p>
+        <p className="text-xs font-semibold uppercase tracking-wide text-accent">Proposal</p>
         <h3 className="font-serif text-xl">{proposal.result.summary}</h3>
         {proposal.result.notices.map((notice) => (
           <p key={notice} className="text-sm text-muted">
@@ -561,7 +561,7 @@ function ProposalCard({
               {canEdit ? (
                 <button
                   type="button"
-                  className="mt-2 inline-flex min-h-11 items-center rounded-full bg-[#1F4E8C] px-4 text-sm font-semibold text-white disabled:opacity-50"
+                  className="mt-2 inline-flex min-h-11 items-center rounded-full bg-accent px-4 text-sm font-semibold text-accent-ink disabled:opacity-50"
                   disabled={pending}
                   onClick={() => onCommit(acceptProposalAction(snapshot.map.id, proposal.id, index))}
                 >
@@ -599,7 +599,7 @@ function ProposalCard({
             </li>
           ))}
           {proposal.result.unplaced.map((item) => (
-            <li key={item.placeId} className="text-sm text-[#C8452D]">
+            <li key={item.placeId} className="text-sm text-danger">
               {item.name}: {item.reason}
             </li>
           ))}
@@ -610,7 +610,7 @@ function ProposalCard({
           {swap ? null : (
             <button
               type="button"
-              className="inline-flex min-h-11 items-center rounded-full bg-[#E54877] px-4 text-sm font-semibold text-white disabled:opacity-50"
+              className="inline-flex min-h-11 items-center rounded-full bg-accent px-4 text-sm font-semibold text-accent-ink disabled:opacity-50"
               disabled={pending}
               onClick={() => onCommit(acceptProposalAction(snapshot.map.id, proposal.id))}
             >
@@ -660,7 +660,7 @@ function IconButton({
   children: string;
 }) {
   return (
-    <button type="button" aria-label={label} disabled={disabled} className="min-h-11 rounded-full px-2 text-xs font-semibold text-[#1F4E8C] disabled:opacity-40" onClick={onClick}>
+    <button type="button" aria-label={label} disabled={disabled} className="min-h-11 rounded-full px-2 text-xs font-semibold text-accent disabled:opacity-40" onClick={onClick}>
       {children}
     </button>
   );

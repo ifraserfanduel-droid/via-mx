@@ -113,11 +113,11 @@ export function AddFromMapSheet({
           <Text style={{ color: theme.muted, padding: 16 }}>Long-press the map to pick a spot.</Text>
         ) : pick.status === "loading" ? (
           <View style={styles.center}>
-            <ActivityIndicator color={theme.brand} />
+            <ActivityIndicator color={theme.accent} />
             <Text style={{ color: theme.muted, marginTop: 12, fontFamily: "PixelifySans_400Regular" }}>Fetching the place…</Text>
           </View>
         ) : pick.status === "error" ? (
-          <Text style={{ color: theme.brand, padding: 16, fontFamily: "PixelifySans_400Regular" }}>{pick.message}</Text>
+          <Text style={{ color: theme.accent, padding: 16, fontFamily: "PixelifySans_400Regular" }}>{pick.message}</Text>
         ) : (
           <ScrollView contentContainerStyle={styles.body}>
             <Text style={{ color: theme.text, fontFamily: "Silkscreen_700Bold", fontSize: 22 }}>{pick.place.name}</Text>
@@ -139,14 +139,14 @@ export function AddFromMapSheet({
                 <Pressable
                   key={list.id}
                   onPress={() => setListId(list.id)}
-                  style={[styles.chip, { borderColor: listId === list.id ? theme.brand : theme.hairline }]}
+                  style={[styles.chip, { borderColor: listId === list.id ? theme.accent : theme.hairline }]}
                 >
                   <Text style={{ color: theme.text }}>{list.name}</Text>
                 </Pressable>
               ))}
               <Pressable
                 onPress={() => setListId("new")}
-                style={[styles.chip, { borderColor: listId === "new" ? theme.brand : theme.hairline }]}
+                style={[styles.chip, { borderColor: listId === "new" ? theme.accent : theme.hairline }]}
               >
                 <Text style={{ color: theme.text }}>+ New list</Text>
               </Pressable>
@@ -170,13 +170,13 @@ export function AddFromMapSheet({
               multiline
               style={[styles.notes, { borderColor: theme.hairline, color: theme.text }]}
             />
-            {error ? <Text style={{ color: theme.brand }}>{error}</Text> : null}
+            {error ? <Text style={{ color: theme.accent }}>{error}</Text> : null}
             <Pressable
               disabled={busy || Boolean(saved)}
               onPress={submit}
-              style={[styles.save, { backgroundColor: theme.brand, opacity: busy || saved ? 0.5 : 1 }]}
+              style={[styles.save, { backgroundColor: theme.accent, opacity: busy || saved ? 0.5 : 1 }]}
             >
-              <Text style={{ color: "#fff", fontFamily: "PixelifySans_600SemiBold" }}>{saved ? "Already saved" : "Add to list"}</Text>
+              <Text style={{ color: theme.accentInk, fontFamily: "PixelifySans_600SemiBold" }}>{saved ? "Already saved" : "Add to list"}</Text>
             </Pressable>
           </ScrollView>
         )}

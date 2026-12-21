@@ -41,8 +41,8 @@ export function FilterBar({
     <View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
         <Pressable onPress={() => setOpen(true)} accessibilityRole="button" style={({ pressed }) => [styles.chip, chipStyle(count > 0, theme), pixelPress(pressed, 1)]}>
-          <SlidersIcon color={count > 0 ? theme.bg : theme.text} />
-          <Text style={[styles.chipLabel, { color: count > 0 ? theme.bg : theme.text, fontFamily: "PixelifySans_600SemiBold" }]}>
+          <SlidersIcon color={count > 0 ? theme.accentInk : theme.text} />
+          <Text style={[styles.chipLabel, { color: count > 0 ? theme.accentInk : theme.text, fontFamily: "PixelifySans_600SemiBold" }]}>
             Filter{count > 0 ? ` · ${count}` : ""}
           </Text>
         </Pressable>
@@ -50,7 +50,7 @@ export function FilterBar({
           const active = filters.tags.includes(tag.id);
           return (
             <Pressable key={tag.id} onPress={() => toggleTag(tag.id)} accessibilityRole="button" style={({ pressed }) => [styles.chip, chipStyle(active, theme), pixelPress(pressed, 1)]}>
-              <Text style={[styles.chipLabel, { color: active ? theme.bg : theme.text, fontFamily: "PixelifySans_600SemiBold" }]}>{tag.label}</Text>
+              <Text style={[styles.chipLabel, { color: active ? theme.accentInk : theme.text, fontFamily: "PixelifySans_600SemiBold" }]}>{tag.label}</Text>
             </Pressable>
           );
         })}
@@ -62,7 +62,7 @@ export function FilterBar({
           <Text
             style={[
               styles.chipLabel,
-              { color: filters.visit === "unvisited" ? theme.bg : theme.text, fontFamily: "PixelifySans_600SemiBold" },
+              { color: filters.visit === "unvisited" ? theme.accentInk : theme.text, fontFamily: "PixelifySans_600SemiBold" },
             ]}
           >
             Unvisited
@@ -92,7 +92,7 @@ export function FilterBar({
 }
 
 function chipStyle(active: boolean, theme: ThemeTokens) {
-  return { borderColor: theme.text, backgroundColor: active ? theme.text : theme.surface };
+  return { borderColor: theme.text, backgroundColor: active ? theme.accent : theme.surface };
 }
 
 function SlidersIcon({ color }: { color: string }) {

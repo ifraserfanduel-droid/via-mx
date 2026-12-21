@@ -33,7 +33,7 @@ export function VisitedTab({
           </Text>
         </View>
         <View style={[styles.track, { backgroundColor: theme.hairline }]}>
-          <View style={[styles.fill, { width: `${progress}%`, backgroundColor: theme.rose }]} />
+          <View style={[styles.fill, { width: `${progress}%`, backgroundColor: theme.accent }]} />
         </View>
       </View>
       <FlatList

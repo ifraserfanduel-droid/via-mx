@@ -95,7 +95,7 @@ export function PricePicker({ value, onChange }: { value: number | null; onChang
           key={level}
           type="button"
           aria-pressed={value === level}
-          className={`h-10 rounded-full px-3 text-sm ${value === level ? "bg-ink text-white" : "bg-paper-2"}`}
+          className={`h-10 rounded-full px-3 text-sm ${value === level ? "bg-accent text-accent-ink" : "bg-paper-2"}`}
           onClick={() => onChange(value === level ? null : level)}
         >
           {priceMarks(level)}
@@ -127,7 +127,7 @@ export function TagPicker({ tags, onChange }: { tags: string[]; onChange: (tags:
                   key={tag.id}
                   type="button"
                   aria-pressed={active}
-                  className={`h-9 rounded-full px-3 text-sm ${active ? "bg-ink text-white" : "bg-paper-2"}`}
+                  className={`h-9 rounded-full px-3 text-sm ${active ? "bg-accent text-accent-ink" : "bg-paper-2"}`}
                   onClick={() => toggle(tag.id)}
                 >
                   {tag.label}
@@ -140,7 +140,7 @@ export function TagPicker({ tags, onChange }: { tags: string[]; onChange: (tags:
       {extras.length > 0 ? (
         <div className="flex flex-wrap gap-1.5">
           {extras.map((tag) => (
-            <button key={tag} type="button" className="h-9 rounded-full bg-ink px-3 text-sm text-white" onClick={() => toggle(tag)}>
+            <button key={tag} type="button" className="h-9 rounded-full bg-accent px-3 text-sm text-accent-ink" onClick={() => toggle(tag)}>
               {tagLabel(tag)} ×
             </button>
           ))}

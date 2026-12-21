@@ -70,7 +70,7 @@ export function DaysTab({
       <View style={styles.headRow}>
         <Text style={[styles.heading, { color: theme.text, fontFamily: "Silkscreen_700Bold" }]}>Days</Text>
         <Pressable disabled={busy} onPress={onAddDay} style={styles.addDay}>
-          <Text style={{ color: theme.rose, fontFamily: "PixelifySans_600SemiBold", borderBottomWidth: 2, borderBottomColor: theme.rose }}>
+          <Text style={{ color: theme.accent, fontFamily: "PixelifySans_600SemiBold", borderBottomWidth: 2, borderBottomColor: theme.accent }}>
             Add day
           </Text>
         </Pressable>
@@ -87,9 +87,9 @@ export function DaysTab({
                 <Pressable
                   key={day.id}
                   onPress={() => setDayId(day.id)}
-                  style={[styles.dayPill, { backgroundColor: selected ? theme.text : theme.map }]}
+                  style={[styles.dayPill, { backgroundColor: selected ? theme.accent : theme.map }]}
                 >
-                  <Text style={{ color: selected ? "#fff" : theme.text, fontFamily: "PixelifySans_600SemiBold", fontSize: 14 }}>
+                  <Text style={{ color: selected ? theme.accentInk : theme.text, fontFamily: "PixelifySans_600SemiBold", fontSize: 14 }}>
                     Day {day.dayNumber}
                   </Text>
                 </Pressable>
@@ -123,14 +123,14 @@ export function DaysTab({
                               key={option}
                               disabled={busy}
                               onPress={() => onUpdateStop(stop.id, { travelMode: option })}
-                              style={[styles.modeChip, { backgroundColor: selected ? theme.text : theme.map }]}
+                              style={[styles.modeChip, { backgroundColor: selected ? theme.accent : theme.map }]}
                             >
-                              <Text style={{ color: selected ? "#fff" : theme.text, fontSize: 12 }}>{option}</Text>
+                              <Text style={{ color: selected ? theme.accentInk : theme.text, fontSize: 12 }}>{option}</Text>
                             </Pressable>
                           );
                         })}
                         <Pressable onPress={() => void openAiInAppBrowser(googlePlaceDirectionsUrl(place, mode))} style={{ marginLeft: "auto" }}>
-                          <Text style={{ color: theme.brand, fontFamily: "PixelifySans_600SemiBold", fontSize: 13 }}>Directions</Text>
+                          <Text style={{ color: theme.accent, fontFamily: "PixelifySans_600SemiBold", fontSize: 13 }}>Directions</Text>
                         </Pressable>
                       </View>
                       <View style={styles.stopActions}>
@@ -159,7 +159,7 @@ export function DaysTab({
                     <Pressable
                       key={place.id}
                       onPress={() => setPlaceId(place.id)}
-                      style={[styles.placeChip, { borderColor: placeId === place.id ? theme.brand : theme.hairline }]}
+                      style={[styles.placeChip, { borderColor: placeId === place.id ? theme.accent : theme.hairline }]}
                     >
                       <Text style={{ color: theme.text, fontSize: 13 }} numberOfLines={1}>
                         {place.name}
@@ -180,9 +180,9 @@ export function DaysTab({
                     onAddStop(active.id, placeId, timeLabel.trim() || null);
                     setTimeLabel("");
                   }}
-                  style={[styles.primaryBtn, { backgroundColor: theme.brand, opacity: busy || !placeId ? 0.5 : 1 }]}
+                  style={[styles.primaryBtn, { backgroundColor: theme.accent, opacity: busy || !placeId ? 0.5 : 1 }]}
                 >
-                  <Text style={{ color: "#fff", fontFamily: "PixelifySans_600SemiBold" }}>Add stop</Text>
+                  <Text style={{ color: theme.accentInk, fontFamily: "PixelifySans_600SemiBold" }}>Add stop</Text>
                 </Pressable>
               </View>
 
@@ -194,15 +194,15 @@ export function DaysTab({
                       <Pressable
                         key={option}
                         onPress={() => setRouteMode(option)}
-                        style={[styles.modeChip, { backgroundColor: selected ? theme.text : theme.map }]}
+                        style={[styles.modeChip, { backgroundColor: selected ? theme.accent : theme.map }]}
                       >
-                        <Text style={{ color: selected ? "#fff" : theme.text, fontSize: 12 }}>{option}</Text>
+                        <Text style={{ color: selected ? theme.accentInk : theme.text, fontSize: 12 }}>{option}</Text>
                       </Pressable>
                     );
                   })}
                 </ScrollView>
                 <Pressable disabled={stops.length === 0} onPress={() => void openDayDirections()} style={{ marginTop: 8 }}>
-                  <Text style={{ color: theme.brand, fontFamily: "PixelifySans_600SemiBold" }}>Open route in Google Maps</Text>
+                  <Text style={{ color: theme.accent, fontFamily: "PixelifySans_600SemiBold" }}>Open route in Google Maps</Text>
                 </Pressable>
               </View>
 

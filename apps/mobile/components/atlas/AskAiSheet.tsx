@@ -112,9 +112,9 @@ export function AskAiSheet({
               <Pressable
                 key={item.id}
                 onPress={() => choose(item.id)}
-                style={[styles.chip, { backgroundColor: provider === item.id ? theme.text : theme.map }]}
+                style={[styles.chip, { backgroundColor: provider === item.id ? theme.accent : theme.map }]}
               >
-                <Text style={{ color: provider === item.id ? "#fff" : theme.text, fontFamily: "PixelifySans_600SemiBold" }}>{item.label}</Text>
+                <Text style={{ color: provider === item.id ? theme.accentInk : theme.text, fontFamily: "PixelifySans_600SemiBold" }}>{item.label}</Text>
               </Pressable>
             ))}
           </View>
@@ -128,9 +128,9 @@ export function AskAiSheet({
               <Pressable
                 key={id}
                 onPress={() => setTab(id)}
-                style={[styles.tab, { borderBottomColor: tab === id ? theme.brand : "transparent" }]}
+                style={[styles.tab, { borderBottomColor: tab === id ? theme.accent : "transparent" }]}
               >
-                <Text style={{ color: tab === id ? theme.brand : theme.muted, fontFamily: "PixelifySans_600SemiBold" }}>{label}</Text>
+                <Text style={{ color: tab === id ? theme.accent : theme.muted, fontFamily: "PixelifySans_600SemiBold" }}>{label}</Text>
               </Pressable>
             ))}
           </View>
@@ -205,10 +205,10 @@ export function AskAiSheet({
           ) : null}
 
           <Pressable onPress={() => void openAiInAppBrowser(PLATFORM_CONNECT_URL[provider])} style={[styles.linkRow, { borderColor: theme.hairline }]}>
-            <Text style={{ color: theme.brand, fontFamily: "PixelifySans_600SemiBold" }}>Connect {PROVIDERS.find((item) => item.id === provider)?.label}</Text>
+            <Text style={{ color: theme.accent, fontFamily: "PixelifySans_600SemiBold" }}>Connect {PROVIDERS.find((item) => item.id === provider)?.label}</Text>
           </Pressable>
           <Pressable onPress={() => void openAiInAppBrowser(AI_GUIDE_URL)} style={[styles.linkRow, { borderColor: theme.hairline }]}>
-            <Text style={{ color: theme.brand, fontFamily: "PixelifySans_600SemiBold" }}>Open AI setup guide</Text>
+            <Text style={{ color: theme.accent, fontFamily: "PixelifySans_600SemiBold" }}>Open AI setup guide</Text>
           </Pressable>
         </ScrollView>
       </SafeAreaView>

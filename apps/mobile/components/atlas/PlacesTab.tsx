@@ -182,12 +182,12 @@ export function PlacesTab({
         <Pressable
           onPress={() => void runSearch()}
           disabled={busy || searching || query.trim().length === 0}
-          style={[styles.searchBtn, { backgroundColor: theme.brand, opacity: busy || searching || query.trim().length === 0 ? 0.5 : 1 }]}
+          style={[styles.searchBtn, { backgroundColor: theme.accent, opacity: busy || searching || query.trim().length === 0 ? 0.5 : 1 }]}
         >
-          <Text style={{ color: "#fff", fontFamily: "PixelifySans_600SemiBold" }}>{searching ? "…" : "Search"}</Text>
+          <Text style={{ color: theme.accentInk, fontFamily: "PixelifySans_600SemiBold" }}>{searching ? "…" : "Search"}</Text>
         </Pressable>
       </View>
-      {searchError ? <Text style={{ color: theme.brand, fontSize: 13 }}>{searchError}</Text> : null}
+      {searchError ? <Text style={{ color: theme.accent, fontSize: 13 }}>{searchError}</Text> : null}
       {results.length > 0 ? (
         <View style={[styles.panel, { borderColor: theme.hairline }]}>
           <Text style={[styles.label, { color: theme.muted }]}>Add to</Text>
@@ -196,7 +196,7 @@ export function PlacesTab({
               <Pressable
                 key={list.id}
                 onPress={() => setListId(list.id)}
-                style={[styles.listChip, { borderColor: listId === list.id ? theme.brand : theme.hairline }]}
+                style={[styles.listChip, { borderColor: listId === list.id ? theme.accent : theme.hairline }]}
               >
                 <StoredIcon value={list.emoji} size={16} />
                 <Text style={{ color: theme.text, marginLeft: 4 }}>{list.name}</Text>
@@ -271,13 +271,13 @@ export function PlacesTab({
         <View style={styles.listsActions}>
           {snapshot.lists.length > 0 ? (
             <Pressable onPress={() => setEvery(!allOpen)}>
-              <Text style={{ color: theme.brand, fontFamily: "PixelifySans_600SemiBold", fontSize: 12 }}>
+              <Text style={{ color: theme.accent, fontFamily: "PixelifySans_600SemiBold", fontSize: 12 }}>
                 {allOpen ? "Collapse all" : "Expand all"}
               </Text>
             </Pressable>
           ) : null}
           <Pressable onPress={() => setCreating((v) => !v)}>
-            <Text style={{ color: theme.rose, fontFamily: "PixelifySans_600SemiBold", fontSize: 14 }}>{creating ? "Close" : "New list"}</Text>
+            <Text style={{ color: theme.accent, fontFamily: "PixelifySans_600SemiBold", fontSize: 14 }}>{creating ? "Close" : "New list"}</Text>
           </Pressable>
         </View>
       </View>
@@ -309,14 +309,14 @@ export function PlacesTab({
               setCreating(false);
               setName("");
             }}
-            style={[styles.searchBtn, { backgroundColor: theme.brand, alignSelf: "flex-start", opacity: busy || name.trim().length === 0 ? 0.5 : 1 }]}
+            style={[styles.searchBtn, { backgroundColor: theme.accent, alignSelf: "flex-start", opacity: busy || name.trim().length === 0 ? 0.5 : 1 }]}
           >
-            <Text style={{ color: "#fff", fontFamily: "PixelifySans_600SemiBold" }}>Create list</Text>
+            <Text style={{ color: theme.accentInk, fontFamily: "PixelifySans_600SemiBold" }}>Create list</Text>
           </Pressable>
         </View>
       ) : null}
 
-      {busy ? <ActivityIndicator color={theme.brand} style={{ marginVertical: 8 }} /> : null}
+      {busy ? <ActivityIndicator color={theme.accent} style={{ marginVertical: 8 }} /> : null}
 
       {snapshot.lists.map((list) => {
         const places = listed.filter((place) => place.listId === list.id);
@@ -336,7 +336,7 @@ export function PlacesTab({
                 <Text style={{ color: theme.muted, marginLeft: 4 }}>{open ? "▾" : "▸"}</Text>
               </Pressable>
               <Pressable onPress={() => setEditingListId(editingListId === list.id ? null : list.id)}>
-                <Text style={{ color: theme.rose, fontSize: 12, fontFamily: "PixelifySans_600SemiBold" }}>Icon</Text>
+                <Text style={{ color: theme.accent, fontSize: 12, fontFamily: "PixelifySans_600SemiBold" }}>Icon</Text>
               </Pressable>
             </View>
             {editingListId === list.id ? (

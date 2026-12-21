@@ -83,7 +83,7 @@ export function TodayPanel({
         </p>
         {note ? <p className="mt-1 text-sm text-muted">{note}</p> : null}
         {onShare ? (
-          <button type="button" className="mt-2 inline-flex min-h-11 items-center rounded-full bg-[#1F4E8C] px-4 text-sm font-semibold text-white" onClick={onShare}>
+          <button type="button" className="mt-2 inline-flex min-h-11 items-center rounded-full bg-accent px-4 text-sm font-semibold text-accent-ink" onClick={onShare}>
             Share this plan
           </button>
         ) : null}
@@ -91,7 +91,7 @@ export function TodayPanel({
       </div>
       {nextPlace && nextStop ? (
         <section className="rounded-3xl border border-line bg-card p-4">
-          <p className="text-xs font-semibold uppercase tracking-wide text-[#1F4E8C]">
+          <p className="text-xs font-semibold uppercase tracking-wide text-accent">
             Next stop · {nextIndex + 1} of {stops.length}
           </p>
           <button type="button" className="mt-1 text-left" onClick={() => onSelect(nextPlace.id)}>
@@ -103,7 +103,7 @@ export function TodayPanel({
           </p>
           <div className="mt-3 flex flex-wrap gap-2">
             {directions ? (
-              <a className="inline-flex min-h-11 items-center rounded-full bg-[#E54877] px-4 text-sm font-semibold text-white" href={directions} target="_blank" rel="noreferrer">
+              <a className="inline-flex min-h-11 items-center rounded-full bg-accent px-4 text-sm font-semibold text-accent-ink" href={directions} target="_blank" rel="noreferrer">
                 Directions
               </a>
             ) : null}

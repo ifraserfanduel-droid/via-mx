@@ -25,7 +25,7 @@ export function PersonCard({ pin, onClose }: { pin: PersonPin; onClose: () => vo
             <Text style={{ color: theme.text, fontFamily: "PixelifySans_400Regular", fontSize: 14, marginTop: 8 }}>{pin.statusNote}</Text>
           ) : null}
           <Pressable onPress={() => void Linking.openURL(directions)} accessibilityRole="link" style={{ marginTop: 12 }}>
-            <Text style={{ color: theme.brand, fontFamily: "PixelifySans_600SemiBold", fontSize: 14 }}>Directions</Text>
+            <Text style={{ color: theme.accent, fontFamily: "PixelifySans_600SemiBold", fontSize: 14 }}>Directions</Text>
           </Pressable>
         </Pressable>
       </Pressable>

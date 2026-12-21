@@ -58,7 +58,7 @@ export function PlaceSearchBox({
         accessibilityLabel="Search places"
         style={[styles.input, { color: theme.text, borderColor: theme.hairline, fontFamily: "PixelifySans_400Regular" }]}
       />
-      {error ? <Text style={{ color: theme.brand, fontSize: 13, marginTop: 4 }}>{error}</Text> : null}
+      {error ? <Text style={{ color: theme.accent, fontSize: 13, marginTop: 4 }}>{error}</Text> : null}
       {visibleHits.length > 0 ? (
         <View style={[styles.menu, { borderColor: theme.hairline, backgroundColor: theme.bg }]}>
           {visibleHits.map((hit) => (

@@ -1,6 +1,8 @@
-import { DEFAULT_ICON_MODE, MONO_ICON_INK, type IconMode } from "@via-mx/shared/icons/mode";
+import { DEFAULT_ICON_MODE, type IconMode } from "@via-mx/shared/icons/mode";
 import { createContext, useContext, type ReactNode } from "react";
 import { Circle, Path } from "react-native-svg";
+
+import { useTheme } from "@/providers/ThemeProvider";
 
 export type Paint =
   | "outline"
@@ -65,15 +67,20 @@ export function IconPaintOverrides({ overrides, children }: { overrides: Partial
   return <PaintOverrideContext.Provider value={overrides}>{children}</PaintOverrideContext.Provider>;
 }
 
-function monoPaint(token: Paint): string {
-  const alpha = MONO_ALPHA[token];
-  if (alpha >= 1) return MONO_ICON_INK;
-  return `rgba(12, 74, 110, ${alpha})`;
+/** Ink and background for monochrome icons and pins, taken from the theme so they change with it. */
+export function useMonoFamily(): { ink: string; wash: string } {
+  const theme = useTheme();
+  return { ink: theme.text, wash: theme.surface };
 }
 
-function paintColor(token: Paint, mode: IconMode, overrides: Partial<Record<Paint, string>>): string {
+function monoPaint(token: Paint, ink: string): string {
+  const alpha = Math.round(MONO_ALPHA[token] * 255);
+  return `${ink}${alpha.toString(16).padStart(2, "0")}`;
+}
+
+function paintColor(token: Paint, mode: IconMode, overrides: Partial<Record<Paint, string>>, ink: string): string {
   if (overrides[token]) return overrides[token] as string;
-  return mode === "mono" ? monoPaint(token) : PAINT_COLORS[token];
+  return mode === "mono" ? monoPaint(token, ink) : PAINT_COLORS[token];
 }
 
 export function P({
@@ -89,8 +96,9 @@ export function P({
 }) {
   const mode = useIconMode();
   const overrides = useContext(PaintOverrideContext);
-  const fillColor = fill ? paintColor(fill, mode, overrides) : "none";
-  const strokeColor = stroke ? paintColor(stroke, mode, overrides) : "none";
+  const { ink } = useMonoFamily();
+  const fillColor = fill ? paintColor(fill, mode, overrides, ink) : "none";
+  const strokeColor = stroke ? paintColor(stroke, mode, overrides, ink) : "none";
   return (
     <Path
       d={d}
@@ -120,8 +128,9 @@ export function C({
 }) {
   const mode = useIconMode();
   const overrides = useContext(PaintOverrideContext);
-  const fillColor = fill ? paintColor(fill, mode, overrides) : "none";
-  const strokeColor = stroke ? paintColor(stroke, mode, overrides) : "none";
+  const { ink } = useMonoFamily();
+  const fillColor = fill ? paintColor(fill, mode, overrides, ink) : "none";
+  const strokeColor = stroke ? paintColor(stroke, mode, overrides, ink) : "none";
   return (
     <Circle
       cx={cx}

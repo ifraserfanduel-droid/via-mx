@@ -63,7 +63,7 @@ export default function JoinTripScreen() {
   if (loading) {
     return (
       <View style={[styles.centered, { backgroundColor: theme.bg }]}>
-        <ActivityIndicator color={theme.brand} />
+        <ActivityIndicator color={theme.accent} />
       </View>
     );
   }
@@ -78,17 +78,17 @@ export default function JoinTripScreen() {
       <Pressable
         onPress={() => void joinNative()}
         disabled={busy || !inviteToken}
-        style={[styles.primary, { backgroundColor: theme.brand, opacity: busy ? 0.5 : 1 }]}
+        style={[styles.primary, { backgroundColor: theme.accent, opacity: busy ? 0.5 : 1 }]}
         accessibilityRole="button"
       >
-        <Text style={{ color: "#fff", fontFamily: "PixelifySans_600SemiBold" }}>{busy ? "Joining…" : "Join trip"}</Text>
+        <Text style={{ color: theme.accentInk, fontFamily: "PixelifySans_600SemiBold" }}>{busy ? "Joining…" : "Join trip"}</Text>
       </Pressable>
       <Pressable onPress={() => void openWebJoin()} accessibilityRole="link">
-        <Text style={{ color: theme.brand, fontFamily: "PixelifySans_600SemiBold", borderBottomWidth: 2, borderBottomColor: theme.brand }}>
+        <Text style={{ color: theme.accent, fontFamily: "PixelifySans_600SemiBold", borderBottomWidth: 2, borderBottomColor: theme.accent }}>
           Open web join page
         </Text>
       </Pressable>
-      {error ? <Text style={{ color: theme.brand, fontFamily: "PixelifySans_400Regular" }}>{error}</Text> : null}
+      {error ? <Text style={{ color: theme.accent, fontFamily: "PixelifySans_400Regular" }}>{error}</Text> : null}
     </SafeAreaView>
   );
 }

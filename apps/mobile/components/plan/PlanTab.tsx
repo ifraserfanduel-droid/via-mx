@@ -129,7 +129,7 @@ export function PlanTab({
         </View>
         {days.length > 0 ? (
           <Pressable onPress={() => setEditing((v) => !v)} style={{ minHeight: 44, justifyContent: "center" }}>
-            <Text style={{ color: theme.brand, fontFamily: "PixelifySans_600SemiBold" }}>{editing ? "Close setup" : "Edit dates"}</Text>
+            <Text style={{ color: theme.accent, fontFamily: "PixelifySans_600SemiBold" }}>{editing ? "Close setup" : "Edit dates"}</Text>
           </Pressable>
         ) : null}
       </View>
@@ -180,11 +180,11 @@ export function PlanTab({
                 styles.dayChip,
                 {
                   borderColor: theme.hairline,
-                  backgroundColor: planDayId === "all" ? theme.text : "transparent",
+                  backgroundColor: planDayId === "all" ? theme.accent : "transparent",
                 },
               ]}
             >
-              <Text style={{ color: planDayId === "all" ? "#fff" : theme.text, fontSize: 14 }}>All days</Text>
+              <Text style={{ color: planDayId === "all" ? theme.accentInk : theme.text, fontSize: 14 }}>All days</Text>
             </Pressable>
           </ScrollView>
 
@@ -226,9 +226,9 @@ export function PlanTab({
           <Pressable
             disabled={busy || planBusy}
             onPress={() => void runPlan(() => generatePlan(snapshot.map.id))}
-            style={[styles.pillPrimary, { backgroundColor: "#1F4E8C", opacity: busy || planBusy ? 0.5 : 1 }]}
+            style={[styles.pillPrimary, { backgroundColor: theme.accent, opacity: busy || planBusy ? 0.5 : 1 }]}
           >
-            <Text style={{ color: "#fff", fontFamily: "PixelifySans_600SemiBold" }}>Generate plan</Text>
+            <Text style={{ color: theme.accentInk, fontFamily: "PixelifySans_600SemiBold" }}>Generate plan</Text>
           </Pressable>
           {days.length > 0 ? (
             <Pressable
@@ -242,7 +242,7 @@ export function PlanTab({
             </Pressable>
           ) : null}
           <Pressable onPress={() => setPasting((v) => !v)} style={{ minHeight: 44, justifyContent: "center" }}>
-            <Text style={{ color: theme.brand, fontFamily: "PixelifySans_600SemiBold" }}>Paste a link</Text>
+            <Text style={{ color: theme.accent, fontFamily: "PixelifySans_600SemiBold" }}>Paste a link</Text>
           </Pressable>
         </View>
       ) : (
@@ -253,8 +253,8 @@ export function PlanTab({
         <PasteLinkPanel snapshot={snapshot} busy={busy || planBusy} onDone={() => { setPasting(false); onReload(); }} />
       ) : null}
 
-      {planBusy ? <ActivityIndicator color={theme.brand} /> : null}
-      {planError ? <Text style={{ color: theme.brand }}>{planError}</Text> : null}
+      {planBusy ? <ActivityIndicator color={theme.accent} /> : null}
+      {planError ? <Text style={{ color: theme.accent }}>{planError}</Text> : null}
     </ScrollView>
   );
 }
@@ -297,15 +297,15 @@ function PlanSetup({
       <View style={styles.spanRow}>
         <Pressable
           onPress={() => setSpan("one")}
-          style={[styles.spanBtn, { backgroundColor: span === "one" ? "#1F4E8C" : theme.bg }]}
+          style={[styles.spanBtn, { backgroundColor: span === "one" ? theme.accent : theme.bg }]}
         >
-          <Text style={{ color: span === "one" ? "#fff" : theme.text }}>One day</Text>
+          <Text style={{ color: span === "one" ? theme.accentInk : theme.text }}>One day</Text>
         </Pressable>
         <Pressable
           onPress={() => setSpan("range")}
-          style={[styles.spanBtn, { backgroundColor: span === "range" ? "#1F4E8C" : theme.bg }]}
+          style={[styles.spanBtn, { backgroundColor: span === "range" ? theme.accent : theme.bg }]}
         >
-          <Text style={{ color: span === "range" ? "#fff" : theme.text }}>Whole trip</Text>
+          <Text style={{ color: span === "range" ? theme.accentInk : theme.text }}>Whole trip</Text>
         </Pressable>
       </View>
       <Text style={{ color: theme.text, fontSize: 14 }}>From</Text>
@@ -342,9 +342,9 @@ function PlanSetup({
           <Pressable
             key={item}
             onPress={() => setPace(item)}
-            style={[styles.optChip, { backgroundColor: pace === item ? "#1F4E8C" : theme.bg }]}
+            style={[styles.optChip, { backgroundColor: pace === item ? theme.accent : theme.bg }]}
           >
-            <Text style={{ color: pace === item ? "#fff" : theme.text }}>{item}</Text>
+            <Text style={{ color: pace === item ? theme.accentInk : theme.text }}>{item}</Text>
           </Pressable>
         ))}
       </View>
@@ -354,9 +354,9 @@ function PlanSetup({
           <Pressable
             key={item}
             onPress={() => setBudget(item)}
-            style={[styles.optChip, { backgroundColor: budget === item ? "#1F4E8C" : theme.bg }]}
+            style={[styles.optChip, { backgroundColor: budget === item ? theme.accent : theme.bg }]}
           >
-            <Text style={{ color: budget === item ? "#fff" : theme.text }}>{item}</Text>
+            <Text style={{ color: budget === item ? theme.accentInk : theme.text }}>{item}</Text>
           </Pressable>
         ))}
       </View>
@@ -370,9 +370,9 @@ function PlanSetup({
       />
       <Pressable
         onPress={() => setRankBySources((v) => !v)}
-        style={[styles.optChip, { backgroundColor: rankBySources ? "#1F4E8C" : theme.bg, alignSelf: "flex-start" }]}
+        style={[styles.optChip, { backgroundColor: rankBySources ? theme.accent : theme.bg, alignSelf: "flex-start" }]}
       >
-        <Text style={{ color: rankBySources ? "#fff" : theme.text }}>Rank places seen in more places</Text>
+        <Text style={{ color: rankBySources ? theme.accentInk : theme.text }}>Rank places seen in more places</Text>
       </Pressable>
       <Text style={[styles.setupLabel, { color: theme.muted }]}>GETTING AROUND</Text>
       <View style={styles.chipWrap}>
@@ -380,9 +380,9 @@ function PlanSetup({
           <Pressable
             key={item.id}
             onPress={() => setTransport(item.id)}
-            style={[styles.optChip, { backgroundColor: transport === item.id ? theme.text : theme.bg }]}
+            style={[styles.optChip, { backgroundColor: transport === item.id ? theme.accent : theme.bg }]}
           >
-            <Text style={{ color: transport === item.id ? "#fff" : theme.text }}>{item.label}</Text>
+            <Text style={{ color: transport === item.id ? theme.accentInk : theme.text }}>{item.label}</Text>
           </Pressable>
         ))}
       </View>
@@ -420,9 +420,9 @@ function PlanSetup({
             onDone();
           });
         }}
-        style={[styles.pillPrimary, { backgroundColor: theme.brand, opacity: busy || !isIsoDate(startDate) ? 0.5 : 1 }]}
+        style={[styles.pillPrimary, { backgroundColor: theme.accent, opacity: busy || !isIsoDate(startDate) ? 0.5 : 1 }]}
       >
-        <Text style={{ color: "#fff", fontFamily: "PixelifySans_600SemiBold" }}>Build it myself</Text>
+        <Text style={{ color: theme.accentInk, fontFamily: "PixelifySans_600SemiBold" }}>Build it myself</Text>
       </Pressable>
     </View>
   );
@@ -519,7 +519,7 @@ function DayTimeline({
         </Text>
       </View>
       {dragId ? (
-        <Text style={{ color: theme.brand, fontSize: 13 }}>Tap another stop to move it there, or tap again to cancel.</Text>
+        <Text style={{ color: theme.accent, fontSize: 13 }}>Tap another stop to move it there, or tap again to cancel.</Text>
       ) : null}
       {stops.map((stop, index) => {
         const place = places.get(stop.placeId);
@@ -541,7 +541,7 @@ function DayTimeline({
             }}
             style={[
               styles.stopCard,
-              { borderColor: isDragging ? theme.brand : theme.hairline, backgroundColor: theme.bg },
+              { borderColor: isDragging ? theme.accent : theme.hairline, backgroundColor: theme.bg },
             ]}
           >
             {index > 0 ? (
@@ -591,7 +591,7 @@ function DayTimeline({
                 />
               </View>
             ) : null}
-            {warning ? <Text style={{ color: "#C8452D", fontSize: 12, marginTop: 4 }}>{warning}</Text> : null}
+            {warning ? <Text style={{ color: theme.rose, fontSize: 12, marginTop: 4 }}>{warning}</Text> : null}
             {canEdit && snapshot.days.length > 1 ? (
               <View style={{ marginTop: 8 }}>
                 <Pressable onPress={() => setMoveDayFor(moveDayFor === stop.id ? null : stop.id)}>
@@ -657,7 +657,7 @@ function DayTimeline({
                 <Pressable
                   key={place.id}
                   onPress={() => setAdding(place.id)}
-                  style={[styles.optChip, { borderWidth: 2, borderColor: adding === place.id ? theme.brand : theme.hairline }]}
+                  style={[styles.optChip, { borderWidth: 2, borderColor: adding === place.id ? theme.accent : theme.hairline }]}
                 >
                   <Text style={{ color: theme.text }}>{place.name}</Text>
                 </Pressable>
@@ -678,9 +678,9 @@ function DayTimeline({
                 ]);
               } else run(false);
             }}
-            style={[styles.pillPrimary, { backgroundColor: theme.text, opacity: busy || !adding ? 0.5 : 1 }]}
+            style={[styles.pillPrimary, { backgroundColor: theme.accent, opacity: busy || !adding ? 0.5 : 1 }]}
           >
-            <Text style={{ color: "#fff", fontFamily: "PixelifySans_600SemiBold" }}>Add</Text>
+            <Text style={{ color: theme.accentInk, fontFamily: "PixelifySans_600SemiBold" }}>Add</Text>
           </Pressable>
         </View>
       ) : null}
@@ -692,9 +692,10 @@ function DayTimeline({
 }
 
 function StopAction({ label, disabled, onPress }: { label: string; disabled?: boolean; onPress: () => void }) {
+  const theme = useTheme();
   return (
     <Pressable disabled={disabled} onPress={onPress} style={{ paddingHorizontal: 6, paddingVertical: 8, opacity: disabled ? 0.4 : 1 }}>
-      <Text style={{ color: "#1F4E8C", fontSize: 12, fontFamily: "PixelifySans_600SemiBold" }}>{label}</Text>
+      <Text style={{ color: theme.accent, fontSize: 12, fontFamily: "PixelifySans_600SemiBold" }}>{label}</Text>
     </Pressable>
   );
 }
@@ -716,8 +717,8 @@ function ProposalCard({
   if (!proposal) return null;
   const swap = proposal.result.swap;
   return (
-    <View style={[styles.proposal, { borderColor: "#1F4E8C", backgroundColor: theme.map }]}>
-      <Text style={{ color: "#1F4E8C", fontFamily: "PixelifySans_600SemiBold", fontSize: 12 }}>PROPOSAL</Text>
+    <View style={[styles.proposal, { borderColor: theme.accent, backgroundColor: theme.map }]}>
+      <Text style={{ color: theme.accent, fontFamily: "PixelifySans_600SemiBold", fontSize: 12 }}>PROPOSAL</Text>
       <Text style={{ fontFamily: "Silkscreen_700Bold", fontSize: 20, color: theme.text }}>{proposal.result.summary}</Text>
       {proposal.result.notices.map((notice) => (
         <Text key={notice} style={{ color: theme.muted, fontSize: 14 }}>
@@ -732,9 +733,9 @@ function ProposalCard({
               <Pressable
                 disabled={planBusy}
                 onPress={() => void onRun(() => acceptPlanProposal(snapshot.map.id, proposal.id, index))}
-                style={[styles.pillPrimary, { backgroundColor: "#1F4E8C", marginTop: 8 }]}
+                style={[styles.pillPrimary, { backgroundColor: theme.accent, marginTop: 8 }]}
               >
-                <Text style={{ color: "#fff", fontFamily: "PixelifySans_600SemiBold" }}>Choose</Text>
+                <Text style={{ color: theme.accentInk, fontFamily: "PixelifySans_600SemiBold" }}>Choose</Text>
               </Pressable>
             ) : null}
           </View>
@@ -757,7 +758,7 @@ function ProposalCard({
             </View>
           ))}
           {proposal.result.unplaced.map((item) => (
-            <Text key={item.placeId} style={{ color: "#C8452D", fontSize: 14 }}>
+            <Text key={item.placeId} style={{ color: theme.rose, fontSize: 14 }}>
               {item.name}: {item.reason}
             </Text>
           ))}
@@ -769,9 +770,9 @@ function ProposalCard({
             <Pressable
               disabled={planBusy}
               onPress={() => void onRun(() => acceptPlanProposal(snapshot.map.id, proposal.id))}
-              style={[styles.pillPrimary, { backgroundColor: theme.brand }]}
+              style={[styles.pillPrimary, { backgroundColor: theme.accent }]}
             >
-              <Text style={{ color: "#fff", fontFamily: "PixelifySans_600SemiBold" }}>Accept</Text>
+              <Text style={{ color: theme.accentInk, fontFamily: "PixelifySans_600SemiBold" }}>Accept</Text>
             </Pressable>
           )}
           <Pressable

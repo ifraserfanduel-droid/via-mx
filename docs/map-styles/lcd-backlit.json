@@ -3,15 +3,7 @@
     "elementType": "geometry",
     "stylers": [
       {
-        "color": "#212B1D"
-      }
-    ]
-  },
-  {
-    "elementType": "labels.icon",
-    "stylers": [
-      {
-        "visibility": "off"
+        "color": "#1A2316"
       }
     ]
   },
@@ -19,7 +11,7 @@
     "elementType": "labels.text.fill",
     "stylers": [
       {
-        "color": "#9DB286"
+        "color": "#F1F8E2"
       }
     ]
   },
@@ -27,7 +19,7 @@
     "elementType": "labels.text.stroke",
     "stylers": [
       {
-        "color": "#212B1D"
+        "color": "#0B0F09"
       }
     ]
   },
@@ -36,16 +28,16 @@
     "elementType": "geometry.stroke",
     "stylers": [
       {
-        "color": "#3E5236"
+        "color": "#0B0F09"
       }
     ]
   },
   {
     "featureType": "landscape.man_made",
-    "elementType": "geometry",
+    "elementType": "geometry.fill",
     "stylers": [
       {
-        "color": "#243020"
+        "color": "#28351F"
       }
     ]
   },
@@ -54,7 +46,16 @@
     "elementType": "geometry",
     "stylers": [
       {
-        "color": "#243020"
+        "color": "#28351F"
+      }
+    ]
+  },
+  {
+    "featureType": "landscape.natural.landcover",
+    "elementType": "geometry",
+    "stylers": [
+      {
+        "color": "#26562C"
       }
     ]
   },
@@ -63,7 +64,7 @@
     "elementType": "geometry",
     "stylers": [
       {
-        "color": "#27361F"
+        "color": "#26562C"
       }
     ]
   },
@@ -72,7 +73,7 @@
     "elementType": "geometry.fill",
     "stylers": [
       {
-        "color": "#2F3D2A"
+        "color": "#647A55"
       }
     ]
   },
@@ -81,7 +82,7 @@
     "elementType": "geometry.stroke",
     "stylers": [
       {
-        "color": "#3E5236"
+        "color": "#0B0F09"
       }
     ]
   },
@@ -90,25 +91,25 @@
     "elementType": "geometry.fill",
     "stylers": [
       {
-        "color": "#3A4B34"
+        "color": "#B8943A"
       }
     ]
   },
   {
-    "featureType": "road",
-    "elementType": "labels.text.fill",
+    "featureType": "road.highway",
+    "elementType": "geometry.stroke",
     "stylers": [
       {
-        "color": "#C3D6A8"
+        "color": "#0B0F09"
       }
     ]
   },
   {
-    "featureType": "transit",
+    "featureType": "transit.line",
     "elementType": "geometry",
     "stylers": [
       {
-        "color": "#243020"
+        "color": "#0B0F09"
       }
     ]
   },
@@ -117,16 +118,7 @@
     "elementType": "geometry",
     "stylers": [
       {
-        "color": "#141B12"
-      }
-    ]
-  },
-  {
-    "featureType": "water",
-    "elementType": "labels.text.fill",
-    "stylers": [
-      {
-        "color": "#9DB286"
+        "color": "#17495A"
       }
     ]
   }

@@ -45,8 +45,8 @@ export function RouteBar({ map, travelMode = "driving" }: { map: ClientMap; trav
             </Text>
           </View>
         ))}
-        <Pressable onPress={() => void openDirections()} style={[styles.pill, { backgroundColor: theme.text }]}>
-          <Text style={{ color: "#fff", fontFamily: "PixelifySans_600SemiBold", fontSize: 13 }}>Directions</Text>
+        <Pressable onPress={() => void openDirections()} style={[styles.pill, { backgroundColor: theme.accent }]}>
+          <Text style={{ color: theme.accentInk, fontFamily: "PixelifySans_600SemiBold", fontSize: 13 }}>Directions</Text>
         </Pressable>
       </ScrollView>
     </View>

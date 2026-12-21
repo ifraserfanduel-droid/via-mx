@@ -68,7 +68,7 @@ export function SheetBodyHeader({
       <View style={styles.viewRow}>
         <AtlasViewTabs value={view} onChange={onView} />
         <Pressable onPress={onProfile} accessibilityRole="button">
-          <Text style={{ color: theme.brand, fontFamily: "PixelifySans_600SemiBold", fontSize: 14 }}>Profile</Text>
+          <Text style={{ color: theme.accent, fontFamily: "PixelifySans_600SemiBold", fontSize: 14 }}>Profile</Text>
         </Pressable>
       </View>
       {snapshot && view !== "discover" ? (
@@ -98,12 +98,12 @@ export function SheetBodyHeader({
               <View style={styles.mapActions}>
                 {snapshot.map.kind === "trip" ? (
                   <Pressable onPress={() => router.push({ pathname: "/route-editor", params: { mapId: snapshot.map.id } })}>
-                    <Text style={{ color: theme.brand, fontFamily: "PixelifySans_600SemiBold", fontSize: 14 }}>Edit route</Text>
+                    <Text style={{ color: theme.accent, fontFamily: "PixelifySans_600SemiBold", fontSize: 14 }}>Edit route</Text>
                   </Pressable>
                 ) : null}
                 {onDeleteMap ? (
                   <Pressable disabled={deleting} onPress={confirmDelete}>
-                    <Text style={{ color: theme.brand, fontFamily: "PixelifySans_400Regular", fontSize: 14 }}>Delete map</Text>
+                    <Text style={{ color: theme.accent, fontFamily: "PixelifySans_400Regular", fontSize: 14 }}>Delete map</Text>
                   </Pressable>
                 ) : null}
               </View>

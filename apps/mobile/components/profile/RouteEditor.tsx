@@ -119,7 +119,7 @@ export function RouteEditor({ draft, onChange }: { draft: RouteDraft; onChange: 
           onPress={() => commit({ ...draft, stops: [...draft.stops, emptyStop()] })}
           style={[styles.addStop, { borderColor: theme.hairline }]}
         >
-          <Text style={{ color: theme.rose, fontFamily: "PixelifySans_600SemiBold" }}>Add stop</Text>
+          <Text style={{ color: theme.accent, fontFamily: "PixelifySans_600SemiBold" }}>Add stop</Text>
         </Pressable>
       ) : null}
 

@@ -48,10 +48,11 @@ export async function launchPromptInAiHub(input: {
   summary: string;
   setWebUrl: (url: string) => void;
   setTab: (tab: PreferredAi) => void;
+  /** Puts the prompt in the saved thread. Returns false when a new chat is needed. */
+  continueThread: () => boolean;
 }): Promise<void> {
-  const url = prefilledChatUrl(input.provider, input.prompt);
   input.setTab(input.provider);
-  input.setWebUrl(url);
+  if (!input.continueThread()) input.setWebUrl(prefilledChatUrl(input.provider, input.prompt));
   void postAiPromptLaunch(input.mapId, {
     provider: input.provider,
     prompt_text: input.prompt,

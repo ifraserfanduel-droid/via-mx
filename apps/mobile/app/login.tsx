@@ -21,7 +21,7 @@ export default function LoginScreen() {
   if (loading) {
     return (
       <View style={[styles.safe, styles.loading, { backgroundColor: theme.bg }]}>
-        <ActivityIndicator color={theme.rose} />
+        <ActivityIndicator color={theme.accent} />
       </View>
     );
   }

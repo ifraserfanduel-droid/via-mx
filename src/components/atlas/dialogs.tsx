@@ -245,7 +245,7 @@ export function ConnectPanel({
                 type="button"
                 role="tab"
                 aria-selected={selected}
-                className={`h-11 rounded-full px-4 text-sm font-medium ${selected ? "bg-ink text-white" : "bg-paper text-ink"}`}
+                className={`h-11 rounded-full px-4 text-sm font-medium ${selected ? "bg-accent text-accent-ink" : "bg-paper text-ink"}`}
                 onClick={() => {
                   setPlatformId(id);
                   const matched = apps.some((app) => platformMatches(app.clientName, id));
@@ -260,7 +260,7 @@ export function ConnectPanel({
           })}
         </div>
         {step === 2 && linked ? (
-          <p className="rounded-full bg-[#e5f2ea] px-3 py-2 text-center font-medium text-[#1f6b3a]">
+          <p className="rounded-full bg-paper-2 px-3 py-2 text-center font-medium text-ink">
             ✓ {PLATFORM_LABEL[platformId]} connected!
           </p>
         ) : null}
@@ -417,7 +417,7 @@ export function ConnectPanel({
             </form>
             {error ? <p className="text-danger">{error}</p> : null}
             {fresh ? (
-              <p className="rounded-xl bg-[#f8efe4] px-3 py-2">
+              <p className="rounded-xl bg-paper-2 px-3 py-2">
                 Copy this key now. Via-MX stores only a hash.
                 <span className="mt-1 block break-all font-mono text-xs">{fresh}</span>
               </p>

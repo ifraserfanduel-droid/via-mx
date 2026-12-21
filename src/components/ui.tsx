@@ -57,7 +57,7 @@ export function Modal({
   children: ReactNode;
 }) {
   return (
-    <div className="fixed inset-0 z-[60] flex items-end justify-center bg-ink/50 p-0 sm:items-center sm:p-6" role="presentation" onMouseDown={onClose} data-modal-root>
+    <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/60 p-0 sm:items-center sm:p-6" role="presentation" onMouseDown={onClose} data-modal-root>
       <div
         role="dialog"
         aria-modal="true"

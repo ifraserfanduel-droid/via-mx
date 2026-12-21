@@ -131,10 +131,17 @@ export const AtlasMap = forwardRef(function AtlasMap({
   const emojiContext = useMemo(() => (mapMeta ? mapEmojiContext(mapMeta) : { countryCode: null as string | null }), [mapMeta]);
   const listById = useMemo(() => new Map((lists ?? []).map((list) => [list.id, list])), [lists]);
 
+  // Android draws markers as snapshots, so a theme change has to switch tracking back on to redraw them.
+  const [trackedPalette, setTrackedPalette] = useState(palette);
+  if (trackedPalette !== palette) {
+    setTrackedPalette(palette);
+    setTrackPins(true);
+  }
+
   useEffect(() => {
     const timer = setTimeout(() => setTrackPins(false), 1200);
     return () => clearTimeout(timer);
-  }, [places]);
+  }, [places, palette]);
 
   useEffect(() => {
     if (focusLat == null || focusLng == null) return;

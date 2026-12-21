@@ -40,6 +40,12 @@ export function prefilledChatUrl(provider: PreferredAi, prompt: string): string 
   return `https://grok.com/?q=${q}`;
 }
 
+/** Opening text for a free question, so the assistant knows to use the Via-MX connector. */
+export function connectorStarter(map: ClientMap): string {
+  const name = map.title.trim() || "this map";
+  return `Use the Via-MX connector (MCP) with my map "${name}". Read get_ai_guide and get_user_profile first. My question: `;
+}
+
 /** Trip / city shortcuts that still use playbooks or lighter prompts (not primary food intents). */
 export function quickAsks(map: ClientMap): { label: string; prompt: string }[] {
   const name = map.title.trim() || "this map";

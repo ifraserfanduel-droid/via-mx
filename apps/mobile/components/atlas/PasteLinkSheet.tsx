@@ -137,12 +137,12 @@ export function PasteLinkSheet({
           <Pressable
             disabled={reading || saving || busy || !url.trim()}
             onPress={() => void readLink()}
-            style={[styles.btn, { backgroundColor: theme.brand, opacity: reading ? 0.6 : 1 }]}
+            style={[styles.btn, { backgroundColor: theme.accent, opacity: reading ? 0.6 : 1 }]}
           >
-            <Text style={{ color: "#fff", fontFamily: "PixelifySans_600SemiBold" }}>{reading ? "Reading…" : "Read link"}</Text>
+            <Text style={{ color: theme.accentInk, fontFamily: "PixelifySans_600SemiBold" }}>{reading ? "Reading…" : "Read link"}</Text>
           </Pressable>
-          {reading ? <ActivityIndicator color={theme.brand} /> : null}
-          {error ? <Text style={{ color: theme.brand }}>{error}</Text> : null}
+          {reading ? <ActivityIndicator color={theme.accent} /> : null}
+          {error ? <Text style={{ color: theme.accent }}>{error}</Text> : null}
           {preview ? (
             <View style={[styles.preview, { borderColor: theme.hairline }]}>
               <Text style={{ fontFamily: "PixelifySans_600SemiBold", color: theme.text }}>
@@ -161,9 +161,9 @@ export function PasteLinkSheet({
                 <Pressable
                   disabled={saving || busy}
                   onPress={() => void save()}
-                  style={[styles.btn, { backgroundColor: theme.text, marginTop: 8 }]}
+                  style={[styles.btn, { backgroundColor: theme.accent, marginTop: 8 }]}
                 >
-                  <Text style={{ color: "#fff", fontFamily: "PixelifySans_600SemiBold" }}>Add this source</Text>
+                  <Text style={{ color: theme.accentInk, fontFamily: "PixelifySans_600SemiBold" }}>Add this source</Text>
                 </Pressable>
               ) : (
                 <>
@@ -173,7 +173,7 @@ export function PasteLinkSheet({
                       <Pressable
                         key={list.id}
                         onPress={() => setListId(list.id)}
-                        style={[styles.chip, { borderColor: listId === list.id ? theme.brand : theme.hairline }]}
+                        style={[styles.chip, { borderColor: listId === list.id ? theme.accent : theme.hairline }]}
                       >
                         <Text style={{ color: theme.text }}>{list.name}</Text>
                       </Pressable>
@@ -198,9 +198,9 @@ export function PasteLinkSheet({
                     <Pressable
                       disabled={saving || busy || !listId}
                       onPress={() => void save()}
-                      style={[styles.btn, { backgroundColor: theme.text, marginTop: 12 }]}
+                      style={[styles.btn, { backgroundColor: theme.accent, marginTop: 12 }]}
                     >
-                      <Text style={{ color: "#fff", fontFamily: "PixelifySans_600SemiBold" }}>Save without place match</Text>
+                      <Text style={{ color: theme.accentInk, fontFamily: "PixelifySans_600SemiBold" }}>Save without place match</Text>
                     </Pressable>
                   )}
                 </>

@@ -102,12 +102,12 @@ export function AddPlaceSheet({
           onSubmitEditing={() => void runSearch()}
           returnKeyType="search"
         />
-        <Pressable onPress={() => void runSearch()} style={[styles.searchBtn, { backgroundColor: theme.brand }]}>
-          <Text style={{ color: "#fff", fontFamily: "PixelifySans_600SemiBold" }}>Search</Text>
+        <Pressable onPress={() => void runSearch()} style={[styles.searchBtn, { backgroundColor: theme.accent }]}>
+          <Text style={{ color: theme.accentInk, fontFamily: "PixelifySans_600SemiBold" }}>Search</Text>
         </Pressable>
         {onPasteLink ? (
           <Pressable onPress={onPasteLink} style={{ marginTop: 10, alignItems: "center" }}>
-            <Text style={{ color: theme.brand, fontFamily: "PixelifySans_600SemiBold", borderBottomWidth: 2, borderBottomColor: theme.brand }}>
+            <Text style={{ color: theme.accent, fontFamily: "PixelifySans_600SemiBold", borderBottomWidth: 2, borderBottomColor: theme.accent }}>
               Paste a link
             </Text>
           </Pressable>
@@ -120,15 +120,15 @@ export function AddPlaceSheet({
               onPress={() => setListId(list.id)}
               style={[
                 styles.listChip,
-                { borderColor: listId === list.id ? theme.brand : theme.hairline, backgroundColor: listId === list.id ? `${theme.brand}22` : theme.bg },
+                { borderColor: listId === list.id ? theme.accent : theme.hairline, backgroundColor: listId === list.id ? `${theme.accent}22` : theme.bg },
               ]}
             >
               <Text style={{ color: theme.text, fontFamily: "PixelifySans_400Regular" }}>{list.name}</Text>
             </Pressable>
           ))}
         </ScrollView>
-        {error ? <Text style={{ color: theme.brand, marginTop: 8 }}>{error}</Text> : null}
-        {searching ? <ActivityIndicator style={{ marginTop: 16 }} color={theme.brand} /> : null}
+        {error ? <Text style={{ color: theme.accent, marginTop: 8 }}>{error}</Text> : null}
+        {searching ? <ActivityIndicator style={{ marginTop: 16 }} color={theme.accent} /> : null}
         <ScrollView style={{ marginTop: 12 }}>
           {results.map((place) => (
             <Pressable

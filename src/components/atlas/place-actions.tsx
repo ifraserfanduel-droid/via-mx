@@ -67,7 +67,7 @@ export function PlaceActions({
           type="button"
           data-directions
           data-travel-mode={mode}
-          className={`inline-flex h-11 items-center justify-center rounded-full bg-[#E54877] px-3 text-sm font-semibold text-white shadow-sm ${onShowOnMap ? "" : "col-span-2"}`}
+          className={`inline-flex h-11 items-center justify-center rounded-full bg-accent px-3 text-sm font-semibold text-accent-ink shadow-sm ${onShowOnMap ? "" : "col-span-2"}`}
           onClick={directions}
         >
           Directions
@@ -80,7 +80,7 @@ export function PlaceActions({
             type="button"
             data-mode={item.id}
             aria-pressed={mode === item.id}
-            className={`h-8 flex-1 rounded-full text-xs font-semibold ${mode === item.id ? "bg-ink text-white" : "bg-paper-2 text-muted"}`}
+            className={`h-8 flex-1 rounded-full text-xs font-semibold ${mode === item.id ? "bg-accent text-accent-ink" : "bg-paper-2 text-muted"}`}
             onClick={() => setMode(item.id)}
           >
             {item.label}

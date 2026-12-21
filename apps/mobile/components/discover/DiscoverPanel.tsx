@@ -63,9 +63,9 @@ export function DiscoverPanel({
             setPending(true);
             setAllCities((value) => !value);
           }}
-          style={[styles.toggle, { backgroundColor: allCities ? theme.text : theme.map }]}
+          style={[styles.toggle, { backgroundColor: allCities ? theme.accent : theme.map }]}
         >
-          <Text style={{ color: allCities ? "#fff" : theme.text, fontFamily: "PixelifySans_400Regular", fontSize: 13 }}>
+          <Text style={{ color: allCities ? theme.accentInk : theme.text, fontFamily: "PixelifySans_400Regular", fontSize: 13 }}>
             {allCities ? "All cities" : "This city"}
           </Text>
         </Pressable>
@@ -74,7 +74,7 @@ export function DiscoverPanel({
         Public maps from travelers.
       </Text>
       {error ? <Text style={{ color: theme.rose, marginBottom: 8 }}>{error}</Text> : null}
-      {pending ? <ActivityIndicator color={theme.rose} /> : null}
+      {pending ? <ActivityIndicator color={theme.accent} /> : null}
       {!pending && maps.length === 0 && !error ? (
         <Text style={{ color: theme.muted, fontFamily: "PixelifySans_400Regular" }}>No public maps for this city yet.</Text>
       ) : null}
@@ -90,7 +90,7 @@ export function DiscoverPanel({
           <View style={{ flexDirection: "row", gap: 16, marginTop: 10 }}>
             {onOpenMap ? (
               <Pressable onPress={() => onOpenMap(map.id)} accessibilityRole="button">
-                <Text style={{ color: theme.brand, fontFamily: "PixelifySans_600SemiBold", borderBottomWidth: 2, borderBottomColor: theme.brand }}>
+                <Text style={{ color: theme.accent, fontFamily: "PixelifySans_600SemiBold", borderBottomWidth: 2, borderBottomColor: theme.accent }}>
                   Open map
                 </Text>
               </Pressable>

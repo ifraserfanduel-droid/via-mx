@@ -11,7 +11,7 @@ export function UnderlineButton({
   ...props
 }: PressableProps & { label: string; variant?: Variant }) {
   const theme = useTheme();
-  const color = variant === "primary" ? theme.rose : theme.text;
+  const color = variant === "primary" ? theme.accent : theme.text;
 
   return (
     <Pressable

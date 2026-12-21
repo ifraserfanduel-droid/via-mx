@@ -68,41 +68,41 @@
  */
 :root,
 [data-palette="lcd-sage"] {
-  --paper: #a7b39b;
-  --paper-2: #b7c2ab;
-  --card: #b7c2ab;
-  --ink: #263021;
-  --muted: #364130;
+  --paper: #c3cdb7;
+  --paper-2: #d7dfcd;
+  --card: #d7dfcd;
+  --ink: #161d12;
+  --muted: #333e2c;
   --line: #263021;
-  --rose: #7a2118;
-  --rose-deep: #5e1912;
-  --lilac: #263021;
-  --danger: #7a2118;
+  --rose: #1a4a2d;
+  --rose-deep: #123620;
+  --lilac: #1a4a2d;
+  --danger: #8a1f14;
   --shadow: 3px 3px 0 #263021;
-  --map-surface: #9daa90;
+  --map-surface: #b3bea6;
   --brand: #e54877;
-  --accent: #263021;
-  --accent-ink: #b7c2ab;
-  --dot: #7f8d74;
+  --accent: #1a4a2d;
+  --accent-ink: #f4f8ec;
+  --dot: #95a288;
   color-scheme: light;
 }
 
 [data-palette="lcd-backlit"] {
-  --paper: #1c2419;
-  --paper-2: #243020;
-  --card: #243020;
-  --ink: #c3d6a8;
-  --muted: #9db286;
-  --line: #c3d6a8;
-  --rose: #ff8a7a;
-  --rose-deep: #ff6f5c;
-  --lilac: #c3d6a8;
-  --danger: #ff8a7a;
-  --shadow: 3px 3px 0 #c3d6a8;
-  --map-surface: #212b1d;
+  --paper: #10160e;
+  --paper-2: #1b2417;
+  --card: #1b2417;
+  --ink: #e3efd0;
+  --muted: #b7c9a0;
+  --line: #8fa878;
+  --rose: #f0c24b;
+  --rose-deep: #ffd873;
+  --lilac: #f0c24b;
+  --danger: #ff9a8c;
+  --shadow: 3px 3px 0 #8fa878;
+  --map-surface: #182014;
   --brand: #e54877;
-  --accent: #c3d6a8;
-  --accent-ink: #1c2419;
+  --accent: #f0c24b;
+  --accent-ink: #1a1606;
   --dot: #3e5236;
   color-scheme: dark;
 }
@@ -111,17 +111,17 @@
   --paper: #f1eddf;
   --paper-2: #e8e3d0;
   --card: #fffdf5;
-  --ink: #262d22;
-  --muted: #4f5946;
+  --ink: #1e241b;
+  --muted: #474f40;
   --line: #262d22;
-  --rose: #b3261e;
-  --rose-deep: #8f1d17;
-  --lilac: #262d22;
-  --danger: #b3261e;
+  --rose: #a8320f;
+  --rose-deep: #7f250a;
+  --lilac: #a8320f;
+  --danger: #a32019;
   --shadow: 3px 3px 0 #262d22;
   --map-surface: #e8e3d0;
   --brand: #e54877;
-  --accent: #d9481f;
+  --accent: #a8320f;
   --accent-ink: #fffdf5;
   --dot: #d8d2be;
   color-scheme: light;
@@ -138,6 +138,8 @@
   --color-rose-deep: var(--rose-deep);
   --color-lilac: var(--lilac);
   --color-danger: var(--danger);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
   --color-sea: var(--rose);
   --color-sea-deep: var(--rose-deep);
   --color-gold: var(--lilac);
@@ -563,6 +565,15 @@ button {
   color: var(--ink) !important;
 }
 
+[data-icon-mode="mono"] .pin-edge {
+  stroke: var(--ink);
+}
+
+[data-icon-mode="mono"] .pin-mark {
+  fill: var(--ink);
+}
+
 [data-icon-mode="mono"] .pin-count {
   background: var(--ink) !important;
+  color: var(--paper);
 }

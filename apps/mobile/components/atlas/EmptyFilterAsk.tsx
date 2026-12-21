@@ -39,7 +39,7 @@ export function EmptyFilterAsk({
         accessibilityRole="button"
       >
         <AiBrandLogos size={14} color={theme.text} />
-        <Text style={{ color: theme.rose, fontFamily: "PixelifySans_600SemiBold", borderBottomWidth: 2, borderBottomColor: theme.rose }}>
+        <Text style={{ color: theme.accent, fontFamily: "PixelifySans_600SemiBold", borderBottomWidth: 2, borderBottomColor: theme.accent }}>
           Ask AI to find them
         </Text>
       </Pressable>

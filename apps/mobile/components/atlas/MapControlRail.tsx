@@ -40,7 +40,7 @@ export function MapControlRail({
         <Pressable
           onPress={onPing}
           disabled={pingBusy}
-          style={({ pressed }) => [styles.float, { backgroundColor: theme.bg, borderColor: theme.text, opacity: pingBusy ? 0.6 : 1 }, pixelPress(pressed)]}
+          style={({ pressed }) => [styles.float, { backgroundColor: theme.bg, borderColor: theme.accent, opacity: pingBusy ? 0.6 : 1 }, pixelPress(pressed)]}
           accessibilityRole="button"
         >
           <Text style={[styles.floatLabel, { color: theme.text, fontFamily: "PixelifySans_600SemiBold" }]}>Ping</Text>

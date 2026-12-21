@@ -133,7 +133,7 @@ export default function RouteEditorScreen() {
   if (loading || !id) {
     return (
       <View style={[styles.centered, { backgroundColor: theme.bg }]}>
-        <ActivityIndicator color={theme.brand} />
+        <ActivityIndicator color={theme.accent} />
       </View>
     );
   }
@@ -146,10 +146,10 @@ export default function RouteEditorScreen() {
         </Pressable>
         <Text style={{ fontFamily: "Silkscreen_700Bold", fontSize: 20, color: theme.text }}>Edit route</Text>
         <Pressable disabled={busy} onPress={() => void save()}>
-          <Text style={{ color: theme.brand, fontFamily: "PixelifySans_600SemiBold" }}>{busy ? "Saving…" : "Save"}</Text>
+          <Text style={{ color: theme.accent, fontFamily: "PixelifySans_600SemiBold" }}>{busy ? "Saving…" : "Save"}</Text>
         </Pressable>
       </View>
-      {bootError ? <Text style={{ color: theme.brand, paddingHorizontal: 16 }}>{bootError}</Text> : null}
+      {bootError ? <Text style={{ color: theme.accent, paddingHorizontal: 16 }}>{bootError}</Text> : null}
       <ScrollView contentContainerStyle={styles.scroll}>
         <RouteEditor draft={draft} onChange={setDraft} />
       </ScrollView>

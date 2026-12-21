@@ -54,7 +54,7 @@ export function PlacePhotos({ place }: { place: PlaceRecord }) {
   if (loading && !photos) {
     return (
       <View style={[styles.placeholder, { backgroundColor: theme.map, borderColor: theme.hairline }]}>
-        <ActivityIndicator color={theme.brand} />
+        <ActivityIndicator color={theme.accent} />
       </View>
     );
   }

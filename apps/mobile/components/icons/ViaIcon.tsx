@@ -9,8 +9,7 @@ import { View } from "react-native";
 import Svg, { Path } from "react-native-svg";
 
 import { GLYPHS } from "@/components/icons/glyphs";
-import { useIconMode } from "@/components/icons/paint";
-import { MONO_ICON_INK, MONO_PIN_WASH } from "@via-mx/shared/icons/mode";
+import { useIconMode, useMonoFamily } from "@/components/icons/paint";
 
 export function ViaIcon({
   name,
@@ -41,7 +40,8 @@ export function ViaIcon({
  */
 export function IconTile({ name, size = 22, title }: { name: IconName; size?: number; title?: string }) {
   const mode = useIconMode();
-  const family = mode === "mono" ? { ink: MONO_ICON_INK, wash: MONO_PIN_WASH } : iconFamily(name);
+  const mono = useMonoFamily();
+  const family = mode === "mono" ? mono : iconFamily(name);
   const box = size + INLINE_TILE_PAD * 2;
   const tile = inlineTile(box);
   const { outline, shadow, dots } = tileShapes(tile);

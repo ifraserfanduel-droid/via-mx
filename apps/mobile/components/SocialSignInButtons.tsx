@@ -1,15 +1,16 @@
+import { schemeOfPalette } from "@via-mx/shared/theme/mode";
 import * as AppleAuthentication from "expo-apple-authentication";
 import { useState } from "react";
-import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, useColorScheme, View } from "react-native";
+import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { GoogleLogo } from "@/components/GoogleLogo";
 import { signInWithAppleNative, isAppleSignInAvailable } from "@/lib/auth/apple-sign-in";
 import { signInWithGoogleNative } from "@/lib/auth/google-sign-in";
-import { useTheme } from "@/providers/ThemeProvider";
+import { useTheme, useUiTheme } from "@/providers/ThemeProvider";
 
 export function SocialSignInButtons({ onError }: { onError: (message: string | null) => void }) {
   const theme = useTheme();
-  const scheme = useColorScheme();
+  const { palette } = useUiTheme();
   const [busy, setBusy] = useState<"google" | "apple" | null>(null);
 
   async function run(provider: "google" | "apple") {
@@ -22,7 +23,7 @@ export function SocialSignInButtons({ onError }: { onError: (message: string | n
 
   const disabled = busy !== null;
   const appleStyle =
-    scheme === "dark"
+    schemeOfPalette(palette) === "dark"
       ? AppleAuthentication.AppleAuthenticationButtonStyle.WHITE
       : AppleAuthentication.AppleAuthenticationButtonStyle.BLACK;
 

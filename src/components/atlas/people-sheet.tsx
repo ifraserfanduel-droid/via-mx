@@ -113,7 +113,7 @@ export function LiveLocationPill({
         <button type="button" className="h-9 rounded-full px-3 text-sm font-medium" onClick={onOpen}>
           {label}
         </button>
-        <button type="button" className="h-9 rounded-full bg-sea px-3 text-sm font-medium text-white disabled:opacity-50" disabled={busy} onClick={onPing}>
+        <button type="button" className="h-9 rounded-full bg-accent px-3 text-sm font-medium text-accent-ink disabled:opacity-50" disabled={busy} onClick={onPing}>
           Ping
         </button>
       </div>
@@ -179,14 +179,14 @@ export function PeopleSheet({
             <div className="flex gap-2">
               <button
                 type="button"
-                className={`h-9 rounded-full px-3 text-sm ${inviteRole === "editor" ? "bg-ink text-white" : "bg-paper"}`}
+                className={`h-9 rounded-full px-3 text-sm ${inviteRole === "editor" ? "bg-accent text-accent-ink" : "bg-paper"}`}
                 onClick={() => setInviteRole("editor")}
               >
                 Can edit
               </button>
               <button
                 type="button"
-                className={`h-9 rounded-full px-3 text-sm ${inviteRole === "viewer" ? "bg-ink text-white" : "bg-paper"}`}
+                className={`h-9 rounded-full px-3 text-sm ${inviteRole === "viewer" ? "bg-accent text-accent-ink" : "bg-paper"}`}
                 onClick={() => setInviteRole("viewer")}
               >
                 View only
@@ -269,7 +269,7 @@ export function PeopleSheet({
                 key={item.id}
                 type="button"
                 data-location-choice={item.id}
-                className={`h-9 rounded-full px-3 text-sm ${mode === item.id ? "bg-ink text-white" : "bg-paper"}`}
+                className={`h-9 rounded-full px-3 text-sm ${mode === item.id ? "bg-accent text-accent-ink" : "bg-paper"}`}
                 onClick={() => onMode(item.id)}
               >
                 {item.label}

@@ -23,7 +23,7 @@ export function AtlasViewTabs({ value, onChange }: { value: AtlasView; onChange:
                 fontFamily: active ? "PixelifySans_600SemiBold" : "PixelifySans_400Regular",
                 fontSize: 15,
                 borderBottomWidth: active ? 2 : 0,
-                borderBottomColor: theme.rose,
+                borderBottomColor: theme.accent,
                 paddingBottom: 6,
               }}
             >

@@ -40,15 +40,15 @@ export function LoginForm({ nextPath = "/", initialError = null }: { nextPath?: 
 
   return (
     <div className="grid min-h-dvh lg:grid-cols-2">
-      <section className="hidden flex-col justify-between bg-sea px-10 py-10 text-white lg:flex">
+      <section className="hidden flex-col justify-between bg-accent px-10 py-10 text-accent-ink lg:flex">
         <ViaMxLogo variant="stacked" tone="dark" markSize={84} />
         <div>
           <p className="max-w-md font-serif text-5xl leading-tight">Maps your own AI can keep.</p>
-          <p className="mt-4 max-w-md text-white/80">
+          <p className="mt-4 max-w-md text-accent-ink/90">
             Trips, hometown guides, painted pins, and day routes. Connect ChatGPT, Claude, or Grok.
           </p>
         </div>
-        <p className="flex items-center gap-3 text-sm text-white/80" style={{ color: "#fff" }} data-icon-mode="mono">
+        <p className="flex items-center gap-3 text-sm text-accent-ink/90" data-icon-mode="mono">
           <span className="inline-flex items-center gap-1"><ViaIcon name="tacos" size={16} /> Food</span>
           <span className="inline-flex items-center gap-1"><ViaIcon name="coffee" size={16} /> Coffee</span>
           <span className="inline-flex items-center gap-1"><ViaIcon name="museum" size={16} /> Sights</span>
@@ -110,7 +110,7 @@ export function LoginForm({ nextPath = "/", initialError = null }: { nextPath?: 
 
 function MailNoticeDialog({ notice, onClose }: { notice: MailNotice; onClose: () => void }) {
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-ink/50 p-5" role="presentation">
+    <div className="fixed inset-0 z-50 grid place-items-center bg-black/60 p-5" role="presentation">
       <div
         role="dialog"
         aria-modal="true"

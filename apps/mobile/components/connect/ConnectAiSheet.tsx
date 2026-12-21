@@ -40,14 +40,14 @@ export function ConnectAiSheet({
             style={[styles.linkRow, { borderColor: theme.hairline }]}
             accessibilityRole="link"
           >
-            <Text style={{ color: theme.brand, fontFamily: "PixelifySans_600SemiBold" }}>Open AI setup guide</Text>
+            <Text style={{ color: theme.accent, fontFamily: "PixelifySans_600SemiBold" }}>Open AI setup guide</Text>
           </Pressable>
           <Pressable
             onPress={() => void openAiInAppBrowser(MCP_URL)}
             style={[styles.linkRow, { borderColor: theme.hairline }]}
             accessibilityRole="link"
           >
-            <Text style={{ color: theme.brand, fontFamily: "PixelifySans_600SemiBold" }}>MCP server URL</Text>
+            <Text style={{ color: theme.accent, fontFamily: "PixelifySans_600SemiBold" }}>MCP server URL</Text>
             <Text style={{ color: theme.muted, fontSize: 12, marginTop: 4 }} numberOfLines={2}>
               {MCP_URL}
             </Text>

@@ -2,7 +2,7 @@ import { resolvePalette, type ColorScheme, type PaletteName, type UiTheme } from
 
 export type { ColorScheme } from "./mode";
 
-/** Brand pink for Ask AI and primary CTAs. Identical in every palette on purpose. */
+/** Brand pink for Ask AI and the logo. Identical in every palette on purpose. */
 export const BRAND_PINK = "#E54877";
 
 export interface ThemeTokens {
@@ -18,10 +18,11 @@ export interface ThemeTokens {
   lilac: string;
   /** Errors and destructive actions. */
   rose: string;
-  /** Brand pink used for Ask AI and primary CTAs. */
+  /** Brand pink. Ask AI only: other controls use accent so they follow the theme. */
   brand: string;
-  /** Primary action fill for non-brand buttons. */
+  /** Links, primary buttons and selected chips. The colour that sets each theme apart. */
   accent: string;
+  /** Text and icons on an accent fill. Never use plain white there. */
   accentInk: string;
   /** Dot-matrix texture on icon tiles. */
   dot: string;
@@ -37,46 +38,46 @@ export const PIXEL = {
 } as const;
 
 const lcdSage: ThemeTokens = {
-  bg: "#A7B39B",
-  surface: "#B7C2AB",
-  text: "#263021",
-  muted: "#364130",
+  bg: "#C3CDB7",
+  surface: "#D7DFCD",
+  text: "#161D12",
+  muted: "#333E2C",
   hairline: "#263021",
-  map: "#9DAA90",
-  lilac: "#263021",
-  rose: "#7A2118",
+  map: "#B3BEA6",
+  lilac: "#1A4A2D",
+  rose: "#8A1F14",
   brand: BRAND_PINK,
-  accent: "#263021",
-  accentInk: "#B7C2AB",
-  dot: "#7F8D74",
+  accent: "#1A4A2D",
+  accentInk: "#F4F8EC",
+  dot: "#95A288",
 };
 
 const lcdBacklit: ThemeTokens = {
-  bg: "#1C2419",
-  surface: "#243020",
-  text: "#C3D6A8",
-  muted: "#9DB286",
-  hairline: "#C3D6A8",
-  map: "#212B1D",
-  lilac: "#C3D6A8",
-  rose: "#FF8A7A",
+  bg: "#10160E",
+  surface: "#1B2417",
+  text: "#E3EFD0",
+  muted: "#B7C9A0",
+  hairline: "#8FA878",
+  map: "#182014",
+  lilac: "#F0C24B",
+  rose: "#FF9A8C",
   brand: BRAND_PINK,
-  accent: "#C3D6A8",
-  accentInk: "#1C2419",
+  accent: "#F0C24B",
+  accentInk: "#1A1606",
   dot: "#3E5236",
 };
 
 const pixelPaper: ThemeTokens = {
   bg: "#F1EDDF",
   surface: "#FFFDF5",
-  text: "#262D22",
-  muted: "#4F5946",
+  text: "#1E241B",
+  muted: "#474F40",
   hairline: "#262D22",
   map: "#E8E3D0",
-  lilac: "#262D22",
-  rose: "#B3261E",
+  lilac: "#A8320F",
+  rose: "#A32019",
   brand: BRAND_PINK,
-  accent: "#D9481F",
+  accent: "#A8320F",
   accentInk: "#FFFDF5",
   dot: "#D8D2BE",
 };

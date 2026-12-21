@@ -307,7 +307,7 @@ function ThemePicker({ theme, onChange }: { theme: UiTheme; onChange: (theme: Ui
               role="radio"
               aria-checked={theme === option}
               data-ui-theme-option={option}
-              className={`border-2 px-3 py-3 text-left ${theme === option ? "border-ink bg-paper-2 shadow-[var(--shadow)]" : "border-line bg-card"}`}
+              className={`border-2 px-3 py-3 text-left ${theme === option ? "border-accent bg-paper-2 shadow-[var(--shadow)]" : "border-line bg-card"}`}
               onClick={() => onChange(option)}
             >
               <span className="block text-sm font-medium">{UI_THEME_LABELS[option]}</span>
@@ -317,6 +317,7 @@ function ThemePicker({ theme, onChange }: { theme: UiTheme; onChange: (theme: Ui
                     <span className="flex-1" style={{ backgroundColor: colors.bg }} />
                     <span className="flex-1" style={{ backgroundColor: colors.surface }} />
                     <span className="flex-1" style={{ backgroundColor: colors.text }} />
+                    <span className="flex-1" style={{ backgroundColor: colors.accent }} />
                   </span>
                 ))}
               </span>
@@ -348,7 +349,7 @@ function IconStylePicker({ mode, onChange }: { mode: IconMode; onChange: (mode: 
             <span
               className="mt-2 flex justify-center gap-1.5"
               data-icon-mode={option}
-              style={option === "mono" ? { color: "#0C4A6E" } : undefined}
+              style={option === "mono" ? { color: "var(--ink)" } : undefined}
             >
               {samples.map((name) => (
                 <IconTile key={name} name={name} size={22} />
