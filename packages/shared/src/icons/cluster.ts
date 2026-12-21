@@ -1,3 +1,6 @@
+/** Pixel radius for grouping nearby pins. Smaller than a pin so icons stay separate until they sit closer. */
+export const MAP_CLUSTER_RADIUS_PX = 30;
+
 export interface Clusterable {
   id: string;
   lat: number;
