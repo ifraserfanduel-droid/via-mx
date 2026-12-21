@@ -4,6 +4,7 @@ import { mapEmojiContext } from "@via-mx/shared/places/locale";
 import { pinProps } from "@via-mx/shared/places/pin-view";
 import type { PersonPin } from "@via-mx/shared/collab/model";
 import type { ListRecord, PlaceRecord } from "@via-mx/shared/domain/types";
+import { mapStyleForPalette } from "@via-mx/shared/maps/style";
 import { Component, forwardRef, useImperativeHandle, type ErrorInfo, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Platform, StyleSheet, Text, View } from "react-native";
 import MapView, { Marker, PROVIDER_GOOGLE, type MapPressEvent, type Region } from "react-native-maps";
@@ -16,7 +17,7 @@ export type AtlasMapHandle = {
   fitAll: () => void;
   locateUser: () => void;
 };
-import { useTheme } from "@/providers/ThemeProvider";
+import { useTheme, useUiTheme } from "@/providers/ThemeProvider";
 
 const FALLBACK_REGION: Region = {
   latitude: 55.9533,
@@ -117,6 +118,7 @@ export const AtlasMap = forwardRef(function AtlasMap({
   draftPin?: { latitude: number; longitude: number } | null;
 }, ref) {
   const theme = useTheme();
+  const { palette } = useUiTheme();
   const mapRef = useRef<MapView>(null);
   const [mapFailed, setMapFailed] = useState(false);
   const [region, setRegion] = useState<Region>(() => regionForPlaces(places, centerLat, centerLng));
@@ -124,6 +126,9 @@ export const AtlasMap = forwardRef(function AtlasMap({
   const [expandedCluster, setExpandedCluster] = useState<string | null>(null);
   const mapsKeyConfigured = Boolean(googleMapsApiKey());
   const canMountMap = Platform.OS !== "android" || mapsKeyConfigured;
+  // Apple Maps cannot be recoloured, so iOS uses Google Maps whenever a key is configured.
+  const useGoogleMaps = Platform.OS === "android" || mapsKeyConfigured;
+  const customMapStyle = useMemo(() => mapStyleForPalette(palette), [palette]);
 
   const emojiContext = useMemo(() => (mapMeta ? mapEmojiContext(mapMeta) : { countryCode: null as string | null }), [mapMeta]);
   const listById = useMemo(() => new Map((lists ?? []).map((list) => [list.id, list])), [lists]);
@@ -209,7 +214,8 @@ export const AtlasMap = forwardRef(function AtlasMap({
         <MapView
           ref={mapRef}
           style={StyleSheet.absoluteFill}
-          provider={Platform.OS === "android" ? PROVIDER_GOOGLE : undefined}
+          provider={useGoogleMaps ? PROVIDER_GOOGLE : undefined}
+          customMapStyle={useGoogleMaps ? customMapStyle : undefined}
           initialRegion={region}
           onRegionChangeComplete={setRegion}
           onPress={(event: MapPressEvent) => {

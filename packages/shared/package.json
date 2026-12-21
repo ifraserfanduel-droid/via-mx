@@ -26,6 +26,7 @@
     "./ai/expert-presets": "./src/ai/expert-presets.ts",
     "./ai/source-guided-ask": "./src/ai/source-guided-ask.ts",
     "./maps/route": "./src/maps/route.ts",
+    "./maps/style": "./src/maps/style.ts",
     "./plan/dates": "./src/plan/dates.ts",
     "./collab/model": "./src/collab/model.ts",
     "./theme": "./src/theme/tokens.ts",

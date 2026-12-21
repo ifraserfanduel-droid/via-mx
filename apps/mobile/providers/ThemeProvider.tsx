@@ -1,5 +1,5 @@
 import { type ColorScheme, themeForChoice, type ThemeTokens } from "@via-mx/shared/theme";
-import { DEFAULT_UI_THEME, type UiTheme } from "@via-mx/shared/theme/mode";
+import { DEFAULT_UI_THEME, resolvePalette, type PaletteName, type UiTheme } from "@via-mx/shared/theme/mode";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { useColorScheme } from "react-native";
 
@@ -9,6 +9,8 @@ const ThemeContext = createContext<ThemeTokens | null>(null);
 
 interface UiThemeControls {
   choice: UiTheme;
+  /** The palette actually on screen: the choice, or what Auto resolves to right now. */
+  palette: PaletteName;
   setChoice: (next: UiTheme) => void;
 }
 
@@ -34,7 +36,10 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const tokens = useMemo(() => themeForChoice(choice, scheme), [choice, scheme]);
-  const controls = useMemo(() => ({ choice, setChoice }), [choice, setChoice]);
+  const controls = useMemo(
+    () => ({ choice, palette: resolvePalette(choice, scheme), setChoice }),
+    [choice, scheme, setChoice],
+  );
 
   return (
     <UiThemeContext.Provider value={controls}>

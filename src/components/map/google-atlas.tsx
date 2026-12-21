@@ -9,6 +9,7 @@ import { ClusterBubble, PlacePin, RouteStopMark, pinAccessibleName } from "@/com
 import { PersonAvatar } from "@/components/map/person-pin";
 import { RecenterButton } from "@/components/map/recenter-button";
 import { clusterItems, fanOffset } from "@/lib/icons/cluster";
+import { usePaletteMapId } from "@/lib/maps/palette-map-id";
 import type { PersonPin } from "@/lib/collab/model";
 import { pinProps } from "@/lib/places/pin-view";
 import type { MapRoute } from "@/lib/trips/route";
@@ -68,13 +69,15 @@ export function GoogleAtlas({
 }) {
   const ignoreMapClick = useRef(false);
   const unset = isUnsetCenter(center) && places.length === 0;
+  const paletteMapId = usePaletteMapId(mapId);
   return (
     <APIProvider apiKey={apiKey}>
       <div className="relative h-full w-full">
       <GoogleMap
+        key={paletteMapId}
         defaultCenter={center}
         defaultZoom={unset ? 2 : 12}
-        mapId={mapId}
+        mapId={paletteMapId}
         gestureHandling="greedy"
         disableDefaultUI
         zoomControl
