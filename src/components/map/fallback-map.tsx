@@ -7,7 +7,7 @@ import type { MapFilters } from "@/lib/domain/filters";
 import { ClusterBubble, PlacePin, RouteStopMark, pinAccessibleName } from "@/components/map/place-pin";
 import { PersonAvatar } from "@/components/map/person-pin";
 import { RecenterButton } from "@/components/map/recenter-button";
-import { clusterItems, fanOffset } from "@/lib/icons/cluster";
+import { clusterItems, fanOffset, MAP_CLUSTER_RADIUS_PX } from "@/lib/icons/cluster";
 import type { PersonPin } from "@/lib/collab/model";
 import { pinProps } from "@/lib/places/pin-view";
 import type { MapRoute } from "@/lib/trips/route";
@@ -146,7 +146,7 @@ export function FallbackMap({
       const point = project(place.lat, place.lng, frame);
       return { x: (point.x / 100) * cameraSize.w * zoom, y: (point.y / 100) * cameraSize.h * zoom };
     },
-    48,
+    MAP_CLUSTER_RADIUS_PX,
     stick,
   );
 
@@ -154,6 +154,7 @@ export function FallbackMap({
     <div
       className="relative h-full w-full overflow-hidden chart-surface"
       data-map-stage
+      data-map-zoom={zoom.toFixed(1)}
       data-user-interacted={userHasInteracted ? "true" : "false"}
       data-map-focus={focusedId ?? ""}
     >
@@ -363,7 +364,10 @@ export function FallbackMap({
           onFiltersChange={onFiltersChange}
         />
       </div>
-      <div className={`absolute right-3 z-10 flex flex-col gap-2 ${layout === "app" ? "top-3" : "top-16"}`}>
+      <div
+        className={`absolute right-3 z-30 flex flex-col gap-2 ${layout === "app" ? "top-[4.75rem] lg:top-3" : "top-16"}`}
+        data-map-zoom-stack
+      >
         <button
           type="button"
           className="grid h-11 w-11 place-items-center rounded-full bg-card shadow-md"

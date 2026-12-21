@@ -56,7 +56,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" data-icon-mode="coloured" suppressHydrationWarning className={`${pixelify.variable} ${silkscreen.variable} h-full`}>
+    <html lang="en" data-icon-mode="mono" suppressHydrationWarning className={`${pixelify.variable} ${silkscreen.variable} h-full`}>
       <head>
         <script dangerouslySetInnerHTML={{ __html: ICON_MODE_BOOT_SCRIPT }} />
         <script dangerouslySetInnerHTML={{ __html: UI_THEME_BOOT_SCRIPT }} />

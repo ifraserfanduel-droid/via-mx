@@ -1,4 +1,4 @@
-import { clusterItems, fanOffset } from "@via-mx/shared/icons/cluster";
+import { clusterItems, fanOffset, MAP_CLUSTER_RADIUS_PX } from "@via-mx/shared/icons/cluster";
 import { presentSlices } from "@via-mx/shared/icons/present";
 import { mapEmojiContext } from "@via-mx/shared/places/locale";
 import { pinProps } from "@via-mx/shared/places/pin-view";
@@ -25,8 +25,6 @@ const FALLBACK_REGION: Region = {
   latitudeDelta: 0.08,
   longitudeDelta: 0.08,
 };
-
-const CLUSTER_RADIUS = 44;
 
 class MapErrorBoundary extends Component<
   { children: ReactNode; fallback: ReactNode; onError?: () => void },
@@ -160,7 +158,7 @@ export const AtlasMap = forwardRef(function AtlasMap({
 
   const stick = useMemo(() => new Set(selectedId ? [selectedId] : []), [selectedId]);
   const clusters = useMemo(
-    () => clusterItems(places, project, CLUSTER_RADIUS, stick),
+    () => clusterItems(places, project, MAP_CLUSTER_RADIUS_PX, stick),
     [places, project, stick],
   );
 

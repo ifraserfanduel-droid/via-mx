@@ -30,7 +30,7 @@ export function MapControlRail({
 
   return (
     <div
-      className={`pointer-events-none absolute right-3 z-40 flex flex-col items-end gap-2 text-sm lg:right-4 ${covered ? "max-lg:hidden" : ""} ${bottomClass}`}
+      className={`pointer-events-none absolute right-3 z-40 flex flex-col items-end gap-2 text-sm lg:right-4 ${covered || tucked ? "max-lg:hidden" : ""} ${bottomClass}`}
       data-map-control-rail
     >
       {onShareLocation ? (

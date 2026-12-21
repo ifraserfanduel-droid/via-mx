@@ -57,13 +57,14 @@ export function Modal({
   children: ReactNode;
 }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/50 p-0 sm:items-center sm:p-6" role="presentation" onMouseDown={onClose}>
+    <div className="fixed inset-0 z-[60] flex items-end justify-center bg-ink/50 p-0 sm:items-center sm:p-6" role="presentation" onMouseDown={onClose} data-modal-root>
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="dialog-title"
-        className="max-h-[92dvh] w-full overflow-y-auto border border-line bg-card p-5 shadow-[var(--shadow)] sm:max-w-lg"
+        className="max-h-[92dvh] w-full overflow-y-auto overscroll-contain border border-line bg-card p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-[var(--shadow)] [touch-action:pan-y] [-webkit-overflow-scrolling:touch] sm:max-w-lg"
         onMouseDown={(event) => event.stopPropagation()}
+        onTouchMove={(event) => event.stopPropagation()}
       >
         <div className="mb-4 flex items-start justify-between gap-4 border-b border-line pb-3">
           <h2 id="dialog-title" className="font-serif text-2xl tracking-tight">

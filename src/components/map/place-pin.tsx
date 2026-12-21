@@ -23,7 +23,7 @@ function TileArt({ tile, fill, ink, selected }: { tile: TileGeometry; fill: stri
   return (
     <>
       <path d={shadow} fill={ink} fillOpacity={0.35} />
-      <path d={outline} fill={fill} stroke={ink} strokeWidth={2} />
+      <path className="pin-wash" d={outline} fill={fill} stroke={ink} strokeWidth={2} />
       <path d={dots} fill={ink} fillOpacity={0.22} />
       {selected ? (
         <path
@@ -139,7 +139,7 @@ function SingleDisc({
       <svg viewBox={`0 0 ${BOX} ${BOX}`} width={size} height={size} aria-hidden>
         <TileArt tile={PIN_TILE} fill={family.wash} ink={family.ink} selected={selected} />
       </svg>
-      <span className="absolute inset-0 grid place-items-center" style={{ color: family.ink }} title={iconLabel(icon)}>
+      <span className="pin-ink absolute inset-0 grid place-items-center" style={{ color: family.ink }} title={iconLabel(icon)}>
         <ViaIcon name={icon} size={Math.round(26 * scale)} title={iconLabel(icon)} />
       </span>
     </span>
@@ -175,6 +175,7 @@ function SplitDisc({
         <g clipPath="url(#pin-tile-clip)">
           {ordered.map((slice, index) => (
             <rect
+              className="pin-wash"
               key={slice.key}
               x={sections[index].x}
               y={sections[index].y}
@@ -203,7 +204,7 @@ function SplitDisc({
         return (
           <span
             key={`${slice.key}-icon`}
-            className="absolute grid -translate-x-1/2 -translate-y-1/2 place-items-center"
+            className="pin-ink absolute grid -translate-x-1/2 -translate-y-1/2 place-items-center"
             style={{ left: `${(section.cx / BOX) * 100}%`, top: `${(section.cy / BOX) * 100}%`, color: families[index].ink }}
             title={label}
           >
@@ -236,11 +237,11 @@ export function ClusterBubble({
       <svg viewBox="0 0 48 48" width="48" height="48" aria-hidden>
         <TileArt tile={CLUSTER_TILE} fill={family.wash} ink={family.ink} selected={selected} />
       </svg>
-      <span className="absolute grid place-items-center" style={{ color: family.ink, left: 5, top: 5, width: 36, height: 36 }}>
+      <span className="pin-ink absolute grid place-items-center" style={{ color: family.ink, left: 5, top: 5, width: 36, height: 36 }}>
         <ViaIcon name={name} size={16} />
       </span>
       <span
-        className="absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-[2px] px-1 text-[10px] font-bold text-white"
+        className="pin-count absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-[2px] px-1 text-[10px] font-bold text-white"
         style={{ background: family.ink }}
       >
         {count}

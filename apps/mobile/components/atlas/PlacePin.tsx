@@ -16,7 +16,9 @@ import {
 import Svg, { ClipPath, Defs, G, Path, Rect } from "react-native-svg";
 
 import { GLYPHS } from "@/components/icons/glyphs";
+import { useIconMode } from "@/components/icons/paint";
 import type { IconName } from "@via-mx/shared/icons/catalog";
+import { MONO_ICON_INK, MONO_PIN_WASH } from "@via-mx/shared/icons/mode";
 
 const BOX = 56;
 const BRAND_PINK = "#E54877";
@@ -41,6 +43,11 @@ function TileArt({ tile, fill, ink, selected }: { tile: TileGeometry; fill: stri
       ) : null}
     </>
   );
+}
+
+function pinFamily(icon: ReturnType<typeof resolveIconKey>, mode: ReturnType<typeof useIconMode>) {
+  if (mode === "mono") return { ink: MONO_ICON_INK, wash: MONO_PIN_WASH };
+  return iconFamily(icon);
 }
 
 export function pinAccessibleName(
@@ -80,7 +87,7 @@ function SingleDisc({
   size: number;
   selected: boolean;
 }) {
-  const family = iconFamily(icon);
+  const family = pinFamily(icon, useIconMode());
   const scale = size / BOX;
   const glyphSize = Math.round(26 * scale);
   return (
@@ -105,7 +112,8 @@ function SplitDisc({
   const count = Math.min(slices.length, MAX_PIN_SECTIONS);
   const { sections, dividers } = splitLayout(count);
   const ordered = [...slices].sort((a, b) => b.weight - a.weight).slice(0, sections.length);
-  const families = ordered.map((slice) => iconFamily(resolveIconKey(slice.key)));
+  const mode = useIconMode();
+  const families = ordered.map((slice) => pinFamily(resolveIconKey(slice.key), mode));
   const scale = size / BOX;
   const tile = tileShapes(PIN_TILE);
 
@@ -165,7 +173,7 @@ export function ClusterBubble({
   selected?: boolean;
 }) {
   const name = resolveIconKey(icon);
-  const family = iconFamily(name);
+  const family = pinFamily(name, useIconMode());
   const size = 48;
   return (
     <View style={{ width: size, height: size }} collapsable={false} accessibilityLabel={`${count} places`}>
@@ -291,7 +299,7 @@ const styles = StyleSheet.create({
     width: 16,
     height: 16,
     borderRadius: 2,
-    backgroundColor: "#1F4E8C",
+    backgroundColor: MONO_ICON_INK,
     alignItems: "center",
     justifyContent: "center",
   },

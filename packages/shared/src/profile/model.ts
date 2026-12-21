@@ -64,7 +64,7 @@ export function emptyTaste(): TasteProfile {
 }
 
 export function emptyProfile(): UserProfile {
-  return { homeCity: null, tasteProfile: emptyTaste(), onboardingCompleted: false, preferredAi: null, iconMode: "coloured" };
+  return { homeCity: null, tasteProfile: emptyTaste(), onboardingCompleted: false, preferredAi: null, iconMode: "mono" };
 }
 
 export function normalizePreferredAi(value: unknown): PreferredAi | null {

@@ -168,8 +168,8 @@ function checkIcons() {
     shown.length === 2 && shown[0]?.key === "seafood" && shown[0].weight === 6 && shown[1]?.weight === 2,
     `a 1/8 slice folds into the largest, got ${JSON.stringify(shown)}`,
   );
-  assert(parseIconMode("mono") === "mono" && parseIconMode("nope") === "coloured", "icon mode defaults to coloured");
-  assert(emptyProfile().iconMode === "coloured", "a new profile starts in coloured");
+  assert(parseIconMode("mono") === "mono" && parseIconMode("coloured") === "coloured" && parseIconMode("nope") === "mono", "icon mode defaults to mono");
+  assert(emptyProfile().iconMode === "mono", "a new profile starts in mono");
   const ids = ICONS.map((icon) => icon.id);
   assert(new Set(ids).size === ids.length, "icon ids are unique");
 }

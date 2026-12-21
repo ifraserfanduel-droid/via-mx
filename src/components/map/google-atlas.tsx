@@ -8,7 +8,7 @@ import type { MapFilters } from "@/lib/domain/filters";
 import { ClusterBubble, PlacePin, RouteStopMark, pinAccessibleName } from "@/components/map/place-pin";
 import { PersonAvatar } from "@/components/map/person-pin";
 import { RecenterButton } from "@/components/map/recenter-button";
-import { clusterItems, fanOffset } from "@/lib/icons/cluster";
+import { clusterItems, fanOffset, GOOGLE_UNCLUSTER_ZOOM, MAP_CLUSTER_RADIUS_PX } from "@/lib/icons/cluster";
 import { usePaletteMapId } from "@/lib/maps/palette-map-id";
 import type { PersonPin } from "@/lib/collab/model";
 import { pinProps } from "@/lib/places/pin-view";
@@ -81,7 +81,7 @@ export function GoogleAtlas({
         gestureHandling="greedy"
         disableDefaultUI
         zoomControl
-        zoomControlOptions={{ position: 7 }}
+        zoomControlOptions={{ position: 8 }}
         clickableIcons={Boolean(onPickPlace)}
         onClick={(event) => {
           if (ignoreMapClick.current) {
@@ -100,7 +100,7 @@ export function GoogleAtlas({
       >
         <FitAndFollow places={places} selectedId={selectedId} center={center} placeQuery={placeQuery} route={route} cameraKey={cameraKey} focus={focus} quietId={quietId} />
         <HoldToDrop onPickPoint={onPickPoint} />
-        <div className={`absolute right-3 z-10 ${layout === "app" ? "top-[7.75rem]" : "top-[10.75rem]"}`}>
+        <div className={`absolute right-3 z-30 ${layout === "app" ? "top-[7.75rem]" : "top-[10.75rem]"}`}>
           <MapRecenter places={places} route={route} />
         </div>
         <RouteLine route={route} />
@@ -196,10 +196,10 @@ function ClusteredPlaces({
     const stick = new Set<string>();
     if (selectedId) stick.add(selectedId);
     if (focusId) stick.add(focusId);
-    if (!map || zoom >= 16) {
+    if (!map || zoom >= GOOGLE_UNCLUSTER_ZOOM) {
       return places.map((place) => ({ id: place.id, lat: place.lat, lng: place.lng, members: [place] }));
     }
-    return clusterItems(places, (place) => projectOnMap(map, place.lat, place.lng), 44, stick);
+    return clusterItems(places, (place) => projectOnMap(map, place.lat, place.lng), MAP_CLUSTER_RADIUS_PX, stick);
   }, [places, map, view, selectedId, focusId]);
   return (
     <>
