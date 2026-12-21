@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { fillScript, guideScript, hasUsedConnector, launchRoute, parsePageMessage } from "./page-assistant.ts";
+import { canFillPage, canGuidePage, fillScript, guideScript, hasUsedConnector, launchRoute, parsePageMessage } from "./page-assistant.ts";
 
 test("searches continue the saved thread", () => {
   assert.equal(launchRoute({ onThread: true, onNewChat: false, hasThread: true }), "fill-open-thread");
@@ -32,7 +32,31 @@ test("connector use is matched to the right provider", () => {
 
 test("page scripts are valid JavaScript with awkward text", () => {
   const text = 'Map "Joe\'s" </script> `${x}`\nline two';
-  assert.doesNotThrow(() => new Function(fillScript({ id: "a", text, onlyIfEmpty: true, timeout: 1 })));
+  assert.doesNotThrow(() => new Function(fillScript("claude", { id: "a", text, onlyIfEmpty: true, timeout: 1 })));
   assert.doesNotThrow(() => new Function(guideScript({ provider: "claude", url: "https://example.com/api/mcp", active: true })));
   assert.doesNotThrow(() => new Function(guideScript(null)));
+});
+
+test("prompt text only goes to the provider's own chat site", () => {
+  assert.equal(canFillPage("claude", "https://claude.ai/new"), true);
+  assert.equal(canFillPage("chatgpt", "https://www.chatgpt.com/"), true);
+  for (const url of [
+    "https://example.com/",
+    "https://claude.ai.example.com/",
+    "https://evil-claude.ai/",
+    "http://claude.ai/",
+    "https://chatgpt.com/",
+    "",
+  ]) {
+    assert.equal(canFillPage("claude", url), false, url);
+  }
+  assert.equal(canFillPage("gemini", "https://accounts.google.com/"), false);
+});
+
+test("the guide also covers sign-in pages and Via-MX itself, nothing else", () => {
+  const mcp = "https://via-mx.vercel.app/api/mcp";
+  assert.equal(canGuidePage("gemini", "https://accounts.google.com/signin", mcp), true);
+  assert.equal(canGuidePage("claude", "https://via-mx.vercel.app/login", mcp), true);
+  assert.equal(canGuidePage("claude", "https://accounts.google.com/signin", mcp), false);
+  assert.equal(canGuidePage("claude", "https://www.anthropic.com/legal", mcp), false);
 });

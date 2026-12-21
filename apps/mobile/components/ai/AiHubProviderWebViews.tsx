@@ -12,6 +12,8 @@ import {
 } from "@/lib/ai/hide-embedded-oauth-buttons";
 import { logHubWebView } from "@/lib/ai/hub-webview-log";
 import {
+  canFillPage,
+  canGuidePage,
   fillScript,
   guideScript,
   parsePageMessage,
@@ -88,6 +90,7 @@ export function AiHubProviderWebViews({
   const webRefs = useRef<Partial<Record<PreferredAi, InstanceType<typeof WebView>>>>({});
   const inFlightRef = useRef<Partial<Record<PreferredAi, boolean>>>({});
   const settledRef = useRef<Partial<Record<PreferredAi, boolean>>>({});
+  const pageUrlRef = useRef<Partial<Record<PreferredAi, string>>>({});
   const [blockingOverlay, setBlockingOverlay] = useState<Partial<Record<PreferredAi, boolean>>>({});
 
   const patchLoad = useCallback(
@@ -145,7 +148,11 @@ export function AiHubProviderWebViews({
   const runAssistant = useCallback(() => {
     if (!activeProvider || !settledRef.current[activeProvider]) return;
     const web = webRefs.current[activeProvider];
-    if (fillJob) web?.injectJavaScript(fillScript(fillJob));
+    const pageUrl = pageUrlRef.current[activeProvider] ?? "";
+    if (fillJob && canFillPage(activeProvider, pageUrl)) {
+      web?.injectJavaScript(fillScript(activeProvider, fillJob));
+    }
+    if (!canGuidePage(activeProvider, pageUrl, MCP_URL)) return;
     web?.injectJavaScript(
       guideScript(guideActive === null ? null : { provider: activeProvider, url: MCP_URL, active: guideActive }),
     );
@@ -157,6 +164,7 @@ export function AiHubProviderWebViews({
 
   const onPageMessage = useCallback(
     (provider: PreferredAi, event: WebViewMessageEvent) => {
+      if (!canGuidePage(provider, event.nativeEvent.url, MCP_URL)) return;
       const message = parsePageMessage(event.nativeEvent.data);
       if (message?.type === "viamx-fill") onFillResult(provider, message.id, message.ok);
       if (message?.type === "viamx-step") onSetupStep(provider, message.step);
@@ -169,6 +177,7 @@ export function AiHubProviderWebViews({
       if (shouldHideEmbeddedOAuthButtons(nav.url)) {
         webRefs.current[provider]?.injectJavaScript(HIDE_EMBEDDED_OAUTH_BUTTONS_SCRIPT);
       }
+      pageUrlRef.current[provider] = nav.url;
       onUrlChange(provider, nav.url);
       if (isPersistableConversationUrl(nav.url) && providerFromUrl(nav.url) === provider) {
         void rememberConversationUrl(mapId, nav.url);

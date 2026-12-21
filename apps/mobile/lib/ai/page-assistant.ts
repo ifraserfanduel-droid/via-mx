@@ -11,6 +11,43 @@ export const SETUP_URL: Record<PreferredAi, string> = {
   gemini: "https://gemini.google.com/app",
 };
 
+/** Only the provider's own chat site may receive prompt text. */
+const CHAT_HOSTS: Record<PreferredAi, readonly string[]> = {
+  claude: ["claude.ai"],
+  chatgpt: ["chatgpt.com"],
+  grok: ["grok.com"],
+  gemini: ["gemini.google.com"],
+};
+
+/** Separate sign-in sites where the log-in highlight may show. */
+const LOGIN_HOSTS: Record<PreferredAi, readonly string[]> = {
+  claude: [],
+  chatgpt: ["auth.openai.com"],
+  grok: ["accounts.x.ai"],
+  gemini: ["accounts.google.com"],
+};
+
+function guideHosts(provider: PreferredAi, mcpUrl: string): string[] {
+  return [...CHAT_HOSTS[provider], ...LOGIN_HOSTS[provider], new URL(mcpUrl).hostname];
+}
+
+function isSecureHost(pageUrl: string, hosts: readonly string[]): boolean {
+  try {
+    const { protocol, hostname } = new URL(pageUrl);
+    return protocol === "https:" && hosts.includes(hostname.replace(/^www\./, ""));
+  } catch {
+    return false;
+  }
+}
+
+export function canFillPage(provider: PreferredAi, pageUrl: string): boolean {
+  return isSecureHost(pageUrl, CHAT_HOSTS[provider]);
+}
+
+export function canGuidePage(provider: PreferredAi, pageUrl: string, mcpUrl: string): boolean {
+  return isSecureHost(pageUrl, guideHosts(provider, mcpUrl));
+}
+
 /** Where the user is in connecting Via-MX, as seen from the provider's page. */
 export type SetupStep = "blocked" | "login" | "go" | "add" | "form" | "finish";
 
@@ -80,6 +117,8 @@ const INSTALL_SCRIPT = `
   function post(message) {
     if (window.ReactNativeWebView) window.ReactNativeWebView.postMessage(JSON.stringify(message));
   }
+  // Checked again in the page because the user can navigate between our check and this script running.
+  function allowed(hosts) { return hosts.indexOf(location.hostname.replace(/^www\\./, "")) !== -1; }
   function compact(value) { return (value || "").replace(/\\s+/g, " ").trim(); }
   function visible(el) {
     var r = el.getBoundingClientRect();
@@ -129,7 +168,7 @@ const INSTALL_SCRIPT = `
 
   var currentFill = null;
   function fill(job) {
-    if (currentFill === job.id) return;
+    if (currentFill === job.id || !allowed(job.hosts)) return;
     currentFill = job.id;
     var deadline = Date.now() + job.timeout;
     var readySince = 0;
@@ -263,7 +302,7 @@ const INSTALL_SCRIPT = `
     return !!top && !el.contains(top) && !top.contains(el) && !(el.labels && Array.prototype.some.call(el.labels, function (l) { return l.contains(top); }));
   }
   function tick() {
-    if (!guide) return;
+    if (!guide || !allowed(guide.hosts)) return;
     var now = step();
     if (now.el && (guide.active || now.name === "login") && covered(now.el)) now = { name: "blocked", el: null, text: "" };
     if (now.name !== lastStep) { lastStep = now.name; post({ type: "viamx-step", step: now.name }); }
@@ -289,11 +328,13 @@ function callAssistant(call: string): string {
 
 export type FillJob = { id: string; text: string; onlyIfEmpty: boolean; timeout: number };
 
-export function fillScript(job: FillJob): string {
-  return callAssistant(`fill(${JSON.stringify(job)})`);
+export function fillScript(provider: PreferredAi, job: FillJob): string {
+  return callAssistant(`fill(${JSON.stringify({ ...job, hosts: CHAT_HOSTS[provider] })})`);
 }
 
 /** `active` draws the full walkthrough; otherwise only the log-in highlight shows. */
 export function guideScript(guide: { provider: PreferredAi; url: string; active: boolean } | null): string {
-  return callAssistant(`guide(${JSON.stringify(guide ? { ...guide, name: CONNECTOR_NAME } : null)})`);
+  return callAssistant(`guide(${JSON.stringify(
+    guide ? { ...guide, name: CONNECTOR_NAME, hosts: guideHosts(guide.provider, guide.url) } : null,
+  )})`);
 }
