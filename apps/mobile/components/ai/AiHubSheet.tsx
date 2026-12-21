@@ -1,8 +1,17 @@
-import BottomSheet from "@gorhom/bottom-sheet";
+import BottomSheet, { BottomSheetHandle } from "@gorhom/bottom-sheet";
 import { PREFERRED_AIS, type PreferredAi } from "@via-mx/shared/ai/launch";
 import { providerHomeUrl } from "@via-mx/shared/ai/conversation-url";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import {
+  memo,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentProps,
+} from "react";
+import { Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
 
 import {
   AiHubProviderWebViews,
@@ -21,7 +30,8 @@ import { pickConversationUrl, prefetchHubConversationUrls } from "@/lib/ai/prefe
 import { postAiPromptLaunch } from "@/lib/web-api";
 import { useTheme } from "@/providers/ThemeProvider";
 
-const SHEET_HANDLE_HEIGHT = 24;
+/** @gorhom/bottom-sheet default handle: padding + indicator (measured chrome is added separately). */
+const SHEET_HANDLE_CHROME_OFFSET = 24;
 const AI_TAB_LABELS: Record<PreferredAi, string> = {
   claude: "Claude",
   chatgpt: "ChatGPT",
@@ -38,6 +48,8 @@ const HUB_TABS: { id: AiHubTab; provider?: PreferredAi; label: string }[] = [
   })),
 ];
 
+const MemoizedProviderWebViews = memo(AiHubProviderWebViews);
+
 function providerFromHubTab(tab: AiHubTab): PreferredAi | null {
   return tab === "via" ? null : tab;
 }
@@ -52,6 +64,7 @@ export function AiHubSheet({
   const theme = useTheme();
   const { height: windowHeight } = useWindowDimensions();
   const sheetRef = useRef<BottomSheet>(null);
+  const hubTabRef = useRef<AiHubTab>("via");
   const visible = Boolean(request);
 
   const [hubTab, setHubTab] = useState<AiHubTab>("via");
@@ -60,7 +73,7 @@ export function AiHubSheet({
   const [providerLoad, setProviderLoad] = useState<ProviderLoadState>(INITIAL_PROVIDER_LOAD);
   const [remountEpoch, setRemountEpoch] = useState<Partial<Record<PreferredAi, number>>>({});
   const [snapIndex, setSnapIndex] = useState(AI_BROWSER_DEFAULT_SNAP_INDEX);
-  const [chromeHeight, setChromeHeight] = useState(88);
+  const [handleHeight, setHandleHeight] = useState(SHEET_HANDLE_CHROME_OFFSET + 88);
 
   const snapPoints = useMemo(
     () => [
@@ -71,10 +84,12 @@ export function AiHubSheet({
     [windowHeight],
   );
 
-  const sheetContentHeight = snapPoints[snapIndex] - SHEET_HANDLE_HEIGHT;
-  const bodyHeight = Math.max(160, sheetContentHeight - chromeHeight);
+  const bodyHeight = Math.max(160, snapPoints[snapIndex] - handleHeight);
 
   const activeProvider = providerFromHubTab(hubTab);
+  const enableViaContentPan = hubTab === "via";
+
+  hubTabRef.current = hubTab;
 
   useEffect(() => {
     if (!request) {
@@ -134,15 +149,15 @@ export function AiHubSheet({
 
   const selectTab = useCallback(
     (tab: AiHubTab) => {
-      if (!request) return;
-      if (tab === hubTab) return;
+      if (!request || hubTabRef.current === tab) return;
       setHubTab(tab);
-      if (tab === "via") return;
-      setLaunchTargetProvider(tab);
-      void setLastUsedAiProvider(tab);
-      request.onPreferredAi?.(tab);
+      if (tab !== "via") {
+        setLaunchTargetProvider(tab);
+        void setLastUsedAiProvider(tab);
+        request.onPreferredAi?.(tab);
+      }
     },
-    [hubTab, request],
+    [request],
   );
 
   const onLaunchPrompt = useCallback(
@@ -171,6 +186,83 @@ export function AiHubSheet({
     [launchTargetProvider, request],
   );
 
+  const renderHandle = useCallback(
+    (props: ComponentProps<typeof BottomSheetHandle>) => (
+      <View
+        onLayout={(event) => {
+          const h = Math.ceil(event.nativeEvent.layout.height);
+          if (h > 0) {
+            setHandleHeight((prev) => (prev === h ? prev : h));
+          }
+        }}
+      >
+        <BottomSheetHandle
+          {...props}
+          indicatorStyle={{ backgroundColor: theme.hairline }}
+        >
+          <View style={[styles.chrome, { borderBottomColor: theme.hairline }]}>
+            <View style={styles.chromeTop}>
+              <Text style={[styles.title, { color: theme.text, fontFamily: "Lora_600SemiBold" }]}>Ask AI</Text>
+              <CloseHitTarget onPress={beginDismiss} label="Close" />
+            </View>
+            <View style={styles.tabsRow}>
+              {HUB_TABS.map((tab) => {
+                const active = hubTab === tab.id;
+                const launchDefault =
+                  hubTab === "via" && tab.provider != null && tab.provider === launchTargetProvider;
+                const brand = theme.brand;
+                return (
+                  <Pressable
+                    key={tab.id}
+                    onPress={() => selectTab(tab.id)}
+                    style={[styles.tab, active ? { borderBottomColor: brand, borderBottomWidth: 2 } : null]}
+                    accessibilityRole="tab"
+                    accessibilityLabel={
+                      launchDefault ? `${tab.label}, default for Via-MX searches` : tab.label
+                    }
+                    accessibilityState={{ selected: active || launchDefault }}
+                    hitSlop={{ top: 4, bottom: 4 }}
+                  >
+                    {tab.provider ? (
+                      <View style={styles.tabProvider}>
+                        <AiBrandLogos
+                          provider={tab.provider}
+                          size={14}
+                          color={active ? theme.text : launchDefault ? brand : theme.muted}
+                        />
+                        <Text
+                          numberOfLines={1}
+                          style={[
+                            styles.tabLabel,
+                            { color: active ? theme.text : theme.muted },
+                          ]}
+                        >
+                          {tab.label}
+                        </Text>
+                      </View>
+                    ) : (
+                      <Text
+                        numberOfLines={1}
+                        style={{
+                          color: active ? theme.brand : theme.muted,
+                          fontFamily: "SourceSans3_700Bold",
+                          fontSize: 12,
+                        }}
+                      >
+                        Via-MX
+                      </Text>
+                    )}
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
+        </BottomSheetHandle>
+      </View>
+    ),
+    [beginDismiss, hubTab, launchTargetProvider, selectTab, theme],
+  );
+
   return (
     <AppModal
       visible={visible}
@@ -180,7 +272,7 @@ export function AiHubSheet({
       onClose={beginDismiss}
       onRequestClose={beginDismiss}
     >
-      <View style={styles.root}>
+      <GestureHandlerRootView style={styles.root}>
         <Pressable style={styles.backdrop} accessibilityLabel="Close AI hub" onPress={beginDismiss} />
         {request ? (
           <BottomSheet
@@ -188,101 +280,41 @@ export function AiHubSheet({
             index={AI_BROWSER_DEFAULT_SNAP_INDEX}
             snapPoints={snapPoints}
             enableDynamicSizing={false}
-            enableContentPanningGesture={false}
+            enableContentPanningGesture={enableViaContentPan}
+            enableHandlePanningGesture
             enablePanDownToClose
             bottomInset={0}
+            handleComponent={renderHandle}
             onChange={(index) => {
               if (index >= 0) setSnapIndex(index);
             }}
             onClose={() => settleClosed("dismiss")}
             backgroundStyle={{ backgroundColor: theme.bg }}
-            handleIndicatorStyle={{ backgroundColor: theme.hairline }}
           >
-            <View style={[styles.sheetBody, { height: sheetContentHeight }]}>
-              <View
-                style={[styles.chrome, { borderBottomColor: theme.hairline }]}
-                onLayout={(event) => {
-                  const h = Math.ceil(event.nativeEvent.layout.height);
-                  if (h > 0 && h !== chromeHeight) setChromeHeight(h);
-                }}
-              >
-                <View style={styles.chromeTop}>
-                  <Text style={[styles.title, { color: theme.text, fontFamily: "Lora_600SemiBold" }]}>Ask AI</Text>
-                  <CloseHitTarget onPress={beginDismiss} label="Close" />
+            <View style={[styles.bodyStack, { height: bodyHeight }]} collapsable={false} removeClippedSubviews={false}>
+              <MemoizedProviderWebViews
+                mapId={request.mapId}
+                activeProvider={activeProvider}
+                bodyHeight={bodyHeight}
+                sources={webSources}
+                loadByProvider={providerLoad}
+                onLoadByProviderChange={setProviderLoad}
+                remountEpoch={remountEpoch}
+              />
+              {hubTab === "via" ? (
+                <View style={[styles.viaOverlay, { height: bodyHeight, backgroundColor: theme.bg }]} pointerEvents="box-none">
+                  <AiHubSearchesPanel
+                    map={request.map}
+                    launchTargetProvider={launchTargetProvider}
+                    onLaunch={onLaunchPrompt}
+                    useBottomSheetScroll
+                  />
                 </View>
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={styles.tabs}
-                  style={styles.tabsScroll}
-                >
-                  {HUB_TABS.map((tab) => {
-                    const active = hubTab === tab.id;
-                    const launchDefault =
-                      hubTab === "via" && tab.provider != null && tab.provider === launchTargetProvider;
-                    const brand = theme.brand;
-                    return (
-                      <Pressable
-                        key={tab.id}
-                        onPress={() => selectTab(tab.id)}
-                        style={[styles.tab, active ? { borderBottomColor: brand, borderBottomWidth: 2 } : null]}
-                        accessibilityRole="tab"
-                        accessibilityLabel={
-                          launchDefault ? `${tab.label}, default for Via-MX searches` : tab.label
-                        }
-                        accessibilityState={{ selected: active || launchDefault }}
-                      >
-                        {tab.provider ? (
-                          <View style={styles.tabProvider}>
-                            <AiBrandLogos
-                              provider={tab.provider}
-                              size={14}
-                              color={active ? theme.text : launchDefault ? brand : theme.muted}
-                            />
-                            <Text
-                              numberOfLines={1}
-                              style={[
-                                styles.tabLabel,
-                                { color: active ? theme.text : theme.muted },
-                              ]}
-                            >
-                              {tab.label}
-                            </Text>
-                          </View>
-                        ) : (
-                          <Text style={{ color: active ? theme.brand : theme.muted, fontFamily: "SourceSans3_700Bold", fontSize: 12 }}>
-                            Via-MX
-                          </Text>
-                        )}
-                      </Pressable>
-                    );
-                  })}
-                </ScrollView>
-              </View>
-              <View style={[styles.bodyStack, { height: bodyHeight }]} collapsable={false} removeClippedSubviews={false}>
-                <AiHubProviderWebViews
-                  mapId={request.mapId}
-                  activeProvider={activeProvider}
-                  bodyHeight={bodyHeight}
-                  sources={webSources}
-                  loadByProvider={providerLoad}
-                  onLoadByProviderChange={setProviderLoad}
-                  remountEpoch={remountEpoch}
-                />
-                {hubTab === "via" ? (
-                  <View style={[styles.viaOverlay, { height: bodyHeight, backgroundColor: theme.bg }]}>
-                    <AiHubSearchesPanel
-                      map={request.map}
-                      launchTargetProvider={launchTargetProvider}
-                      onLaunch={onLaunchPrompt}
-                    />
-                  </View>
-                ) : null}
-              </View>
+              ) : null}
             </View>
           </BottomSheet>
         ) : null}
-      </View>
+      </GestureHandlerRootView>
     </AppModal>
   );
 }
@@ -290,15 +322,21 @@ export function AiHubSheet({
 const styles = StyleSheet.create({
   root: { flex: 1 },
   backdrop: { ...StyleSheet.absoluteFill, backgroundColor: "rgba(15, 23, 42, 0.45)" },
-  sheetBody: { overflow: "hidden" },
   chrome: { borderBottomWidth: StyleSheet.hairlineWidth, paddingHorizontal: 12, paddingBottom: 4 },
   chromeTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: 4 },
   title: { fontSize: 18 },
-  tabsScroll: { marginTop: 4, flexGrow: 0 },
-  tabs: { flexDirection: "row", alignItems: "flex-end", gap: 2, paddingRight: 8 },
-  tab: { alignItems: "center", justifyContent: "center", paddingVertical: 6, minHeight: 48, minWidth: 56, paddingHorizontal: 6 },
-  tabProvider: { alignItems: "center", gap: 2, paddingHorizontal: 2 },
+  tabsRow: { flexDirection: "row", width: "100%", marginTop: 4, alignItems: "flex-end" },
+  tab: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: 6,
+    minHeight: 48,
+    minWidth: 0,
+    paddingHorizontal: 2,
+  },
+  tabProvider: { alignItems: "center", gap: 2, width: "100%" },
   tabLabel: { fontSize: 9, fontFamily: "SourceSans3_600SemiBold", textAlign: "center" },
-  bodyStack: { position: "relative", width: "100%" },
+  bodyStack: { position: "relative", width: "100%", overflow: "hidden" },
   viaOverlay: { position: "absolute", left: 0, right: 0, top: 0, zIndex: 3 },
 });

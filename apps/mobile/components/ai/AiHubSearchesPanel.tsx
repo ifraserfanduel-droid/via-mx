@@ -10,6 +10,7 @@ import {
 } from "@via-mx/shared/ai/launch";
 import { resolveIconKey } from "@via-mx/shared/icons/catalog";
 import type { ClientMap } from "@via-mx/shared/domain/types";
+import { BottomSheetScrollView } from "@gorhom/bottom-sheet";
 import { useEffect, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 
@@ -29,11 +30,14 @@ export function AiHubSearchesPanel({
   map,
   launchTargetProvider,
   onLaunch,
+  useBottomSheetScroll = false,
 }: {
   map: ClientMap;
   /** AI tab last opened; searches launch here until the user switches tabs above. */
   launchTargetProvider: PreferredAi;
   onLaunch: (prompt: string, summary: string) => void;
+  /** When true, scroll cooperates with @gorhom/bottom-sheet pan-to-close at scroll top. */
+  useBottomSheetScroll?: boolean;
 }) {
   const theme = useTheme();
   const [custom, setCustom] = useState("");
@@ -57,8 +61,10 @@ export function AiHubSearchesPanel({
   const moreAsks = quickAsks(map);
   const influencer = localInfluencersAsk(map);
 
+  const Scroll = useBottomSheetScroll ? BottomSheetScrollView : ScrollView;
+
   return (
-    <ScrollView style={styles.scroll} contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
+    <Scroll style={styles.scroll} contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
       <View style={styles.leadRow} accessibilityLiveRegion="polite">
         <Text style={[styles.lead, { color: theme.muted, fontFamily: "SourceSans3_400Regular", flex: 1 }]}>
           Sends a prefilled chat to {PROVIDER_LABELS[launchTargetProvider]}.
@@ -148,7 +154,7 @@ export function AiHubSearchesPanel({
               </View>
             ))
         : null}
-    </ScrollView>
+    </Scroll>
   );
 }
 
