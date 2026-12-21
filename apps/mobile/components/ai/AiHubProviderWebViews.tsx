@@ -1,7 +1,7 @@
 import { PREFERRED_AIS, type PreferredAi } from "@via-mx/shared/ai/launch";
 import { providerFromUrl, isPersistableConversationUrl } from "@via-mx/shared/ai/conversation-url";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Platform, StyleSheet, Text, View } from "react-native";
+import { useCallback, useEffect, useRef } from "react";
+import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 import WebView from "react-native-webview";
 import type { WebViewHttpErrorEvent, WebViewErrorEvent } from "react-native-webview/lib/WebViewTypes";
 import type { WebViewNavigation } from "react-native-webview";
@@ -65,8 +65,8 @@ export function AiHubProviderWebViews({
   const theme = useTheme();
   const webRefs = useRef<Partial<Record<PreferredAi, InstanceType<typeof WebView>>>>({});
   const inFlightRef = useRef<Partial<Record<PreferredAi, boolean>>>({});
-  const paintedRef = useRef<Partial<Record<PreferredAi, boolean>>>({});
-  const [, setPaintedTick] = useState(0);
+  /** After first paint, hide overlay on later navigations (e.g. Cloudflare → sign-in). */
+  const showLoadOverlayRef = useRef<Partial<Record<PreferredAi, boolean>>>({});
 
   const patchLoad = useCallback(
     (provider: PreferredAi, patch: Partial<ProviderLoadState[PreferredAi]>) => {
@@ -78,34 +78,26 @@ export function AiHubProviderWebViews({
     [onLoadByProviderChange],
   );
 
-  const markPainted = useCallback(
+  const clearLoading = useCallback(
     (provider: PreferredAi) => {
-      if (paintedRef.current[provider]) {
-        inFlightRef.current[provider] = false;
-        patchLoad(provider, { loading: false, error: null });
-        return;
-      }
-      paintedRef.current[provider] = true;
       inFlightRef.current[provider] = false;
+      showLoadOverlayRef.current[provider] = false;
       patchLoad(provider, { loading: false, error: null });
-      setPaintedTick((tick) => tick + 1);
     },
     [patchLoad],
   );
 
+  const lastRemountEpochRef = useRef<Partial<Record<PreferredAi, number>>>({});
   useEffect(() => {
     for (const provider of PROVIDERS) {
-      if ((remountEpoch[provider] ?? 0) > 0) {
-        paintedRef.current[provider] = false;
+      const epoch = remountEpoch[provider] ?? 0;
+      const prev = lastRemountEpochRef.current[provider] ?? 0;
+      if (epoch > prev) {
+        showLoadOverlayRef.current[provider] = true;
+        lastRemountEpochRef.current[provider] = epoch;
       }
     }
   }, [remountEpoch]);
-
-  useEffect(() => {
-    if (activeProvider && paintedRef.current[activeProvider]) {
-      patchLoad(activeProvider, { loading: false, error: null });
-    }
-  }, [activeProvider, patchLoad]);
 
   const makeNavChange = useCallback(
     (provider: PreferredAi) => (nav: WebViewNavigation) => {
@@ -115,37 +107,37 @@ export function AiHubProviderWebViews({
       if (isPersistableConversationUrl(nav.url) && providerFromUrl(nav.url) === provider) {
         void rememberConversationUrl(mapId, nav.url);
       }
-      if (isCloudflareChallengePage(nav.url, nav.title)) {
-        markPainted(provider);
-        return;
-      }
-      if (!nav.loading) {
-        markPainted(provider);
+      if (isCloudflareChallengePage(nav.url, nav.title) || !nav.loading) {
+        clearLoading(provider);
       }
     },
-    [mapId, markPainted],
+    [clearLoading, mapId],
   );
 
   const activeLoad = activeProvider ? loadByProvider[activeProvider] : null;
   const activeUri = activeProvider ? sources[activeProvider] : undefined;
-  const showOverlays = activeProvider != null;
-  const activeAlreadyPainted = activeProvider ? Boolean(paintedRef.current[activeProvider]) : false;
+  const showLoadingOverlay =
+    activeProvider != null &&
+    Boolean(activeUri) &&
+    Boolean(activeLoad?.loading) &&
+    !activeLoad?.error &&
+    showLoadOverlayRef.current[activeProvider] !== false;
 
   return (
     <View style={[styles.webSlot, { height: bodyHeight }]} collapsable={false}>
-      {showOverlays && !activeUri ? (
+      {activeProvider != null && !activeUri ? (
         <View style={styles.feedback}>
           <ActivityIndicator color="#E54877" size="large" />
           <Text style={[styles.loadingLabel, { color: theme.muted }]}>Preparing…</Text>
         </View>
       ) : null}
-      {showOverlays && activeLoad?.error ? (
+      {activeProvider != null && activeLoad?.error ? (
         <View style={styles.feedback}>
           <Text style={[styles.feedbackTitle, { color: theme.text }]}>Could not open this page</Text>
           <Text style={[styles.feedbackBody, { color: theme.muted }]}>{activeLoad.error}</Text>
         </View>
       ) : null}
-      {showOverlays && activeLoad?.loading && !activeLoad.error && activeUri && !activeAlreadyPainted ? (
+      {showLoadingOverlay ? (
         <View style={styles.feedback} pointerEvents="none">
           <ActivityIndicator color="#E54877" size="large" />
           <Text style={[styles.loadingLabel, { color: theme.muted }]}>Loading…</Text>
@@ -165,6 +157,8 @@ export function AiHubProviderWebViews({
             collapsable={false}
             style={[styles.layer, { height: bodyHeight, zIndex: layerZ }]}
             pointerEvents={isActive ? "auto" : "none"}
+            accessibilityElementsHidden={!isActive}
+            importantForAccessibility={isActive ? "auto" : "no-hide-descendants"}
           >
             <WebView
               key={`${provider}:${epoch}:${uri}`}
@@ -172,7 +166,7 @@ export function AiHubProviderWebViews({
                 if (ref) webRefs.current[provider] = ref;
               }}
               source={{ uri }}
-              style={{ height: bodyHeight, width: "100%", opacity: isActive ? 1 : 0.01 }}
+              style={{ height: bodyHeight, width: "100%" }}
               javaScriptEnabled
               domStorageEnabled
               sharedCookiesEnabled
@@ -180,17 +174,16 @@ export function AiHubProviderWebViews({
               setSupportMultipleWindows={false}
               nestedScrollEnabled
               cacheEnabled
-              androidLayerType={Platform.OS === "android" ? "hardware" : undefined}
               injectedJavaScriptBeforeContentLoaded={oauthInjection ?? ""}
               injectedJavaScript={oauthInjection ?? ""}
               onLoadStart={() => {
                 inFlightRef.current[provider] = true;
-                if (!paintedRef.current[provider] && activeProvider === provider) {
+                if (showLoadOverlayRef.current[provider] !== false) {
                   patchLoad(provider, { loading: true, error: null });
                 }
               }}
               onLoadEnd={() => {
-                markPainted(provider);
+                clearLoading(provider);
                 if (hideOAuth) {
                   webRefs.current[provider]?.injectJavaScript(HIDE_EMBEDDED_OAUTH_BUTTONS_SCRIPT);
                 }
@@ -222,7 +215,7 @@ export function AiHubProviderWebViews({
 }
 
 const styles = StyleSheet.create({
-  webSlot: { width: "100%", backgroundColor: "#fff" },
+  webSlot: { width: "100%", backgroundColor: "#fff", overflow: "hidden" },
   layer: { position: "absolute", left: 0, right: 0, top: 0, width: "100%" },
   feedback: {
     ...StyleSheet.absoluteFill,

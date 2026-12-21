@@ -66,7 +66,7 @@ export function AiHubSearchesPanel({
         <AiBrandLogos provider={launchTargetProvider} size={18} color={theme.text} />
       </View>
       <Text style={[styles.leadHint, { color: theme.muted, fontFamily: "SourceSans3_400Regular" }]}>
-        Open the Claude, ChatGPT, or Grok tab above to change where searches go.
+        Open the Claude, ChatGPT, Grok, or Gemini tab above to change where searches go.
       </Text>
       <View style={styles.intentGrid}>
         {intents.map((item) => (
