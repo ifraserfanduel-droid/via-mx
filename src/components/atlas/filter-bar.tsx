@@ -207,7 +207,7 @@ export function FilterBar({
 
 function chipClass(active: boolean) {
   return `inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold ${
-    active ? "border-[#1F1D20] bg-[#1F1D20] text-[#F7F3EC]" : "border-black/10 bg-white text-zinc-900"
+    active ? "border-ink bg-ink text-paper" : "border-ink bg-card text-ink"
   }`;
 }
 

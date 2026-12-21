@@ -1100,7 +1100,7 @@ function MapSwitcher({
         aria-label={`Switch map, ${title}`}
         onClick={() => setOpen(true)}
       >
-        <span className="min-w-0 truncate font-serif text-3xl tracking-tight">{title}</span>
+        <span className="min-w-0 truncate font-serif text-xl tracking-tight">{title}</span>
         <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-ink/25 bg-paper-2 text-ink" aria-hidden>
           <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
             <path d="M3.2 6.1 8 10.6l4.8-4.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />

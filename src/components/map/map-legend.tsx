@@ -121,7 +121,7 @@ export function MapLegend({
                 data-legend-filter={tag}
                 data-legend-icon={key}
                 className={`inline-flex min-h-11 items-center gap-2 self-stretch whitespace-nowrap rounded-xl border px-2.5 text-left text-sm font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
-                  active ? "border-[#1F1D20] bg-[#1F1D20] text-[#F7F3EC]" : "border-black/10 bg-white text-zinc-900"
+                  active ? "border-ink bg-ink text-paper" : "border-ink bg-card text-ink"
                 }`}
                 onClick={() => onFiltersChange?.(toggleLegendFilter(filters, key))}
               >

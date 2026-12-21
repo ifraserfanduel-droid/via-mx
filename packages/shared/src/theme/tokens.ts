@@ -31,6 +31,8 @@ export interface ThemeTokens {
 export const PIXEL = {
   border: 2,
   shadowOffset: 3,
+  /** Corner radius for boxes, buttons and chips. Matches --radius-* on web. */
+  corner: 2,
   tileRadius: 6,
 } as const;
 
