@@ -21,6 +21,7 @@ const plugins: ExpoConfig["plugins"] = [
   ],
   "expo-dev-client",
   "expo-web-browser",
+  "./plugins/withAndroidReleaseKeepRules",
   [
     "expo-location",
     {
