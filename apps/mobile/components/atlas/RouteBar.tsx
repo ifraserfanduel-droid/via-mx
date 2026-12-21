@@ -56,5 +56,5 @@ export function RouteBar({ map, travelMode = "driving" }: { map: ClientMap; trav
 const styles = StyleSheet.create({
   wrap: { paddingHorizontal: 16, paddingBottom: 6 },
   row: { gap: 8, alignItems: "center" },
-  pill: { borderRadius: 999, borderWidth: 1, paddingHorizontal: 12, paddingVertical: 8, maxWidth: 160 },
+  pill: { borderRadius: 2, borderWidth: 2, paddingHorizontal: 12, paddingVertical: 8, maxWidth: 160 },
 });

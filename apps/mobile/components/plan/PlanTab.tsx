@@ -633,7 +633,7 @@ function DayTimeline({
                               ]);
                             } else run(false);
                           }}
-                          style={[styles.optChip, { borderWidth: 1, borderColor: theme.hairline }]}
+                          style={[styles.optChip, { borderWidth: 2, borderColor: theme.hairline }]}
                         >
                           <Text style={{ color: theme.text, fontSize: 13 }}>
                             Day {itemIndex + 1}
@@ -657,7 +657,7 @@ function DayTimeline({
                 <Pressable
                   key={place.id}
                   onPress={() => setAdding(place.id)}
-                  style={[styles.optChip, { borderWidth: 1, borderColor: adding === place.id ? theme.brand : theme.hairline }]}
+                  style={[styles.optChip, { borderWidth: 2, borderColor: adding === place.id ? theme.brand : theme.hairline }]}
                 >
                   <Text style={{ color: theme.text }}>{place.name}</Text>
                 </Pressable>
@@ -810,21 +810,21 @@ const styles = StyleSheet.create({
   heading: { fontSize: 24, marginBottom: 4 },
   titleRow: { flexDirection: "row", alignItems: "flex-end", gap: 8, marginBottom: 8 },
   dayChips: { gap: 8, paddingVertical: 8 },
-  dayChip: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 10, marginRight: 8 },
+  dayChip: { borderWidth: 2, borderRadius: 2, paddingHorizontal: 14, paddingVertical: 10, marginRight: 8 },
   planActions: { gap: 8, marginTop: 12, flexWrap: "wrap" },
-  pillPrimary: { borderRadius: 999, paddingVertical: 12, paddingHorizontal: 16, alignItems: "center" },
-  pillOutline: { borderRadius: 999, paddingVertical: 12, paddingHorizontal: 16, alignItems: "center", borderWidth: 1 },
-  setupBox: { borderRadius: 16, padding: 12, gap: 8, marginBottom: 12 },
+  pillPrimary: { borderRadius: 2, paddingVertical: 12, paddingHorizontal: 16, alignItems: "center" },
+  pillOutline: { borderRadius: 2, paddingVertical: 12, paddingHorizontal: 16, alignItems: "center", borderWidth: 2 },
+  setupBox: { borderRadius: 2, padding: 12, gap: 8, marginBottom: 12 },
   setupLabel: { fontSize: 11, fontFamily: "PixelifySans_600SemiBold", letterSpacing: 0.5 },
   spanRow: { flexDirection: "row", gap: 8 },
-  spanBtn: { flex: 1, minHeight: 44, borderRadius: 999, alignItems: "center", justifyContent: "center" },
-  input: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 10, fontFamily: "PixelifySans_400Regular", fontSize: 16 },
+  spanBtn: { flex: 1, minHeight: 44, borderRadius: 2, alignItems: "center", justifyContent: "center" },
+  input: { borderWidth: 2, borderRadius: 2, paddingHorizontal: 12, paddingVertical: 10, fontFamily: "PixelifySans_400Regular", fontSize: 16 },
   chipWrap: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  optChip: { borderRadius: 999, paddingHorizontal: 12, paddingVertical: 10 },
-  stopCard: { borderWidth: 1, borderRadius: 16, padding: 12 },
+  optChip: { borderRadius: 2, paddingHorizontal: 12, paddingVertical: 10 },
+  stopCard: { borderWidth: 2, borderRadius: 2, padding: 12 },
   stopHeader: { flexDirection: "row", justifyContent: "space-between" },
-  stopNum: { width: 24, height: 24, borderRadius: 12, alignItems: "center", justifyContent: "center" },
+  stopNum: { width: 24, height: 24, borderRadius: 2, alignItems: "center", justifyContent: "center" },
   stopActions: { flexDirection: "row", flexWrap: "wrap", justifyContent: "flex-end", marginTop: 8 },
-  proposal: { borderWidth: 1, borderRadius: 16, padding: 12, gap: 8, marginBottom: 12 },
-  altCard: { borderRadius: 12, padding: 10, marginTop: 6 },
+  proposal: { borderWidth: 2, borderRadius: 2, padding: 12, gap: 8, marginBottom: 12 },
+  altCard: { borderRadius: 2, padding: 10, marginTop: 6 },
 });

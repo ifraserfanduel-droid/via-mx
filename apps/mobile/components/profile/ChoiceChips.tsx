@@ -43,5 +43,5 @@ const styles = StyleSheet.create({
   wrap: { marginBottom: 12 },
   label: { fontSize: 14, marginBottom: 8 },
   row: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  chip: { borderRadius: 20, paddingHorizontal: 12, paddingVertical: 8 },
+  chip: { borderRadius: 2, paddingHorizontal: 12, paddingVertical: 8 },
 });

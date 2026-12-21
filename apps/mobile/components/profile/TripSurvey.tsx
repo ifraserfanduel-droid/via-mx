@@ -214,8 +214,8 @@ const styles = StyleSheet.create({
   title: { fontSize: 22 },
   scroll: { padding: 16, paddingBottom: 40 },
   grid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  typeCard: { width: "48%", borderWidth: 1, borderRadius: 12, padding: 12 },
-  tasteBox: { borderRadius: 12, padding: 12, marginVertical: 12 },
-  input: { borderWidth: 1, borderRadius: 8, padding: 12, minHeight: 72, textAlignVertical: "top", marginBottom: 12, fontFamily: "PixelifySans_400Regular" },
-  create: { borderRadius: 8, paddingVertical: 14, alignItems: "center", marginTop: 8 },
+  typeCard: { width: "48%", borderWidth: 2, borderRadius: 2, padding: 12 },
+  tasteBox: { borderRadius: 2, padding: 12, marginVertical: 12 },
+  input: { borderWidth: 2, borderRadius: 2, padding: 12, minHeight: 72, textAlignVertical: "top", marginBottom: 12, fontFamily: "PixelifySans_400Regular" },
+  create: { borderRadius: 2, paddingVertical: 14, alignItems: "center", marginTop: 8 },
 });

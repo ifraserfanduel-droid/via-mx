@@ -206,7 +206,7 @@ const styles = StyleSheet.create({
   body: { padding: 16, gap: 10, paddingBottom: 40 },
   label: { fontFamily: "PixelifySans_600SemiBold", fontSize: 12, textTransform: "uppercase", marginTop: 8 },
   listRow: { gap: 8, paddingVertical: 4 },
-  chip: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
-  notes: { borderWidth: 1, borderRadius: 8, padding: 12, minHeight: 72, fontFamily: "PixelifySans_400Regular", textAlignVertical: "top" },
-  save: { borderRadius: 999, paddingVertical: 14, alignItems: "center", marginTop: 8 },
+  chip: { borderWidth: 2, borderRadius: 2, paddingHorizontal: 12, paddingVertical: 6 },
+  notes: { borderWidth: 2, borderRadius: 2, padding: 12, minHeight: 72, fontFamily: "PixelifySans_400Regular", textAlignVertical: "top" },
+  save: { borderRadius: 2, paddingVertical: 14, alignItems: "center", marginTop: 8 },
 });

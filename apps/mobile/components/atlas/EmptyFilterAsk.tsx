@@ -48,5 +48,5 @@ export function EmptyFilterAsk({
 }
 
 const styles = StyleSheet.create({
-  card: { borderWidth: 1, padding: 16, marginBottom: 12 },
+  card: { borderWidth: 2, padding: 16, marginBottom: 12 },
 });

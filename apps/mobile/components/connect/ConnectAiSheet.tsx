@@ -69,5 +69,5 @@ const styles = StyleSheet.create({
   },
   title: { fontSize: 22 },
   body: { padding: 16, gap: 16 },
-  linkRow: { borderWidth: 1, borderRadius: 12, padding: 14 },
+  linkRow: { borderWidth: 2, borderRadius: 2, padding: 14 },
 });

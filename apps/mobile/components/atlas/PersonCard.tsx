@@ -43,8 +43,8 @@ const styles = StyleSheet.create({
   },
   card: {
     width: 256,
-    borderRadius: 16,
-    borderWidth: 1,
+    borderRadius: 2,
+    borderWidth: 2,
     padding: 12,
   },
   header: { flexDirection: "row", alignItems: "flex-start", gap: 8 },

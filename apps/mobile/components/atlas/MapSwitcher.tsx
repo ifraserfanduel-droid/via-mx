@@ -94,10 +94,10 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
-    borderWidth: 1,
-    borderRadius: 8,
+    borderWidth: 2,
+    borderRadius: 2,
     padding: 12,
   },
   newRow: { flexDirection: "row", gap: 8, marginTop: 16 },
-  newTrip: { borderRadius: 999, paddingVertical: 12, alignItems: "center" },
+  newTrip: { borderRadius: 2, paddingVertical: 12, alignItems: "center" },
 });

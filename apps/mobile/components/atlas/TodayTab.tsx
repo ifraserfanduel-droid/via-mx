@@ -138,7 +138,7 @@ export function TodayTab({
           </Text>
         </View>
       ) : (
-        <Text style={{ color: theme.muted, fontSize: 14, padding: 12, backgroundColor: theme.map, borderRadius: 12 }}>
+        <Text style={{ color: theme.muted, fontSize: 14, padding: 12, backgroundColor: theme.map, borderRadius: 2 }}>
           Every stop on this day is marked visited.
         </Text>
       )}
@@ -177,10 +177,10 @@ const styles = StyleSheet.create({
   wrap: { padding: 16, gap: 12, paddingBottom: 40 },
   empty: { padding: 24 },
   pageTitle: { fontSize: 24, lineHeight: 30 },
-  shareBtn: { borderRadius: 999, paddingVertical: 12, paddingHorizontal: 16, alignSelf: "flex-start" },
-  nextCard: { borderWidth: 1, borderRadius: 24, padding: 16, gap: 4 },
+  shareBtn: { borderRadius: 2, paddingVertical: 12, paddingHorizontal: 16, alignSelf: "flex-start" },
+  nextCard: { borderWidth: 2, borderRadius: 2, padding: 16, gap: 4 },
   nextActions: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 12 },
-  directionsBtn: { borderRadius: 999, paddingVertical: 12, paddingHorizontal: 16 },
-  markBtn: { borderRadius: 999, paddingVertical: 12, paddingHorizontal: 16 },
+  directionsBtn: { borderRadius: 2, paddingVertical: 12, paddingHorizontal: 16 },
+  markBtn: { borderRadius: 2, paddingVertical: 12, paddingHorizontal: 16 },
   restRow: { flexDirection: "row", alignItems: "center", gap: 12 },
 });

@@ -188,7 +188,7 @@ function TagLink({ active, onPress, children }: { active: boolean; onPress: () =
 
 const styles = StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.35)", justifyContent: "flex-end" },
-  sheet: { maxHeight: "92%", borderTopLeftRadius: 16, borderTopRightRadius: 16 },
+  sheet: { maxHeight: "92%", borderTopLeftRadius: 2, borderTopRightRadius: 2 },
   header: {
     flexDirection: "row",
     alignItems: "center",
@@ -202,8 +202,8 @@ const styles = StyleSheet.create({
   scroll: { padding: 16, paddingBottom: 32, gap: 16 },
   meta: { fontSize: 14 },
   input: {
-    borderWidth: 1,
-    borderRadius: 4,
+    borderWidth: 2,
+    borderRadius: 2,
     paddingHorizontal: 12,
     paddingVertical: 10,
     fontSize: 16,
@@ -214,8 +214,8 @@ const styles = StyleSheet.create({
   tagLink: { paddingVertical: 2 },
   clearBtn: {
     alignSelf: "flex-start",
-    borderWidth: 1,
-    borderRadius: 8,
+    borderWidth: 2,
+    borderRadius: 2,
     paddingHorizontal: 16,
     paddingVertical: 10,
     marginTop: 8,

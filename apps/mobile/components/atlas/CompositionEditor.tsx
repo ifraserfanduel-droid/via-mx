@@ -130,14 +130,14 @@ function sliceCaption(key: string, name: string): string {
 }
 
 const styles = StyleSheet.create({
-  box: { borderRadius: 16, padding: 12, gap: 4 },
+  box: { borderRadius: 2, padding: 12, gap: 4 },
   label: { fontSize: 11, letterSpacing: 0.5 },
   legendRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 6 },
   sliceRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
   sliceLabel: { flexDirection: "row", alignItems: "center", gap: 6, flex: 1 },
   sliceActions: { flexDirection: "row", gap: 4 },
-  stepBtn: { width: 28, height: 28, borderRadius: 14, alignItems: "center", justifyContent: "center" },
+  stepBtn: { width: 28, height: 28, borderRadius: 2, alignItems: "center", justifyContent: "center" },
   pickRow: { gap: 6, paddingVertical: 4 },
-  pickChip: { flexDirection: "row", alignItems: "center", gap: 4, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 6 },
-  addBtn: { borderWidth: 1, borderRadius: 999, paddingVertical: 10, alignItems: "center", marginTop: 4 },
+  pickChip: { flexDirection: "row", alignItems: "center", gap: 4, borderRadius: 2, paddingHorizontal: 10, paddingVertical: 6 },
+  addBtn: { borderWidth: 2, borderRadius: 2, paddingVertical: 10, alignItems: "center", marginTop: 4 },
 });

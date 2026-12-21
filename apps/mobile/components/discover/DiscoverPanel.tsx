@@ -112,13 +112,13 @@ const styles = StyleSheet.create({
   filters: { flexDirection: "row", gap: 8, marginBottom: 12, alignItems: "center" },
   input: {
     flex: 1,
-    borderWidth: 1,
-    borderRadius: 8,
+    borderWidth: 2,
+    borderRadius: 2,
     paddingHorizontal: 12,
     paddingVertical: 10,
     fontFamily: "PixelifySans_400Regular",
     fontSize: 16,
   },
-  toggle: { borderRadius: 20, paddingHorizontal: 14, paddingVertical: 10 },
-  card: { borderRadius: 12, padding: 12, marginBottom: 10 },
+  toggle: { borderRadius: 2, paddingHorizontal: 14, paddingVertical: 10 },
+  card: { borderRadius: 2, padding: 12, marginBottom: 10 },
 });

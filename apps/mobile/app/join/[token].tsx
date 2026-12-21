@@ -97,5 +97,5 @@ const styles = StyleSheet.create({
   safe: { flex: 1, padding: 24, gap: 16, justifyContent: "center" },
   centered: { flex: 1, alignItems: "center", justifyContent: "center" },
   title: { fontSize: 32 },
-  primary: { alignSelf: "flex-start", borderRadius: 8, paddingHorizontal: 20, paddingVertical: 12 },
+  primary: { alignSelf: "flex-start", borderRadius: 2, paddingHorizontal: 20, paddingVertical: 12 },
 });

@@ -100,6 +100,6 @@ const styles = StyleSheet.create({
   wrap: { gap: 8 },
   legend: { fontSize: 11, textTransform: "uppercase", letterSpacing: 0.8 },
   row: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  chip: { borderRadius: 20, paddingHorizontal: 12, paddingVertical: 8 },
-  input: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 10, fontSize: 16 },
+  chip: { borderRadius: 2, paddingHorizontal: 12, paddingVertical: 8 },
+  input: { borderWidth: 2, borderRadius: 2, paddingHorizontal: 12, paddingVertical: 10, fontSize: 16 },
 });

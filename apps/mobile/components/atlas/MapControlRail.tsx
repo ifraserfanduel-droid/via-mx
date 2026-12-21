@@ -52,15 +52,15 @@ export function MapControlRail({
 const styles = StyleSheet.create({
   rail: { alignItems: "flex-end", gap: 8, zIndex: 40 },
   float: {
-    borderRadius: 999,
-    borderWidth: 1,
+    borderRadius: 2,
+    borderWidth: 2,
     paddingHorizontal: 12,
     paddingVertical: 8,
     shadowColor: "#000",
-    shadowOpacity: 0.12,
-    shadowRadius: 6,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 3,
+    shadowOpacity: 0.45,
+    shadowRadius: 0,
+    shadowOffset: { width: 2, height: 2 },
+    elevation: 0,
   },
   floatLabel: { fontSize: 12 },
 });

@@ -81,12 +81,12 @@ export function PlacePhotos({ place }: { place: PlaceRecord }) {
 const styles = StyleSheet.create({
   placeholder: {
     height: 140,
-    borderRadius: 12,
-    borderWidth: 1,
+    borderRadius: 2,
+    borderWidth: 2,
     alignItems: "center",
     justifyContent: "center",
   },
   row: { gap: 8 },
   slide: { width: 200 },
-  image: { width: 200, height: 140, borderRadius: 12 },
+  image: { width: 200, height: 140, borderRadius: 2 },
 });

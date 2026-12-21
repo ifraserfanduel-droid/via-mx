@@ -151,10 +151,10 @@ const styles = StyleSheet.create({
   safe: { flex: 1, padding: 16 },
   header: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 12 },
   title: { fontSize: 18 },
-  input: { borderWidth: 1, borderRadius: 8, padding: 12, fontFamily: "PixelifySans_400Regular", fontSize: 16 },
-  searchBtn: { marginTop: 8, borderRadius: 999, paddingVertical: 10, alignItems: "center" },
+  input: { borderWidth: 2, borderRadius: 2, padding: 12, fontFamily: "PixelifySans_400Regular", fontSize: 16 },
+  searchBtn: { marginTop: 8, borderRadius: 2, paddingVertical: 10, alignItems: "center" },
   label: { marginTop: 16, fontSize: 12, textTransform: "uppercase" },
   listRow: { gap: 8, paddingVertical: 8 },
-  listChip: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
+  listChip: { borderWidth: 2, borderRadius: 2, paddingHorizontal: 12, paddingVertical: 6 },
   result: { paddingVertical: 12, borderBottomWidth: 1 },
 });

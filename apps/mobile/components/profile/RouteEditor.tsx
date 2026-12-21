@@ -179,13 +179,13 @@ const styles = StyleSheet.create({
   wrap: { gap: 8 },
   section: { fontSize: 13 },
   input: {
-    borderWidth: 1,
-    borderRadius: 8,
+    borderWidth: 2,
+    borderRadius: 2,
     paddingHorizontal: 12,
     paddingVertical: 10,
     fontSize: 16,
     fontFamily: "PixelifySans_400Regular",
   },
   stopBlock: { gap: 6, marginTop: 8 },
-  addStop: { borderWidth: 1, borderRadius: 8, padding: 12, alignItems: "center", marginTop: 4 },
+  addStop: { borderWidth: 2, borderRadius: 2, padding: 12, alignItems: "center", marginTop: 4 },
 });
