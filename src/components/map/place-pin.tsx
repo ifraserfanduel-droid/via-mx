@@ -104,11 +104,11 @@ function SingleDisc({
   return (
     <span className={`relative block h-full w-full drop-shadow-[0_2px_3px_rgba(15,23,42,0.35)] ${pulse ? "pin-pulse" : ""}`} data-pin-art="single">
       <svg viewBox={`0 0 ${BOX} ${BOX}`} width={size} height={size} aria-hidden>
-        <circle cx="28" cy="28" r="23" fill={family.wash} />
+        <circle className="pin-wash" cx="28" cy="28" r="23" fill={family.wash} />
         <circle cx="28" cy="28" r="23" fill="none" stroke="#fff" strokeWidth="3" />
         {selected ? <circle cx="28" cy="28" r="26" fill="none" stroke="#E54877" strokeWidth="2.5" /> : null}
       </svg>
-      <span className="absolute inset-0 grid place-items-center" style={{ color: family.ink }} title={iconLabel(icon)}>
+      <span className="pin-ink absolute inset-0 grid place-items-center" style={{ color: family.ink }} title={iconLabel(icon)}>
         <ViaIcon name={icon} size={Math.round(26 * scale)} title={iconLabel(icon)} />
       </span>
     </span>
@@ -144,7 +144,7 @@ function SplitDisc({
       <svg viewBox={`0 0 ${BOX} ${BOX}`} width={size} height={size} aria-hidden>
         <circle cx="28" cy="28" r="23" fill="#fff" />
         {wedges.map((wedge) => (
-          <path key={wedge.slice.key} d={wedgePath(28, 28, radius, wedge.start, wedge.end)} fill={wedge.family.wash} />
+          <path className="pin-wash" key={wedge.slice.key} d={wedgePath(28, 28, radius, wedge.start, wedge.end)} fill={wedge.family.wash} />
         ))}
         {wedges.map((wedge) => {
           const x = 28 + Math.cos(wedge.start) * radius;
@@ -165,7 +165,7 @@ function SplitDisc({
         return (
           <span
             key={`${wedge.slice.key}-icon`}
-            className="absolute grid -translate-x-1/2 -translate-y-1/2 place-items-center"
+            className="pin-ink absolute grid -translate-x-1/2 -translate-y-1/2 place-items-center"
             style={{ left: `${x}%`, top: `${y}%`, color: wedge.family.ink }}
             title={label}
           >
@@ -205,15 +205,15 @@ export function ClusterBubble({
       data-pin-cluster={count}
     >
       <svg viewBox="0 0 48 48" width="48" height="48" aria-hidden className="drop-shadow-[0_2px_3px_rgba(15,23,42,0.35)]">
-        <circle cx="24" cy="24" r="18" fill={family.wash} />
+        <circle className="pin-wash" cx="24" cy="24" r="18" fill={family.wash} />
         <circle cx="24" cy="24" r="18" fill="none" stroke="#fff" strokeWidth="3" />
         {selected ? <circle cx="24" cy="24" r="21" fill="none" stroke="#E54877" strokeWidth="2.5" /> : null}
       </svg>
-      <span className="absolute inset-0 grid place-items-center" style={{ color: family.ink }}>
+      <span className="pin-ink absolute inset-0 grid place-items-center" style={{ color: family.ink }}>
         <ViaIcon name={name} size={16} />
       </span>
       <span
-        className="absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full px-1 text-[10px] font-bold text-white"
+        className="pin-count absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full px-1 text-[10px] font-bold text-white"
         style={{ background: family.ink }}
       >
         {count}

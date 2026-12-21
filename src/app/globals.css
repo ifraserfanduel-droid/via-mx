@@ -358,3 +358,16 @@ button {
 .pin-pulse {
   animation: pin-pulse 1.1s ease-out 2;
 }
+
+/* Monotone pins use one ink and one wash, including category discs. */
+[data-icon-mode="mono"] .pin-wash {
+  fill: var(--paper-2);
+}
+
+[data-icon-mode="mono"] .pin-ink {
+  color: var(--ink) !important;
+}
+
+[data-icon-mode="mono"] .pin-count {
+  background: var(--ink) !important;
+}

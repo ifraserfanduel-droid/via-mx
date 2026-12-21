@@ -54,6 +54,8 @@ import { loadUserProfile, savePreferredAi } from "@/lib/profile/profile-store";
 import type { AtlasSnapshot, OwnerStats } from "@via-mx/shared/domain/types";
 import { useAuth } from "@/providers/AuthProvider";
 import { useTheme } from "@/providers/ThemeProvider";
+import { IconModeProvider } from "@/components/icons/paint";
+import { DEFAULT_ICON_MODE } from "@via-mx/shared/icons/mode";
 
 type JournalTab = "places" | "days" | "plan" | "today" | "visited";
 
@@ -421,24 +423,30 @@ export default function HomeScreen() {
     return <Redirect href="/login" />;
   }
 
+  const iconMode = profile?.iconMode ?? DEFAULT_ICON_MODE;
+
   if (loading || dataLoading) {
     return (
-      <View style={[styles.centered, { backgroundColor: theme.bg }]}>
-        <ActivityIndicator color={theme.brand} />
-      </View>
+      <IconModeProvider mode={iconMode}>
+        <View style={[styles.centered, { backgroundColor: theme.bg }]}>
+          <ActivityIndicator color={theme.brand} />
+        </View>
+      </IconModeProvider>
     );
   }
 
   if (bootError) {
     return (
-      <SafeAreaView style={[styles.centered, { backgroundColor: theme.bg, padding: 24 }]}>
-        <Text style={{ color: theme.brand, fontFamily: "SourceSans3_400Regular", textAlign: "center" }}>{bootError}</Text>
-        <Pressable onPress={() => void refresh()} style={{ marginTop: 16 }}>
-          <Text style={{ color: theme.brand, fontFamily: "SourceSans3_600SemiBold", borderBottomWidth: 2, borderBottomColor: theme.brand }}>
-            Retry
-          </Text>
-        </Pressable>
-      </SafeAreaView>
+      <IconModeProvider mode={iconMode}>
+        <SafeAreaView style={[styles.centered, { backgroundColor: theme.bg, padding: 24 }]}>
+          <Text style={{ color: theme.brand, fontFamily: "SourceSans3_400Regular", textAlign: "center" }}>{bootError}</Text>
+          <Pressable onPress={() => void refresh()} style={{ marginTop: 16 }}>
+            <Text style={{ color: theme.brand, fontFamily: "SourceSans3_600SemiBold", borderBottomWidth: 2, borderBottomColor: theme.brand }}>
+              Retry
+            </Text>
+          </Pressable>
+        </SafeAreaView>
+      </IconModeProvider>
     );
   }
 
@@ -537,8 +545,9 @@ export default function HomeScreen() {
   const sharedMap = (collab.members.length > 1) || (snapshot?.map.memberCount ?? 1) > 1;
 
   return (
-    <GestureHandlerRootView style={styles.flex}>
-      <View style={[styles.flex, { backgroundColor: theme.bg }]}>
+    <IconModeProvider mode={iconMode}>
+      <GestureHandlerRootView style={styles.flex}>
+        <View style={[styles.flex, { backgroundColor: theme.bg }]}>
 
         {view === "trips" && !snapshot ? (
           <View style={[styles.emptyTrips, { flex: 1 }]}>
@@ -1052,8 +1061,9 @@ export default function HomeScreen() {
         ) : null}
 
         <ConnectAiSheet visible={connectOpen} onClose={() => setConnectOpen(false)} onRefresh={() => void reloadSnapshot()} />
-      </View>
-    </GestureHandlerRootView>
+        </View>
+      </GestureHandlerRootView>
+    </IconModeProvider>
   );
 }
 

@@ -21,6 +21,7 @@ import { ModalScreen } from "@/components/ui/ModalScreen";
 import { ChoiceChips } from "@/components/profile/ChoiceChips";
 import { saveIconMode, saveTasteProfile } from "@/lib/profile/profile-store";
 import { ViaIcon } from "@/components/icons/ViaIcon";
+import { IconModeProvider } from "@/components/icons/paint";
 import { CloseHitTarget } from "@/components/ui/CloseHitTarget";
 import { useTheme } from "@/providers/ThemeProvider";
 
@@ -62,7 +63,7 @@ export function TasteSurvey({
   const [privateFields, setPrivateFields] = useState(taste.privateFields ?? []);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
-  const [iconMode, setIconMode] = useState<IconMode>(profile.iconMode ?? "coloured");
+  const [iconMode, setIconMode] = useState<IconMode>(profile.iconMode ?? "mono");
 
   async function pickIconMode(next: IconMode) {
     setIconMode(next);
@@ -209,10 +210,12 @@ export function TasteSurvey({
                       <Text style={{ fontFamily: "SourceSans3_600SemiBold", color: theme.text }}>
                         {option === "coloured" ? "Coloured" : "Monochrome"}
                       </Text>
-                      <View style={[styles.iconSamples, option === "mono" ? { opacity: 0.85 } : null]}>
-                        {(["tacos", "cocktail-bar", "coffee"] as const).map((name) => (
-                          <ViaIcon key={name} name={name} size={20} />
-                        ))}
+                      <View style={styles.iconSamples}>
+                        <IconModeProvider mode={option}>
+                          {(["tacos", "cocktail-bar", "coffee"] as const).map((name) => (
+                            <ViaIcon key={name} name={name} size={20} />
+                          ))}
+                        </IconModeProvider>
                       </View>
                     </Pressable>
                   );

@@ -7,10 +7,17 @@ import { StyleSheet, Text, View } from "react-native";
 import Svg, { Circle, G, Line, Path } from "react-native-svg";
 
 import { GLYPHS } from "@/components/icons/glyphs";
+import { useIconMode } from "@/components/icons/paint";
 import type { IconName } from "@via-mx/shared/icons/catalog";
+import { MONO_ICON_INK, MONO_PIN_WASH } from "@via-mx/shared/icons/mode";
 
 const BOX = 56;
 const BRAND_PINK = "#E54877";
+
+function pinFamily(icon: ReturnType<typeof resolveIconKey>, mode: ReturnType<typeof useIconMode>) {
+  if (mode === "mono") return { ink: MONO_ICON_INK, wash: MONO_PIN_WASH };
+  return iconFamily(icon);
+}
 
 export function pinAccessibleName(
   name: string | null | undefined,
@@ -58,7 +65,7 @@ function SingleDisc({
   size: number;
   selected: boolean;
 }) {
-  const family = iconFamily(icon);
+  const family = pinFamily(icon, useIconMode());
   const scale = size / BOX;
   const glyphSize = Math.round(26 * scale);
   return (
@@ -95,13 +102,14 @@ function SplitDisc({
     return drawn;
   }, []);
   const scale = size / BOX;
+  const mode = useIconMode();
 
   return (
     <View style={{ width: size, height: size }} collapsable={false}>
       <Svg viewBox={`0 0 ${BOX} ${BOX}`} width={size} height={size}>
         <Circle cx="28" cy="28" r="23" fill="#fff" />
         {wedges.map((wedge) => (
-          <Path key={wedge.slice.key} d={wedgePath(28, 28, radius, wedge.start, wedge.end)} fill={wedge.family.wash} />
+          <Path key={wedge.slice.key} d={wedgePath(28, 28, radius, wedge.start, wedge.end)} fill={mode === "mono" ? MONO_PIN_WASH : wedge.family.wash} />
         ))}
         {wedges.map((wedge) => {
           const x = 28 + Math.cos(wedge.start) * radius;
@@ -134,7 +142,7 @@ export function ClusterBubble({
   selected?: boolean;
 }) {
   const name = resolveIconKey(icon);
-  const family = iconFamily(name);
+  const family = pinFamily(name, useIconMode());
   const size = 48;
   return (
     <View style={{ width: size, height: size }} collapsable={false} accessibilityLabel={`${count} places`}>
@@ -262,7 +270,7 @@ const styles = StyleSheet.create({
     width: 16,
     height: 16,
     borderRadius: 8,
-    backgroundColor: "#1F4E8C",
+    backgroundColor: MONO_ICON_INK,
     alignItems: "center",
     justifyContent: "center",
   },

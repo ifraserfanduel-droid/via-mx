@@ -1,4 +1,5 @@
-import { type ReactNode } from "react";
+import { DEFAULT_ICON_MODE, MONO_ICON_INK, type IconMode } from "@via-mx/shared/icons/mode";
+import { createContext, useContext, type ReactNode } from "react";
 import { Circle, Path } from "react-native-svg";
 
 export type Paint =
@@ -32,15 +33,47 @@ const PAINT_COLORS: Record<Paint, string> = {
   gold: "#fcd116",
 };
 
-let activePaintOverrides: Partial<Record<Paint, string>> = {};
+/** Same alpha steps the web mono stylesheet uses, so glyphs keep their shapes. */
+const MONO_ALPHA: Record<Paint, number> = {
+  outline: 1,
+  blue: 0.5,
+  ochre: 0.5,
+  terracotta: 0.62,
+  green: 0.55,
+  cream: 0.14,
+  bake: 0.55,
+  deep: 1,
+  stone: 0.32,
+  red: 0.62,
+  navy: 0.85,
+  ink: 1,
+  gold: 0.4,
+};
 
-export function IconPaintOverrides({ overrides, children }: { overrides: Partial<Record<Paint, string>>; children: ReactNode }) {
-  activePaintOverrides = overrides;
-  return children;
+const IconModeContext = createContext<IconMode>(DEFAULT_ICON_MODE);
+const PaintOverrideContext = createContext<Partial<Record<Paint, string>>>({});
+
+export function IconModeProvider({ mode, children }: { mode: IconMode; children: ReactNode }) {
+  return <IconModeContext.Provider value={mode}>{children}</IconModeContext.Provider>;
 }
 
-function paintColor(token: Paint): string {
-  return activePaintOverrides[token] ?? PAINT_COLORS[token];
+export function useIconMode(): IconMode {
+  return useContext(IconModeContext);
+}
+
+export function IconPaintOverrides({ overrides, children }: { overrides: Partial<Record<Paint, string>>; children: ReactNode }) {
+  return <PaintOverrideContext.Provider value={overrides}>{children}</PaintOverrideContext.Provider>;
+}
+
+function monoPaint(token: Paint): string {
+  const alpha = MONO_ALPHA[token];
+  if (alpha >= 1) return MONO_ICON_INK;
+  return `rgba(12, 74, 110, ${alpha})`;
+}
+
+function paintColor(token: Paint, mode: IconMode, overrides: Partial<Record<Paint, string>>): string {
+  if (overrides[token]) return overrides[token] as string;
+  return mode === "mono" ? monoPaint(token) : PAINT_COLORS[token];
 }
 
 export function P({
@@ -54,8 +87,10 @@ export function P({
   stroke?: Paint;
   sw?: number;
 }) {
-  const fillColor = fill ? paintColor(fill) : "none";
-  const strokeColor = stroke ? paintColor(stroke) : "none";
+  const mode = useIconMode();
+  const overrides = useContext(PaintOverrideContext);
+  const fillColor = fill ? paintColor(fill, mode, overrides) : "none";
+  const strokeColor = stroke ? paintColor(stroke, mode, overrides) : "none";
   return (
     <Path
       d={d}
@@ -83,8 +118,10 @@ export function C({
   stroke?: Paint;
   sw?: number;
 }) {
-  const fillColor = fill ? paintColor(fill) : "none";
-  const strokeColor = stroke ? paintColor(stroke) : "none";
+  const mode = useIconMode();
+  const overrides = useContext(PaintOverrideContext);
+  const fillColor = fill ? paintColor(fill, mode, overrides) : "none";
+  const strokeColor = stroke ? paintColor(stroke, mode, overrides) : "none";
   return (
     <Circle
       cx={cx}
