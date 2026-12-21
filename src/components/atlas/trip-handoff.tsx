@@ -3,12 +3,12 @@
 import { useState } from "react";
 
 import { openAsk } from "@/components/atlas/open-ask";
-import { playbookPrompt, type PreferredAi } from "@/lib/ai/launch";
+import { PREFERRED_AIS, playbookPrompt, type PreferredAi } from "@/lib/ai/launch";
 import { PLATFORM_LABEL } from "@/lib/ai/platforms";
 import type { ClientMap } from "@/lib/domain/types";
 import { routePoints } from "@/lib/trips/route";
 
-const PROVIDERS: PreferredAi[] = ["claude", "chatgpt", "grok"];
+const PROVIDERS: PreferredAi[] = PREFERRED_AIS;
 
 export function TripHandoff({
   map,

@@ -448,7 +448,9 @@ export function AskAi({
 }
 
 function providerLabel(provider: string): string {
-  if (provider === "claude" || provider === "chatgpt" || provider === "grok") return PLATFORM_LABEL[provider];
+  if (provider === "claude" || provider === "chatgpt" || provider === "grok" || provider === "gemini") {
+    return PLATFORM_LABEL[provider];
+  }
   if (!provider || provider === "ai") return "AI";
   return provider;
 }

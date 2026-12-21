@@ -36,7 +36,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
       ? body.summary.trim()
       : promptText.replace(/\s+/g, " ").slice(0, 140);
   if (!isPreferredAi(provider)) {
-    return Response.json({ error: "Choose Claude, ChatGPT, or Grok." }, { status: 400 });
+    return Response.json({ error: "Choose Claude, ChatGPT, Grok, or Gemini." }, { status: 400 });
   }
   try {
     const event = await recordPromptLaunch(owned.actor, { mapId: id, provider, promptText, summary });
