@@ -10,11 +10,13 @@ import {
 import { presentSlices } from "@via-mx/shared/icons/present";
 import { placePinView } from "@via-mx/shared/places/pin-view";
 import type { ListRecord, PlaceRecord } from "@via-mx/shared/domain/types";
-import { Pressable, ScrollView, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
+import { Platform, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
+import { ScrollView } from "react-native-gesture-handler";
 
 import { IconTile, ViaIcon } from "@/components/icons/ViaIcon";
 import { iconLabel, resolveIconKey } from "@via-mx/shared/icons/catalog";
 
+import { legendScrollViewportHeight } from "@/lib/map/legend-scroll";
 import { pixelPress } from "@/lib/ui/pixel-press";
 import { useTheme } from "@/providers/ThemeProvider";
 
@@ -29,7 +31,6 @@ function legendKeys(places: PlaceRecord[], lists: ListRecord[], countryCode: str
   }
   return [...counts.entries()]
     .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-    .slice(0, 6)
     .map(([key]) => key);
 }
 
@@ -39,6 +40,7 @@ export function MapLegend({
   countryCode,
   filters,
   onChange,
+  maxPanelHeight,
   style,
 }: {
   places: PlaceRecord[];
@@ -46,12 +48,18 @@ export function MapLegend({
   countryCode?: string | null;
   filters: MapFilters;
   onChange: (filters: MapFilters) => void;
+  /** Definite cap for the open list, already inside the map chrome. */
+  maxPanelHeight: number;
   style?: StyleProp<ViewStyle>;
 }) {
   const [open, setOpen] = useState(false);
+  const [contentHeight, setContentHeight] = useState(0);
   const theme = useTheme();
   const keys = useMemo(() => legendKeys(places, lists, countryCode ?? null), [places, lists, countryCode]);
   const count = legendFilterCount(filters, keys);
+  const scrollMaxHeight = Math.max(48, maxPanelHeight);
+  const estimatedContentHeight = keys.length * 48 + (count > 0 ? 44 : 0);
+  const scrollHeight = legendScrollViewportHeight(contentHeight || estimatedContentHeight, scrollMaxHeight);
 
   if (keys.length === 0) return null;
 
@@ -76,8 +84,24 @@ export function MapLegend({
         ) : null}
       </Pressable>
       {open ? (
-        <View style={[styles.panel, { backgroundColor: theme.surface, borderWidth: 2, borderColor: theme.text }]}>
-          <ScrollView style={styles.panelScroll} nestedScrollEnabled>
+        <View
+          style={[styles.panel, { backgroundColor: theme.surface, borderWidth: 2, borderColor: theme.text }]}
+          pointerEvents="auto"
+        >
+          <ScrollView
+            testID="map-legend-scroll"
+            style={{ height: scrollHeight, maxHeight: scrollMaxHeight }}
+            contentContainerStyle={styles.scrollContent}
+            nestedScrollEnabled
+            scrollEnabled
+            showsVerticalScrollIndicator
+            persistentScrollbar={Platform.OS === "android"}
+            keyboardShouldPersistTaps="handled"
+            onContentSizeChange={(_width, height) => {
+              const next = Math.ceil(height);
+              setContentHeight((current) => (current === next ? current : next));
+            }}
+          >
             {keys.map((key) => {
               const active = legendFilterActive(filters, key);
               const name = resolveIconKey(key);
@@ -86,6 +110,7 @@ export function MapLegend({
               return (
                 <Pressable
                   key={key}
+                  testID={`map-legend-row-${tag}`}
                   onPress={() => onChange(toggleLegendFilter(filters, tag))}
                   style={[styles.row, { borderColor: theme.text, backgroundColor: active ? theme.accent : theme.surface }]}
                   accessibilityRole="button"
@@ -141,7 +166,6 @@ const styles = StyleSheet.create({
     left: 0,
     minWidth: 168,
     maxWidth: 256,
-    maxHeight: 280,
     borderRadius: 2,
     padding: 6,
     shadowColor: "#000",
@@ -150,7 +174,7 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 2, height: 2 },
     elevation: 0,
   },
-  panelScroll: { maxHeight: 268 },
+  scrollContent: { flexGrow: 0 },
   row: {
     minHeight: 44,
     flexDirection: "row",
