@@ -11,10 +11,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { useHardwareBack } from "@/hooks/useHardwareBack";
 import { closeAndroidAiInAppBrowser } from "@/lib/ai/android-ai-browser-portal";
+import { legendPanelScrollMaxHeight, legendSlotBottom } from "@/lib/map/legend-scroll";
 import { planHomeBackPress } from "@/lib/navigation/home-back";
 import { useAndroidAiBrowserOpen } from "@/providers/AiBrowserProvider";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
-import Animated, { useAnimatedStyle, useSharedValue } from "react-native-reanimated";
+import Animated, { useAnimatedReaction, useAnimatedStyle, useSharedValue } from "react-native-reanimated";
+import { scheduleOnRN } from "react-native-worklets";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AddFromMapSheet, resolveMapPick, type MapPick } from "@/components/atlas/AddFromMapSheet";
@@ -122,6 +124,33 @@ export default function HomeScreen() {
   const mapLegendStyle = useAnimatedStyle(() => ({
     bottom: Math.max(12 + insets.bottom, windowHeight - animatedPosition.value + 12),
   }));
+  const [legendBottom, setLegendBottom] = useState(() =>
+    legendSlotBottom({
+      windowHeight,
+      bottomInset: insets.bottom,
+      sheetIndex: 0,
+      topInset: insets.top,
+    }),
+  );
+  useAnimatedReaction(
+    () => {
+      const sheetTop = animatedPosition.value;
+      if (sheetTop < 1 || sheetTop > windowHeight) {
+        return Math.max(12 + insets.bottom, 132);
+      }
+      return Math.max(12 + insets.bottom, windowHeight - sheetTop + 12);
+    },
+    (next, previous) => {
+      if (previous !== null && Math.abs(next - previous) < 4) return;
+      scheduleOnRN(setLegendBottom, next);
+    },
+    [insets.bottom, windowHeight],
+  );
+  const legendScrollMaxHeight = legendPanelScrollMaxHeight({
+    windowHeight,
+    legendBottom,
+    topInset: insets.top,
+  });
 
   const mapId = view === "discover" ? null : snapshot?.map.id ?? activeMapId;
   const collab = useTripCollab(mapId, user);
@@ -640,6 +669,7 @@ export default function HomeScreen() {
                 countryCode={mapEmojiContext(snapshot!.map).countryCode}
                 filters={filters}
                 onChange={setFilters}
+                maxPanelHeight={legendScrollMaxHeight}
               />
             </Animated.View>
             <Animated.View style={mapRailStyle} pointerEvents="box-none">
