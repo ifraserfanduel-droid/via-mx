@@ -19,7 +19,6 @@ import {
   type ProviderLoadState,
 } from "@/components/ai/AiHubProviderWebViews";
 import { AiHubSearchesPanel } from "@/components/ai/AiHubSearchesPanel";
-import { AI_BROWSER_DEFAULT_SNAP_INDEX } from "@/components/ai/AiInAppBrowserSheet";
 import { AppModal } from "@/components/ui/AppModal";
 import { CloseHitTarget } from "@/components/ui/CloseHitTarget";
 import { AiBrandLogos } from "@/components/icons/AiBrandLogos";
@@ -32,6 +31,8 @@ import { useTheme } from "@/providers/ThemeProvider";
 
 /** @gorhom/bottom-sheet default handle: padding + indicator (measured chrome is added separately). */
 const SHEET_HANDLE_CHROME_OFFSET = 24;
+/** Hub opens at 75% height; no 50% stop so pan-down-to-close does not park mid-sheet. */
+const AI_HUB_DEFAULT_SNAP_INDEX = 0;
 const AI_TAB_LABELS: Record<PreferredAi, string> = {
   claude: "Claude",
   chatgpt: "ChatGPT",
@@ -72,22 +73,17 @@ export function AiHubSheet({
   const [webSources, setWebSources] = useState<Partial<Record<PreferredAi, string>>>({});
   const [providerLoad, setProviderLoad] = useState<ProviderLoadState>(INITIAL_PROVIDER_LOAD);
   const [remountEpoch, setRemountEpoch] = useState<Partial<Record<PreferredAi, number>>>({});
-  const [snapIndex, setSnapIndex] = useState(AI_BROWSER_DEFAULT_SNAP_INDEX);
+  const [snapIndex, setSnapIndex] = useState(AI_HUB_DEFAULT_SNAP_INDEX);
   const [handleHeight, setHandleHeight] = useState(SHEET_HANDLE_CHROME_OFFSET + 88);
 
   const snapPoints = useMemo(
-    () => [
-      Math.round(windowHeight * 0.5),
-      Math.round(windowHeight * 0.75),
-      Math.round(windowHeight * 0.92),
-    ],
+    () => [Math.round(windowHeight * 0.75), Math.round(windowHeight * 0.92)],
     [windowHeight],
   );
 
   const bodyHeight = Math.max(160, snapPoints[snapIndex] - handleHeight);
 
   const activeProvider = providerFromHubTab(hubTab);
-  const enableViaContentPan = hubTab === "via";
 
   hubTabRef.current = hubTab;
 
@@ -109,7 +105,7 @@ export function AiHubSheet({
     setWebSources({});
     setProviderLoad(INITIAL_PROVIDER_LOAD);
     setRemountEpoch({});
-    setSnapIndex(AI_BROWSER_DEFAULT_SNAP_INDEX);
+    setSnapIndex(AI_HUB_DEFAULT_SNAP_INDEX);
     void (async () => {
       const resolved = await prefetchHubConversationUrls(request.mapId);
       const merged = Object.fromEntries(
@@ -277,12 +273,13 @@ export function AiHubSheet({
         {request ? (
           <BottomSheet
             ref={sheetRef}
-            index={AI_BROWSER_DEFAULT_SNAP_INDEX}
+            index={AI_HUB_DEFAULT_SNAP_INDEX}
             snapPoints={snapPoints}
             enableDynamicSizing={false}
-            enableContentPanningGesture={enableViaContentPan}
+            enableContentPanningGesture={false}
             enableHandlePanningGesture
             enablePanDownToClose
+            overDragResistanceFactor={0}
             bottomInset={0}
             handleComponent={renderHandle}
             onChange={(index) => {
@@ -301,16 +298,23 @@ export function AiHubSheet({
                 onLoadByProviderChange={setProviderLoad}
                 remountEpoch={remountEpoch}
               />
-              {hubTab === "via" ? (
-                <View style={[styles.viaOverlay, { height: bodyHeight, backgroundColor: theme.bg }]} pointerEvents="box-none">
-                  <AiHubSearchesPanel
-                    map={request.map}
-                    launchTargetProvider={launchTargetProvider}
-                    onLaunch={onLaunchPrompt}
-                    useBottomSheetScroll
-                  />
-                </View>
-              ) : null}
+              <View
+                style={[
+                  styles.viaOverlay,
+                  { height: bodyHeight, backgroundColor: theme.bg },
+                  hubTab !== "via" ? styles.viaOverlayHidden : null,
+                ]}
+                pointerEvents={hubTab === "via" ? "auto" : "none"}
+                accessibilityElementsHidden={hubTab !== "via"}
+                importantForAccessibility={hubTab === "via" ? "auto" : "no-hide-descendants"}
+              >
+                <AiHubSearchesPanel
+                  map={request.map}
+                  launchTargetProvider={launchTargetProvider}
+                  onLaunch={onLaunchPrompt}
+                  onPullDownAtTop={beginDismiss}
+                />
+              </View>
             </View>
           </BottomSheet>
         ) : null}
@@ -339,4 +343,5 @@ const styles = StyleSheet.create({
   tabLabel: { fontSize: 9, fontFamily: "SourceSans3_600SemiBold", textAlign: "center" },
   bodyStack: { position: "relative", width: "100%", overflow: "hidden" },
   viaOverlay: { position: "absolute", left: 0, right: 0, top: 0, zIndex: 3 },
+  viaOverlayHidden: { opacity: 0 },
 });

@@ -10,9 +10,9 @@ import {
 } from "@via-mx/shared/ai/launch";
 import { resolveIconKey } from "@via-mx/shared/icons/catalog";
 import type { ClientMap } from "@via-mx/shared/domain/types";
-import { BottomSheetScrollView } from "@gorhom/bottom-sheet";
-import { useEffect, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { ScrollView } from "react-native-gesture-handler";
 
 import { AiBrandLogos } from "@/components/icons/AiBrandLogos";
 import { ViaIcon } from "@/components/icons/ViaIcon";
@@ -26,18 +26,24 @@ const PROVIDER_LABELS: Record<PreferredAi, string> = {
   gemini: "Gemini",
 };
 
+/** Downward fling at scroll offset zero (platform-specific velocity sign). */
+function isPullDownFlingAtTop(velocityY: number): boolean {
+  if (Platform.OS === "android") return velocityY > 0.35;
+  return velocityY < -0.35;
+}
+
 export function AiHubSearchesPanel({
   map,
   launchTargetProvider,
   onLaunch,
-  useBottomSheetScroll = false,
+  onPullDownAtTop,
 }: {
   map: ClientMap;
   /** AI tab last opened; searches launch here until the user switches tabs above. */
   launchTargetProvider: PreferredAi;
   onLaunch: (prompt: string, summary: string) => void;
-  /** When true, scroll cooperates with @gorhom/bottom-sheet pan-to-close at scroll top. */
-  useBottomSheetScroll?: boolean;
+  /** Close the hub when the user flings down while scrolled to the top. */
+  onPullDownAtTop?: () => void;
 }) {
   const theme = useTheme();
   const [custom, setCustom] = useState("");
@@ -61,10 +67,59 @@ export function AiHubSearchesPanel({
   const moreAsks = quickAsks(map);
   const influencer = localInfluencersAsk(map);
 
-  const Scroll = useBottomSheetScroll ? BottomSheetScrollView : ScrollView;
+  const pullArmedRef = useRef(false);
+  const scrollAtTopRef = useRef(true);
+  const touchStartPageYRef = useRef(0);
+
+  const onScrollBeginDrag = useCallback(() => {
+    pullArmedRef.current = scrollAtTopRef.current;
+  }, []);
+
+  const onScroll = useCallback((event: { nativeEvent: { contentOffset: { y: number } } }) => {
+    const y = event.nativeEvent.contentOffset.y;
+    scrollAtTopRef.current = y <= 4;
+    if (y > 4) pullArmedRef.current = false;
+  }, []);
+
+  const onScrollEndDrag = useCallback(
+    (event: { nativeEvent: { contentOffset: { y: number }; velocity?: { y: number } } }) => {
+      if (!onPullDownAtTop || !pullArmedRef.current) return;
+      const y = event.nativeEvent.contentOffset.y;
+      if (y > 4) return;
+      const vy = event.nativeEvent.velocity?.y ?? 0;
+      if (isPullDownFlingAtTop(vy)) {
+        onPullDownAtTop();
+      }
+    },
+    [onPullDownAtTop],
+  );
+
+  const onTouchStart = useCallback((event: { nativeEvent: { pageY: number } }) => {
+    touchStartPageYRef.current = event.nativeEvent.pageY;
+  }, []);
+
+  const onTouchEnd = useCallback(
+    (event: { nativeEvent: { pageY: number } }) => {
+      if (!onPullDownAtTop || !scrollAtTopRef.current) return;
+      const delta = event.nativeEvent.pageY - touchStartPageYRef.current;
+      if (delta > 56) onPullDownAtTop();
+    },
+    [onPullDownAtTop],
+  );
 
   return (
-    <Scroll style={styles.scroll} contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
+    <View style={styles.scrollWrap} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
+    <ScrollView
+      style={styles.scroll}
+      contentContainerStyle={styles.body}
+      keyboardShouldPersistTaps="handled"
+      nestedScrollEnabled
+      overScrollMode="always"
+      scrollEventThrottle={16}
+      onScrollBeginDrag={onScrollBeginDrag}
+      onScroll={onScroll}
+      onScrollEndDrag={onScrollEndDrag}
+    >
       <View style={styles.leadRow} accessibilityLiveRegion="polite">
         <Text style={[styles.lead, { color: theme.muted, fontFamily: "SourceSans3_400Regular", flex: 1 }]}>
           Sends a prefilled chat to {PROVIDER_LABELS[launchTargetProvider]}.
@@ -154,11 +209,13 @@ export function AiHubSearchesPanel({
               </View>
             ))
         : null}
-    </Scroll>
+    </ScrollView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  scrollWrap: { flex: 1 },
   scroll: { flex: 1 },
   body: { padding: 16, gap: 10, paddingBottom: 28 },
   leadRow: { flexDirection: "row", alignItems: "center", gap: 10 },
