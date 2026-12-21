@@ -20,9 +20,11 @@ import { ModalScreen } from "@/components/ui/ModalScreen";
 
 import { ChoiceChips } from "@/components/profile/ChoiceChips";
 import { saveIconMode, saveTasteProfile } from "@/lib/profile/profile-store";
-import { ViaIcon } from "@/components/icons/ViaIcon";
+import { IconTile } from "@/components/icons/ViaIcon";
 import { CloseHitTarget } from "@/components/ui/CloseHitTarget";
-import { useTheme } from "@/providers/ThemeProvider";
+import { useTheme, useUiTheme } from "@/providers/ThemeProvider";
+import { PALETTES } from "@via-mx/shared/theme";
+import { UI_THEME_CHOICES, UI_THEME_LABELS } from "@via-mx/shared/theme/mode";
 
 const STEPS = 4;
 
@@ -63,6 +65,7 @@ export function TasteSurvey({
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [iconMode, setIconMode] = useState<IconMode>(profile.iconMode ?? "coloured");
+  const { choice: uiTheme, setChoice: setUiTheme } = useUiTheme();
 
   async function pickIconMode(next: IconMode) {
     setIconMode(next);
@@ -110,10 +113,10 @@ export function TasteSurvey({
     <AppModal visible={visible} animationType="slide" presentationStyle="pageSheet" onClose={onClose}>
       <ModalScreen style={{ backgroundColor: theme.bg }}>
         <View style={[styles.header, { borderBottomColor: theme.hairline, paddingHorizontal: 12, paddingVertical: 8 }]}>
-          <Text style={[styles.title, { color: theme.text, fontFamily: "Lora_600SemiBold" }]}>
+          <Text style={[styles.title, { color: theme.text, fontFamily: "Silkscreen_700Bold" }]}>
             {editing ? "Profile" : "Taste profile"}
           </Text>
-          <CloseHitTarget onPress={onClose} textStyle={{ color: theme.muted, fontFamily: "SourceSans3_600SemiBold", fontSize: 16 }} />
+          <CloseHitTarget onPress={onClose} textStyle={{ color: theme.muted, fontFamily: "PixelifySans_600SemiBold", fontSize: 16 }} />
         </View>
         <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
           {!editing ? (
@@ -190,6 +193,43 @@ export function TasteSurvey({
           )}
           {editing ? (
             <View style={styles.field}>
+              <Text style={[styles.label, { color: theme.lilac, textTransform: "uppercase", fontSize: 12 }]}>Theme</Text>
+              <View style={styles.themeGrid}>
+                {UI_THEME_CHOICES.map((option) => {
+                  const selected = uiTheme === option;
+                  const swatch = option === "auto" ? [PALETTES["lcd-sage"], PALETTES["lcd-backlit"]] : [PALETTES[option]];
+                  return (
+                    <Pressable
+                      key={option}
+                      accessibilityRole="radio"
+                      accessibilityState={{ selected }}
+                      onPress={() => setUiTheme(option)}
+                      style={[
+                        styles.themeCard,
+                        {
+                          borderColor: selected ? theme.text : theme.hairline,
+                          backgroundColor: selected ? theme.surface : theme.bg,
+                        },
+                      ]}
+                    >
+                      <Text style={{ fontFamily: "PixelifySans_600SemiBold", color: theme.text }}>{UI_THEME_LABELS[option]}</Text>
+                      <View style={[styles.themeSwatch, { borderColor: theme.hairline }]}>
+                        {swatch.map((colors) => (
+                          <View key={colors.bg} style={styles.themeSwatchHalf}>
+                            <View style={[styles.themeChip, { backgroundColor: colors.bg }]} />
+                            <View style={[styles.themeChip, { backgroundColor: colors.surface }]} />
+                            <View style={[styles.themeChip, { backgroundColor: colors.text }]} />
+                          </View>
+                        ))}
+                      </View>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+          ) : null}
+          {editing ? (
+            <View style={styles.field}>
               <Text style={[styles.label, { color: theme.lilac, textTransform: "uppercase", fontSize: 12 }]}>Icon style</Text>
               <View style={styles.iconRow}>
                 {(["coloured", "mono"] as const).map((option) => {
@@ -206,12 +246,12 @@ export function TasteSurvey({
                         },
                       ]}
                     >
-                      <Text style={{ fontFamily: "SourceSans3_600SemiBold", color: theme.text }}>
+                      <Text style={{ fontFamily: "PixelifySans_600SemiBold", color: theme.text }}>
                         {option === "coloured" ? "Coloured" : "Monochrome"}
                       </Text>
                       <View style={[styles.iconSamples, option === "mono" ? { opacity: 0.85 } : null]}>
                         {(["tacos", "cocktail-bar", "coffee"] as const).map((name) => (
-                          <ViaIcon key={name} name={name} size={20} />
+                          <IconTile key={name} name={name} size={20} />
                         ))}
                       </View>
                     </Pressable>
@@ -251,7 +291,7 @@ export function TasteSurvey({
             ) : null}
             {editing && onSignOut ? (
               <Pressable onPress={onSignOut} style={{ marginTop: 12 }}>
-                <Text style={{ color: theme.muted, textAlign: "center", fontFamily: "SourceSans3_600SemiBold" }}>Sign out</Text>
+                <Text style={{ color: theme.muted, textAlign: "center", fontFamily: "PixelifySans_600SemiBold" }}>Sign out</Text>
               </Pressable>
             ) : null}
           </View>
@@ -273,18 +313,23 @@ const styles = StyleSheet.create({
   title: { fontSize: 22 },
   scroll: { padding: 16, paddingBottom: 40 },
   field: { marginBottom: 12 },
-  label: { fontFamily: "SourceSans3_600SemiBold", marginBottom: 6 },
+  label: { fontFamily: "PixelifySans_600SemiBold", marginBottom: 6 },
   input: {
     borderWidth: 1,
     borderRadius: 8,
     paddingHorizontal: 12,
     paddingVertical: 10,
-    fontFamily: "SourceSans3_400Regular",
+    fontFamily: "PixelifySans_400Regular",
     fontSize: 16,
   },
   tall: { minHeight: 80, textAlignVertical: "top" },
   actions: { marginTop: 16, gap: 8 },
   btn: { borderRadius: 8, paddingVertical: 12, alignItems: "center", borderWidth: 1, borderColor: "transparent" },
+  themeGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  themeCard: { width: "48%", borderWidth: 2, padding: 12, gap: 8 },
+  themeSwatch: { flexDirection: "row", height: 24, borderWidth: 1 },
+  themeSwatchHalf: { flex: 1, flexDirection: "row" },
+  themeChip: { flex: 1 },
   iconRow: { flexDirection: "row", gap: 8 },
   iconCard: { flex: 1, borderWidth: 1, borderRadius: 12, padding: 12, gap: 8 },
   iconSamples: { flexDirection: "row", justifyContent: "center", gap: 6 },

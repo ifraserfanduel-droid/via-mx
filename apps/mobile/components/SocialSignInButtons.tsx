@@ -44,7 +44,7 @@ export function SocialSignInButtons({ onError }: { onError: (message: string | n
         ) : (
           <>
             <GoogleLogo size={18} />
-            <Text style={[styles.googleLabel, { color: theme.text, fontFamily: "SourceSans3_600SemiBold" }]}>
+            <Text style={[styles.googleLabel, { color: theme.text, fontFamily: "PixelifySans_600SemiBold" }]}>
               Continue with Google
             </Text>
           </>

@@ -1,23 +1,26 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
-import { Lora, Source_Sans_3 } from "next/font/google";
+import { Pixelify_Sans, Silkscreen } from "next/font/google";
 
 import { ICON_MODE_BOOT_SCRIPT } from "@/lib/icons/mode";
+import { UI_THEME_BOOT_SCRIPT } from "@/lib/theme/mode";
 
 import "./globals.css";
 
-const source = Source_Sans_3({
+const pixelify = Pixelify_Sans({
   subsets: ["latin"],
-  variable: "--font-source",
+  weight: ["400", "600", "700"],
+  variable: "--font-pixelify",
 });
 
-const lora = Lora({
+const silkscreen = Silkscreen({
   subsets: ["latin"],
-  variable: "--font-lora",
+  weight: ["700"],
+  variable: "--font-silkscreen",
 });
 
 export const viewport: Viewport = {
-  themeColor: "#f0f7fa",
+  themeColor: "#a7b39b",
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
@@ -53,9 +56,10 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" data-icon-mode="coloured" suppressHydrationWarning className={`${source.variable} ${lora.variable} h-full`}>
+    <html lang="en" data-icon-mode="coloured" suppressHydrationWarning className={`${pixelify.variable} ${silkscreen.variable} h-full`}>
       <head>
         <script dangerouslySetInnerHTML={{ __html: ICON_MODE_BOOT_SCRIPT }} />
+        <script dangerouslySetInnerHTML={{ __html: UI_THEME_BOOT_SCRIPT }} />
       </head>
       <body className="min-h-full bg-paper text-ink antialiased">{children}</body>
     </html>

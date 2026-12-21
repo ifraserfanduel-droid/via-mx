@@ -342,7 +342,7 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(15, 23, 42, 0.92)",
     zIndex: 3,
   },
-  feedbackTitle: { fontSize: 16, fontFamily: "SourceSans3_600SemiBold", textAlign: "center" },
-  feedbackBody: { fontSize: 14, fontFamily: "SourceSans3_400Regular", textAlign: "center", lineHeight: 20 },
-  loadingLabel: { fontSize: 14, fontFamily: "SourceSans3_400Regular" },
+  feedbackTitle: { fontSize: 16, fontFamily: "PixelifySans_600SemiBold", textAlign: "center" },
+  feedbackBody: { fontSize: 14, fontFamily: "PixelifySans_400Regular", textAlign: "center", lineHeight: 20 },
+  loadingLabel: { fontSize: 14, fontFamily: "PixelifySans_400Regular" },
 });

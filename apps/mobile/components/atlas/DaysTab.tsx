@@ -68,16 +68,16 @@ export function DaysTab({
   return (
     <ScrollView contentContainerStyle={styles.scroll}>
       <View style={styles.headRow}>
-        <Text style={[styles.heading, { color: theme.text, fontFamily: "Lora_600SemiBold" }]}>Days</Text>
+        <Text style={[styles.heading, { color: theme.text, fontFamily: "Silkscreen_700Bold" }]}>Days</Text>
         <Pressable disabled={busy} onPress={onAddDay} style={styles.addDay}>
-          <Text style={{ color: theme.rose, fontFamily: "SourceSans3_600SemiBold", borderBottomWidth: 2, borderBottomColor: theme.rose }}>
+          <Text style={{ color: theme.rose, fontFamily: "PixelifySans_600SemiBold", borderBottomWidth: 2, borderBottomColor: theme.rose }}>
             Add day
           </Text>
         </Pressable>
       </View>
 
       {snapshot.days.length === 0 ? (
-        <Text style={[styles.empty, { color: theme.muted, fontFamily: "SourceSans3_400Regular" }]}>Add Day 1 to start an itinerary.</Text>
+        <Text style={[styles.empty, { color: theme.muted, fontFamily: "PixelifySans_400Regular" }]}>Add Day 1 to start an itinerary.</Text>
       ) : (
         <>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.dayRow}>
@@ -89,7 +89,7 @@ export function DaysTab({
                   onPress={() => setDayId(day.id)}
                   style={[styles.dayPill, { backgroundColor: selected ? theme.text : theme.map }]}
                 >
-                  <Text style={{ color: selected ? "#fff" : theme.text, fontFamily: "SourceSans3_600SemiBold", fontSize: 14 }}>
+                  <Text style={{ color: selected ? "#fff" : theme.text, fontFamily: "PixelifySans_600SemiBold", fontSize: 14 }}>
                     Day {day.dayNumber}
                   </Text>
                 </Pressable>
@@ -98,7 +98,7 @@ export function DaysTab({
           </ScrollView>
           {active ? (
             <>
-              <Text style={[styles.sub, { color: theme.muted, fontFamily: "SourceSans3_400Regular" }]}>
+              <Text style={[styles.sub, { color: theme.muted, fontFamily: "PixelifySans_400Regular" }]}>
                 {active.date ?? "No date"}
                 {active.title ? ` · ${active.title}` : ""}
               </Text>
@@ -110,10 +110,10 @@ export function DaysTab({
                   return (
                     <View key={stop.id} style={[styles.stop, { borderColor: theme.hairline }]}>
                       <Pressable onPress={() => onSelectPlace(place.id)} style={styles.stopTop}>
-                        <Text style={[styles.stopMeta, { color: theme.muted, fontFamily: "SourceSans3_400Regular", fontSize: 12 }]}>
+                        <Text style={[styles.stopMeta, { color: theme.muted, fontFamily: "PixelifySans_400Regular", fontSize: 12 }]}>
                           {stop.timeLabel ?? stop.plannedStart ?? "Unscheduled"}
                         </Text>
-                        <Text style={[styles.stopName, { color: theme.text, fontFamily: "SourceSans3_600SemiBold" }]}>{place.name}</Text>
+                        <Text style={[styles.stopName, { color: theme.text, fontFamily: "PixelifySans_600SemiBold" }]}>{place.name}</Text>
                       </Pressable>
                       <View style={styles.modeRow}>
                         {MODES.map((option) => {
@@ -130,7 +130,7 @@ export function DaysTab({
                           );
                         })}
                         <Pressable onPress={() => void openAiInAppBrowser(googlePlaceDirectionsUrl(place, mode))} style={{ marginLeft: "auto" }}>
-                          <Text style={{ color: theme.brand, fontFamily: "SourceSans3_600SemiBold", fontSize: 13 }}>Directions</Text>
+                          <Text style={{ color: theme.brand, fontFamily: "PixelifySans_600SemiBold", fontSize: 13 }}>Directions</Text>
                         </Pressable>
                       </View>
                       <View style={styles.stopActions}>
@@ -148,12 +148,12 @@ export function DaysTab({
                   );
                 })}
                 {stops.length === 0 ? (
-                  <Text style={[styles.empty, { color: theme.muted, fontFamily: "SourceSans3_400Regular" }]}>No stops on this day.</Text>
+                  <Text style={[styles.empty, { color: theme.muted, fontFamily: "PixelifySans_400Regular" }]}>No stops on this day.</Text>
                 ) : null}
               </View>
 
               <View style={[styles.addForm, { backgroundColor: theme.map }]}>
-                <Text style={{ color: theme.text, fontFamily: "SourceSans3_600SemiBold" }}>Add a saved place</Text>
+                <Text style={{ color: theme.text, fontFamily: "PixelifySans_600SemiBold" }}>Add a saved place</Text>
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.dayRow}>
                   {snapshot.places.map((place) => (
                     <Pressable
@@ -182,7 +182,7 @@ export function DaysTab({
                   }}
                   style={[styles.primaryBtn, { backgroundColor: theme.brand, opacity: busy || !placeId ? 0.5 : 1 }]}
                 >
-                  <Text style={{ color: "#fff", fontFamily: "SourceSans3_600SemiBold" }}>Add stop</Text>
+                  <Text style={{ color: "#fff", fontFamily: "PixelifySans_600SemiBold" }}>Add stop</Text>
                 </Pressable>
               </View>
 
@@ -202,12 +202,12 @@ export function DaysTab({
                   })}
                 </ScrollView>
                 <Pressable disabled={stops.length === 0} onPress={() => void openDayDirections()} style={{ marginTop: 8 }}>
-                  <Text style={{ color: theme.brand, fontFamily: "SourceSans3_600SemiBold" }}>Open route in Google Maps</Text>
+                  <Text style={{ color: theme.brand, fontFamily: "PixelifySans_600SemiBold" }}>Open route in Google Maps</Text>
                 </Pressable>
               </View>
 
               <Pressable disabled={busy} onPress={() => onDeleteDay(active.id)} style={{ marginTop: 8 }}>
-                <Text style={{ color: theme.rose, fontFamily: "SourceSans3_600SemiBold" }}>Delete this day</Text>
+                <Text style={{ color: theme.rose, fontFamily: "PixelifySans_600SemiBold" }}>Delete this day</Text>
               </Pressable>
             </>
           ) : null}
@@ -235,7 +235,7 @@ const styles = StyleSheet.create({
   stopActions: { flexDirection: "row", gap: 16 },
   addForm: { borderRadius: 12, padding: 12, gap: 10, marginTop: 8 },
   placeChip: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8, maxWidth: 160 },
-  timeInput: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 8, fontFamily: "SourceSans3_400Regular" },
+  timeInput: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 8, fontFamily: "PixelifySans_400Regular" },
   primaryBtn: { borderRadius: 8, paddingVertical: 12, alignItems: "center" },
   routeRow: { marginTop: 8 },
   empty: { fontSize: 15, textAlign: "center" },

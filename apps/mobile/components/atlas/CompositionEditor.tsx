@@ -52,14 +52,14 @@ export function CompositionEditor({
 
   return (
     <View style={[styles.box, { backgroundColor: theme.map }]}>
-      <Text style={[styles.label, { color: theme.muted, fontFamily: "SourceSans3_600SemiBold" }]}>
+      <Text style={[styles.label, { color: theme.muted, fontFamily: "PixelifySans_600SemiBold" }]}>
         PIN MIX · {sourceLabel.toUpperCase()}
       </Text>
       <View style={styles.legendRow}>
         {shown.map((slice) => (
           <ViaIcon key={slice.key} name={resolveIconKey(slice.key)} size={16} />
         ))}
-        <Text style={{ color: theme.text, fontFamily: "SourceSans3_400Regular", fontSize: 14, flex: 1 }}>
+        <Text style={{ color: theme.text, fontFamily: "PixelifySans_400Regular", fontSize: 14, flex: 1 }}>
           {legend || "One icon"}
         </Text>
       </View>
@@ -69,7 +69,7 @@ export function CompositionEditor({
             <View key={slice.key} style={styles.sliceRow}>
               <View style={styles.sliceLabel}>
                 <ViaIcon name={resolveIconKey(slice.key)} size={16} />
-                <Text style={{ color: theme.text, fontFamily: "SourceSans3_400Regular", fontSize: 14 }}>
+                <Text style={{ color: theme.text, fontFamily: "PixelifySans_400Regular", fontSize: 14 }}>
                   {sliceCaption(slice.key, place.name)} {slice.weight}/8
                 </Text>
               </View>
@@ -114,7 +114,7 @@ export function CompositionEditor({
               onPress={() => setPicking(true)}
               style={[styles.addBtn, { borderColor: theme.hairline, opacity: busy || slices.length >= 3 ? 0.5 : 1 }]}
             >
-              <Text style={{ color: theme.text, fontFamily: "SourceSans3_600SemiBold", fontSize: 14 }}>Add a slice</Text>
+              <Text style={{ color: theme.text, fontFamily: "PixelifySans_600SemiBold", fontSize: 14 }}>Add a slice</Text>
             </Pressable>
           )}
         </View>

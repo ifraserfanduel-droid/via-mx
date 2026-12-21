@@ -4,13 +4,44 @@ import { mapEmojiContext } from "@via-mx/shared/places/locale";
 import { pinProps } from "@via-mx/shared/places/pin-view";
 import type { ListRecord, PlaceRecord } from "@via-mx/shared/domain/types";
 import { StyleSheet, Text, View } from "react-native";
-import Svg, { Circle, G, Line, Path } from "react-native-svg";
+import {
+  CLUSTER_TILE,
+  MAX_PIN_SECTIONS,
+  PIN_TILE,
+  splitLayout,
+  tileOutlinePath,
+  tileShapes,
+  type TileGeometry,
+} from "@via-mx/shared/icons/tile";
+import Svg, { ClipPath, Defs, G, Path, Rect } from "react-native-svg";
 
 import { GLYPHS } from "@/components/icons/glyphs";
 import type { IconName } from "@via-mx/shared/icons/catalog";
 
 const BOX = 56;
 const BRAND_PINK = "#E54877";
+/** Split pins use one neutral border because each section has its own family colour. */
+const SPLIT_INK = "#263021";
+
+/** The flat dot-matrix square behind a pin icon: hard shadow, border, texture, selection ring. */
+function TileArt({ tile, fill, ink, selected }: { tile: TileGeometry; fill: string; ink: string; selected: boolean }) {
+  const { outline, shadow, dots } = tileShapes(tile);
+  return (
+    <>
+      <Path d={shadow} fill={ink} fillOpacity={0.35} />
+      <Path d={outline} fill={fill} stroke={ink} strokeWidth={2} />
+      <Path d={dots} fill={ink} fillOpacity={0.22} />
+      {selected ? (
+        <Path
+          d={tileOutlinePath(tile.x - 3, tile.y - 3, tile.size + 6, tile.cut + 1)}
+          fill="none"
+          stroke={BRAND_PINK}
+          strokeWidth={2.5}
+        />
+      ) : null}
+    </>
+  );
+}
 
 export function pinAccessibleName(
   name: string | null | undefined,
@@ -40,15 +71,6 @@ function GlyphInDisc({ name, size, cx, cy }: { name: IconName; size: number; cx:
   );
 }
 
-function wedgePath(cx: number, cy: number, radius: number, start: number, end: number): string {
-  const large = end - start > Math.PI ? 1 : 0;
-  const x0 = cx + Math.cos(start) * radius;
-  const y0 = cy + Math.sin(start) * radius;
-  const x1 = cx + Math.cos(end) * radius;
-  const y1 = cy + Math.sin(end) * radius;
-  return `M ${cx} ${cy} L ${x0.toFixed(2)} ${y0.toFixed(2)} A ${radius} ${radius} 0 ${large} 1 ${x1.toFixed(2)} ${y1.toFixed(2)} Z`;
-}
-
 function SingleDisc({
   icon,
   size,
@@ -64,9 +86,7 @@ function SingleDisc({
   return (
     <View style={{ width: size, height: size }} collapsable={false}>
       <Svg viewBox={`0 0 ${BOX} ${BOX}`} width={size} height={size}>
-        <Circle cx="28" cy="28" r="23" fill={family.wash} />
-        <Circle cx="28" cy="28" r="23" fill="none" stroke="#fff" strokeWidth="3" />
-        {selected ? <Circle cx="28" cy="28" r="26" fill="none" stroke={BRAND_PINK} strokeWidth="2.5" /> : null}
+        <TileArt tile={PIN_TILE} fill={family.wash} ink={family.ink} selected={selected} />
         <GlyphInDisc name={icon} size={glyphSize} cx={28} cy={28} />
       </Svg>
     </View>
@@ -82,43 +102,54 @@ function SplitDisc({
   size: number;
   selected: boolean;
 }) {
-  const total = slices.reduce((sum, slice) => sum + slice.weight, 0) || 1;
-  const radius = 23;
-  const wedges = slices.reduce<
-    { slice: WeightedSlice; start: number; end: number; sweep: number; family: ReturnType<typeof iconFamily> }[]
-  >((drawn, slice) => {
-    const sweep = (slice.weight / total) * Math.PI * 2;
-    const start = drawn.length === 0 ? -Math.PI / 2 : drawn[drawn.length - 1].end;
-    const end = start + sweep;
-    const family = iconFamily(resolveIconKey(slice.key));
-    drawn.push({ slice, start, end, sweep, family });
-    return drawn;
-  }, []);
+  const count = Math.min(slices.length, MAX_PIN_SECTIONS);
+  const { sections, dividers } = splitLayout(count);
+  const ordered = [...slices].sort((a, b) => b.weight - a.weight).slice(0, sections.length);
+  const families = ordered.map((slice) => iconFamily(resolveIconKey(slice.key)));
   const scale = size / BOX;
+  const tile = tileShapes(PIN_TILE);
 
   return (
     <View style={{ width: size, height: size }} collapsable={false}>
       <Svg viewBox={`0 0 ${BOX} ${BOX}`} width={size} height={size}>
-        <Circle cx="28" cy="28" r="23" fill="#fff" />
-        {wedges.map((wedge) => (
-          <Path key={wedge.slice.key} d={wedgePath(28, 28, radius, wedge.start, wedge.end)} fill={wedge.family.wash} />
+        <Defs>
+          <ClipPath id="pin-tile-clip">
+            <Path d={tile.outline} />
+          </ClipPath>
+        </Defs>
+        <Path d={tile.shadow} fill={SPLIT_INK} fillOpacity={0.35} />
+        <G clipPath="url(#pin-tile-clip)">
+          {ordered.map((slice, index) => (
+            <Rect
+              key={slice.key}
+              x={sections[index].x}
+              y={sections[index].y}
+              width={sections[index].width}
+              height={sections[index].height}
+              fill={families[index].wash}
+            />
+          ))}
+          <Path d={dividers} stroke={SPLIT_INK} strokeWidth={2} fill="none" />
+          <Path d={tile.dots} fill={SPLIT_INK} fillOpacity={0.22} />
+        </G>
+        <Path d={tile.outline} fill="none" stroke={SPLIT_INK} strokeWidth={2} />
+        {selected ? (
+          <Path
+            d={tileOutlinePath(PIN_TILE.x - 3, PIN_TILE.y - 3, PIN_TILE.size + 6, PIN_TILE.cut + 1)}
+            fill="none"
+            stroke={BRAND_PINK}
+            strokeWidth={2.5}
+          />
+        ) : null}
+        {ordered.map((slice, index) => (
+          <GlyphInDisc
+            key={`${slice.key}-icon`}
+            name={resolveIconKey(slice.key)}
+            size={Math.max(11, Math.round(sections[index].icon * scale))}
+            cx={sections[index].cx}
+            cy={sections[index].cy}
+          />
         ))}
-        {wedges.map((wedge) => {
-          const x = 28 + Math.cos(wedge.start) * radius;
-          const y = 28 + Math.sin(wedge.start) * radius;
-          return <Line key={`${wedge.slice.key}-edge`} x1="28" y1="28" x2={x} y2={y} stroke="#fff" strokeWidth="2.4" />;
-        })}
-        <Circle cx="28" cy="28" r="23" fill="none" stroke="#fff" strokeWidth="3" />
-        {selected ? <Circle cx="28" cy="28" r="26" fill="none" stroke={BRAND_PINK} strokeWidth="2.5" /> : null}
-        {wedges.map((wedge) => {
-          const mid = wedge.start + wedge.sweep / 2;
-          const distance = radius * (wedge.sweep < 1.35 ? 0.62 : 0.54);
-          const iconSize = Math.round((wedge.sweep < 1.35 ? 13 : wedge.sweep < 2.4 ? 16 : 22) * scale);
-          const name = resolveIconKey(wedge.slice.key);
-          const cx = 28 + Math.cos(mid) * distance;
-          const cy = 28 + Math.sin(mid) * distance;
-          return <GlyphInDisc key={`${wedge.slice.key}-icon`} name={name} size={Math.max(11, iconSize)} cx={cx} cy={cy} />;
-        })}
       </Svg>
     </View>
   );
@@ -139,10 +170,8 @@ export function ClusterBubble({
   return (
     <View style={{ width: size, height: size }} collapsable={false} accessibilityLabel={`${count} places`}>
       <Svg viewBox="0 0 48 48" width={size} height={size}>
-        <Circle cx="24" cy="24" r="18" fill={family.wash} />
-        <Circle cx="24" cy="24" r="18" fill="none" stroke="#fff" strokeWidth="3" />
-        {selected ? <Circle cx="24" cy="24" r="21" fill="none" stroke={BRAND_PINK} strokeWidth="2.5" /> : null}
-        <GlyphInDisc name={name} size={16} cx={24} cy={24} />
+        <TileArt tile={CLUSTER_TILE} fill={family.wash} ink={family.ink} selected={selected} />
+        <GlyphInDisc name={name} size={16} cx={23} cy={23} />
       </Svg>
       <View style={[styles.clusterCount, { backgroundColor: family.ink }]}>
         <Text style={styles.clusterCountText}>{count}</Text>
@@ -229,7 +258,7 @@ const styles = StyleSheet.create({
     bottom: "100%",
     marginBottom: 4,
     backgroundColor: "#0F172A",
-    borderRadius: 999,
+    borderRadius: 2,
     paddingHorizontal: 8,
     paddingVertical: 2,
     maxWidth: 200,
@@ -237,7 +266,7 @@ const styles = StyleSheet.create({
   nameLabelText: {
     color: "#fff",
     fontSize: 11,
-    fontFamily: "SourceSans3_600SemiBold",
+    fontFamily: "PixelifySans_600SemiBold",
   },
   orderBadge: {
     position: "absolute",
@@ -245,7 +274,7 @@ const styles = StyleSheet.create({
     left: -2,
     minWidth: 20,
     height: 20,
-    borderRadius: 10,
+    borderRadius: 2,
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: 4,
@@ -253,7 +282,7 @@ const styles = StyleSheet.create({
   orderBadgeText: {
     color: "#fff",
     fontSize: 11,
-    fontFamily: "SourceSans3_600SemiBold",
+    fontFamily: "PixelifySans_600SemiBold",
   },
   visitedBadge: {
     position: "absolute",
@@ -261,7 +290,7 @@ const styles = StyleSheet.create({
     right: -2,
     width: 16,
     height: 16,
-    borderRadius: 8,
+    borderRadius: 2,
     backgroundColor: "#1F4E8C",
     alignItems: "center",
     justifyContent: "center",
@@ -272,7 +301,7 @@ const styles = StyleSheet.create({
     right: -4,
     minWidth: 20,
     height: 20,
-    borderRadius: 10,
+    borderRadius: 2,
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: 4,
@@ -281,6 +310,6 @@ const styles = StyleSheet.create({
     color: "#fff",
     fontSize: 10,
     fontWeight: "700",
-    fontFamily: "SourceSans3_600SemiBold",
+    fontFamily: "PixelifySans_600SemiBold",
   },
 });

@@ -18,7 +18,7 @@ export function VisitedTab({
 
   return (
     <View style={styles.wrap}>
-      <Text style={[styles.title, { color: theme.text, fontFamily: "Lora_600SemiBold" }]}>Where you have been</Text>
+      <Text style={[styles.title, { color: theme.text, fontFamily: "Silkscreen_700Bold" }]}>Where you have been</Text>
       <View style={styles.stats}>
         <Stat label="Visited" value={String(stats.visited)} />
         <Stat label="Favorites" value={String(stats.favorites)} />
@@ -27,8 +27,8 @@ export function VisitedTab({
       </View>
       <View style={styles.progress}>
         <View style={styles.progressRow}>
-          <Text style={[styles.progressLabel, { color: theme.text, fontFamily: "SourceSans3_400Regular" }]}>This map</Text>
-          <Text style={{ color: theme.muted, fontFamily: "SourceSans3_400Regular" }}>
+          <Text style={[styles.progressLabel, { color: theme.text, fontFamily: "PixelifySans_400Regular" }]}>This map</Text>
+          <Text style={{ color: theme.muted, fontFamily: "PixelifySans_400Regular" }}>
             {visited.length} of {snapshot.places.length}
           </Text>
         </View>
@@ -41,12 +41,12 @@ export function VisitedTab({
         keyExtractor={(item) => item.id}
         contentContainerStyle={styles.list}
         ListEmptyComponent={
-          <Text style={[styles.empty, { color: theme.muted, fontFamily: "SourceSans3_400Regular" }]}>Nothing marked visited on this map yet.</Text>
+          <Text style={[styles.empty, { color: theme.muted, fontFamily: "PixelifySans_400Regular" }]}>Nothing marked visited on this map yet.</Text>
         }
         renderItem={({ item }) => (
           <Pressable onPress={() => onSelect(item.id)} style={[styles.row, { borderColor: theme.hairline }]}>
-            <Text style={[styles.name, { color: theme.text, fontFamily: "SourceSans3_600SemiBold" }]}>{item.name}</Text>
-            <Text style={{ color: theme.muted, fontFamily: "SourceSans3_400Regular", fontSize: 13 }}>
+            <Text style={[styles.name, { color: theme.text, fontFamily: "PixelifySans_600SemiBold" }]}>{item.name}</Text>
+            <Text style={{ color: theme.muted, fontFamily: "PixelifySans_400Regular", fontSize: 13 }}>
               {item.visitedOn ?? "Date not set"}
               {item.isFavorite ? " · Favorite" : ""}
             </Text>
@@ -61,8 +61,8 @@ function Stat({ label, value }: { label: string; value: string }) {
   const theme = useTheme();
   return (
     <View style={[styles.stat, { borderColor: theme.hairline, backgroundColor: theme.bg }]}>
-      <Text style={[styles.statLabel, { color: theme.muted, fontFamily: "SourceSans3_400Regular" }]}>{label}</Text>
-      <Text style={[styles.statValue, { color: theme.text, fontFamily: "Lora_600SemiBold" }]}>{value}</Text>
+      <Text style={[styles.statLabel, { color: theme.muted, fontFamily: "PixelifySans_400Regular" }]}>{label}</Text>
+      <Text style={[styles.statValue, { color: theme.text, fontFamily: "Silkscreen_700Bold" }]}>{value}</Text>
     </View>
   );
 }

@@ -89,8 +89,8 @@ export function AddPlaceSheet({
     <AppModal visible={visible} animationType="slide" presentationStyle="pageSheet" onClose={onClose}>
       <View style={[styles.safe, { backgroundColor: theme.bg }]}>
         <View style={styles.header}>
-          <CloseHitTarget onPress={onClose} textStyle={{ color: theme.muted, fontFamily: "SourceSans3_600SemiBold", fontSize: 16 }} />
-          <Text style={[styles.title, { fontFamily: "Lora_600SemiBold", color: theme.text }]}>Add place</Text>
+          <CloseHitTarget onPress={onClose} textStyle={{ color: theme.muted, fontFamily: "PixelifySans_600SemiBold", fontSize: 16 }} />
+          <Text style={[styles.title, { fontFamily: "Silkscreen_700Bold", color: theme.text }]}>Add place</Text>
           <View style={{ width: 40 }} />
         </View>
         <TextInput
@@ -103,16 +103,16 @@ export function AddPlaceSheet({
           returnKeyType="search"
         />
         <Pressable onPress={() => void runSearch()} style={[styles.searchBtn, { backgroundColor: theme.brand }]}>
-          <Text style={{ color: "#fff", fontFamily: "SourceSans3_600SemiBold" }}>Search</Text>
+          <Text style={{ color: "#fff", fontFamily: "PixelifySans_600SemiBold" }}>Search</Text>
         </Pressable>
         {onPasteLink ? (
           <Pressable onPress={onPasteLink} style={{ marginTop: 10, alignItems: "center" }}>
-            <Text style={{ color: theme.brand, fontFamily: "SourceSans3_600SemiBold", borderBottomWidth: 2, borderBottomColor: theme.brand }}>
+            <Text style={{ color: theme.brand, fontFamily: "PixelifySans_600SemiBold", borderBottomWidth: 2, borderBottomColor: theme.brand }}>
               Paste a link
             </Text>
           </Pressable>
         ) : null}
-        <Text style={[styles.label, { color: theme.lilac, fontFamily: "SourceSans3_600SemiBold" }]}>List</Text>
+        <Text style={[styles.label, { color: theme.lilac, fontFamily: "PixelifySans_600SemiBold" }]}>List</Text>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.listRow}>
           {snapshot.lists.map((list) => (
             <Pressable
@@ -123,7 +123,7 @@ export function AddPlaceSheet({
                 { borderColor: listId === list.id ? theme.brand : theme.hairline, backgroundColor: listId === list.id ? `${theme.brand}22` : theme.bg },
               ]}
             >
-              <Text style={{ color: theme.text, fontFamily: "SourceSans3_400Regular" }}>{list.name}</Text>
+              <Text style={{ color: theme.text, fontFamily: "PixelifySans_400Regular" }}>{list.name}</Text>
             </Pressable>
           ))}
         </ScrollView>
@@ -137,7 +137,7 @@ export function AddPlaceSheet({
               onPress={() => void pick(place.googlePlaceId)}
               style={[styles.result, { borderBottomColor: theme.hairline }]}
             >
-              <Text style={{ color: theme.text, fontFamily: "SourceSans3_600SemiBold" }}>{place.name}</Text>
+              <Text style={{ color: theme.text, fontFamily: "PixelifySans_600SemiBold" }}>{place.name}</Text>
               <Text style={{ color: theme.muted, fontSize: 13 }}>{place.address}</Text>
             </Pressable>
           ))}
@@ -151,7 +151,7 @@ const styles = StyleSheet.create({
   safe: { flex: 1, padding: 16 },
   header: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 12 },
   title: { fontSize: 18 },
-  input: { borderWidth: 1, borderRadius: 8, padding: 12, fontFamily: "SourceSans3_400Regular", fontSize: 16 },
+  input: { borderWidth: 1, borderRadius: 8, padding: 12, fontFamily: "PixelifySans_400Regular", fontSize: 16 },
   searchBtn: { marginTop: 8, borderRadius: 999, paddingVertical: 10, alignItems: "center" },
   label: { marginTop: 16, fontSize: 12, textTransform: "uppercase" },
   listRow: { gap: 8, paddingVertical: 8 },

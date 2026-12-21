@@ -42,7 +42,7 @@ export function FilterBar({
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
         <Pressable onPress={() => setOpen(true)} accessibilityRole="button" style={[styles.chip, chipStyle(count > 0)]}>
           <SlidersIcon color={count > 0 ? INK_TEXT : CHIP_TEXT} />
-          <Text style={[styles.chipLabel, { color: count > 0 ? INK_TEXT : CHIP_TEXT, fontFamily: "SourceSans3_600SemiBold" }]}>
+          <Text style={[styles.chipLabel, { color: count > 0 ? INK_TEXT : CHIP_TEXT, fontFamily: "PixelifySans_600SemiBold" }]}>
             Filter{count > 0 ? ` · ${count}` : ""}
           </Text>
         </Pressable>
@@ -50,7 +50,7 @@ export function FilterBar({
           const active = filters.tags.includes(tag.id);
           return (
             <Pressable key={tag.id} onPress={() => toggleTag(tag.id)} accessibilityRole="button" style={[styles.chip, chipStyle(active)]}>
-              <Text style={[styles.chipLabel, { color: active ? INK_TEXT : CHIP_TEXT, fontFamily: "SourceSans3_600SemiBold" }]}>{tag.label}</Text>
+              <Text style={[styles.chipLabel, { color: active ? INK_TEXT : CHIP_TEXT, fontFamily: "PixelifySans_600SemiBold" }]}>{tag.label}</Text>
             </Pressable>
           );
         })}
@@ -62,7 +62,7 @@ export function FilterBar({
           <Text
             style={[
               styles.chipLabel,
-              { color: filters.visit === "unvisited" ? INK_TEXT : CHIP_TEXT, fontFamily: "SourceSans3_600SemiBold" },
+              { color: filters.visit === "unvisited" ? INK_TEXT : CHIP_TEXT, fontFamily: "PixelifySans_600SemiBold" },
             ]}
           >
             Unvisited
@@ -71,11 +71,11 @@ export function FilterBar({
       </ScrollView>
       {count > 0 ? (
         <View style={styles.summary}>
-          <Text style={{ color: "#64748b", fontFamily: "SourceSans3_400Regular", fontSize: 12 }}>
+          <Text style={{ color: "#64748b", fontFamily: "PixelifySans_400Regular", fontSize: 12 }}>
             Showing {shown.length} of {snapshot.places.length}
           </Text>
           <Pressable onPress={() => onChange(emptyFilters)} accessibilityRole="button">
-            <Text style={{ color: INK, fontFamily: "SourceSans3_600SemiBold", fontSize: 12 }}>Clear</Text>
+            <Text style={{ color: INK, fontFamily: "PixelifySans_600SemiBold", fontSize: 12 }}>Clear</Text>
           </Pressable>
         </View>
       ) : null}

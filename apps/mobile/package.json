@@ -12,6 +12,8 @@
   },
   "dependencies": {
     "@expo-google-fonts/lora": "^0.4.2",
+    "@expo-google-fonts/pixelify-sans": "^0.4.2",
+    "@expo-google-fonts/silkscreen": "^0.4.2",
     "@expo-google-fonts/source-sans-3": "^0.4.1",
     "@gorhom/bottom-sheet": "^5.2.14",
     "@react-native-google-signin/google-signin": "^16.1.1",

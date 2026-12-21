@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import { ConnectPanel } from "@/components/atlas/dialogs";
-import { ViaIcon } from "@/components/icons/icon";
+import { IconTile, ViaIcon } from "@/components/icons/icon";
 import { resolveIconKey } from "@/lib/icons/catalog";
 import { Button, Modal, controlClass } from "@/components/ui";
 import { openAsk } from "@/components/atlas/open-ask";
@@ -300,7 +300,7 @@ export function AskAi({
                               startPlaybook(prompt, playbook.shortLabel);
                             }}
                           >
-                            <ViaIcon name={resolveIconKey(playbook.icon)} size={22} />
+                            <IconTile name={resolveIconKey(playbook.icon)} size={22} />
                             <span>
                               <span className="block font-medium">{playbook.shortLabel}</span>
                               <span className="block text-xs leading-5 text-muted">{playbook.description}</span>

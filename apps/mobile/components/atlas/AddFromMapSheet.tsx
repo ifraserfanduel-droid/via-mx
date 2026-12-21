@@ -101,10 +101,10 @@ export function AddFromMapSheet({
           <CloseHitTarget
             onPress={onClose}
             label="Cancel"
-            textStyle={{ color: theme.muted, fontFamily: "SourceSans3_600SemiBold", fontSize: 16 }}
+            textStyle={{ color: theme.muted, fontFamily: "PixelifySans_600SemiBold", fontSize: 16 }}
             style={{ alignItems: "flex-start" }}
           />
-          <Text style={[styles.title, { fontFamily: "Lora_600SemiBold", color: theme.text }]}>
+          <Text style={[styles.title, { fontFamily: "Silkscreen_700Bold", color: theme.text }]}>
             {pick?.status === "loading" ? pick.label : "Add this spot"}
           </Text>
           <View style={{ width: 48 }} />
@@ -114,24 +114,24 @@ export function AddFromMapSheet({
         ) : pick.status === "loading" ? (
           <View style={styles.center}>
             <ActivityIndicator color={theme.brand} />
-            <Text style={{ color: theme.muted, marginTop: 12, fontFamily: "SourceSans3_400Regular" }}>Fetching the place…</Text>
+            <Text style={{ color: theme.muted, marginTop: 12, fontFamily: "PixelifySans_400Regular" }}>Fetching the place…</Text>
           </View>
         ) : pick.status === "error" ? (
-          <Text style={{ color: theme.brand, padding: 16, fontFamily: "SourceSans3_400Regular" }}>{pick.message}</Text>
+          <Text style={{ color: theme.brand, padding: 16, fontFamily: "PixelifySans_400Regular" }}>{pick.message}</Text>
         ) : (
           <ScrollView contentContainerStyle={styles.body}>
-            <Text style={{ color: theme.text, fontFamily: "Lora_600SemiBold", fontSize: 22 }}>{pick.place.name}</Text>
+            <Text style={{ color: theme.text, fontFamily: "Silkscreen_700Bold", fontSize: 22 }}>{pick.place.name}</Text>
             {pick.place.address ? (
-              <Text style={{ color: theme.muted, marginTop: 4, fontFamily: "SourceSans3_400Regular" }}>{pick.place.address}</Text>
+              <Text style={{ color: theme.muted, marginTop: 4, fontFamily: "PixelifySans_400Regular" }}>{pick.place.address}</Text>
             ) : null}
             {pick.place.rating != null ? (
-              <Text style={{ color: theme.text, marginTop: 8, fontFamily: "SourceSans3_400Regular" }}>
+              <Text style={{ color: theme.text, marginTop: 8, fontFamily: "PixelifySans_400Regular" }}>
                 {pick.place.rating.toFixed(1)}
                 {pick.place.userRatingsTotal ? ` · ${pick.place.userRatingsTotal} reviews` : ""}
               </Text>
             ) : null}
             {saved ? (
-              <Text style={{ color: theme.muted, marginTop: 8, fontFamily: "SourceSans3_600SemiBold" }}>Already on this map.</Text>
+              <Text style={{ color: theme.muted, marginTop: 8, fontFamily: "PixelifySans_600SemiBold" }}>Already on this map.</Text>
             ) : null}
             <Text style={[styles.label, { color: theme.lilac }]}>List</Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.listRow}>
@@ -176,7 +176,7 @@ export function AddFromMapSheet({
               onPress={submit}
               style={[styles.save, { backgroundColor: theme.brand, opacity: busy || saved ? 0.5 : 1 }]}
             >
-              <Text style={{ color: "#fff", fontFamily: "SourceSans3_600SemiBold" }}>{saved ? "Already saved" : "Add to list"}</Text>
+              <Text style={{ color: "#fff", fontFamily: "PixelifySans_600SemiBold" }}>{saved ? "Already saved" : "Add to list"}</Text>
             </Pressable>
           </ScrollView>
         )}
@@ -204,9 +204,9 @@ const styles = StyleSheet.create({
   title: { fontSize: 18 },
   center: { padding: 32, alignItems: "center" },
   body: { padding: 16, gap: 10, paddingBottom: 40 },
-  label: { fontFamily: "SourceSans3_600SemiBold", fontSize: 12, textTransform: "uppercase", marginTop: 8 },
+  label: { fontFamily: "PixelifySans_600SemiBold", fontSize: 12, textTransform: "uppercase", marginTop: 8 },
   listRow: { gap: 8, paddingVertical: 4 },
   chip: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
-  notes: { borderWidth: 1, borderRadius: 8, padding: 12, minHeight: 72, fontFamily: "SourceSans3_400Regular", textAlignVertical: "top" },
+  notes: { borderWidth: 1, borderRadius: 8, padding: 12, minHeight: 72, fontFamily: "PixelifySans_400Regular", textAlignVertical: "top" },
   save: { borderRadius: 999, paddingVertical: 14, alignItems: "center", marginTop: 8 },
 });

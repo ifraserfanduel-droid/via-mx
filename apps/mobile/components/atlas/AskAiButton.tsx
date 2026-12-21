@@ -56,7 +56,7 @@ const styles = StyleSheet.create({
   label: {
     color: "#fff",
     fontSize: 15,
-    fontFamily: "SourceSans3_700Bold",
+    fontFamily: "PixelifySans_700Bold",
     letterSpacing: 0.15,
   },
 });

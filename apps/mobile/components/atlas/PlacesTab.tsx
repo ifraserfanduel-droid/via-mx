@@ -177,14 +177,14 @@ export function PlacesTab({
           placeholderTextColor={theme.muted}
           onSubmitEditing={() => void runSearch()}
           returnKeyType="search"
-          style={[styles.input, { borderColor: theme.hairline, color: theme.text, fontFamily: "SourceSans3_400Regular" }]}
+          style={[styles.input, { borderColor: theme.hairline, color: theme.text, fontFamily: "PixelifySans_400Regular" }]}
         />
         <Pressable
           onPress={() => void runSearch()}
           disabled={busy || searching || query.trim().length === 0}
           style={[styles.searchBtn, { backgroundColor: theme.brand, opacity: busy || searching || query.trim().length === 0 ? 0.5 : 1 }]}
         >
-          <Text style={{ color: "#fff", fontFamily: "SourceSans3_600SemiBold" }}>{searching ? "…" : "Search"}</Text>
+          <Text style={{ color: "#fff", fontFamily: "PixelifySans_600SemiBold" }}>{searching ? "…" : "Search"}</Text>
         </Pressable>
       </View>
       {searchError ? <Text style={{ color: theme.brand, fontSize: 13 }}>{searchError}</Text> : null}
@@ -204,7 +204,7 @@ export function PlacesTab({
             ))}
           </ScrollView>
           <Pressable onPress={() => setExtrasOpen((v) => !v)} style={{ marginVertical: 8 }}>
-            <Text style={{ color: theme.text, fontFamily: "SourceSans3_600SemiBold" }}>Pin, tags, and price</Text>
+            <Text style={{ color: theme.text, fontFamily: "PixelifySans_600SemiBold" }}>Pin, tags, and price</Text>
           </Pressable>
           {extrasOpen ? (
             <View style={{ gap: 10, marginBottom: 8 }}>
@@ -217,7 +217,7 @@ export function PlacesTab({
           {results.map((place) => (
             <View key={place.googlePlaceId} style={styles.resultRow}>
               <View style={{ flex: 1 }}>
-                <Text style={{ color: theme.text, fontFamily: "SourceSans3_600SemiBold" }}>{place.name}</Text>
+                <Text style={{ color: theme.text, fontFamily: "PixelifySans_600SemiBold" }}>{place.name}</Text>
                 <Text style={{ color: theme.muted, fontSize: 12 }}>
                   {place.rating != null ? place.rating.toFixed(1) : "No rating"}
                   {place.address ? ` · ${place.address}` : ""}
@@ -247,7 +247,7 @@ export function PlacesTab({
                 }}
                 style={[styles.addBtn, { borderColor: theme.hairline }]}
               >
-                <Text style={{ color: theme.text, fontFamily: "SourceSans3_600SemiBold" }}>Add</Text>
+                <Text style={{ color: theme.text, fontFamily: "PixelifySans_600SemiBold" }}>Add</Text>
               </Pressable>
             </View>
           ))}
@@ -263,21 +263,21 @@ export function PlacesTab({
         onChangeText={setListQuery}
         placeholder="Filter saved places"
         placeholderTextColor={theme.muted}
-        style={[styles.input, { borderColor: theme.hairline, color: theme.text, fontFamily: "SourceSans3_400Regular", marginTop: 4 }]}
+        style={[styles.input, { borderColor: theme.hairline, color: theme.text, fontFamily: "PixelifySans_400Regular", marginTop: 4 }]}
       />
 
       <View style={styles.listsHead}>
-        <Text style={[styles.listsTitle, { color: theme.text, fontFamily: "Lora_600SemiBold" }]}>Lists</Text>
+        <Text style={[styles.listsTitle, { color: theme.text, fontFamily: "Silkscreen_700Bold" }]}>Lists</Text>
         <View style={styles.listsActions}>
           {snapshot.lists.length > 0 ? (
             <Pressable onPress={() => setEvery(!allOpen)}>
-              <Text style={{ color: theme.brand, fontFamily: "SourceSans3_600SemiBold", fontSize: 12 }}>
+              <Text style={{ color: theme.brand, fontFamily: "PixelifySans_600SemiBold", fontSize: 12 }}>
                 {allOpen ? "Collapse all" : "Expand all"}
               </Text>
             </Pressable>
           ) : null}
           <Pressable onPress={() => setCreating((v) => !v)}>
-            <Text style={{ color: theme.rose, fontFamily: "SourceSans3_600SemiBold", fontSize: 14 }}>{creating ? "Close" : "New list"}</Text>
+            <Text style={{ color: theme.rose, fontFamily: "PixelifySans_600SemiBold", fontSize: 14 }}>{creating ? "Close" : "New list"}</Text>
           </Pressable>
         </View>
       </View>
@@ -311,7 +311,7 @@ export function PlacesTab({
             }}
             style={[styles.searchBtn, { backgroundColor: theme.brand, alignSelf: "flex-start", opacity: busy || name.trim().length === 0 ? 0.5 : 1 }]}
           >
-            <Text style={{ color: "#fff", fontFamily: "SourceSans3_600SemiBold" }}>Create list</Text>
+            <Text style={{ color: "#fff", fontFamily: "PixelifySans_600SemiBold" }}>Create list</Text>
           </Pressable>
         </View>
       ) : null}
@@ -329,14 +329,14 @@ export function PlacesTab({
               <Pressable onPress={() => toggleList(list.id, places.length)} style={styles.listToggle}>
                 <View style={[styles.colorBar, { backgroundColor: list.color }]} />
                 <StoredIcon value={list.emoji} size={22} />
-                <Text style={{ color: theme.text, fontFamily: "SourceSans3_600SemiBold", flex: 1 }} numberOfLines={1}>
+                <Text style={{ color: theme.text, fontFamily: "PixelifySans_600SemiBold", flex: 1 }} numberOfLines={1}>
                   {list.name}
                 </Text>
                 <Text style={{ color: theme.muted, fontSize: 13 }}>{filtering ? `${places.length}/${total}` : total}</Text>
                 <Text style={{ color: theme.muted, marginLeft: 4 }}>{open ? "▾" : "▸"}</Text>
               </Pressable>
               <Pressable onPress={() => setEditingListId(editingListId === list.id ? null : list.id)}>
-                <Text style={{ color: theme.rose, fontSize: 12, fontFamily: "SourceSans3_600SemiBold" }}>Icon</Text>
+                <Text style={{ color: theme.rose, fontSize: 12, fontFamily: "PixelifySans_600SemiBold" }}>Icon</Text>
               </Pressable>
             </View>
             {editingListId === list.id ? (
@@ -389,7 +389,7 @@ function ListPlaceRow({
         ))}
       </View>
       <View style={{ flex: 1 }}>
-        <Text style={{ color: theme.text, fontFamily: "SourceSans3_600SemiBold", fontSize: 14 }}>{place.name}</Text>
+        <Text style={{ color: theme.text, fontFamily: "PixelifySans_600SemiBold", fontSize: 14 }}>{place.name}</Text>
         <Text style={{ color: theme.muted, fontSize: 12 }}>
           {place.visited ? "Visited" : "Not yet"}
           {place.isFavorite ? " · Favorite" : ""}
@@ -407,7 +407,7 @@ const styles = StyleSheet.create({
   input: { flex: 1, borderWidth: 1, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 10, fontSize: 16 },
   searchBtn: { borderRadius: 8, paddingHorizontal: 14, paddingVertical: 10 },
   panel: { borderWidth: 1, borderRadius: 12, padding: 12, gap: 6 },
-  label: { fontSize: 11, textTransform: "uppercase", fontFamily: "SourceSans3_600SemiBold" },
+  label: { fontSize: 11, textTransform: "uppercase", fontFamily: "PixelifySans_600SemiBold" },
   listRow: { gap: 8, paddingVertical: 4 },
   listChip: { flexDirection: "row", alignItems: "center", borderWidth: 1, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 6 },
   resultRow: { flexDirection: "row", gap: 8, alignItems: "flex-start", marginTop: 8 },

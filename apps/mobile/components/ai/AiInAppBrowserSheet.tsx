@@ -195,7 +195,7 @@ const styles = StyleSheet.create({
   host: {
     flex: 1,
     fontSize: 13,
-    fontFamily: "SourceSans3_600SemiBold",
+    fontFamily: "PixelifySans_600SemiBold",
   },
   webSlot: {
     width: "100%",
@@ -211,17 +211,17 @@ const styles = StyleSheet.create({
   },
   feedbackTitle: {
     fontSize: 16,
-    fontFamily: "SourceSans3_600SemiBold",
+    fontFamily: "PixelifySans_600SemiBold",
     textAlign: "center",
   },
   feedbackBody: {
     fontSize: 14,
-    fontFamily: "SourceSans3_400Regular",
+    fontFamily: "PixelifySans_400Regular",
     textAlign: "center",
     lineHeight: 20,
   },
   loadingLabel: {
     fontSize: 14,
-    fontFamily: "SourceSans3_400Regular",
+    fontFamily: "PixelifySans_400Regular",
   },
 });

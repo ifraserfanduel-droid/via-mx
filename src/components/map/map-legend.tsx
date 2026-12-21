@@ -2,7 +2,7 @@
 
 import { useEffect, useSyncExternalStore } from "react";
 
-import { ViaIcon } from "@/components/icons/icon";
+import { IconTile, ViaIcon } from "@/components/icons/icon";
 import { iconLabel, resolveIconKey } from "@/lib/icons/catalog";
 import { presentSlices } from "@/lib/icons/present";
 import {
@@ -125,7 +125,7 @@ export function MapLegend({
                 }`}
                 onClick={() => onFiltersChange?.(toggleLegendFilter(filters, key))}
               >
-                <ViaIcon name={name} size={18} />
+                <IconTile name={name} size={18} />
                 {label}
               </button>
             );

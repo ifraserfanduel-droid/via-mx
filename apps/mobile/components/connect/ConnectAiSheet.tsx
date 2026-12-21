@@ -28,11 +28,11 @@ export function ConnectAiSheet({
     <AppModal visible={visible} animationType="slide" presentationStyle="pageSheet" onClose={close}>
       <SafeAreaView style={[styles.root, { backgroundColor: theme.bg }]}>
         <View style={[styles.header, { borderBottomColor: theme.hairline }]}>
-          <Text style={[styles.title, { color: theme.text, fontFamily: "Lora_600SemiBold" }]}>Connect your AI</Text>
-          <CloseHitTarget onPress={close} textStyle={{ color: theme.muted, fontFamily: "SourceSans3_400Regular", fontSize: 16 }} />
+          <Text style={[styles.title, { color: theme.text, fontFamily: "Silkscreen_700Bold" }]}>Connect your AI</Text>
+          <CloseHitTarget onPress={close} textStyle={{ color: theme.muted, fontFamily: "PixelifySans_400Regular", fontSize: 16 }} />
         </View>
         <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
-          <Text style={{ color: theme.text, fontFamily: "SourceSans3_400Regular", fontSize: 15, lineHeight: 22 }}>
+          <Text style={{ color: theme.text, fontFamily: "PixelifySans_400Regular", fontSize: 15, lineHeight: 22 }}>
             Via-MX does not include an in-app chat. Connect Claude, ChatGPT, or Grok to the Via-MX MCP server, then plan trips and add places from your assistant.
           </Text>
           <Pressable
@@ -40,14 +40,14 @@ export function ConnectAiSheet({
             style={[styles.linkRow, { borderColor: theme.hairline }]}
             accessibilityRole="link"
           >
-            <Text style={{ color: theme.brand, fontFamily: "SourceSans3_600SemiBold" }}>Open AI setup guide</Text>
+            <Text style={{ color: theme.brand, fontFamily: "PixelifySans_600SemiBold" }}>Open AI setup guide</Text>
           </Pressable>
           <Pressable
             onPress={() => void openAiInAppBrowser(MCP_URL)}
             style={[styles.linkRow, { borderColor: theme.hairline }]}
             accessibilityRole="link"
           >
-            <Text style={{ color: theme.brand, fontFamily: "SourceSans3_600SemiBold" }}>MCP server URL</Text>
+            <Text style={{ color: theme.brand, fontFamily: "PixelifySans_600SemiBold" }}>MCP server URL</Text>
             <Text style={{ color: theme.muted, fontSize: 12, marginTop: 4 }} numberOfLines={2}>
               {MCP_URL}
             </Text>

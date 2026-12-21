@@ -32,8 +32,8 @@ export function TodayTab({
   if (!day) {
     return (
       <View style={styles.empty}>
-        <Text style={[styles.pageTitle, { color: theme.text, fontFamily: "Lora_600SemiBold" }]}>Today</Text>
-        <Text style={{ color: theme.muted, fontFamily: "SourceSans3_400Regular", marginTop: 8 }}>
+        <Text style={[styles.pageTitle, { color: theme.text, fontFamily: "Silkscreen_700Bold" }]}>Today</Text>
+        <Text style={{ color: theme.muted, fontFamily: "PixelifySans_400Regular", marginTop: 8 }}>
           This trip has no days yet. Build a plan first.
         </Text>
       </View>
@@ -89,15 +89,15 @@ export function TodayTab({
 
   return (
     <ScrollView contentContainerStyle={styles.wrap}>
-      <Text style={[styles.pageTitle, { color: theme.text, fontFamily: "Lora_600SemiBold" }]}>{heading}</Text>
-      <Text style={{ color: theme.muted, fontFamily: "SourceSans3_400Regular", fontSize: 14 }}>
+      <Text style={[styles.pageTitle, { color: theme.text, fontFamily: "Silkscreen_700Bold" }]}>{heading}</Text>
+      <Text style={{ color: theme.muted, fontFamily: "PixelifySans_400Regular", fontSize: 14 }}>
         Day {day.dayNumber} of {snapshot.days.length}
         {day.title ? ` · ${day.title}` : ""}
       </Text>
       {note ? <Text style={{ color: theme.muted, fontSize: 13 }}>{note}</Text> : null}
       {onShare ? (
         <Pressable onPress={onShare} style={[styles.shareBtn, { backgroundColor: "#1F4E8C" }]}>
-          <Text style={{ color: "#fff", fontFamily: "SourceSans3_600SemiBold" }}>Share this plan</Text>
+          <Text style={{ color: "#fff", fontFamily: "PixelifySans_600SemiBold" }}>Share this plan</Text>
         </Pressable>
       ) : null}
       {!canEdit ? (
@@ -106,11 +106,11 @@ export function TodayTab({
 
       {nextPlace && nextStop ? (
         <View style={[styles.nextCard, { borderColor: theme.hairline, backgroundColor: theme.bg }]}>
-          <Text style={{ color: "#1F4E8C", fontSize: 12, fontFamily: "SourceSans3_600SemiBold", letterSpacing: 0.5 }}>
+          <Text style={{ color: "#1F4E8C", fontSize: 12, fontFamily: "PixelifySans_600SemiBold", letterSpacing: 0.5 }}>
             NEXT STOP · {nextIndex + 1} OF {stops.length}
           </Text>
           <Pressable onPress={() => onSelectPlace(nextPlace.id)}>
-            <Text style={{ fontFamily: "Lora_600SemiBold", fontSize: 24, color: theme.text, marginTop: 4 }}>{nextPlace.name}</Text>
+            <Text style={{ fontFamily: "Silkscreen_700Bold", fontSize: 24, color: theme.text, marginTop: 4 }}>{nextPlace.name}</Text>
           </Pressable>
           <Text style={{ color: theme.muted, fontSize: 14 }}>
             {nextStop.timeLabel || scheduled.find((item) => item.id === nextStop.id)?.plannedStart || "Time open"}
@@ -121,7 +121,7 @@ export function TodayTab({
               onPress={() => void openAiInAppBrowser(googlePlaceDirectionsUrl(nextPlace, mode))}
               style={[styles.directionsBtn, { backgroundColor: theme.brand }]}
             >
-              <Text style={{ color: "#fff", fontFamily: "SourceSans3_600SemiBold" }}>Directions</Text>
+              <Text style={{ color: "#fff", fontFamily: "PixelifySans_600SemiBold" }}>Directions</Text>
             </Pressable>
             {canEdit && onMarkVisited ? (
               <Pressable
@@ -129,7 +129,7 @@ export function TodayTab({
                 onPress={() => onMarkVisited(nextPlace.id, today)}
                 style={[styles.markBtn, { backgroundColor: theme.text, opacity: busy ? 0.5 : 1 }]}
               >
-                <Text style={{ color: "#fff", fontFamily: "SourceSans3_600SemiBold" }}>Mark visited</Text>
+                <Text style={{ color: "#fff", fontFamily: "PixelifySans_600SemiBold" }}>Mark visited</Text>
               </Pressable>
             ) : null}
           </View>
@@ -143,7 +143,7 @@ export function TodayTab({
         </Text>
       )}
 
-      <Text style={{ fontFamily: "SourceSans3_600SemiBold", color: theme.text, marginTop: 8 }}>Rest of today</Text>
+      <Text style={{ fontFamily: "PixelifySans_600SemiBold", color: theme.text, marginTop: 8 }}>Rest of today</Text>
       {stops.map((stop, index) => {
         const place = places.get(stop.placeId);
         if (!place) return null;

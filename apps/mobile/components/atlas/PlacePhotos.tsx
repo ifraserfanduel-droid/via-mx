@@ -68,7 +68,7 @@ export function PlacePhotos({ place }: { place: PlaceRecord }) {
         <View key={photo.name} style={styles.slide}>
           <Image source={{ uri: placePhotoUrl(photo.name) }} style={styles.image} accessibilityLabel="Place photo" />
           {photo.attributions[0]?.displayName ? (
-            <Text style={{ color: theme.muted, fontFamily: "SourceSans3_400Regular", fontSize: 11, marginTop: 4 }} numberOfLines={1}>
+            <Text style={{ color: theme.muted, fontFamily: "PixelifySans_400Regular", fontSize: 11, marginTop: 4 }} numberOfLines={1}>
               Photo: {photo.attributions[0].displayName}
             </Text>
           ) : null}

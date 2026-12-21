@@ -68,7 +68,7 @@ export function SheetBodyHeader({
       <View style={styles.viewRow}>
         <AtlasViewTabs value={view} onChange={onView} />
         <Pressable onPress={onProfile} accessibilityRole="button">
-          <Text style={{ color: theme.brand, fontFamily: "SourceSans3_600SemiBold", fontSize: 14 }}>Profile</Text>
+          <Text style={{ color: theme.brand, fontFamily: "PixelifySans_600SemiBold", fontSize: 14 }}>Profile</Text>
         </Pressable>
       </View>
       {snapshot && view !== "discover" ? (
@@ -76,34 +76,34 @@ export function SheetBodyHeader({
           <View style={styles.titleRow}>
             <View style={{ flex: 1, minWidth: 0 }}>
               {sheetFull ? (
-                <Text style={[styles.eyebrow, { color: theme.lilac, fontFamily: "SourceSans3_600SemiBold" }]}>
+                <Text style={[styles.eyebrow, { color: theme.lilac, fontFamily: "PixelifySans_600SemiBold" }]}>
                   {snapshot.map.kind === "trip" ? "Trip" : "City guide"}
                   {snapshot.map.destination ? ` · ${snapshot.map.destination}` : ""}
                 </Text>
               ) : null}
               <Pressable onPress={onMapSwitcherOpen}>
-                <Text style={{ color: theme.text, fontFamily: "Lora_600SemiBold", fontSize: sheetFull ? 22 : 18 }} numberOfLines={2}>
+                <Text style={{ color: theme.text, fontFamily: "Silkscreen_700Bold", fontSize: sheetFull ? 22 : 18 }} numberOfLines={2}>
                   {snapshot.map.title}
                 </Text>
               </Pressable>
               {(snapshot.map.memberCount ?? 1) > 1 ? (
-                <Text style={{ color: theme.muted, fontSize: 12, fontFamily: "SourceSans3_400Regular" }}>
+                <Text style={{ color: theme.muted, fontSize: 12, fontFamily: "PixelifySans_400Regular" }}>
                   Shared · {snapshot.map.memberCount} people
                 </Text>
               ) : null}
-              <Text style={{ color: theme.muted, fontFamily: "SourceSans3_400Regular", fontSize: 13, marginTop: 4 }}>
+              <Text style={{ color: theme.muted, fontFamily: "PixelifySans_400Regular", fontSize: 13, marginTop: 4 }}>
                 {snapshot.places.length} places · {snapshot.places.filter((place) => place.visited).length} visited
                 {snapshot.map.kind === "trip" ? ` · ${snapshot.days.length} days` : ""}
               </Text>
               <View style={styles.mapActions}>
                 {snapshot.map.kind === "trip" ? (
                   <Pressable onPress={() => router.push({ pathname: "/route-editor", params: { mapId: snapshot.map.id } })}>
-                    <Text style={{ color: theme.brand, fontFamily: "SourceSans3_600SemiBold", fontSize: 14 }}>Edit route</Text>
+                    <Text style={{ color: theme.brand, fontFamily: "PixelifySans_600SemiBold", fontSize: 14 }}>Edit route</Text>
                   </Pressable>
                 ) : null}
                 {onDeleteMap ? (
                   <Pressable disabled={deleting} onPress={confirmDelete}>
-                    <Text style={{ color: theme.brand, fontFamily: "SourceSans3_400Regular", fontSize: 14 }}>Delete map</Text>
+                    <Text style={{ color: theme.brand, fontFamily: "PixelifySans_400Regular", fontSize: 14 }}>Delete map</Text>
                   </Pressable>
                 ) : null}
               </View>

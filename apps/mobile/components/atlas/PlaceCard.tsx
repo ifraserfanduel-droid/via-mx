@@ -107,15 +107,15 @@ export function PlaceCard({
   return (
     <View style={styles.scroll}>
       <Pressable onPress={onBack} accessibilityRole="button">
-        <Text style={{ color: theme.brand, fontFamily: "SourceSans3_600SemiBold", fontSize: 14 }}>Back to list</Text>
+        <Text style={{ color: theme.brand, fontFamily: "PixelifySans_600SemiBold", fontSize: 14 }}>Back to list</Text>
       </Pressable>
       <View style={styles.header}>
         <PlacePin place={place} list={list} mapContext={mapEmojiContext(map)} selected visited={place.visited} size={44} />
         <View style={styles.headerText}>
-          <Text style={{ color: theme.muted, fontFamily: "SourceSans3_600SemiBold", fontSize: 12, textTransform: "uppercase" }}>
+          <Text style={{ color: theme.muted, fontFamily: "PixelifySans_600SemiBold", fontSize: 12, textTransform: "uppercase" }}>
             {list?.name ?? "Place"}
           </Text>
-          <Text style={{ color: theme.text, fontFamily: "Lora_600SemiBold", fontSize: 28, lineHeight: 34 }}>{place.name}</Text>
+          <Text style={{ color: theme.text, fontFamily: "Silkscreen_700Bold", fontSize: 28, lineHeight: 34 }}>{place.name}</Text>
         </View>
       </View>
       {onSaveComposition ? (
@@ -125,7 +125,7 @@ export function PlaceCard({
       <View style={styles.actions}>
         {onShowOnMap ? (
           <Pressable onPress={onShowOnMap} style={[styles.actionBtn, { borderColor: theme.hairline }]} accessibilityRole="button">
-            <Text style={{ color: theme.text, fontFamily: "SourceSans3_600SemiBold" }}>Show on map</Text>
+            <Text style={{ color: theme.text, fontFamily: "PixelifySans_600SemiBold" }}>Show on map</Text>
           </Pressable>
         ) : null}
         <Pressable
@@ -133,12 +133,12 @@ export function PlaceCard({
           style={[styles.actionBtn, { backgroundColor: theme.brand, borderColor: theme.brand }]}
           accessibilityRole="link"
         >
-          <Text style={{ color: "#fff", fontFamily: "SourceSans3_600SemiBold" }}>Directions</Text>
+          <Text style={{ color: "#fff", fontFamily: "PixelifySans_600SemiBold" }}>Directions</Text>
         </Pressable>
       </View>
-      <Text style={{ color: theme.text, fontFamily: "SourceSans3_400Regular", fontSize: 14 }}>
+      <Text style={{ color: theme.text, fontFamily: "PixelifySans_400Regular", fontSize: 14 }}>
         {place.rating != null ? (
-          <Text style={{ fontFamily: "SourceSans3_600SemiBold" }}>{place.rating.toFixed(1)}</Text>
+          <Text style={{ fontFamily: "PixelifySans_600SemiBold" }}>{place.rating.toFixed(1)}</Text>
         ) : (
           "No rating yet"
         )}
@@ -157,7 +157,7 @@ export function PlaceCard({
               ]}
               accessibilityRole="button"
             >
-              <Text style={{ color: place.visited ? "#fff" : theme.text, fontFamily: "SourceSans3_600SemiBold" }}>
+              <Text style={{ color: place.visited ? "#fff" : theme.text, fontFamily: "PixelifySans_600SemiBold" }}>
                 {place.visited ? "Visited" : "Mark as visited"}
               </Text>
             </Pressable>
@@ -169,23 +169,23 @@ export function PlaceCard({
               style={[styles.actionBtn, { borderColor: theme.hairline, opacity: busy ? 0.5 : 1 }]}
               accessibilityRole="button"
             >
-              <Text style={{ color: theme.text, fontFamily: "SourceSans3_600SemiBold" }}>{place.isFavorite ? "Favorited" : "Favorite"}</Text>
+              <Text style={{ color: theme.text, fontFamily: "PixelifySans_600SemiBold" }}>{place.isFavorite ? "Favorited" : "Favorite"}</Text>
             </Pressable>
           ) : null}
         </View>
       ) : null}
-      {place.address ? <Text style={{ color: theme.muted, fontFamily: "SourceSans3_400Regular", fontSize: 14 }}>{place.address}</Text> : null}
-      {hours ? <Text style={{ color: theme.text, fontFamily: "SourceSans3_400Regular", fontSize: 14 }}>{hours}</Text> : null}
+      {place.address ? <Text style={{ color: theme.muted, fontFamily: "PixelifySans_400Regular", fontSize: 14 }}>{place.address}</Text> : null}
+      {hours ? <Text style={{ color: theme.text, fontFamily: "PixelifySans_400Regular", fontSize: 14 }}>{hours}</Text> : null}
       {place.weekdayHours.length > 1
         ? place.weekdayHours.map((line) => (
-            <Text key={line} style={{ color: theme.muted, fontFamily: "SourceSans3_400Regular", fontSize: 13 }}>
+            <Text key={line} style={{ color: theme.muted, fontFamily: "PixelifySans_400Regular", fontSize: 13 }}>
               {line}
             </Text>
           ))
         : null}
       {onPasteCommitted && snapshot ? (
         <Pressable onPress={() => setPasting((v) => !v)} style={{ minHeight: 44, justifyContent: "center" }}>
-          <Text style={{ color: theme.brand, fontFamily: "SourceSans3_600SemiBold" }}>Paste a link</Text>
+          <Text style={{ color: theme.brand, fontFamily: "PixelifySans_600SemiBold" }}>Paste a link</Text>
         </Pressable>
       ) : null}
       {pasting && onPasteCommitted && snapshot ? (
@@ -204,36 +204,36 @@ export function PlaceCard({
         <View style={styles.tags}>
           {place.tags.map((tag) => (
             <View key={tag} style={[styles.tag, { backgroundColor: theme.map }]}>
-              <Text style={{ color: theme.muted, fontFamily: "SourceSans3_400Regular", fontSize: 12 }}>{tagLabel(tag)}</Text>
+              <Text style={{ color: theme.muted, fontFamily: "PixelifySans_400Regular", fontSize: 12 }}>{tagLabel(tag)}</Text>
             </View>
           ))}
         </View>
       ) : null}
       <View style={styles.notes}>
-        <Text style={{ color: theme.lilac, fontFamily: "SourceSans3_600SemiBold", fontSize: 12, letterSpacing: 1, textTransform: "uppercase" }}>
+        <Text style={{ color: theme.lilac, fontFamily: "PixelifySans_600SemiBold", fontSize: 12, letterSpacing: 1, textTransform: "uppercase" }}>
           Where we heard about it
         </Text>
         {!showHeardSection ? (
-          <Text style={{ color: theme.muted, fontFamily: "SourceSans3_400Regular", fontSize: 14 }}>No source recorded yet.</Text>
+          <Text style={{ color: theme.muted, fontFamily: "PixelifySans_400Regular", fontSize: 14 }}>No source recorded yet.</Text>
         ) : null}
         {placeSources.map((source) => (
           <View key={source.id} style={[styles.noteCard, { backgroundColor: theme.map }]}>
-            <Text style={{ color: theme.text, fontFamily: "SourceSans3_600SemiBold", fontSize: 14 }}>
+            <Text style={{ color: theme.text, fontFamily: "PixelifySans_600SemiBold", fontSize: 14 }}>
               {source.aiClientName || source.title || source.authorName || source.sourceType}
             </Text>
             {source.snippet ? (
-              <Text style={{ color: theme.muted, fontFamily: "SourceSans3_400Regular", fontSize: 13, marginTop: 4 }}>{source.snippet}</Text>
+              <Text style={{ color: theme.muted, fontFamily: "PixelifySans_400Regular", fontSize: 13, marginTop: 4 }}>{source.snippet}</Text>
             ) : null}
           </View>
         ))}
         {recorded.map(({ note, sources: attached, missing }) => (
           <View key={note.id} style={[styles.noteCard, { backgroundColor: theme.map }]}>
-            <Text style={{ color: theme.text, fontFamily: "SourceSans3_400Regular", fontSize: 14, lineHeight: 20 }}>{note.body}</Text>
+            <Text style={{ color: theme.text, fontFamily: "PixelifySans_400Regular", fontSize: 14, lineHeight: 20 }}>{note.body}</Text>
             {missing ? (
-              <Text style={{ color: theme.muted, fontFamily: "SourceSans3_400Regular", fontSize: 12, marginTop: 4 }}>Source not recorded</Text>
+              <Text style={{ color: theme.muted, fontFamily: "PixelifySans_400Regular", fontSize: 12, marginTop: 4 }}>Source not recorded</Text>
             ) : (
               attached.map((source) => (
-                <Text key={source.id} style={{ color: theme.muted, fontFamily: "SourceSans3_600SemiBold", fontSize: 12, marginTop: 4 }}>
+                <Text key={source.id} style={{ color: theme.muted, fontFamily: "PixelifySans_600SemiBold", fontSize: 12, marginTop: 4 }}>
                   {source.aiClientName || source.title || source.authorName || source.sourceType}
                 </Text>
               ))
@@ -242,15 +242,15 @@ export function PlaceCard({
         ))}
         {place.researchNotes && !recorded.some((item) => item.note.body === place.researchNotes?.trim()) ? (
           <View style={[styles.noteCard, { backgroundColor: theme.map }]}>
-            <Text style={{ color: theme.text, fontFamily: "SourceSans3_400Regular", fontSize: 14, lineHeight: 20 }}>{place.researchNotes}</Text>
-            <Text style={{ color: theme.muted, fontFamily: "SourceSans3_400Regular", fontSize: 12, marginTop: 4 }}>Source not recorded</Text>
+            <Text style={{ color: theme.text, fontFamily: "PixelifySans_400Regular", fontSize: 14, lineHeight: 20 }}>{place.researchNotes}</Text>
+            <Text style={{ color: theme.muted, fontFamily: "PixelifySans_400Regular", fontSize: 12, marginTop: 4 }}>Source not recorded</Text>
           </View>
         ) : null}
       </View>
 
       {days.length > 0 && onAddToDay ? (
         <View style={styles.section}>
-          <Text style={[styles.sectionLabel, { color: theme.text, fontFamily: "SourceSans3_600SemiBold" }]}>Add to day</Text>
+          <Text style={[styles.sectionLabel, { color: theme.text, fontFamily: "PixelifySans_600SemiBold" }]}>Add to day</Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.dayRow}>
             {days.map((day) => (
               <Pressable
@@ -273,7 +273,7 @@ export function PlaceCard({
 
       {onSaveNote ? (
         <View style={styles.section}>
-          <Text style={[styles.sectionLabel, { color: theme.text, fontFamily: "SourceSans3_600SemiBold" }]}>Add a note</Text>
+          <Text style={[styles.sectionLabel, { color: theme.text, fontFamily: "PixelifySans_600SemiBold" }]}>Add a note</Text>
           <TextInput
             value={noteBody}
             onChangeText={setNoteBody}
@@ -292,21 +292,21 @@ export function PlaceCard({
             }}
             style={[styles.actionBtn, { backgroundColor: theme.text, borderColor: theme.text, opacity: busy ? 0.5 : 1 }]}
           >
-            <Text style={{ color: "#fff", fontFamily: "SourceSans3_600SemiBold" }}>Save note</Text>
+            <Text style={{ color: "#fff", fontFamily: "PixelifySans_600SemiBold" }}>Save note</Text>
           </Pressable>
         </View>
       ) : null}
 
       {onSavePlace ? (
         <View style={styles.section}>
-          <Text style={[styles.sectionLabel, { color: theme.text, fontFamily: "SourceSans3_600SemiBold" }]}>Your notes</Text>
+          <Text style={[styles.sectionLabel, { color: theme.text, fontFamily: "PixelifySans_600SemiBold" }]}>Your notes</Text>
           <TextInput
             value={personalNotes}
             onChangeText={setPersonalNotes}
             multiline
             style={[styles.notesInput, { borderColor: theme.hairline, color: theme.text }]}
           />
-          <Text style={[styles.sectionLabel, { color: theme.text, fontFamily: "SourceSans3_600SemiBold" }]}>Visit date</Text>
+          <Text style={[styles.sectionLabel, { color: theme.text, fontFamily: "PixelifySans_600SemiBold" }]}>Visit date</Text>
           <TextInput
             value={visitedOn}
             onChangeText={setVisitedOn}
@@ -315,7 +315,7 @@ export function PlaceCard({
             style={[styles.dateInput, { borderColor: theme.hairline, color: theme.text }]}
           />
           <Pressable onPress={() => setPickersOpen((v) => !v)}>
-            <Text style={{ color: theme.brand, fontFamily: "SourceSans3_600SemiBold" }}>Pin, tags, and price</Text>
+            <Text style={{ color: theme.brand, fontFamily: "PixelifySans_600SemiBold" }}>Pin, tags, and price</Text>
           </Pressable>
           {pickersOpen ? (
             <View style={{ gap: 10 }}>
@@ -329,7 +329,7 @@ export function PlaceCard({
             onPress={() => onSavePlace({ personalNotes, icon, tags, priceLevel, visitedOn })}
             style={[styles.actionBtn, { borderColor: theme.hairline, opacity: busy ? 0.5 : 1 }]}
           >
-            <Text style={{ color: theme.text, fontFamily: "SourceSans3_600SemiBold" }}>Save place</Text>
+            <Text style={{ color: theme.text, fontFamily: "PixelifySans_600SemiBold" }}>Save place</Text>
           </Pressable>
         </View>
       ) : null}
@@ -345,7 +345,7 @@ export function PlaceCard({
           }
           style={{ marginTop: 8, opacity: busy ? 0.5 : 1 }}
         >
-          <Text style={{ color: theme.rose, fontFamily: "SourceSans3_600SemiBold" }}>Remove place</Text>
+          <Text style={{ color: theme.rose, fontFamily: "PixelifySans_600SemiBold" }}>Remove place</Text>
         </Pressable>
       ) : null}
     </View>
@@ -371,8 +371,8 @@ const styles = StyleSheet.create({
   noteCard: { borderRadius: 16, paddingHorizontal: 12, paddingVertical: 8 },
   section: { gap: 8, marginTop: 4 },
   sectionLabel: { fontSize: 14 },
-  notesInput: { borderWidth: 1, borderRadius: 8, padding: 12, minHeight: 72, fontFamily: "SourceSans3_400Regular", textAlignVertical: "top" },
-  dateInput: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 10, fontFamily: "SourceSans3_400Regular" },
+  notesInput: { borderWidth: 1, borderRadius: 8, padding: 12, minHeight: 72, fontFamily: "PixelifySans_400Regular", textAlignVertical: "top" },
+  dateInput: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 10, fontFamily: "PixelifySans_400Regular" },
   dayRow: { gap: 8 },
   dayChip: { borderRadius: 20, paddingHorizontal: 12, paddingVertical: 8 },
 });

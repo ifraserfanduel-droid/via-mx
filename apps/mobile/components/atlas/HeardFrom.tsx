@@ -52,7 +52,7 @@ export function HeardFrom({
 
   return (
     <View style={styles.wrap}>
-      <Text style={[styles.legend, { color: theme.muted, fontFamily: "SourceSans3_600SemiBold" }]}>Where did we hear about it?</Text>
+      <Text style={[styles.legend, { color: theme.muted, fontFamily: "PixelifySans_600SemiBold" }]}>Where did we hear about it?</Text>
       <View style={styles.row}>
         {options.map((option) => {
           const active = value.kind === option.kind;
@@ -63,7 +63,7 @@ export function HeardFrom({
               style={[styles.chip, { backgroundColor: active ? theme.brand : theme.map }]}
               accessibilityRole="button"
             >
-              <Text style={{ color: active ? "#fff" : theme.text, fontFamily: "SourceSans3_400Regular", fontSize: 14 }}>{option.label}</Text>
+              <Text style={{ color: active ? "#fff" : theme.text, fontFamily: "PixelifySans_400Regular", fontSize: 14 }}>{option.label}</Text>
             </Pressable>
           );
         })}
@@ -74,7 +74,7 @@ export function HeardFrom({
           onChangeText={(friendName) => onChange({ ...value, friendName })}
           placeholder='First name, like "Sofia"'
           placeholderTextColor={theme.muted}
-          style={[styles.input, { borderColor: theme.hairline, color: theme.text, fontFamily: "SourceSans3_400Regular" }]}
+          style={[styles.input, { borderColor: theme.hairline, color: theme.text, fontFamily: "PixelifySans_400Regular" }]}
         />
       ) : null}
       {value.kind === "link" || value.kind === "article" ? (
@@ -84,11 +84,11 @@ export function HeardFrom({
           placeholder={value.kind === "article" ? "https://…" : "Instagram, TikTok, or YouTube link"}
           placeholderTextColor={theme.muted}
           autoCapitalize="none"
-          style={[styles.input, { borderColor: theme.hairline, color: theme.text, fontFamily: "SourceSans3_400Regular" }]}
+          style={[styles.input, { borderColor: theme.hairline, color: theme.text, fontFamily: "PixelifySans_400Regular" }]}
         />
       ) : null}
       {nudge && !heardSource(value) ? (
-        <Text style={{ color: theme.muted, fontFamily: "SourceSans3_400Regular", fontSize: 13 }}>
+        <Text style={{ color: theme.muted, fontFamily: "PixelifySans_400Regular", fontSize: 13 }}>
           A source helps the group remember where this came from. Add it again to save without one.
         </Text>
       ) : null}

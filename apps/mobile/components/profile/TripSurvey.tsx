@@ -86,8 +86,8 @@ export function TripSurvey({
     <AppModal visible={visible} animationType="slide" presentationStyle="pageSheet" onClose={onClose}>
       <ModalScreen style={{ backgroundColor: theme.bg }}>
         <View style={[styles.header, { borderBottomColor: theme.hairline }]}>
-          <Text style={[styles.title, { color: theme.text, fontFamily: "Lora_600SemiBold" }]}>Plan a trip</Text>
-          <CloseHitTarget onPress={onClose} textStyle={{ color: theme.muted, fontFamily: "SourceSans3_600SemiBold", fontSize: 16 }} />
+          <Text style={[styles.title, { color: theme.text, fontFamily: "Silkscreen_700Bold" }]}>Plan a trip</Text>
+          <CloseHitTarget onPress={onClose} textStyle={{ color: theme.muted, fontFamily: "PixelifySans_600SemiBold", fontSize: 16 }} />
         </View>
         {step === 1 ? (
           <ScrollView contentContainerStyle={styles.scroll}>
@@ -99,7 +99,7 @@ export function TripSurvey({
                   onPress={() => chooseType(card.id)}
                   style={[styles.typeCard, { backgroundColor: theme.map, borderColor: theme.hairline }]}
                 >
-                  <Text style={{ color: theme.text, fontFamily: "SourceSans3_600SemiBold" }}>{card.label}</Text>
+                  <Text style={{ color: theme.text, fontFamily: "PixelifySans_600SemiBold" }}>{card.label}</Text>
                   <Text style={{ color: theme.muted, fontSize: 12, marginTop: 4 }}>{card.hint}</Text>
                 </Pressable>
               ))}
@@ -107,13 +107,13 @@ export function TripSurvey({
           </ScrollView>
         ) : (
           <ScrollView contentContainerStyle={styles.scroll}>
-            <Text style={{ color: theme.text, fontFamily: "SourceSans3_600SemiBold", marginBottom: 8 }}>{chosen?.label}</Text>
+            <Text style={{ color: theme.text, fontFamily: "PixelifySans_600SemiBold", marginBottom: 8 }}>{chosen?.label}</Text>
             <Pressable onPress={() => setStep(1)} style={{ marginBottom: 12 }}>
               <Text style={{ color: theme.rose }}>Change type</Text>
             </Pressable>
             <RouteEditor draft={draft} onChange={setDraft} />
             <View style={[styles.tasteBox, { backgroundColor: theme.map }]}>
-              <Text style={{ fontFamily: "SourceSans3_600SemiBold", color: theme.text }}>Using your taste profile</Text>
+              <Text style={{ fontFamily: "PixelifySans_600SemiBold", color: theme.text }}>Using your taste profile</Text>
               <Text style={{ color: theme.muted, marginTop: 4 }}>
                 {joinList(taste.dietary, "No dietary note")} · {joinList([...taste.foodVibe, ...taste.drinkVibe], "Any vibe")} ·{" "}
                 {taste.budget || "Any budget"}
@@ -158,7 +158,7 @@ export function TripSurvey({
               onPress={() => void create()}
               style={[styles.create, { backgroundColor: theme.text, opacity: pending || !named ? 0.5 : 1 }]}
             >
-              {pending ? <ActivityIndicator color="#fff" /> : <Text style={{ color: "#fff", fontFamily: "SourceSans3_600SemiBold" }}>Create trip</Text>}
+              {pending ? <ActivityIndicator color="#fff" /> : <Text style={{ color: "#fff", fontFamily: "PixelifySans_600SemiBold" }}>Create trip</Text>}
             </Pressable>
           </ScrollView>
         )}
@@ -216,6 +216,6 @@ const styles = StyleSheet.create({
   grid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   typeCard: { width: "48%", borderWidth: 1, borderRadius: 12, padding: 12 },
   tasteBox: { borderRadius: 12, padding: 12, marginVertical: 12 },
-  input: { borderWidth: 1, borderRadius: 8, padding: 12, minHeight: 72, textAlignVertical: "top", marginBottom: 12, fontFamily: "SourceSans3_400Regular" },
+  input: { borderWidth: 1, borderRadius: 8, padding: 12, minHeight: 72, textAlignVertical: "top", marginBottom: 12, fontFamily: "PixelifySans_400Regular" },
   create: { borderRadius: 8, paddingVertical: 14, alignItems: "center", marginTop: 8 },
 });

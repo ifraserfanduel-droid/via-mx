@@ -42,20 +42,20 @@ export function TripChrome({
     <>
       <View style={[styles.row, { borderBottomColor: theme.hairline }]}>
         <Pressable onPress={onMapSwitcherOpen} style={styles.titleBlock}>
-          <Text style={[styles.title, { color: theme.text, fontFamily: "Lora_600SemiBold" }]} numberOfLines={1}>
+          <Text style={[styles.title, { color: theme.text, fontFamily: "Silkscreen_700Bold" }]} numberOfLines={1}>
             {map.title}
           </Text>
-          <Text style={{ color: theme.muted, fontFamily: "SourceSans3_400Regular", fontSize: 13 }} numberOfLines={1}>
+          <Text style={{ color: theme.muted, fontFamily: "PixelifySans_400Regular", fontSize: 13 }} numberOfLines={1}>
             {map.destination ?? "Trip"}
             {map.startDate && map.endDate ? ` · ${map.startDate} → ${map.endDate}` : ""}
           </Text>
         </Pressable>
         <View style={styles.actions}>
           <Pressable onPress={() => router.push({ pathname: "/route-editor", params: { mapId: map.id } })}>
-            <Text style={{ color: theme.brand, fontFamily: "SourceSans3_600SemiBold", fontSize: 13 }}>Route</Text>
+            <Text style={{ color: theme.brand, fontFamily: "PixelifySans_600SemiBold", fontSize: 13 }}>Route</Text>
           </Pressable>
           <Pressable disabled={deleting} onPress={confirmDelete}>
-            <Text style={{ color: theme.muted, fontFamily: "SourceSans3_400Regular", fontSize: 13 }}>Delete</Text>
+            <Text style={{ color: theme.muted, fontFamily: "PixelifySans_400Regular", fontSize: 13 }}>Delete</Text>
           </Pressable>
         </View>
       </View>

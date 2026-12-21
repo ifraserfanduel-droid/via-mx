@@ -19,6 +19,7 @@
     "./icons/present": "./src/icons/present.ts",
     "./icons/cluster": "./src/icons/cluster.ts",
     "./icons/mode": "./src/icons/mode.ts",
+    "./icons/tile": "./src/icons/tile.ts",
     "./ai/launch": "./src/ai/launch.ts",
     "./ai/conversation-url": "./src/ai/conversation-url.ts",
     "./ai/playbook-slugs": "./src/ai/playbook-slugs.ts",
@@ -27,6 +28,7 @@
     "./maps/route": "./src/maps/route.ts",
     "./plan/dates": "./src/plan/dates.ts",
     "./collab/model": "./src/collab/model.ts",
-    "./theme": "./src/theme/tokens.ts"
+    "./theme": "./src/theme/tokens.ts",
+    "./theme/mode": "./src/theme/mode.ts"
   }
 }

@@ -18,7 +18,7 @@ import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-
 import { AppModal } from "@/components/ui/AppModal";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { ViaIcon } from "@/components/icons/ViaIcon";
+import { IconTile } from "@/components/icons/ViaIcon";
 import { CloseHitTarget } from "@/components/ui/CloseHitTarget";
 import { openAiInAppBrowser, PLATFORM_CONNECT_URL } from "@/lib/ai/in-app-browser";
 import { AI_GUIDE_URL } from "@/lib/env-web";
@@ -100,10 +100,10 @@ export function AskAiSheet({
     <AppModal visible={visible} animationType="slide" presentationStyle="pageSheet" onClose={close}>
       <SafeAreaView style={[styles.root, { backgroundColor: theme.bg }]}>
         <View style={[styles.header, { borderBottomColor: theme.hairline }]}>
-          <Text style={[styles.title, { color: theme.text, fontFamily: "Lora_600SemiBold" }]}>Ask AI</Text>
+          <Text style={[styles.title, { color: theme.text, fontFamily: "Silkscreen_700Bold" }]}>Ask AI</Text>
           <CloseHitTarget
             onPress={close}
-            textStyle={{ color: theme.muted, fontFamily: "SourceSans3_400Regular", fontSize: 16 }}
+            textStyle={{ color: theme.muted, fontFamily: "PixelifySans_400Regular", fontSize: 16 }}
           />
         </View>
         <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
@@ -114,7 +114,7 @@ export function AskAiSheet({
                 onPress={() => choose(item.id)}
                 style={[styles.chip, { backgroundColor: provider === item.id ? theme.text : theme.map }]}
               >
-                <Text style={{ color: provider === item.id ? "#fff" : theme.text, fontFamily: "SourceSans3_600SemiBold" }}>{item.label}</Text>
+                <Text style={{ color: provider === item.id ? "#fff" : theme.text, fontFamily: "PixelifySans_600SemiBold" }}>{item.label}</Text>
               </Pressable>
             ))}
           </View>
@@ -130,13 +130,13 @@ export function AskAiSheet({
                 onPress={() => setTab(id)}
                 style={[styles.tab, { borderBottomColor: tab === id ? theme.brand : "transparent" }]}
               >
-                <Text style={{ color: tab === id ? theme.brand : theme.muted, fontFamily: "SourceSans3_600SemiBold" }}>{label}</Text>
+                <Text style={{ color: tab === id ? theme.brand : theme.muted, fontFamily: "PixelifySans_600SemiBold" }}>{label}</Text>
               </Pressable>
             ))}
           </View>
           {tab === "ask" ? (
             <>
-              <Text style={{ color: theme.text, fontFamily: "SourceSans3_400Regular", fontSize: 15, lineHeight: 22 }}>
+              <Text style={{ color: theme.text, fontFamily: "PixelifySans_400Regular", fontSize: 15, lineHeight: 22 }}>
                 Launch a prefilled chat in your assistant. Via-MX does not call an AI itself.
               </Text>
               {map ? (
@@ -146,7 +146,7 @@ export function AskAiSheet({
                     onChangeText={setCustom}
                     placeholder={`Ask about ${map.destination || map.title}`}
                     placeholderTextColor={theme.muted}
-                    style={[styles.input, { color: theme.text, borderColor: theme.hairline, fontFamily: "SourceSans3_400Regular" }]}
+                    style={[styles.input, { color: theme.text, borderColor: theme.hairline, fontFamily: "PixelifySans_400Regular" }]}
                   />
                   <Pressable
                     disabled={custom.trim().length === 0}
@@ -156,15 +156,15 @@ export function AskAiSheet({
                     }}
                     style={[styles.primary, { backgroundColor: theme.brand, opacity: custom.trim().length === 0 ? 0.5 : 1 }]}
                   >
-                    <Text style={{ color: "#fff", fontFamily: "SourceSans3_600SemiBold" }}>Launch</Text>
+                    <Text style={{ color: "#fff", fontFamily: "PixelifySans_600SemiBold" }}>Launch</Text>
                   </Pressable>
                   {asks.map((ask) => (
                     <Pressable key={ask.label} onPress={() => void launch(ask.prompt)} style={[styles.linkRow, { borderColor: theme.hairline }]}>
-                      <Text style={{ color: theme.text, fontFamily: "SourceSans3_600SemiBold" }}>{ask.label}</Text>
+                      <Text style={{ color: theme.text, fontFamily: "PixelifySans_600SemiBold" }}>{ask.label}</Text>
                     </Pressable>
                   ))}
                   <Pressable onPress={() => setPresetsOpen((v) => !v)} style={[styles.linkRow, { borderColor: theme.hairline }]}>
-                    <Text style={{ color: theme.text, fontFamily: "SourceSans3_600SemiBold" }}>Expert presets</Text>
+                    <Text style={{ color: theme.text, fontFamily: "PixelifySans_600SemiBold" }}>Expert presets</Text>
                     <Text style={{ color: theme.muted, fontSize: 12 }}>{presetsOpen ? "Hide" : "Show"}</Text>
                   </Pressable>
                   {presetsOpen
@@ -174,9 +174,9 @@ export function AskAiSheet({
                           onPress={() => void launch(playbookPrompt({ slug: preset.slug, mapName: map.title }))}
                           style={[styles.presetRow, { borderColor: theme.hairline }]}
                         >
-                          <ViaIcon name={resolveIconKey(preset.icon)} size={22} />
+                          <IconTile name={resolveIconKey(preset.icon)} size={22} />
                           <View style={{ flex: 1 }}>
-                            <Text style={{ color: theme.text, fontFamily: "SourceSans3_600SemiBold" }}>{preset.shortLabel}</Text>
+                            <Text style={{ color: theme.text, fontFamily: "PixelifySans_600SemiBold" }}>{preset.shortLabel}</Text>
                             <Text style={{ color: theme.muted, fontSize: 12 }}>{preset.description}</Text>
                           </View>
                         </Pressable>
@@ -184,7 +184,7 @@ export function AskAiSheet({
                     : null}
                 </>
               ) : (
-                <Text style={{ color: theme.muted, fontFamily: "SourceSans3_400Regular" }}>Open a map to ask about places on it.</Text>
+                <Text style={{ color: theme.muted, fontFamily: "PixelifySans_400Regular" }}>Open a map to ask about places on it.</Text>
               )}
             </>
           ) : null}
@@ -192,11 +192,11 @@ export function AskAiSheet({
           {tab === "history" ? (
             <View style={{ gap: 8 }}>
               {events.length === 0 ? (
-                <Text style={{ color: theme.muted, fontFamily: "SourceSans3_400Regular" }}>No prompts launched yet on this map.</Text>
+                <Text style={{ color: theme.muted, fontFamily: "PixelifySans_400Regular" }}>No prompts launched yet on this map.</Text>
               ) : (
                 events.map((event) => (
                   <View key={event.id} style={[styles.linkRow, { borderColor: theme.hairline }]}>
-                    <Text style={{ color: theme.text, fontFamily: "SourceSans3_600SemiBold" }}>{event.summary}</Text>
+                    <Text style={{ color: theme.text, fontFamily: "PixelifySans_600SemiBold" }}>{event.summary}</Text>
                     <Text style={{ color: theme.muted, fontSize: 12 }}>{new Date(event.created_at).toLocaleString()}</Text>
                   </View>
                 ))
@@ -205,10 +205,10 @@ export function AskAiSheet({
           ) : null}
 
           <Pressable onPress={() => void openAiInAppBrowser(PLATFORM_CONNECT_URL[provider])} style={[styles.linkRow, { borderColor: theme.hairline }]}>
-            <Text style={{ color: theme.brand, fontFamily: "SourceSans3_600SemiBold" }}>Connect {PROVIDERS.find((item) => item.id === provider)?.label}</Text>
+            <Text style={{ color: theme.brand, fontFamily: "PixelifySans_600SemiBold" }}>Connect {PROVIDERS.find((item) => item.id === provider)?.label}</Text>
           </Pressable>
           <Pressable onPress={() => void openAiInAppBrowser(AI_GUIDE_URL)} style={[styles.linkRow, { borderColor: theme.hairline }]}>
-            <Text style={{ color: theme.brand, fontFamily: "SourceSans3_600SemiBold" }}>Open AI setup guide</Text>
+            <Text style={{ color: theme.brand, fontFamily: "PixelifySans_600SemiBold" }}>Open AI setup guide</Text>
           </Pressable>
         </ScrollView>
       </SafeAreaView>

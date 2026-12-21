@@ -12,7 +12,7 @@ import { placePinView } from "@via-mx/shared/places/pin-view";
 import type { ListRecord, PlaceRecord } from "@via-mx/shared/domain/types";
 import { Pressable, ScrollView, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
 
-import { ViaIcon } from "@/components/icons/ViaIcon";
+import { IconTile, ViaIcon } from "@/components/icons/ViaIcon";
 import { iconLabel, resolveIconKey } from "@via-mx/shared/icons/catalog";
 
 const INK = "#1F1D20";
@@ -88,14 +88,14 @@ export function MapLegend({
                   accessibilityRole="button"
                   accessibilityState={{ selected: active }}
                 >
-                  <ViaIcon name={name} size={18} />
-                  <Text style={[styles.rowLabel, { color: active ? INK_TEXT : INK, fontFamily: "SourceSans3_600SemiBold" }]}>{label}</Text>
+                  <IconTile name={name} size={18} />
+                  <Text style={[styles.rowLabel, { color: active ? INK_TEXT : INK, fontFamily: "PixelifySans_600SemiBold" }]}>{label}</Text>
                 </Pressable>
               );
             })}
             {count > 0 ? (
               <Pressable onPress={() => onChange(clearLegendFilters(filters, keys))} style={styles.clearRow} accessibilityRole="button">
-                <Text style={{ color: INK, fontFamily: "SourceSans3_600SemiBold", fontSize: 14 }}>Clear</Text>
+                <Text style={{ color: INK, fontFamily: "PixelifySans_600SemiBold", fontSize: 14 }}>Clear</Text>
               </Pressable>
             ) : null}
           </ScrollView>
@@ -132,7 +132,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     backgroundColor: "#E54877",
   },
-  badgeText: { color: "#fff", fontSize: 11, fontFamily: "SourceSans3_600SemiBold" },
+  badgeText: { color: "#fff", fontSize: 11, fontFamily: "PixelifySans_600SemiBold" },
   panel: {
     position: "absolute",
     bottom: 48,

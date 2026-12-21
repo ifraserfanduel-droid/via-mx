@@ -65,38 +65,38 @@ export function DiscoverPanel({
           }}
           style={[styles.toggle, { backgroundColor: allCities ? theme.text : theme.map }]}
         >
-          <Text style={{ color: allCities ? "#fff" : theme.text, fontFamily: "SourceSans3_400Regular", fontSize: 13 }}>
+          <Text style={{ color: allCities ? "#fff" : theme.text, fontFamily: "PixelifySans_400Regular", fontSize: 13 }}>
             {allCities ? "All cities" : "This city"}
           </Text>
         </Pressable>
       </View>
-      <Text style={{ color: theme.muted, fontFamily: "SourceSans3_400Regular", fontSize: 14, marginBottom: 12 }}>
+      <Text style={{ color: theme.muted, fontFamily: "PixelifySans_400Regular", fontSize: 14, marginBottom: 12 }}>
         Public maps from travelers.
       </Text>
       {error ? <Text style={{ color: theme.rose, marginBottom: 8 }}>{error}</Text> : null}
       {pending ? <ActivityIndicator color={theme.rose} /> : null}
       {!pending && maps.length === 0 && !error ? (
-        <Text style={{ color: theme.muted, fontFamily: "SourceSans3_400Regular" }}>No public maps for this city yet.</Text>
+        <Text style={{ color: theme.muted, fontFamily: "PixelifySans_400Regular" }}>No public maps for this city yet.</Text>
       ) : null}
       {maps.map((map) => (
         <View key={map.id} style={[styles.card, { backgroundColor: theme.map }]}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
             <StoredIcon value={map.coverEmoji} size={20} />
-            <Text style={{ color: theme.text, fontFamily: "SourceSans3_600SemiBold", fontSize: 16, flex: 1 }}>{map.title}</Text>
+            <Text style={{ color: theme.text, fontFamily: "PixelifySans_600SemiBold", fontSize: 16, flex: 1 }}>{map.title}</Text>
           </View>
-          <Text style={{ color: theme.muted, fontFamily: "SourceSans3_400Regular", fontSize: 13, marginTop: 4 }}>
+          <Text style={{ color: theme.muted, fontFamily: "PixelifySans_400Regular", fontSize: 13, marginTop: 4 }}>
             {map.destination || "Anywhere"} · {map.creatorName} · {map.placeCount} places
           </Text>
           <View style={{ flexDirection: "row", gap: 16, marginTop: 10 }}>
             {onOpenMap ? (
               <Pressable onPress={() => onOpenMap(map.id)} accessibilityRole="button">
-                <Text style={{ color: theme.brand, fontFamily: "SourceSans3_600SemiBold", borderBottomWidth: 2, borderBottomColor: theme.brand }}>
+                <Text style={{ color: theme.brand, fontFamily: "PixelifySans_600SemiBold", borderBottomWidth: 2, borderBottomColor: theme.brand }}>
                   Open map
                 </Text>
               </Pressable>
             ) : null}
             <Pressable onPress={() => router.push(`/m/${map.slug}`)} accessibilityRole="link">
-              <Text style={{ color: theme.muted, fontFamily: "SourceSans3_400Regular", fontSize: 14, textDecorationLine: "underline" }}>
+              <Text style={{ color: theme.muted, fontFamily: "PixelifySans_400Regular", fontSize: 14, textDecorationLine: "underline" }}>
                 Public page
               </Text>
             </Pressable>
@@ -116,7 +116,7 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     paddingHorizontal: 12,
     paddingVertical: 10,
-    fontFamily: "SourceSans3_400Regular",
+    fontFamily: "PixelifySans_400Regular",
     fontSize: 16,
   },
   toggle: { borderRadius: 20, paddingHorizontal: 14, paddingVertical: 10 },

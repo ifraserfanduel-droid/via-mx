@@ -71,8 +71,8 @@ export default function JoinTripScreen() {
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: theme.bg }]}>
       <ViaMxLogo variant="stacked" height={64} />
-      <Text style={[styles.title, { color: theme.text, fontFamily: "Lora_600SemiBold" }]}>Join this trip</Text>
-      <Text style={{ color: theme.muted, fontFamily: "SourceSans3_400Regular", fontSize: 15, lineHeight: 22 }}>
+      <Text style={[styles.title, { color: theme.text, fontFamily: "Silkscreen_700Bold" }]}>Join this trip</Text>
+      <Text style={{ color: theme.muted, fontFamily: "PixelifySans_400Regular", fontSize: 15, lineHeight: 22 }}>
         Accept the invite in Via-MX, or open the web join page if this device cannot read the invite yet.
       </Text>
       <Pressable
@@ -81,14 +81,14 @@ export default function JoinTripScreen() {
         style={[styles.primary, { backgroundColor: theme.brand, opacity: busy ? 0.5 : 1 }]}
         accessibilityRole="button"
       >
-        <Text style={{ color: "#fff", fontFamily: "SourceSans3_600SemiBold" }}>{busy ? "Joining…" : "Join trip"}</Text>
+        <Text style={{ color: "#fff", fontFamily: "PixelifySans_600SemiBold" }}>{busy ? "Joining…" : "Join trip"}</Text>
       </Pressable>
       <Pressable onPress={() => void openWebJoin()} accessibilityRole="link">
-        <Text style={{ color: theme.brand, fontFamily: "SourceSans3_600SemiBold", borderBottomWidth: 2, borderBottomColor: theme.brand }}>
+        <Text style={{ color: theme.brand, fontFamily: "PixelifySans_600SemiBold", borderBottomWidth: 2, borderBottomColor: theme.brand }}>
           Open web join page
         </Text>
       </Pressable>
-      {error ? <Text style={{ color: theme.brand, fontFamily: "SourceSans3_400Regular" }}>{error}</Text> : null}
+      {error ? <Text style={{ color: theme.brand, fontFamily: "PixelifySans_400Regular" }}>{error}</Text> : null}
     </SafeAreaView>
   );
 }

@@ -79,7 +79,7 @@ export function LiveLocationPill({
   return (
     <View style={[styles.livePill, { backgroundColor: `${theme.bg}f5`, borderColor: theme.hairline }]}>
       <Pressable onPress={onOpen} accessibilityRole="button" style={styles.liveLabel}>
-        <Text style={{ color: theme.text, fontFamily: "SourceSans3_400Regular", fontSize: 14 }}>{label}</Text>
+        <Text style={{ color: theme.text, fontFamily: "PixelifySans_400Regular", fontSize: 14 }}>{label}</Text>
       </Pressable>
       <Pressable
         onPress={onPing}
@@ -87,7 +87,7 @@ export function LiveLocationPill({
         accessibilityRole="button"
         style={[styles.pingButton, { backgroundColor: theme.text, opacity: busy ? 0.5 : 1 }]}
       >
-        <Text style={{ color: "#fff", fontFamily: "SourceSans3_600SemiBold", fontSize: 14 }}>Ping</Text>
+        <Text style={{ color: "#fff", fontFamily: "PixelifySans_600SemiBold", fontSize: 14 }}>Ping</Text>
       </Pressable>
     </View>
   );
@@ -212,14 +212,14 @@ export function PeopleSheet({
     <AppModal visible={visible} animationType="slide" presentationStyle="pageSheet" onClose={onClose}>
       <SafeAreaView style={[styles.sheetRoot, { backgroundColor: theme.bg }]}>
         <View style={[styles.sheetHeader, { borderBottomColor: theme.hairline }]}>
-          <Text style={[styles.sheetTitle, { color: theme.text, fontFamily: "Lora_600SemiBold" }]}>People</Text>
-          <CloseHitTarget onPress={onClose} textStyle={{ color: theme.muted, fontFamily: "SourceSans3_400Regular", fontSize: 16 }} />
+          <Text style={[styles.sheetTitle, { color: theme.text, fontFamily: "Silkscreen_700Bold" }]}>People</Text>
+          <CloseHitTarget onPress={onClose} textStyle={{ color: theme.muted, fontFamily: "PixelifySans_400Regular", fontSize: 16 }} />
         </View>
         <ScrollView contentContainerStyle={styles.sheetScroll}>
           {role === "owner" ? (
             <View style={{ marginBottom: 20, gap: 10 }}>
-              <Text style={[styles.sectionTitle, { color: theme.text, fontFamily: "SourceSans3_600SemiBold" }]}>Private invite link</Text>
-              <Text style={{ color: theme.muted, fontFamily: "SourceSans3_400Regular", fontSize: 14 }}>
+              <Text style={[styles.sectionTitle, { color: theme.text, fontFamily: "PixelifySans_600SemiBold" }]}>Private invite link</Text>
+              <Text style={{ color: theme.muted, fontFamily: "PixelifySans_400Regular", fontSize: 14 }}>
                 Anyone with the link can join this trip. Viewers can follow the plan. They cannot edit it.
               </Text>
               <View style={styles.modeRow}>
@@ -238,16 +238,16 @@ export function PeopleSheet({
                     accessibilityRole="button"
                     style={[styles.modeChip, { backgroundColor: inviteRole === id ? theme.text : theme.map }]}
                   >
-                    <Text style={{ color: inviteRole === id ? "#fff" : theme.text, fontFamily: "SourceSans3_400Regular", fontSize: 14 }}>{label}</Text>
+                    <Text style={{ color: inviteRole === id ? "#fff" : theme.text, fontFamily: "PixelifySans_400Regular", fontSize: 14 }}>{label}</Text>
                   </Pressable>
                 ))}
               </View>
               {invite ? (
-                <Text style={{ color: theme.text, fontFamily: "SourceSans3_400Regular", fontSize: 13 }} selectable>
+                <Text style={{ color: theme.text, fontFamily: "PixelifySans_400Regular", fontSize: 13 }} selectable>
                   {inviteUrl}
                 </Text>
               ) : (
-                <Text style={{ color: theme.muted, fontFamily: "SourceSans3_400Regular", fontSize: 14 }}>
+                <Text style={{ color: theme.muted, fontFamily: "PixelifySans_400Regular", fontSize: 14 }}>
                   No {inviteRole === "editor" ? "edit" : "view-only"} link yet.
                 </Text>
               )}
@@ -259,7 +259,7 @@ export function PeopleSheet({
                     style={[styles.pingOutline, { borderColor: theme.hairline, opacity: inviteBusy || busy ? 0.5 : 1 }]}
                     accessibilityRole="button"
                   >
-                    <Text style={{ color: theme.text, fontFamily: "SourceSans3_600SemiBold" }}>{copied ? "Copied" : "Copy invite link"}</Text>
+                    <Text style={{ color: theme.text, fontFamily: "PixelifySans_600SemiBold" }}>{copied ? "Copied" : "Copy invite link"}</Text>
                   </Pressable>
                 ) : (
                   <Pressable
@@ -268,7 +268,7 @@ export function PeopleSheet({
                     style={[styles.brandBtn, { backgroundColor: theme.brand, opacity: inviteBusy || busy ? 0.5 : 1 }]}
                     accessibilityRole="button"
                   >
-                    <Text style={{ color: "#fff", fontFamily: "SourceSans3_600SemiBold" }}>Create invite link</Text>
+                    <Text style={{ color: "#fff", fontFamily: "PixelifySans_600SemiBold" }}>Create invite link</Text>
                   </Pressable>
                 )}
                 {invite ? (
@@ -278,48 +278,48 @@ export function PeopleSheet({
                     style={[styles.pingOutline, { borderColor: theme.hairline, opacity: inviteBusy || busy ? 0.5 : 1 }]}
                     accessibilityRole="button"
                   >
-                    <Text style={{ color: theme.text, fontFamily: "SourceSans3_600SemiBold" }}>Reset link</Text>
+                    <Text style={{ color: theme.text, fontFamily: "PixelifySans_600SemiBold" }}>Reset link</Text>
                   </Pressable>
                 ) : null}
               </View>
               {inviteStatus ? (
-                <Text style={{ color: theme.brand, fontFamily: "SourceSans3_400Regular", fontSize: 14 }}>{inviteStatus}</Text>
+                <Text style={{ color: theme.brand, fontFamily: "PixelifySans_400Regular", fontSize: 14 }}>{inviteStatus}</Text>
               ) : null}
             </View>
           ) : null}
 
-          <Text style={[styles.sectionTitle, { color: theme.text, fontFamily: "SourceSans3_600SemiBold" }]}>People on this trip</Text>
+          <Text style={[styles.sectionTitle, { color: theme.text, fontFamily: "PixelifySans_600SemiBold" }]}>People on this trip</Text>
           {members.map((member) => (
             <View key={member.userId} style={[styles.memberRow, { borderBottomColor: theme.hairline }]}>
               <View style={[styles.memberAvatar, { backgroundColor: member.avatarColor }]}>
                 <Text style={styles.memberInitials}>{member.initials}</Text>
               </View>
               <View style={styles.memberMeta}>
-                <Text style={{ color: theme.text, fontFamily: "SourceSans3_600SemiBold", fontSize: 15 }} numberOfLines={1}>
+                <Text style={{ color: theme.text, fontFamily: "PixelifySans_600SemiBold", fontSize: 15 }} numberOfLines={1}>
                   {member.displayName}
                   {member.isYou ? " · You" : ""}
                 </Text>
-                <Text style={{ color: theme.muted, fontFamily: "SourceSans3_400Regular", fontSize: 12 }}>
+                <Text style={{ color: theme.muted, fontFamily: "PixelifySans_400Regular", fontSize: 12 }}>
                   {member.role === "owner" ? "Host" : member.role === "editor" ? "Can edit" : "View only"}
                 </Text>
               </View>
               {role === "owner" && member.role !== "owner" ? (
                 <Pressable onPress={() => onRemove(member.userId)} disabled={busy} accessibilityRole="button">
-                  <Text style={{ color: theme.rose, fontFamily: "SourceSans3_400Regular", fontSize: 14 }}>Remove</Text>
+                  <Text style={{ color: theme.rose, fontFamily: "PixelifySans_400Regular", fontSize: 14 }}>Remove</Text>
                 </Pressable>
               ) : null}
               {member.isYou && member.role !== "owner" ? (
                 <Pressable onPress={() => onRemove(member.userId)} disabled={busy} accessibilityRole="button">
-                  <Text style={{ color: theme.rose, fontFamily: "SourceSans3_400Regular", fontSize: 14 }}>Leave</Text>
+                  <Text style={{ color: theme.rose, fontFamily: "PixelifySans_400Regular", fontSize: 14 }}>Leave</Text>
                 </Pressable>
               ) : null}
             </View>
           ))}
 
-          <Text style={[styles.sectionTitle, { color: theme.text, fontFamily: "SourceSans3_600SemiBold", marginTop: 20 }]}>
+          <Text style={[styles.sectionTitle, { color: theme.text, fontFamily: "PixelifySans_600SemiBold", marginTop: 20 }]}>
             Share my location
           </Text>
-          <Text style={{ color: theme.muted, fontFamily: "SourceSans3_400Regular", fontSize: 14, marginBottom: 10 }}>
+          <Text style={{ color: theme.muted, fontFamily: "PixelifySans_400Regular", fontSize: 14, marginBottom: 10 }}>
             Updates live while Via-MX is open — tap Ping anytime to refresh.
           </Text>
           <View style={styles.modeRow}>
@@ -338,7 +338,7 @@ export function PeopleSheet({
                 <Text
                   style={{
                     color: mode === item.id ? "#fff" : theme.text,
-                    fontFamily: "SourceSans3_400Regular",
+                    fontFamily: "PixelifySans_400Regular",
                     fontSize: 14,
                   }}
                 >
@@ -356,7 +356,7 @@ export function PeopleSheet({
             accessibilityLabel="Status note"
             style={[
               styles.noteInput,
-              { borderColor: theme.hairline, color: theme.text, fontFamily: "SourceSans3_400Regular" },
+              { borderColor: theme.hairline, color: theme.text, fontFamily: "PixelifySans_400Regular" },
             ]}
           />
           <Pressable
@@ -365,12 +365,12 @@ export function PeopleSheet({
             style={[styles.pingOutline, { borderColor: theme.hairline, opacity: busy ? 0.5 : 1 }]}
             accessibilityRole="button"
           >
-            <Text style={{ color: theme.text, fontFamily: "SourceSans3_600SemiBold" }}>Ping my location</Text>
+            <Text style={{ color: theme.text, fontFamily: "PixelifySans_600SemiBold" }}>Ping my location</Text>
           </Pressable>
 
           {role === "owner" && map && onShareSave ? (
             <View style={[styles.shareSection, { borderTopColor: theme.hairline }]}>
-              <Text style={[styles.sectionTitle, { color: theme.text, fontFamily: "SourceSans3_600SemiBold", marginTop: 16 }]}>
+              <Text style={[styles.sectionTitle, { color: theme.text, fontFamily: "PixelifySans_600SemiBold", marginTop: 16 }]}>
                 Public read-only link
               </Text>
               <Pressable
@@ -379,10 +379,10 @@ export function PeopleSheet({
                 accessibilityRole="switch"
                 accessibilityState={{ checked: isPublic }}
               >
-                <Text style={{ color: theme.text, fontFamily: "SourceSans3_400Regular" }}>Public page</Text>
+                <Text style={{ color: theme.text, fontFamily: "PixelifySans_400Regular" }}>Public page</Text>
                 <Text style={{ color: theme.muted }}>{isPublic ? "On" : "Off"}</Text>
               </Pressable>
-              <Text style={{ color: theme.muted, fontFamily: "SourceSans3_600SemiBold", fontSize: 13, marginTop: 8 }}>Who can see places</Text>
+              <Text style={{ color: theme.muted, fontFamily: "PixelifySans_600SemiBold", fontSize: 13, marginTop: 8 }}>Who can see places</Text>
               {(
                 [
                   ["all", "All places on this map"],
@@ -391,10 +391,10 @@ export function PeopleSheet({
               ).map(([id, label]) => (
                 <Pressable key={id} onPress={() => setScope(id)} style={styles.scopeRow}>
                   <Text style={{ color: scope === id ? theme.brand : theme.muted }}>{scope === id ? "●" : "○"}</Text>
-                  <Text style={{ color: theme.text, fontFamily: "SourceSans3_400Regular", flex: 1 }}>{label}</Text>
+                  <Text style={{ color: theme.text, fontFamily: "PixelifySans_400Regular", flex: 1 }}>{label}</Text>
                 </Pressable>
               ))}
-              <Text selectable style={{ color: theme.text, fontFamily: "SourceSans3_400Regular", fontSize: 13, marginTop: 8 }}>
+              <Text selectable style={{ color: theme.text, fontFamily: "PixelifySans_400Regular", fontSize: 13, marginTop: 8 }}>
                 {publicUrl}
               </Text>
               <View style={styles.modeRow}>
@@ -403,20 +403,20 @@ export function PeopleSheet({
                   onPress={() => onShareSave(isPublic, scope)}
                   style={[styles.brandBtn, { backgroundColor: theme.brand, opacity: shareBusy || busy ? 0.5 : 1 }]}
                 >
-                  <Text style={{ color: "#fff", fontFamily: "SourceSans3_600SemiBold" }}>Save sharing</Text>
+                  <Text style={{ color: "#fff", fontFamily: "PixelifySans_600SemiBold" }}>Save sharing</Text>
                 </Pressable>
                 <Pressable
                   onPress={() => void Clipboard.setStringAsync(publicUrl).then(() => setPublicCopied(true))}
                   style={[styles.pingOutline, { borderColor: theme.hairline }]}
                 >
-                  <Text style={{ color: theme.text, fontFamily: "SourceSans3_600SemiBold" }}>{publicCopied ? "Copied" : "Copy link"}</Text>
+                  <Text style={{ color: theme.text, fontFamily: "PixelifySans_600SemiBold" }}>{publicCopied ? "Copied" : "Copy link"}</Text>
                 </Pressable>
               </View>
             </View>
           ) : null}
 
           {status ? (
-            <Text style={{ color: theme.rose, fontFamily: "SourceSans3_400Regular", marginTop: 12, fontSize: 14 }}>{status}</Text>
+            <Text style={{ color: theme.rose, fontFamily: "PixelifySans_400Regular", marginTop: 12, fontSize: 14 }}>{status}</Text>
           ) : null}
         </ScrollView>
       </SafeAreaView>

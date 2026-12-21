@@ -31,7 +31,7 @@ export function MapControlRail({
     <View style={[styles.rail, style]} pointerEvents="box-none">
       {onShareLocation ? (
         <Pressable onPress={onShareLocation} style={[styles.float, { backgroundColor: theme.bg, borderColor: theme.hairline }]} accessibilityRole="button">
-          <Text style={[styles.floatLabel, { color: theme.text, fontFamily: "SourceSans3_600SemiBold" }]}>Share location</Text>
+          <Text style={[styles.floatLabel, { color: theme.text, fontFamily: "PixelifySans_600SemiBold" }]}>Share location</Text>
         </Pressable>
       ) : null}
       <AskAiButton onPress={onAskAi} preferredAi={preferredAi} />
@@ -42,7 +42,7 @@ export function MapControlRail({
           style={[styles.float, { backgroundColor: theme.bg, borderColor: theme.hairline, opacity: pingBusy ? 0.6 : 1 }]}
           accessibilityRole="button"
         >
-          <Text style={[styles.floatLabel, { color: theme.text, fontFamily: "SourceSans3_600SemiBold" }]}>Ping</Text>
+          <Text style={[styles.floatLabel, { color: theme.text, fontFamily: "PixelifySans_600SemiBold" }]}>Ping</Text>
         </Pressable>
       ) : null}
     </View>

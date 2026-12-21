@@ -18,7 +18,7 @@ export function ChoiceChips({
   const theme = useTheme();
   return (
     <View style={styles.wrap}>
-      <Text style={[styles.label, { color: theme.text, fontFamily: "SourceSans3_600SemiBold" }]}>{label}</Text>
+      <Text style={[styles.label, { color: theme.text, fontFamily: "PixelifySans_600SemiBold" }]}>{label}</Text>
       <View style={styles.row}>
         {options.map((option) => {
           const on = single ? selected[0] === option : selected.includes(option);
@@ -30,7 +30,7 @@ export function ChoiceChips({
               accessibilityState={{ selected: on }}
               style={[styles.chip, { backgroundColor: on ? theme.text : theme.map }]}
             >
-              <Text style={{ color: on ? "#fff" : theme.text, fontFamily: "SourceSans3_400Regular", fontSize: 14 }}>{option}</Text>
+              <Text style={{ color: on ? "#fff" : theme.text, fontFamily: "PixelifySans_400Regular", fontSize: 14 }}>{option}</Text>
             </Pressable>
           );
         })}

@@ -51,8 +51,8 @@ function MapUnavailable({ message }: { message: string }) {
   const theme = useTheme();
   return (
     <View style={[styles.wrap, styles.fallback, { backgroundColor: theme.map }]} accessibilityRole="text">
-      <Text style={[styles.fallbackTitle, { color: theme.text, fontFamily: "SourceSans3_600SemiBold" }]}>Map unavailable</Text>
-      <Text style={[styles.fallbackBody, { color: theme.muted, fontFamily: "SourceSans3_400Regular" }]}>{message}</Text>
+      <Text style={[styles.fallbackTitle, { color: theme.text, fontFamily: "PixelifySans_600SemiBold" }]}>Map unavailable</Text>
+      <Text style={[styles.fallbackBody, { color: theme.muted, fontFamily: "PixelifySans_400Regular" }]}>{message}</Text>
     </View>
   );
 }

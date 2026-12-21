@@ -432,9 +432,9 @@ export default function HomeScreen() {
   if (bootError) {
     return (
       <SafeAreaView style={[styles.centered, { backgroundColor: theme.bg, padding: 24 }]}>
-        <Text style={{ color: theme.brand, fontFamily: "SourceSans3_400Regular", textAlign: "center" }}>{bootError}</Text>
+        <Text style={{ color: theme.brand, fontFamily: "PixelifySans_400Regular", textAlign: "center" }}>{bootError}</Text>
         <Pressable onPress={() => void refresh()} style={{ marginTop: 16 }}>
-          <Text style={{ color: theme.brand, fontFamily: "SourceSans3_600SemiBold", borderBottomWidth: 2, borderBottomColor: theme.brand }}>
+          <Text style={{ color: theme.brand, fontFamily: "PixelifySans_600SemiBold", borderBottomWidth: 2, borderBottomColor: theme.brand }}>
             Retry
           </Text>
         </Pressable>
@@ -486,7 +486,7 @@ export default function HomeScreen() {
       <View style={styles.sheetCloseRow}>
         <CloseHitTarget
           onPress={() => snapSheet(0)}
-          textStyle={{ color: theme.muted, fontFamily: "SourceSans3_600SemiBold", fontSize: 15 }}
+          textStyle={{ color: theme.muted, fontFamily: "PixelifySans_600SemiBold", fontSize: 15 }}
         />
       </View>
     ) : null;
@@ -542,12 +542,12 @@ export default function HomeScreen() {
 
         {view === "trips" && !snapshot ? (
           <View style={[styles.emptyTrips, { flex: 1 }]}>
-            <Text style={{ color: theme.text, fontFamily: "Lora_600SemiBold", fontSize: 20 }}>No trips yet</Text>
-            <Text style={{ color: theme.muted, textAlign: "center", marginTop: 8, fontFamily: "SourceSans3_400Regular" }}>
+            <Text style={{ color: theme.text, fontFamily: "Silkscreen_700Bold", fontSize: 20 }}>No trips yet</Text>
+            <Text style={{ color: theme.muted, textAlign: "center", marginTop: 8, fontFamily: "PixelifySans_400Regular" }}>
               Plan a route with stops and dates. Stay pins are added when we can geocode your hotels.
             </Text>
             <Pressable onPress={() => setTripOpen(true)} style={[styles.primaryBtn, { backgroundColor: theme.brand, marginTop: 16 }]}>
-              <Text style={{ color: "#fff", fontFamily: "SourceSans3_600SemiBold" }}>Plan a trip</Text>
+              <Text style={{ color: "#fff", fontFamily: "PixelifySans_600SemiBold" }}>Plan a trip</Text>
             </Pressable>
             {tripMaps.length > 0 ? (
               <ScrollView style={{ marginTop: 24, alignSelf: "stretch" }}>
@@ -557,7 +557,7 @@ export default function HomeScreen() {
                     onPress={() => void loadMap(map.id, maps.length)}
                     style={[styles.tripRow, { borderBottomColor: theme.hairline }]}
                   >
-                    <Text style={{ color: theme.text, fontFamily: "SourceSans3_600SemiBold" }}>{map.title}</Text>
+                    <Text style={{ color: theme.text, fontFamily: "PixelifySans_600SemiBold" }}>{map.title}</Text>
                     <Text style={{ color: theme.muted, fontSize: 13 }}>{map.destination ?? "Trip"}</Text>
                   </Pressable>
                 ))}
@@ -615,7 +615,7 @@ export default function HomeScreen() {
                     accessibilityLabel="Profile"
                     style={[styles.profileOrb, { backgroundColor: theme.bg }]}
                   >
-                    <Text style={{ color: theme.text, fontFamily: "SourceSans3_600SemiBold", fontSize: 13 }}>{displayInitials()}</Text>
+                    <Text style={{ color: theme.text, fontFamily: "PixelifySans_600SemiBold", fontSize: 13 }}>{displayInitials()}</Text>
                   </Pressable>
                   <PeopleButton floating members={collab.members} onPress={() => setPeopleOpen(true)} />
                 </View>
@@ -652,17 +652,17 @@ export default function HomeScreen() {
 
         {view === "local" && !maps.some((map) => map.kind === "hometown") ? (
           <View style={styles.emptyTrips}>
-            <Text style={{ color: theme.muted, fontFamily: "SourceSans3_400Regular", textAlign: "center" }}>
+            <Text style={{ color: theme.muted, fontFamily: "PixelifySans_400Regular", textAlign: "center" }}>
               Finish your taste profile to create your local map.
             </Text>
             <Pressable onPress={() => setTasteOpen(true)} style={{ marginTop: 12 }}>
-              <Text style={{ color: theme.brand, fontFamily: "SourceSans3_600SemiBold" }}>Open taste survey</Text>
+              <Text style={{ color: theme.brand, fontFamily: "PixelifySans_600SemiBold" }}>Open taste survey</Text>
             </Pressable>
           </View>
         ) : null}
 
         {mutationError ? (
-          <Text style={[styles.mutationError, { color: theme.brand, fontFamily: "SourceSans3_400Regular" }]} accessibilityLiveRegion="polite">
+          <Text style={[styles.mutationError, { color: theme.brand, fontFamily: "PixelifySans_400Regular" }]} accessibilityLiveRegion="polite">
             {mutationError}
           </Text>
         ) : null}

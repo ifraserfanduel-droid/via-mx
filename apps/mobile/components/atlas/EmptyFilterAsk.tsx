@@ -30,7 +30,7 @@ export function EmptyFilterAsk({
 
   return (
     <View style={[styles.card, { borderColor: theme.hairline, backgroundColor: theme.bg }]}>
-      <Text style={{ color: theme.text, fontFamily: "Lora_600SemiBold", fontSize: 18, lineHeight: 24 }}>
+      <Text style={{ color: theme.text, fontFamily: "Silkscreen_700Bold", fontSize: 18, lineHeight: 24 }}>
         No saved spots match {phrase} yet
       </Text>
       <Pressable
@@ -39,7 +39,7 @@ export function EmptyFilterAsk({
         accessibilityRole="button"
       >
         <AiBrandLogos size={14} color={theme.text} />
-        <Text style={{ color: theme.rose, fontFamily: "SourceSans3_600SemiBold", borderBottomWidth: 2, borderBottomColor: theme.rose }}>
+        <Text style={{ color: theme.rose, fontFamily: "PixelifySans_600SemiBold", borderBottomWidth: 2, borderBottomColor: theme.rose }}>
           Ask AI to find them
         </Text>
       </Pressable>

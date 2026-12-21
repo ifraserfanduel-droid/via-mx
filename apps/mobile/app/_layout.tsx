@@ -1,5 +1,5 @@
-import { Lora_600SemiBold } from "@expo-google-fonts/lora";
-import { SourceSans3_400Regular, SourceSans3_600SemiBold, SourceSans3_700Bold } from "@expo-google-fonts/source-sans-3";
+import { PixelifySans_400Regular, PixelifySans_600SemiBold, PixelifySans_700Bold } from "@expo-google-fonts/pixelify-sans";
+import { Silkscreen_700Bold } from "@expo-google-fonts/silkscreen";
 import { useFonts } from "expo-font";
 import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
@@ -37,10 +37,10 @@ function Navigation() {
 
 export default function RootLayout() {
   const [loaded, error] = useFonts({
-    Lora_600SemiBold,
-    SourceSans3_400Regular,
-    SourceSans3_600SemiBold,
-    SourceSans3_700Bold,
+    Silkscreen_700Bold,
+    PixelifySans_400Regular,
+    PixelifySans_600SemiBold,
+    PixelifySans_700Bold,
   });
 
   useEffect(() => {

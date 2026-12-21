@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-@custom-variant dark (@media (prefers-color-scheme: dark));
+@custom-variant dark (&:where([data-scheme="dark"], [data-scheme="dark"] *));
 
 :root,
 [data-icon-mode="coloured"] {
@@ -61,35 +61,70 @@
   --ico-a-gold: 0.4;
 }
 
-:root {
-  --paper: #f0f7fa;
-  --paper-2: #e0f2fe;
-  --card: #ffffff;
-  --ink: #0c4a6e;
-  --muted: #64748b;
-  --line: #bae6fd;
-  --rose: #e11d48;
-  --rose-deep: #be123c;
-  --lilac: #7c3aed;
-  --danger: #be123c;
-  --shadow: 0 12px 40px rgba(12, 74, 110, 0.08);
-  --map-surface: #e0f2fe;
+/*
+ * 8-bit palettes. The boot script in layout.tsx sets data-palette before first paint
+ * (auto resolves to lcd-sage or lcd-backlit from the OS setting). Keep these in step with
+ * packages/shared/src/theme/tokens.ts, which the mobile app reads.
+ */
+:root,
+[data-palette="lcd-sage"] {
+  --paper: #a7b39b;
+  --paper-2: #b7c2ab;
+  --card: #b7c2ab;
+  --ink: #263021;
+  --muted: #364130;
+  --line: #263021;
+  --rose: #7a2118;
+  --rose-deep: #5e1912;
+  --lilac: #263021;
+  --danger: #7a2118;
+  --shadow: 3px 3px 0 #263021;
+  --map-surface: #9daa90;
+  --brand: #e54877;
+  --accent: #263021;
+  --accent-ink: #b7c2ab;
+  --dot: #7f8d74;
   color-scheme: light;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --paper: #0f172a;
-    --paper-2: #1e293b;
-    --card: #1e293b;
-    --ink: #e2e8f0;
-    --muted: #94a3b8;
-    --line: rgba(148, 163, 184, 0.35);
-    --lilac: #a78bfa;
-    --shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
-    --map-surface: #1e293b;
-    color-scheme: dark;
-  }
+[data-palette="lcd-backlit"] {
+  --paper: #1c2419;
+  --paper-2: #243020;
+  --card: #243020;
+  --ink: #c3d6a8;
+  --muted: #9db286;
+  --line: #c3d6a8;
+  --rose: #ff8a7a;
+  --rose-deep: #ff6f5c;
+  --lilac: #c3d6a8;
+  --danger: #ff8a7a;
+  --shadow: 3px 3px 0 #c3d6a8;
+  --map-surface: #212b1d;
+  --brand: #e54877;
+  --accent: #c3d6a8;
+  --accent-ink: #1c2419;
+  --dot: #3e5236;
+  color-scheme: dark;
+}
+
+[data-palette="pixel-paper"] {
+  --paper: #f1eddf;
+  --paper-2: #e8e3d0;
+  --card: #fffdf5;
+  --ink: #262d22;
+  --muted: #4f5946;
+  --line: #262d22;
+  --rose: #b3261e;
+  --rose-deep: #8f1d17;
+  --lilac: #262d22;
+  --danger: #b3261e;
+  --shadow: 3px 3px 0 #262d22;
+  --map-surface: #e8e3d0;
+  --brand: #e54877;
+  --accent: #d9481f;
+  --accent-ink: #fffdf5;
+  --dot: #d8d2be;
+  color-scheme: light;
 }
 
 @theme inline {
@@ -107,8 +142,8 @@
   --color-sea-deep: var(--rose-deep);
   --color-gold: var(--lilac);
   --color-clay: var(--rose);
-  --font-sans: var(--font-source), "Source Sans 3", sans-serif;
-  --font-serif: var(--font-lora), "Lora", serif;
+  --font-sans: var(--font-pixelify), "Pixelify Sans", monospace;
+  --font-serif: var(--font-silkscreen), "Silkscreen", monospace;
 }
 
 * {
@@ -228,10 +263,8 @@ button {
   color: #26262b;
 }
 
-@media (prefers-color-scheme: dark) {
-  .via-mx-logo {
-    color: #f6f1e9;
-  }
+[data-scheme="dark"] .via-mx-logo {
+  color: #f6f1e9;
 }
 
 .via-mx-logo[data-tone="light"] {
@@ -322,11 +355,9 @@ button {
   filter: brightness(0) invert(1);
 }
 
-@media (prefers-color-scheme: dark) {
-  .map-float-ask {
-    border-color: color-mix(in srgb, #e54877 55%, #000);
-    box-shadow: 0 3px 14px rgba(0, 0, 0, 0.45);
-  }
+[data-scheme="dark"] .map-float-ask {
+  border-color: color-mix(in srgb, #e54877 55%, #000);
+  box-shadow: 0 3px 14px rgba(0, 0, 0, 0.45);
 }
 
 .map-float-chip {

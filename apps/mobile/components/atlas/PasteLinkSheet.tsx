@@ -118,10 +118,10 @@ export function PasteLinkSheet({
               reset();
               onClose();
             }}
-            textStyle={{ color: theme.muted, fontFamily: "SourceSans3_600SemiBold", fontSize: 16 }}
+            textStyle={{ color: theme.muted, fontFamily: "PixelifySans_600SemiBold", fontSize: 16 }}
             style={{ alignItems: "flex-start" }}
           />
-          <Text style={[styles.title, { fontFamily: "Lora_600SemiBold", color: theme.text }]}>Add from a link</Text>
+          <Text style={[styles.title, { fontFamily: "Silkscreen_700Bold", color: theme.text }]}>Add from a link</Text>
           <View style={{ width: 40 }} />
         </View>
         <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
@@ -139,13 +139,13 @@ export function PasteLinkSheet({
             onPress={() => void readLink()}
             style={[styles.btn, { backgroundColor: theme.brand, opacity: reading ? 0.6 : 1 }]}
           >
-            <Text style={{ color: "#fff", fontFamily: "SourceSans3_600SemiBold" }}>{reading ? "Reading…" : "Read link"}</Text>
+            <Text style={{ color: "#fff", fontFamily: "PixelifySans_600SemiBold" }}>{reading ? "Reading…" : "Read link"}</Text>
           </Pressable>
           {reading ? <ActivityIndicator color={theme.brand} /> : null}
           {error ? <Text style={{ color: theme.brand }}>{error}</Text> : null}
           {preview ? (
             <View style={[styles.preview, { borderColor: theme.hairline }]}>
-              <Text style={{ fontFamily: "SourceSans3_600SemiBold", color: theme.text }}>
+              <Text style={{ fontFamily: "PixelifySans_600SemiBold", color: theme.text }}>
                 {preview.title || preview.siteName || "Link read"}
               </Text>
               {preview.note ? <Text style={{ color: theme.muted, marginTop: 4 }}>{preview.note}</Text> : null}
@@ -163,7 +163,7 @@ export function PasteLinkSheet({
                   onPress={() => void save()}
                   style={[styles.btn, { backgroundColor: theme.text, marginTop: 8 }]}
                 >
-                  <Text style={{ color: "#fff", fontFamily: "SourceSans3_600SemiBold" }}>Add this source</Text>
+                  <Text style={{ color: "#fff", fontFamily: "PixelifySans_600SemiBold" }}>Add this source</Text>
                 </Pressable>
               ) : (
                 <>
@@ -181,7 +181,7 @@ export function PasteLinkSheet({
                   </ScrollView>
                   {matches.length > 0 ? (
                     <View style={{ marginTop: 12, gap: 8 }}>
-                      <Text style={{ color: theme.muted, fontFamily: "SourceSans3_600SemiBold" }}>Matching places</Text>
+                      <Text style={{ color: theme.muted, fontFamily: "PixelifySans_600SemiBold" }}>Matching places</Text>
                       {matches.map((match) => (
                         <Pressable
                           key={match.googlePlaceId}
@@ -189,7 +189,7 @@ export function PasteLinkSheet({
                           onPress={() => void save(match)}
                           style={[styles.match, { borderColor: theme.hairline }]}
                         >
-                          <Text style={{ color: theme.text, fontFamily: "SourceSans3_600SemiBold" }}>{match.name}</Text>
+                          <Text style={{ color: theme.text, fontFamily: "PixelifySans_600SemiBold" }}>{match.name}</Text>
                           <Text style={{ color: theme.muted, fontSize: 13 }}>{match.address}</Text>
                         </Pressable>
                       ))}
@@ -200,7 +200,7 @@ export function PasteLinkSheet({
                       onPress={() => void save()}
                       style={[styles.btn, { backgroundColor: theme.text, marginTop: 12 }]}
                     >
-                      <Text style={{ color: "#fff", fontFamily: "SourceSans3_600SemiBold" }}>Save without place match</Text>
+                      <Text style={{ color: "#fff", fontFamily: "PixelifySans_600SemiBold" }}>Save without place match</Text>
                     </Pressable>
                   )}
                 </>
@@ -218,10 +218,10 @@ const styles = StyleSheet.create({
   header: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", padding: 16 },
   title: { fontSize: 18 },
   body: { padding: 16, gap: 10, paddingBottom: 40 },
-  input: { borderWidth: 1, borderRadius: 8, padding: 12, fontFamily: "SourceSans3_400Regular", fontSize: 16 },
+  input: { borderWidth: 1, borderRadius: 8, padding: 12, fontFamily: "PixelifySans_400Regular", fontSize: 16 },
   btn: { borderRadius: 999, paddingVertical: 12, alignItems: "center" },
   preview: { borderWidth: 1, borderRadius: 12, padding: 12, marginTop: 8 },
-  label: { fontFamily: "SourceSans3_600SemiBold", fontSize: 12, textTransform: "uppercase", marginTop: 8 },
+  label: { fontFamily: "PixelifySans_600SemiBold", fontSize: 12, textTransform: "uppercase", marginTop: 8 },
   listRow: { gap: 8, paddingVertical: 4 },
   chip: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
   match: { borderWidth: 1, borderRadius: 8, padding: 10 },

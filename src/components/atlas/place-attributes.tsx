@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-import { ViaIcon } from "@/components/icons/icon";
+import { IconTile } from "@/components/icons/icon";
 import { resolveIconKey } from "@/lib/icons/catalog";
 import { controlClass } from "@/components/ui";
 import {
@@ -50,7 +50,7 @@ export function PinIconPicker({
                   className={`grid h-10 min-w-10 place-items-center rounded-full px-2 text-lg ${active ? "bg-white ring-2 ring-sea" : "bg-paper-2"}`}
                   onClick={() => onSelect(active ? null : icon.id)}
                 >
-                  <ViaIcon name={resolveIconKey(icon.id)} size={22} />
+                  <IconTile name={resolveIconKey(icon.id)} size={22} />
                 </button>
               );
             })}
@@ -77,7 +77,7 @@ export function ListEmojiPicker({ selected, onSelect }: { selected: string; onSe
                 className={`grid h-10 min-w-10 place-items-center rounded-full px-2 text-lg ${resolveIconKey(selected) === icon.id ? "bg-white ring-2 ring-sea" : "bg-card"}`}
                 onClick={() => onSelect(icon.id)}
               >
-                <ViaIcon name={resolveIconKey(icon.id)} size={22} />
+                <IconTile name={resolveIconKey(icon.id)} size={22} />
               </button>
             ))}
           </div>

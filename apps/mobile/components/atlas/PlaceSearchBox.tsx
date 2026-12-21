@@ -56,7 +56,7 @@ export function PlaceSearchBox({
         placeholder="Search places"
         placeholderTextColor={theme.muted}
         accessibilityLabel="Search places"
-        style={[styles.input, { color: theme.text, borderColor: theme.hairline, fontFamily: "SourceSans3_400Regular" }]}
+        style={[styles.input, { color: theme.text, borderColor: theme.hairline, fontFamily: "PixelifySans_400Regular" }]}
       />
       {error ? <Text style={{ color: theme.brand, fontSize: 13, marginTop: 4 }}>{error}</Text> : null}
       {visibleHits.length > 0 ? (
@@ -72,9 +72,9 @@ export function PlaceSearchBox({
               style={styles.hit}
               accessibilityRole="button"
             >
-              <Text style={{ color: theme.text, fontFamily: "SourceSans3_600SemiBold", fontSize: 14 }}>{hit.label}</Text>
+              <Text style={{ color: theme.text, fontFamily: "PixelifySans_600SemiBold", fontSize: 14 }}>{hit.label}</Text>
               {hit.detail ? (
-                <Text style={{ color: theme.muted, fontFamily: "SourceSans3_400Regular", fontSize: 12 }}>{hit.detail}</Text>
+                <Text style={{ color: theme.muted, fontFamily: "PixelifySans_400Regular", fontSize: 12 }}>{hit.detail}</Text>
               ) : null}
             </Pressable>
           ))}

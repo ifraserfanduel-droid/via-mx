@@ -113,7 +113,7 @@ export function PlanTab({
   if (snapshot.map.kind !== "trip") {
     return (
       <View style={styles.centered}>
-        <Text style={{ color: theme.muted, fontFamily: "SourceSans3_400Regular" }}>Plans are for trip maps.</Text>
+        <Text style={{ color: theme.muted, fontFamily: "PixelifySans_400Regular" }}>Plans are for trip maps.</Text>
       </View>
     );
   }
@@ -122,14 +122,14 @@ export function PlanTab({
     <ScrollView contentContainerStyle={styles.scroll}>
       <View style={styles.titleRow}>
         <View style={{ flex: 1 }}>
-          <Text style={[styles.heading, { color: theme.text, fontFamily: "Lora_600SemiBold" }]}>Plan your trip</Text>
-          <Text style={{ color: theme.muted, fontFamily: "SourceSans3_400Regular", fontSize: 14 }}>
+          <Text style={[styles.heading, { color: theme.text, fontFamily: "Silkscreen_700Bold" }]}>Plan your trip</Text>
+          <Text style={{ color: theme.muted, fontFamily: "PixelifySans_400Regular", fontSize: 14 }}>
             {snapshot.map.title} · uses the places saved on this map
           </Text>
         </View>
         {days.length > 0 ? (
           <Pressable onPress={() => setEditing((v) => !v)} style={{ minHeight: 44, justifyContent: "center" }}>
-            <Text style={{ color: theme.brand, fontFamily: "SourceSans3_600SemiBold" }}>{editing ? "Close setup" : "Edit dates"}</Text>
+            <Text style={{ color: theme.brand, fontFamily: "PixelifySans_600SemiBold" }}>{editing ? "Close setup" : "Edit dates"}</Text>
           </Pressable>
         ) : null}
       </View>
@@ -167,7 +167,7 @@ export function PlanTab({
                     },
                   ]}
                 >
-                  <Text style={{ color: selected ? "#fff" : style.color, fontSize: 14, fontFamily: "SourceSans3_600SemiBold" }}>
+                  <Text style={{ color: selected ? "#fff" : style.color, fontSize: 14, fontFamily: "PixelifySans_600SemiBold" }}>
                     Day {index + 1}
                     {day.date ? ` · ${shortDate(day.date)}` : ""}
                   </Text>
@@ -209,7 +209,7 @@ export function PlanTab({
                 const count = snapshot.stops.filter((stop) => stop.dayId === day.id).length;
                 return (
                   <Pressable key={day.id} onPress={() => onDay(day.id)} style={{ minHeight: 44, justifyContent: "center" }}>
-                    <Text style={{ color: dayStyle(index).color, fontFamily: "SourceSans3_600SemiBold", fontSize: 14 }}>
+                    <Text style={{ color: dayStyle(index).color, fontFamily: "PixelifySans_600SemiBold", fontSize: 14 }}>
                       Day {index + 1}
                       {day.title ? ` · ${day.title}` : ""} · {count === 1 ? "1 stop" : `${count} stops`}
                     </Text>
@@ -228,7 +228,7 @@ export function PlanTab({
             onPress={() => void runPlan(() => generatePlan(snapshot.map.id))}
             style={[styles.pillPrimary, { backgroundColor: "#1F4E8C", opacity: busy || planBusy ? 0.5 : 1 }]}
           >
-            <Text style={{ color: "#fff", fontFamily: "SourceSans3_600SemiBold" }}>Generate plan</Text>
+            <Text style={{ color: "#fff", fontFamily: "PixelifySans_600SemiBold" }}>Generate plan</Text>
           </Pressable>
           {days.length > 0 ? (
             <Pressable
@@ -236,13 +236,13 @@ export function PlanTab({
               onPress={() => void runPlan(() => generatePlan(snapshot.map.id, active?.id ?? null))}
               style={[styles.pillOutline, { borderColor: theme.hairline, opacity: busy || planBusy ? 0.5 : 1 }]}
             >
-              <Text style={{ color: theme.text, fontFamily: "SourceSans3_600SemiBold" }}>
+              <Text style={{ color: theme.text, fontFamily: "PixelifySans_600SemiBold" }}>
                 {active ? "Regenerate day" : "Regenerate trip"}
               </Text>
             </Pressable>
           ) : null}
           <Pressable onPress={() => setPasting((v) => !v)} style={{ minHeight: 44, justifyContent: "center" }}>
-            <Text style={{ color: theme.brand, fontFamily: "SourceSans3_600SemiBold" }}>Paste a link</Text>
+            <Text style={{ color: theme.brand, fontFamily: "PixelifySans_600SemiBold" }}>Paste a link</Text>
           </Pressable>
         </View>
       ) : (
@@ -422,7 +422,7 @@ function PlanSetup({
         }}
         style={[styles.pillPrimary, { backgroundColor: theme.brand, opacity: busy || !isIsoDate(startDate) ? 0.5 : 1 }]}
       >
-        <Text style={{ color: "#fff", fontFamily: "SourceSans3_600SemiBold" }}>Build it myself</Text>
+        <Text style={{ color: "#fff", fontFamily: "PixelifySans_600SemiBold" }}>Build it myself</Text>
       </Pressable>
     </View>
   );
@@ -513,7 +513,7 @@ function DayTimeline({
   return (
     <View style={{ gap: 10, marginTop: 8 }}>
       <View>
-        <Text style={{ fontFamily: "Lora_600SemiBold", fontSize: 20, color: theme.text }}>{day.title || `Day ${day.dayNumber}`}</Text>
+        <Text style={{ fontFamily: "Silkscreen_700Bold", fontSize: 20, color: theme.text }}>{day.title || `Day ${day.dayNumber}`}</Text>
         <Text style={{ color: theme.muted, fontSize: 14 }}>
           {stops.length} stops{day.baseName ? ` · staying at ${day.baseName}` : ""}
         </Text>
@@ -555,9 +555,9 @@ function DayTimeline({
               <View style={{ flex: 1 }}>
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
                   <View style={[styles.stopNum, { backgroundColor: dayStyle(Math.max(0, dayIndex)).color }]}>
-                    <Text style={{ color: "#fff", fontSize: 12, fontFamily: "SourceSans3_600SemiBold" }}>{index + 1}</Text>
+                    <Text style={{ color: "#fff", fontSize: 12, fontFamily: "PixelifySans_600SemiBold" }}>{index + 1}</Text>
                   </View>
-                  <Text style={{ color: theme.text, fontFamily: "SourceSans3_600SemiBold", flex: 1 }}>{place.name}</Text>
+                  <Text style={{ color: theme.text, fontFamily: "PixelifySans_600SemiBold", flex: 1 }}>{place.name}</Text>
                 </View>
                 <Text style={{ color: theme.muted, fontSize: 12, marginTop: 4 }}>
                   {stop.timeLabel || plan?.plannedStart || "Time open"}
@@ -680,7 +680,7 @@ function DayTimeline({
             }}
             style={[styles.pillPrimary, { backgroundColor: theme.text, opacity: busy || !adding ? 0.5 : 1 }]}
           >
-            <Text style={{ color: "#fff", fontFamily: "SourceSans3_600SemiBold" }}>Add</Text>
+            <Text style={{ color: "#fff", fontFamily: "PixelifySans_600SemiBold" }}>Add</Text>
           </Pressable>
         </View>
       ) : null}
@@ -694,7 +694,7 @@ function DayTimeline({
 function StopAction({ label, disabled, onPress }: { label: string; disabled?: boolean; onPress: () => void }) {
   return (
     <Pressable disabled={disabled} onPress={onPress} style={{ paddingHorizontal: 6, paddingVertical: 8, opacity: disabled ? 0.4 : 1 }}>
-      <Text style={{ color: "#1F4E8C", fontSize: 12, fontFamily: "SourceSans3_600SemiBold" }}>{label}</Text>
+      <Text style={{ color: "#1F4E8C", fontSize: 12, fontFamily: "PixelifySans_600SemiBold" }}>{label}</Text>
     </Pressable>
   );
 }
@@ -717,8 +717,8 @@ function ProposalCard({
   const swap = proposal.result.swap;
   return (
     <View style={[styles.proposal, { borderColor: "#1F4E8C", backgroundColor: theme.map }]}>
-      <Text style={{ color: "#1F4E8C", fontFamily: "SourceSans3_600SemiBold", fontSize: 12 }}>PROPOSAL</Text>
-      <Text style={{ fontFamily: "Lora_600SemiBold", fontSize: 20, color: theme.text }}>{proposal.result.summary}</Text>
+      <Text style={{ color: "#1F4E8C", fontFamily: "PixelifySans_600SemiBold", fontSize: 12 }}>PROPOSAL</Text>
+      <Text style={{ fontFamily: "Silkscreen_700Bold", fontSize: 20, color: theme.text }}>{proposal.result.summary}</Text>
       {proposal.result.notices.map((notice) => (
         <Text key={notice} style={{ color: theme.muted, fontSize: 14 }}>
           {notice}
@@ -734,7 +734,7 @@ function ProposalCard({
                 onPress={() => void onRun(() => acceptPlanProposal(snapshot.map.id, proposal.id, index))}
                 style={[styles.pillPrimary, { backgroundColor: "#1F4E8C", marginTop: 8 }]}
               >
-                <Text style={{ color: "#fff", fontFamily: "SourceSans3_600SemiBold" }}>Choose</Text>
+                <Text style={{ color: "#fff", fontFamily: "PixelifySans_600SemiBold" }}>Choose</Text>
               </Pressable>
             ) : null}
           </View>
@@ -743,7 +743,7 @@ function ProposalCard({
         <>
           {proposal.result.days.map((day) => (
             <View key={day.dayId}>
-              <Text style={{ fontFamily: "SourceSans3_600SemiBold", color: theme.text }}>
+              <Text style={{ fontFamily: "PixelifySans_600SemiBold", color: theme.text }}>
                 Day {day.dayNumber}
                 {day.note ? ` · ${day.note}` : ""}
               </Text>
@@ -771,7 +771,7 @@ function ProposalCard({
               onPress={() => void onRun(() => acceptPlanProposal(snapshot.map.id, proposal.id))}
               style={[styles.pillPrimary, { backgroundColor: theme.brand }]}
             >
-              <Text style={{ color: "#fff", fontFamily: "SourceSans3_600SemiBold" }}>Accept</Text>
+              <Text style={{ color: "#fff", fontFamily: "PixelifySans_600SemiBold" }}>Accept</Text>
             </Pressable>
           )}
           <Pressable
@@ -779,7 +779,7 @@ function ProposalCard({
             onPress={() => void onRun(() => discardPlanProposal(snapshot.map.id, proposal.id))}
             style={[styles.pillOutline, { borderColor: theme.hairline }]}
           >
-            <Text style={{ color: theme.text, fontFamily: "SourceSans3_600SemiBold" }}>Discard</Text>
+            <Text style={{ color: theme.text, fontFamily: "PixelifySans_600SemiBold" }}>Discard</Text>
           </Pressable>
         </View>
       ) : (
@@ -792,7 +792,7 @@ function ProposalCard({
 function AlternativeRow({ alternative, theme }: { alternative: SwapAlternative; theme: ReturnType<typeof useTheme> }) {
   return (
     <View>
-      <Text style={{ fontFamily: "SourceSans3_600SemiBold", color: theme.text }}>
+      <Text style={{ fontFamily: "PixelifySans_600SemiBold", color: theme.text }}>
         {alternative.name}
         {alternative.suggested ? " · Suggested" : ""}
       </Text>
@@ -815,10 +815,10 @@ const styles = StyleSheet.create({
   pillPrimary: { borderRadius: 999, paddingVertical: 12, paddingHorizontal: 16, alignItems: "center" },
   pillOutline: { borderRadius: 999, paddingVertical: 12, paddingHorizontal: 16, alignItems: "center", borderWidth: 1 },
   setupBox: { borderRadius: 16, padding: 12, gap: 8, marginBottom: 12 },
-  setupLabel: { fontSize: 11, fontFamily: "SourceSans3_600SemiBold", letterSpacing: 0.5 },
+  setupLabel: { fontSize: 11, fontFamily: "PixelifySans_600SemiBold", letterSpacing: 0.5 },
   spanRow: { flexDirection: "row", gap: 8 },
   spanBtn: { flex: 1, minHeight: 44, borderRadius: 999, alignItems: "center", justifyContent: "center" },
-  input: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 10, fontFamily: "SourceSans3_400Regular", fontSize: 16 },
+  input: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 10, fontFamily: "PixelifySans_400Regular", fontSize: 16 },
   chipWrap: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   optChip: { borderRadius: 999, paddingHorizontal: 12, paddingVertical: 10 },
   stopCard: { borderWidth: 1, borderRadius: 16, padding: 12 },

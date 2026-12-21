@@ -144,9 +144,9 @@ export default function RouteEditorScreen() {
         <Pressable onPress={() => router.back()}>
           <Text style={{ color: theme.muted }}>Back</Text>
         </Pressable>
-        <Text style={{ fontFamily: "Lora_600SemiBold", fontSize: 20, color: theme.text }}>Edit route</Text>
+        <Text style={{ fontFamily: "Silkscreen_700Bold", fontSize: 20, color: theme.text }}>Edit route</Text>
         <Pressable disabled={busy} onPress={() => void save()}>
-          <Text style={{ color: theme.brand, fontFamily: "SourceSans3_600SemiBold" }}>{busy ? "Saving…" : "Save"}</Text>
+          <Text style={{ color: theme.brand, fontFamily: "PixelifySans_600SemiBold" }}>{busy ? "Saving…" : "Save"}</Text>
         </Pressable>
       </View>
       {bootError ? <Text style={{ color: theme.brand, paddingHorizontal: 16 }}>{bootError}</Text> : null}

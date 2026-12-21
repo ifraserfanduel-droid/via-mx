@@ -11,7 +11,7 @@ import {
 import { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 
-import { ViaIcon } from "@/components/icons/ViaIcon";
+import { IconTile } from "@/components/icons/ViaIcon";
 import { useTheme } from "@/providers/ThemeProvider";
 
 export function PinIconPicker({ selectedId, onSelect }: { selectedId: string | null; onSelect: (id: string | null) => void }) {
@@ -20,7 +20,7 @@ export function PinIconPicker({ selectedId, onSelect }: { selectedId: string | n
     <ScrollView style={styles.scrollMax} nestedScrollEnabled>
       {ICON_GROUPS.map((group) => (
         <View key={group} style={styles.group}>
-          <Text style={[styles.groupLabel, { color: theme.muted, fontFamily: "SourceSans3_600SemiBold" }]}>{group}</Text>
+          <Text style={[styles.groupLabel, { color: theme.muted, fontFamily: "PixelifySans_600SemiBold" }]}>{group}</Text>
           <View style={styles.iconRow}>
             {PIN_ICONS.filter((icon) => icon.group === group).map((icon) => {
               const active = selectedId === icon.id;
@@ -32,7 +32,7 @@ export function PinIconPicker({ selectedId, onSelect }: { selectedId: string | n
                   accessibilityRole="button"
                   accessibilityLabel={icon.label}
                 >
-                  <ViaIcon name={resolveIconKey(icon.id)} size={22} />
+                  <IconTile name={resolveIconKey(icon.id)} size={22} />
                 </Pressable>
               );
             })}
@@ -49,7 +49,7 @@ export function ListEmojiPicker({ selected, onSelect }: { selected: string; onSe
     <ScrollView style={styles.scrollMax} nestedScrollEnabled>
       {ICON_GROUPS.map((group) => (
         <View key={group} style={styles.group}>
-          <Text style={[styles.groupLabel, { color: theme.muted, fontFamily: "SourceSans3_600SemiBold" }]}>{group}</Text>
+          <Text style={[styles.groupLabel, { color: theme.muted, fontFamily: "PixelifySans_600SemiBold" }]}>{group}</Text>
           <View style={styles.iconRow}>
             {PIN_ICONS.filter((icon) => icon.group === group).map((icon) => {
               const active = resolveIconKey(selected) === icon.id;
@@ -60,7 +60,7 @@ export function ListEmojiPicker({ selected, onSelect }: { selected: string; onSe
                   style={[styles.iconBtn, { backgroundColor: active ? theme.bg : theme.map, borderColor: active ? theme.brand : "transparent" }]}
                   accessibilityRole="button"
                 >
-                  <ViaIcon name={resolveIconKey(icon.id)} size={22} />
+                  <IconTile name={resolveIconKey(icon.id)} size={22} />
                 </Pressable>
               );
             })}
@@ -84,7 +84,7 @@ export function PricePicker({ value, onChange }: { value: number | null; onChang
             style={[styles.chip, { backgroundColor: active ? theme.text : theme.map }]}
             accessibilityRole="button"
           >
-            <Text style={{ color: active ? "#fff" : theme.text, fontFamily: "SourceSans3_400Regular" }}>{priceMarks(level)}</Text>
+            <Text style={{ color: active ? "#fff" : theme.text, fontFamily: "PixelifySans_400Regular" }}>{priceMarks(level)}</Text>
           </Pressable>
         );
       })}
@@ -112,7 +112,7 @@ export function TagPicker({ tags, onChange }: { tags: string[]; onChange: (tags:
     <View style={styles.group}>
       {TAG_GROUPS.map((group) => (
         <View key={group} style={{ marginBottom: 8 }}>
-          <Text style={[styles.groupLabel, { color: theme.muted, fontFamily: "SourceSans3_600SemiBold" }]}>{group}</Text>
+          <Text style={[styles.groupLabel, { color: theme.muted, fontFamily: "PixelifySans_600SemiBold" }]}>{group}</Text>
           <View style={styles.row}>
             {FILTER_TAGS.filter((tag) => tag.group === group).slice(0, 12).map((tag) => {
               const active = tags.includes(tag.id);
@@ -160,5 +160,5 @@ const styles = StyleSheet.create({
   chip: { borderRadius: 20, paddingHorizontal: 12, paddingVertical: 8 },
   tagChip: { borderRadius: 16, paddingHorizontal: 10, paddingVertical: 6, marginRight: 6, marginBottom: 6 },
   customRow: { flexDirection: "row", gap: 8, alignItems: "center", marginTop: 4 },
-  customInput: { flex: 1, borderWidth: 1, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 8, fontFamily: "SourceSans3_400Regular" },
+  customInput: { flex: 1, borderWidth: 1, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 8, fontFamily: "PixelifySans_400Regular" },
 });

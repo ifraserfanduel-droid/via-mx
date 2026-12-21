@@ -20,7 +20,7 @@ export function AtlasViewTabs({ value, onChange }: { value: AtlasView; onChange:
             <Text
               style={{
                 color: active ? theme.text : theme.muted,
-                fontFamily: active ? "SourceSans3_600SemiBold" : "SourceSans3_400Regular",
+                fontFamily: active ? "PixelifySans_600SemiBold" : "PixelifySans_400Regular",
                 fontSize: 15,
                 borderBottomWidth: active ? 2 : 0,
                 borderBottomColor: theme.rose,

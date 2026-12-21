@@ -40,13 +40,13 @@ export function RouteBar({ map, travelMode = "driving" }: { map: ClientMap; trav
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
         {stops.map((stop, index) => (
           <View key={`${stop.name}-${index}`} style={[styles.pill, { backgroundColor: theme.map, borderColor: theme.hairline }]}>
-            <Text style={{ color: theme.text, fontFamily: "SourceSans3_600SemiBold", fontSize: 13 }} numberOfLines={1}>
+            <Text style={{ color: theme.text, fontFamily: "PixelifySans_600SemiBold", fontSize: 13 }} numberOfLines={1}>
               {stop.name}
             </Text>
           </View>
         ))}
         <Pressable onPress={() => void openDirections()} style={[styles.pill, { backgroundColor: theme.text }]}>
-          <Text style={{ color: "#fff", fontFamily: "SourceSans3_600SemiBold", fontSize: 13 }}>Directions</Text>
+          <Text style={{ color: "#fff", fontFamily: "PixelifySans_600SemiBold", fontSize: 13 }}>Directions</Text>
         </Pressable>
       </ScrollView>
     </View>

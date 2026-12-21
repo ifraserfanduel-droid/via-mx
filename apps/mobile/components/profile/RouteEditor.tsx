@@ -64,7 +64,7 @@ export function RouteEditor({ draft, onChange }: { draft: RouteDraft; onChange: 
 
   return (
     <View style={styles.wrap}>
-      <Text style={[styles.section, { color: theme.muted, fontFamily: "SourceSans3_400Regular" }]}>Arrival (optional)</Text>
+      <Text style={[styles.section, { color: theme.muted, fontFamily: "PixelifySans_400Regular" }]}>Arrival (optional)</Text>
       <TextInput
         value={draft.arrivalPlace}
         onChangeText={(arrivalPlace) => commit({ ...draft, arrivalPlace })}
@@ -82,7 +82,7 @@ export function RouteEditor({ draft, onChange }: { draft: RouteDraft; onChange: 
 
       {draft.stops.map((stop, index) => (
         <View key={stop.id} style={styles.stopBlock}>
-          <Text style={{ color: theme.text, fontFamily: "SourceSans3_600SemiBold" }}>Stop {index + 1}</Text>
+          <Text style={{ color: theme.text, fontFamily: "PixelifySans_600SemiBold" }}>Stop {index + 1}</Text>
           <TextInput
             value={stop.name}
             onChangeText={(name) => updateStop(stop.id, { name })}
@@ -119,11 +119,11 @@ export function RouteEditor({ draft, onChange }: { draft: RouteDraft; onChange: 
           onPress={() => commit({ ...draft, stops: [...draft.stops, emptyStop()] })}
           style={[styles.addStop, { borderColor: theme.hairline }]}
         >
-          <Text style={{ color: theme.rose, fontFamily: "SourceSans3_600SemiBold" }}>Add stop</Text>
+          <Text style={{ color: theme.rose, fontFamily: "PixelifySans_600SemiBold" }}>Add stop</Text>
         </Pressable>
       ) : null}
 
-      <Text style={[styles.section, { color: theme.muted, fontFamily: "SourceSans3_400Regular", marginTop: 8 }]}>Departure</Text>
+      <Text style={[styles.section, { color: theme.muted, fontFamily: "PixelifySans_400Regular", marginTop: 8 }]}>Departure</Text>
       <TextInput
         value={draft.departurePlace}
         onChangeText={(departurePlace) => commit({ ...draft, departurePlace, departureTouched: true })}
@@ -184,7 +184,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 10,
     fontSize: 16,
-    fontFamily: "SourceSans3_400Regular",
+    fontFamily: "PixelifySans_400Regular",
   },
   stopBlock: { gap: 6, marginTop: 8 },
   addStop: { borderWidth: 1, borderRadius: 8, padding: 12, alignItems: "center", marginTop: 4 },

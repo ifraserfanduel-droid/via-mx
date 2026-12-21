@@ -107,13 +107,13 @@ export function PasteLinkPanel({
         onPress={() => void readLink()}
         style={[styles.btn, { backgroundColor: theme.brand, opacity: reading ? 0.6 : 1 }]}
       >
-        <Text style={{ color: "#fff", fontFamily: "SourceSans3_600SemiBold" }}>{reading ? "Reading…" : "Read link"}</Text>
+        <Text style={{ color: "#fff", fontFamily: "PixelifySans_600SemiBold" }}>{reading ? "Reading…" : "Read link"}</Text>
       </Pressable>
       {reading ? <ActivityIndicator color={theme.brand} /> : null}
       {error ? <Text style={{ color: theme.brand }}>{error}</Text> : null}
       {preview ? (
         <View style={[styles.preview, { borderColor: theme.hairline }]}>
-          <Text style={{ fontFamily: "SourceSans3_600SemiBold", color: theme.text }}>
+          <Text style={{ fontFamily: "PixelifySans_600SemiBold", color: theme.text }}>
             {preview.title || preview.siteName || "Link read"}
           </Text>
           <TextInput
@@ -130,7 +130,7 @@ export function PasteLinkPanel({
               onPress={() => void save()}
               style={[styles.btn, { backgroundColor: theme.text, marginTop: 8 }]}
             >
-              <Text style={{ color: "#fff", fontFamily: "SourceSans3_600SemiBold" }}>Add this source</Text>
+              <Text style={{ color: "#fff", fontFamily: "PixelifySans_600SemiBold" }}>Add this source</Text>
             </Pressable>
           ) : (
             <>
@@ -153,7 +153,7 @@ export function PasteLinkPanel({
                       onPress={() => void save(match)}
                       style={[styles.match, { borderColor: theme.hairline }]}
                     >
-                      <Text style={{ color: theme.text, fontFamily: "SourceSans3_600SemiBold" }}>{match.name}</Text>
+                      <Text style={{ color: theme.text, fontFamily: "PixelifySans_600SemiBold" }}>{match.name}</Text>
                     </Pressable>
                   ))
                 : (
@@ -162,7 +162,7 @@ export function PasteLinkPanel({
                     onPress={() => void save()}
                     style={[styles.btn, { backgroundColor: theme.text, marginTop: 8 }]}
                   >
-                    <Text style={{ color: "#fff", fontFamily: "SourceSans3_600SemiBold" }}>Save without place match</Text>
+                    <Text style={{ color: "#fff", fontFamily: "PixelifySans_600SemiBold" }}>Save without place match</Text>
                   </Pressable>
                 )}
             </>
@@ -175,7 +175,7 @@ export function PasteLinkPanel({
 
 const styles = StyleSheet.create({
   box: { borderRadius: 16, padding: 12, gap: 8, marginTop: 8 },
-  input: { borderWidth: 1, borderRadius: 8, padding: 10, fontFamily: "SourceSans3_400Regular", fontSize: 16 },
+  input: { borderWidth: 1, borderRadius: 8, padding: 10, fontFamily: "PixelifySans_400Regular", fontSize: 16 },
   btn: { borderRadius: 999, paddingVertical: 12, alignItems: "center" },
   preview: { borderWidth: 1, borderRadius: 12, padding: 10 },
   listRow: { gap: 8, paddingVertical: 8 },

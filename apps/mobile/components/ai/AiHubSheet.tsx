@@ -198,7 +198,7 @@ export function AiHubSheet({
         >
           <View style={[styles.chrome, { borderBottomColor: theme.hairline }]}>
             <View style={styles.chromeTop}>
-              <Text style={[styles.title, { color: theme.text, fontFamily: "Lora_600SemiBold" }]}>Ask AI</Text>
+              <Text style={[styles.title, { color: theme.text, fontFamily: "Silkscreen_700Bold" }]}>Ask AI</Text>
               <CloseHitTarget onPress={beginDismiss} label="Close" />
             </View>
             <View style={styles.tabsRow}>
@@ -241,7 +241,7 @@ export function AiHubSheet({
                         numberOfLines={1}
                         style={{
                           color: active ? theme.brand : theme.muted,
-                          fontFamily: "SourceSans3_700Bold",
+                          fontFamily: "PixelifySans_700Bold",
                           fontSize: 12,
                         }}
                       >
@@ -340,7 +340,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 2,
   },
   tabProvider: { alignItems: "center", gap: 2, width: "100%" },
-  tabLabel: { fontSize: 9, fontFamily: "SourceSans3_600SemiBold", textAlign: "center" },
+  tabLabel: { fontSize: 9, fontFamily: "PixelifySans_600SemiBold", textAlign: "center" },
   bodyStack: { position: "relative", width: "100%", overflow: "hidden" },
   viaOverlay: { position: "absolute", left: 0, right: 0, top: 0, zIndex: 3 },
   viaOverlayHidden: { opacity: 0 },

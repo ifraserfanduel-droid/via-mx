@@ -55,11 +55,11 @@ export function FilterSheet({
       <View style={styles.backdrop}>
         <SafeAreaView style={[styles.sheet, { backgroundColor: theme.bg }]}>
           <View style={styles.header}>
-            <Text style={[styles.title, { color: theme.text, fontFamily: "Lora_600SemiBold" }]}>Filters</Text>
-            <CloseHitTarget onPress={onClose} textStyle={{ color: theme.muted, fontFamily: "SourceSans3_600SemiBold", fontSize: 16 }} />
+            <Text style={[styles.title, { color: theme.text, fontFamily: "Silkscreen_700Bold" }]}>Filters</Text>
+            <CloseHitTarget onPress={onClose} textStyle={{ color: theme.muted, fontFamily: "PixelifySans_600SemiBold", fontSize: 16 }} />
           </View>
           <ScrollView contentContainerStyle={styles.scroll}>
-            <Text style={[styles.meta, { color: theme.muted, fontFamily: "SourceSans3_400Regular" }]}>
+            <Text style={[styles.meta, { color: theme.muted, fontFamily: "PixelifySans_400Regular" }]}>
               Showing {matchCount} of {total} places. Every selected tag must match.
             </Text>
             <TextInput
@@ -71,7 +71,7 @@ export function FilterSheet({
               placeholder="Search places by name"
               placeholderTextColor={theme.muted}
               accessibilityLabel="Filter places by name"
-              style={[styles.input, { color: theme.text, borderColor: theme.hairline, fontFamily: "SourceSans3_400Regular" }]}
+              style={[styles.input, { color: theme.text, borderColor: theme.hairline, fontFamily: "PixelifySans_400Regular" }]}
             />
             {snapshot && snapshot.lists.length > 0 ? (
               <Section label="List" lilac={theme.lilac}>
@@ -149,7 +149,7 @@ export function FilterSheet({
               style={[styles.clearBtn, { borderColor: theme.hairline, backgroundColor: theme.bg }]}
               accessibilityRole="button"
             >
-              <Text style={{ color: theme.text, fontFamily: "SourceSans3_600SemiBold" }}>Clear all</Text>
+              <Text style={{ color: theme.text, fontFamily: "PixelifySans_600SemiBold" }}>Clear all</Text>
             </Pressable>
           </ScrollView>
         </SafeAreaView>
@@ -161,7 +161,7 @@ export function FilterSheet({
 function Section({ label, lilac, children }: { label: string; lilac: string; children: ReactNode }) {
   return (
     <View style={styles.section}>
-      <Text style={[styles.sectionLabel, { color: lilac, fontFamily: "SourceSans3_600SemiBold" }]}>{label}</Text>
+      <Text style={[styles.sectionLabel, { color: lilac, fontFamily: "PixelifySans_600SemiBold" }]}>{label}</Text>
       <View style={styles.tagRow}>{children}</View>
     </View>
   );
@@ -174,7 +174,7 @@ function TagLink({ active, onPress, children }: { active: boolean; onPress: () =
       <Text
         style={{
           color: active ? ROSE : theme.text,
-          fontFamily: active ? "SourceSans3_600SemiBold" : "SourceSans3_400Regular",
+          fontFamily: active ? "PixelifySans_600SemiBold" : "PixelifySans_400Regular",
           fontSize: 14,
           textDecorationLine: "underline",
           textDecorationColor: active ? ROSE : theme.hairline,

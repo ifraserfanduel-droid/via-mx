@@ -34,29 +34,29 @@ export function MapSwitcher({
     <AppModal visible={visible} animationType="slide" presentationStyle="pageSheet" onClose={onClose}>
       <View style={[styles.safe, { backgroundColor: theme.bg }]}>
         <View style={styles.header}>
-          <CloseHitTarget onPress={onClose} textStyle={{ color: theme.muted, fontFamily: "SourceSans3_400Regular", fontSize: 16 }} />
-          <Text style={[styles.title, { color: theme.text, fontFamily: "Lora_600SemiBold" }]}>{title}</Text>
+          <CloseHitTarget onPress={onClose} textStyle={{ color: theme.muted, fontFamily: "PixelifySans_400Regular", fontSize: 16 }} />
+          <Text style={[styles.title, { color: theme.text, fontFamily: "Silkscreen_700Bold" }]}>{title}</Text>
           <View style={{ width: 48 }} />
         </View>
         <ScrollView contentContainerStyle={styles.list}>
           {hometown.length > 0 ? (
-            <Text style={[styles.section, { color: theme.lilac, fontFamily: "SourceSans3_600SemiBold" }]}>Local</Text>
+            <Text style={[styles.section, { color: theme.lilac, fontFamily: "PixelifySans_600SemiBold" }]}>Local</Text>
           ) : null}
           {hometown.map((map) => (
             <MapRow key={map.id} map={map} current={map.id === currentId} onPress={() => onSelect(map.id)} />
           ))}
-          <Text style={[styles.section, { color: theme.lilac, fontFamily: "SourceSans3_600SemiBold" }]}>Trips</Text>
+          <Text style={[styles.section, { color: theme.lilac, fontFamily: "PixelifySans_600SemiBold" }]}>Trips</Text>
           {trips.map((map) => (
             <MapRow key={map.id} map={map} current={map.id === currentId} onPress={() => onSelect(map.id)} />
           ))}
           <View style={styles.newRow}>
             {onNewMap ? (
               <Pressable onPress={onNewMap} style={[styles.newTrip, { backgroundColor: theme.text, flex: 1 }]}>
-                <Text style={{ color: "#fff", fontFamily: "SourceSans3_600SemiBold" }}>+ New map</Text>
+                <Text style={{ color: "#fff", fontFamily: "PixelifySans_600SemiBold" }}>+ New map</Text>
               </Pressable>
             ) : null}
             <Pressable onPress={onNewTrip} style={[styles.newTrip, { backgroundColor: theme.brand, flex: 1 }]}>
-              <Text style={{ color: "#fff", fontFamily: "SourceSans3_600SemiBold" }}>+ Plan a trip</Text>
+              <Text style={{ color: "#fff", fontFamily: "PixelifySans_600SemiBold" }}>+ Plan a trip</Text>
             </Pressable>
           </View>
         </ScrollView>
@@ -74,12 +74,12 @@ function MapRow({ map, current, onPress }: { map: ClientMap; current: boolean; o
     >
       <StoredIcon value={map.coverEmoji} size={24} />
       <View style={{ flex: 1 }}>
-        <Text style={{ color: theme.text, fontFamily: "SourceSans3_600SemiBold" }}>{map.title}</Text>
-        <Text style={{ color: theme.muted, fontSize: 13, fontFamily: "SourceSans3_400Regular" }}>
+        <Text style={{ color: theme.text, fontFamily: "PixelifySans_600SemiBold" }}>{map.title}</Text>
+        <Text style={{ color: theme.muted, fontSize: 13, fontFamily: "PixelifySans_400Regular" }}>
           {map.destination ?? map.kind}
         </Text>
       </View>
-      {current ? <Text style={{ color: theme.brand, fontFamily: "SourceSans3_600SemiBold" }}>●</Text> : null}
+      {current ? <Text style={{ color: theme.brand, fontFamily: "PixelifySans_600SemiBold" }}>●</Text> : null}
     </Pressable>
   );
 }

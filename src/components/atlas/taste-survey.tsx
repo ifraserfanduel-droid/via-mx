@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 
 import { ChoiceChips, toggleChip } from "@/components/atlas/choice-chips";
 import { PasteMessageCard } from "@/components/atlas/paste-card";
-import { ViaIcon } from "@/components/icons/icon";
+import { IconTile } from "@/components/icons/icon";
 import { Button, Field, Modal, controlClass } from "@/components/ui";
 import { AI_GUIDE_URL } from "@/lib/ai/guide";
 import { guessPlatform } from "@/lib/ai/platforms";
@@ -12,6 +12,9 @@ import { buildViaMxPrompt } from "@/lib/ai/prompt-builder";
 import { listConnectedAppsAction, type ConnectedApp } from "@/lib/actions/oauth-apps";
 import { saveIconModeAction, saveTasteAction } from "@/lib/actions/profile";
 import { applyIconMode, readStoredIconMode, type IconMode } from "@/lib/icons/mode";
+import { applyUiTheme, readStoredUiTheme } from "@/lib/theme/mode";
+import { PALETTES } from "@via-mx/shared/theme";
+import { UI_THEME_CHOICES, UI_THEME_LABELS, type UiTheme } from "@via-mx/shared/theme/mode";
 import type { AtlasBundle, UserProfile } from "@/lib/domain/types";
 import {
   BUDGETS,
@@ -72,6 +75,13 @@ export function TasteSurvey({
   const [iconMode, setIconMode] = useState<IconMode>(() =>
     accountMode === "supabase" ? profile.iconMode : readStoredIconMode(),
   );
+
+  const [uiTheme, setUiTheme] = useState<UiTheme>(() => readStoredUiTheme());
+
+  function pickUiTheme(next: UiTheme) {
+    setUiTheme(next);
+    applyUiTheme(next);
+  }
 
   useEffect(() => {
     if (!ready) return;
@@ -254,6 +264,7 @@ export function TasteSurvey({
         {editing ? (
           <section className="space-y-2 border-t border-line pt-4" data-appearance>
             <p className="text-xs font-semibold uppercase tracking-wide text-lilac">Appearance</p>
+            <ThemePicker theme={uiTheme} onChange={pickUiTheme} />
             <IconStylePicker mode={iconMode} onChange={(next) => void pickIconMode(next)} />
           </section>
         ) : null}
@@ -282,6 +293,41 @@ export function TasteSurvey({
   );
 }
 
+function ThemePicker({ theme, onChange }: { theme: UiTheme; onChange: (theme: UiTheme) => void }) {
+  return (
+    <div className="space-y-2">
+      <p className="text-sm font-medium">Theme</p>
+      <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Theme">
+        {UI_THEME_CHOICES.map((option) => {
+          const swatch = option === "auto" ? [PALETTES["lcd-sage"], PALETTES["lcd-backlit"]] : [PALETTES[option]];
+          return (
+            <button
+              key={option}
+              type="button"
+              role="radio"
+              aria-checked={theme === option}
+              data-ui-theme-option={option}
+              className={`border-2 px-3 py-3 text-left ${theme === option ? "border-ink bg-paper-2 shadow-[var(--shadow)]" : "border-line bg-card"}`}
+              onClick={() => onChange(option)}
+            >
+              <span className="block text-sm font-medium">{UI_THEME_LABELS[option]}</span>
+              <span className="mt-2 flex h-6 border border-line" aria-hidden="true">
+                {swatch.map((colors) => (
+                  <span key={colors.bg} className="flex flex-1">
+                    <span className="flex-1" style={{ backgroundColor: colors.bg }} />
+                    <span className="flex-1" style={{ backgroundColor: colors.surface }} />
+                    <span className="flex-1" style={{ backgroundColor: colors.text }} />
+                  </span>
+                ))}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 function IconStylePicker({ mode, onChange }: { mode: IconMode; onChange: (mode: IconMode) => void }) {
   const samples = ["tacos", "cocktail-bar", "vegan", "coffee"] as const;
   return (
@@ -305,7 +351,7 @@ function IconStylePicker({ mode, onChange }: { mode: IconMode; onChange: (mode: 
               style={option === "mono" ? { color: "#0C4A6E" } : undefined}
             >
               {samples.map((name) => (
-                <ViaIcon key={name} name={name} size={22} />
+                <IconTile key={name} name={name} size={22} />
               ))}
             </span>
           </button>

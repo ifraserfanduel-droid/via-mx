@@ -15,7 +15,7 @@ import { Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-na
 import { ScrollView } from "react-native-gesture-handler";
 
 import { AiBrandLogos } from "@/components/icons/AiBrandLogos";
-import { ViaIcon } from "@/components/icons/ViaIcon";
+import { IconTile } from "@/components/icons/ViaIcon";
 import { fetchAiEvents } from "@/lib/web-api";
 import { useTheme } from "@/providers/ThemeProvider";
 
@@ -121,12 +121,12 @@ export function AiHubSearchesPanel({
       onScrollEndDrag={onScrollEndDrag}
     >
       <View style={styles.leadRow} accessibilityLiveRegion="polite">
-        <Text style={[styles.lead, { color: theme.muted, fontFamily: "SourceSans3_400Regular", flex: 1 }]}>
+        <Text style={[styles.lead, { color: theme.muted, fontFamily: "PixelifySans_400Regular", flex: 1 }]}>
           Sends a prefilled chat to {PROVIDER_LABELS[launchTargetProvider]}.
         </Text>
         <AiBrandLogos provider={launchTargetProvider} size={18} color={theme.text} />
       </View>
-      <Text style={[styles.leadHint, { color: theme.muted, fontFamily: "SourceSans3_400Regular" }]}>
+      <Text style={[styles.leadHint, { color: theme.muted, fontFamily: "PixelifySans_400Regular" }]}>
         Open the Claude, ChatGPT, Grok, or Gemini tab above to change where searches go.
       </Text>
       <View style={styles.intentGrid}>
@@ -138,7 +138,7 @@ export function AiHubSearchesPanel({
             accessibilityRole="button"
             accessibilityLabel={`Search: ${item.label}`}
           >
-            <Text style={{ color: theme.text, fontFamily: "SourceSans3_700Bold", fontSize: 14 }}>{item.label}</Text>
+            <Text style={{ color: theme.text, fontFamily: "PixelifySans_700Bold", fontSize: 14 }}>{item.label}</Text>
           </Pressable>
         ))}
       </View>
@@ -148,8 +148,8 @@ export function AiHubSearchesPanel({
         accessibilityRole="button"
         accessibilityLabel={influencer.label}
       >
-        <Text style={{ color: theme.text, fontFamily: "SourceSans3_700Bold", fontSize: 16 }}>{influencer.label}</Text>
-        <Text style={{ color: theme.muted, fontSize: 13, fontFamily: "SourceSans3_400Regular", marginTop: 4 }}>
+        <Text style={{ color: theme.text, fontFamily: "PixelifySans_700Bold", fontSize: 16 }}>{influencer.label}</Text>
+        <Text style={{ color: theme.muted, fontSize: 13, fontFamily: "PixelifySans_400Regular", marginTop: 4 }}>
           Local recommendations from TikTok, Instagram, YouTube, X & Reddit
         </Text>
       </Pressable>
@@ -158,7 +158,7 @@ export function AiHubSearchesPanel({
         onChangeText={setCustom}
         placeholder={`Ask about ${map.destination || map.title}`}
         placeholderTextColor={theme.muted}
-        style={[styles.input, { color: theme.text, borderColor: theme.hairline, fontFamily: "SourceSans3_400Regular" }]}
+        style={[styles.input, { color: theme.text, borderColor: theme.hairline, fontFamily: "PixelifySans_400Regular" }]}
       />
       <Pressable
         disabled={custom.trim().length === 0}
@@ -169,15 +169,15 @@ export function AiHubSearchesPanel({
         }}
         style={[styles.primary, { backgroundColor: theme.brand, opacity: custom.trim() ? 1 : 0.5 }]}
       >
-        <Text style={{ color: "#fff", fontFamily: "SourceSans3_600SemiBold" }}>Launch</Text>
+        <Text style={{ color: "#fff", fontFamily: "PixelifySans_600SemiBold" }}>Launch</Text>
       </Pressable>
       {moreAsks.map((ask) => (
         <Pressable key={ask.label} onPress={() => onLaunch(ask.prompt, ask.label)} style={[styles.linkRow, { borderColor: theme.hairline }]}>
-          <Text style={{ color: theme.text, fontFamily: "SourceSans3_600SemiBold" }}>{ask.label}</Text>
+          <Text style={{ color: theme.text, fontFamily: "PixelifySans_600SemiBold" }}>{ask.label}</Text>
         </Pressable>
       ))}
       <Pressable onPress={() => setPresetsOpen((v) => !v)} style={[styles.linkRow, { borderColor: theme.hairline }]}>
-        <Text style={{ color: theme.text, fontFamily: "SourceSans3_600SemiBold" }}>Expert presets</Text>
+        <Text style={{ color: theme.text, fontFamily: "PixelifySans_600SemiBold" }}>Expert presets</Text>
         <Text style={{ color: theme.muted, fontSize: 12 }}>{presetsOpen ? "Hide" : "Show"}</Text>
       </Pressable>
       {presetsOpen
@@ -187,24 +187,24 @@ export function AiHubSearchesPanel({
               onPress={() => onLaunch(playbookPrompt({ slug: preset.slug, mapName: map.title }), preset.shortLabel)}
               style={[styles.presetRow, { borderColor: theme.hairline }]}
             >
-              <ViaIcon name={resolveIconKey(preset.icon)} size={22} />
+              <IconTile name={resolveIconKey(preset.icon)} size={22} />
               <View style={{ flex: 1 }}>
-                <Text style={{ color: theme.text, fontFamily: "SourceSans3_600SemiBold" }}>{preset.shortLabel}</Text>
+                <Text style={{ color: theme.text, fontFamily: "PixelifySans_600SemiBold" }}>{preset.shortLabel}</Text>
                 <Text style={{ color: theme.muted, fontSize: 12 }}>{preset.description}</Text>
               </View>
             </Pressable>
           ))
         : null}
       <Pressable onPress={() => setHistoryOpen((v) => !v)} style={[styles.linkRow, { borderColor: theme.hairline }]}>
-        <Text style={{ color: theme.text, fontFamily: "SourceSans3_600SemiBold" }}>History</Text>
+        <Text style={{ color: theme.text, fontFamily: "PixelifySans_600SemiBold" }}>History</Text>
         <Text style={{ color: theme.muted, fontSize: 12 }}>{historyOpen ? "Hide" : "Show"}</Text>
       </Pressable>
       {historyOpen
         ? events.length === 0
-          ? <Text style={{ color: theme.muted, fontFamily: "SourceSans3_400Regular" }}>No prompts launched yet on this map.</Text>
+          ? <Text style={{ color: theme.muted, fontFamily: "PixelifySans_400Regular" }}>No prompts launched yet on this map.</Text>
           : events.map((event) => (
               <View key={event.id} style={[styles.linkRow, { borderColor: theme.hairline }]}>
-                <Text style={{ color: theme.text, fontFamily: "SourceSans3_600SemiBold" }}>{event.summary}</Text>
+                <Text style={{ color: theme.text, fontFamily: "PixelifySans_600SemiBold" }}>{event.summary}</Text>
                 <Text style={{ color: theme.muted, fontSize: 12 }}>{new Date(event.created_at).toLocaleString()}</Text>
               </View>
             ))

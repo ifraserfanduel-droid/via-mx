@@ -31,22 +31,22 @@ export default function LoginScreen() {
       <View style={styles.content}>
         <View style={styles.brandHeader}>
           <ViaMxLogo variant="horizontal" height={40} />
-          <Text style={[styles.kicker, { color: theme.lilac, fontFamily: "SourceSans3_600SemiBold" }]}>
+          <Text style={[styles.kicker, { color: theme.lilac, fontFamily: "PixelifySans_600SemiBold" }]}>
             Trips and city guides
           </Text>
         </View>
-        <Text style={[styles.body, { color: theme.muted, fontFamily: "SourceSans3_400Regular" }]}>
+        <Text style={[styles.body, { color: theme.muted, fontFamily: "PixelifySans_400Regular" }]}>
           Native sign-in with Google or Apple. Your maps stay in the same Supabase account as the web app.
         </Text>
         {configured ? (
           <SocialSignInButtons onError={setError} />
         ) : (
-          <Text style={[styles.body, { color: theme.rose, fontFamily: "SourceSans3_400Regular" }]}>
+          <Text style={[styles.body, { color: theme.rose, fontFamily: "PixelifySans_400Regular" }]}>
             Add EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_ANON_KEY to apps/mobile/.env (see .env.example).
           </Text>
         )}
         {error ? (
-          <Text style={[styles.error, { color: theme.rose, fontFamily: "SourceSans3_400Regular" }]} accessibilityLiveRegion="polite">
+          <Text style={[styles.error, { color: theme.rose, fontFamily: "PixelifySans_400Regular" }]} accessibilityLiveRegion="polite">
             {error}
           </Text>
         ) : null}

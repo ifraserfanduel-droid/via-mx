@@ -1,8 +1,41 @@
+import {
+  CLUSTER_TILE,
+  MAX_PIN_SECTIONS,
+  PIN_TILE,
+  splitLayout,
+  tileOutlinePath,
+  tileShapes,
+  type TileGeometry,
+} from "@via-mx/shared/icons/tile";
+
 import { ViaIcon } from "@/components/icons/icon";
 import { iconFamily, iconLabel, resolveIconKey, type IconName } from "@/lib/icons/catalog";
 import { presentSlices, type WeightedSlice } from "@/lib/icons/present";
 
 const BOX = 56;
+const BRAND_PINK = "#E54877";
+/** Split pins use one neutral border because each section has its own family colour. */
+const SPLIT_INK = "#263021";
+
+/** The flat dot-matrix square behind a pin icon: hard shadow, border, texture, selection ring. */
+function TileArt({ tile, fill, ink, selected }: { tile: TileGeometry; fill: string; ink: string; selected: boolean }) {
+  const { outline, shadow, dots } = tileShapes(tile);
+  return (
+    <>
+      <path d={shadow} fill={ink} fillOpacity={0.35} />
+      <path d={outline} fill={fill} stroke={ink} strokeWidth={2} />
+      <path d={dots} fill={ink} fillOpacity={0.22} />
+      {selected ? (
+        <path
+          d={tileOutlinePath(tile.x - 3, tile.y - 3, tile.size + 6, tile.cut + 1)}
+          fill="none"
+          stroke={BRAND_PINK}
+          strokeWidth={2.5}
+        />
+      ) : null}
+    </>
+  );
+}
 
 export function pinAccessibleName(
   name: string | null | undefined,
@@ -55,7 +88,7 @@ export function PlacePin({
       data-pin-selected={selected ? "true" : "false"}
     >
       {label ? (
-        <span data-pin-info className="absolute bottom-full left-1/2 z-10 mb-1 -translate-x-1/2 whitespace-nowrap rounded-full bg-ink px-2 py-0.5 text-[11px] font-semibold text-white shadow">
+        <span data-pin-info className="absolute bottom-full left-1/2 z-10 mb-1 -translate-x-1/2 whitespace-nowrap rounded-[2px] bg-ink px-2 py-0.5 text-[11px] font-semibold text-white shadow">
           {label}
         </span>
       ) : null}
@@ -66,7 +99,7 @@ export function PlacePin({
       )}
       {order ? (
         <span
-          className="absolute -bottom-0.5 -left-0.5 grid h-5 min-w-5 place-items-center rounded-full px-1 text-[11px] font-semibold text-white shadow"
+          className="absolute -bottom-0.5 -left-0.5 grid h-5 min-w-5 place-items-center rounded-[2px] px-1 text-[11px] font-semibold text-white shadow"
           style={{ background: order.color }}
           data-stop-order={order.n}
           aria-hidden
@@ -76,7 +109,7 @@ export function PlacePin({
       ) : null}
       {visited ? (
         <span
-          className="absolute -right-0.5 -top-0.5 grid h-4 w-4 place-items-center rounded-full shadow"
+          className="absolute -right-0.5 -top-0.5 grid h-4 w-4 place-items-center rounded-[2px] shadow"
           style={{ background: "#1F4E8C", color: "#fff" }}
           data-icon-mode="mono"
           aria-hidden
@@ -102,11 +135,9 @@ function SingleDisc({
   const family = iconFamily(icon);
   const scale = size / BOX;
   return (
-    <span className={`relative block h-full w-full drop-shadow-[0_2px_3px_rgba(15,23,42,0.35)] ${pulse ? "pin-pulse" : ""}`} data-pin-art="single">
+    <span className={`relative block h-full w-full ${pulse ? "pin-pulse" : ""}`} data-pin-art="single">
       <svg viewBox={`0 0 ${BOX} ${BOX}`} width={size} height={size} aria-hidden>
-        <circle cx="28" cy="28" r="23" fill={family.wash} />
-        <circle cx="28" cy="28" r="23" fill="none" stroke="#fff" strokeWidth="3" />
-        {selected ? <circle cx="28" cy="28" r="26" fill="none" stroke="#E54877" strokeWidth="2.5" /> : null}
+        <TileArt tile={PIN_TILE} fill={family.wash} ink={family.ink} selected={selected} />
       </svg>
       <span className="absolute inset-0 grid place-items-center" style={{ color: family.ink }} title={iconLabel(icon)}>
         <ViaIcon name={icon} size={Math.round(26 * scale)} title={iconLabel(icon)} />
@@ -126,64 +157,62 @@ function SplitDisc({
   selected: boolean;
   pulse?: boolean;
 }) {
-  const total = slices.reduce((sum, slice) => sum + slice.weight, 0) || 1;
-  const radius = 23;
-  const wedges = slices.reduce<
-    { slice: WeightedSlice; start: number; end: number; sweep: number; family: ReturnType<typeof iconFamily> }[]
-  >((drawn, slice) => {
-    const sweep = (slice.weight / total) * Math.PI * 2;
-    const start = drawn.length === 0 ? -Math.PI / 2 : drawn[drawn.length - 1].end;
-    const end = start + sweep;
-    const family = iconFamily(resolveIconKey(slice.key));
-    drawn.push({ slice, start, end, sweep, family });
-    return drawn;
-  }, []);
+  const count = Math.min(slices.length, MAX_PIN_SECTIONS);
+  const { sections, dividers } = splitLayout(count);
+  const ordered = [...slices].sort((a, b) => b.weight - a.weight).slice(0, sections.length);
+  const families = ordered.map((slice) => iconFamily(resolveIconKey(slice.key)));
   const scale = size / BOX;
+  const tile = tileShapes(PIN_TILE);
   return (
-    <span className={`relative block h-full w-full drop-shadow-[0_2px_3px_rgba(15,23,42,0.35)] ${pulse ? "pin-pulse" : ""}`} data-pin-art="pie">
+    <span className={`relative block h-full w-full ${pulse ? "pin-pulse" : ""}`} data-pin-art="split">
       <svg viewBox={`0 0 ${BOX} ${BOX}`} width={size} height={size} aria-hidden>
-        <circle cx="28" cy="28" r="23" fill="#fff" />
-        {wedges.map((wedge) => (
-          <path key={wedge.slice.key} d={wedgePath(28, 28, radius, wedge.start, wedge.end)} fill={wedge.family.wash} />
-        ))}
-        {wedges.map((wedge) => {
-          const x = 28 + Math.cos(wedge.start) * radius;
-          const y = 28 + Math.sin(wedge.start) * radius;
-          return <line key={`${wedge.slice.key}-edge`} x1="28" y1="28" x2={x} y2={y} stroke="#fff" strokeWidth="2.4" />;
-        })}
-        <circle cx="28" cy="28" r="23" fill="none" stroke="#fff" strokeWidth="3" />
-        {selected ? <circle cx="28" cy="28" r="26" fill="none" stroke="#E54877" strokeWidth="2.5" /> : null}
+        <defs>
+          <clipPath id="pin-tile-clip">
+            <path d={tile.outline} />
+          </clipPath>
+        </defs>
+        <path d={tile.shadow} fill={SPLIT_INK} fillOpacity={0.35} />
+        <g clipPath="url(#pin-tile-clip)">
+          {ordered.map((slice, index) => (
+            <rect
+              key={slice.key}
+              x={sections[index].x}
+              y={sections[index].y}
+              width={sections[index].width}
+              height={sections[index].height}
+              fill={families[index].wash}
+            />
+          ))}
+          <path d={dividers} stroke={SPLIT_INK} strokeWidth={2} fill="none" />
+          <path d={tile.dots} fill={SPLIT_INK} fillOpacity={0.22} />
+        </g>
+        <path d={tile.outline} fill="none" stroke={SPLIT_INK} strokeWidth={2} />
+        {selected ? (
+          <path
+            d={tileOutlinePath(PIN_TILE.x - 3, PIN_TILE.y - 3, PIN_TILE.size + 6, PIN_TILE.cut + 1)}
+            fill="none"
+            stroke={BRAND_PINK}
+            strokeWidth={2.5}
+          />
+        ) : null}
       </svg>
-      {wedges.map((wedge) => {
-        const mid = wedge.start + wedge.sweep / 2;
-        const distance = radius * (wedge.sweep < 1.35 ? 0.62 : 0.54);
-        const x = ((28 + Math.cos(mid) * distance) / BOX) * 100;
-        const y = ((28 + Math.sin(mid) * distance) / BOX) * 100;
-        const iconSize = Math.round((wedge.sweep < 1.35 ? 13 : wedge.sweep < 2.4 ? 16 : 22) * scale);
-        const name = resolveIconKey(wedge.slice.key);
+      {ordered.map((slice, index) => {
+        const section = sections[index];
+        const name = resolveIconKey(slice.key);
         const label = iconLabel(name);
         return (
           <span
-            key={`${wedge.slice.key}-icon`}
+            key={`${slice.key}-icon`}
             className="absolute grid -translate-x-1/2 -translate-y-1/2 place-items-center"
-            style={{ left: `${x}%`, top: `${y}%`, color: wedge.family.ink }}
+            style={{ left: `${(section.cx / BOX) * 100}%`, top: `${(section.cy / BOX) * 100}%`, color: families[index].ink }}
             title={label}
           >
-            <ViaIcon name={name} size={Math.max(11, iconSize)} title={label} />
+            <ViaIcon name={name} size={Math.max(11, Math.round(section.icon * scale))} title={label} />
           </span>
         );
       })}
     </span>
   );
-}
-
-function wedgePath(cx: number, cy: number, radius: number, start: number, end: number): string {
-  const large = end - start > Math.PI ? 1 : 0;
-  const x0 = cx + Math.cos(start) * radius;
-  const y0 = cy + Math.sin(start) * radius;
-  const x1 = cx + Math.cos(end) * radius;
-  const y1 = cy + Math.sin(end) * radius;
-  return `M ${cx} ${cy} L ${x0.toFixed(2)} ${y0.toFixed(2)} A ${radius} ${radius} 0 ${large} 1 ${x1.toFixed(2)} ${y1.toFixed(2)} Z`;
 }
 
 export function ClusterBubble({
@@ -204,16 +233,14 @@ export function ClusterBubble({
       aria-label={`${count} places`}
       data-pin-cluster={count}
     >
-      <svg viewBox="0 0 48 48" width="48" height="48" aria-hidden className="drop-shadow-[0_2px_3px_rgba(15,23,42,0.35)]">
-        <circle cx="24" cy="24" r="18" fill={family.wash} />
-        <circle cx="24" cy="24" r="18" fill="none" stroke="#fff" strokeWidth="3" />
-        {selected ? <circle cx="24" cy="24" r="21" fill="none" stroke="#E54877" strokeWidth="2.5" /> : null}
+      <svg viewBox="0 0 48 48" width="48" height="48" aria-hidden>
+        <TileArt tile={CLUSTER_TILE} fill={family.wash} ink={family.ink} selected={selected} />
       </svg>
-      <span className="absolute inset-0 grid place-items-center" style={{ color: family.ink }}>
+      <span className="absolute grid place-items-center" style={{ color: family.ink, left: 5, top: 5, width: 36, height: 36 }}>
         <ViaIcon name={name} size={16} />
       </span>
       <span
-        className="absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full px-1 text-[10px] font-bold text-white"
+        className="absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-[2px] px-1 text-[10px] font-bold text-white"
         style={{ background: family.ink }}
       >
         {count}
