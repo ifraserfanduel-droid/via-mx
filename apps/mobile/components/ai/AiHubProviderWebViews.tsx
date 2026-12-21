@@ -1,6 +1,6 @@
 import { PREFERRED_AIS, type PreferredAi } from "@via-mx/shared/ai/launch";
 import { providerFromUrl, isPersistableConversationUrl } from "@via-mx/shared/ai/conversation-url";
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState, type MutableRefObject } from "react";
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 import WebView from "react-native-webview";
 import type { WebViewHttpErrorEvent, WebViewErrorEvent } from "react-native-webview/lib/WebViewTypes";
@@ -10,10 +10,13 @@ import {
   HIDE_EMBEDDED_OAUTH_BUTTONS_SCRIPT,
   shouldHideEmbeddedOAuthButtons,
 } from "@/lib/ai/hide-embedded-oauth-buttons";
+import { logHubWebView } from "@/lib/ai/hub-webview-log";
 import { rememberConversationUrl } from "@/lib/ai/resolve-conversation-url";
 import { useTheme } from "@/providers/ThemeProvider";
 
 const PROVIDERS = PREFERRED_AIS;
+
+const PROGRESS_CLEAR = 0.85;
 
 function isCloudflareChallengePage(url: string, title?: string | null): boolean {
   try {
@@ -52,7 +55,6 @@ export function AiHubProviderWebViews({
   remountEpoch,
 }: {
   mapId: string;
-  /** When null (Via-MX tab), WebViews stay mounted underneath the searches overlay. */
   activeProvider: PreferredAi | null;
   bodyHeight: number;
   sources: Partial<Record<PreferredAi, string>>;
@@ -65,8 +67,8 @@ export function AiHubProviderWebViews({
   const theme = useTheme();
   const webRefs = useRef<Partial<Record<PreferredAi, InstanceType<typeof WebView>>>>({});
   const inFlightRef = useRef<Partial<Record<PreferredAi, boolean>>>({});
-  /** After first paint, hide overlay on later navigations (e.g. Cloudflare → sign-in). */
-  const showLoadOverlayRef = useRef<Partial<Record<PreferredAi, boolean>>>({});
+  const settledRef = useRef<Partial<Record<PreferredAi, boolean>>>({});
+  const [blockingOverlay, setBlockingOverlay] = useState<Partial<Record<PreferredAi, boolean>>>({});
 
   const patchLoad = useCallback(
     (provider: PreferredAi, patch: Partial<ProviderLoadState[PreferredAi]>) => {
@@ -78,26 +80,46 @@ export function AiHubProviderWebViews({
     [onLoadByProviderChange],
   );
 
-  const clearLoading = useCallback(
-    (provider: PreferredAi) => {
+  const settleProvider = useCallback(
+    (provider: PreferredAi, reason: string, extra?: Record<string, unknown>) => {
       inFlightRef.current[provider] = false;
-      showLoadOverlayRef.current[provider] = false;
+      settledRef.current[provider] = true;
+      setBlockingOverlay((prev) => ({ ...prev, [provider]: false }));
       patchLoad(provider, { loading: false, error: null });
+      logHubWebView("settle", { provider, reason, ...extra });
     },
     [patchLoad],
   );
 
   const lastRemountEpochRef = useRef<Partial<Record<PreferredAi, number>>>({});
   useEffect(() => {
+    if (Object.keys(sources).length === 0) {
+      settledRef.current = {};
+      inFlightRef.current = {};
+      setBlockingOverlay({});
+    }
+  }, [sources]);
+
+  useEffect(() => {
     for (const provider of PROVIDERS) {
       const epoch = remountEpoch[provider] ?? 0;
       const prev = lastRemountEpochRef.current[provider] ?? 0;
       if (epoch > prev) {
-        showLoadOverlayRef.current[provider] = true;
+        settledRef.current[provider] = false;
         lastRemountEpochRef.current[provider] = epoch;
+        logHubWebView("remountEpoch", { provider, epoch });
       }
     }
   }, [remountEpoch]);
+
+  useEffect(() => {
+    logHubWebView("activeProvider", { activeProvider });
+    if (!activeProvider) return;
+    if (inFlightRef.current[activeProvider] && !settledRef.current[activeProvider]) {
+      setBlockingOverlay((prev) => ({ ...prev, [activeProvider]: true }));
+      logHubWebView("blockingOverlayOnTabSelect", { provider: activeProvider });
+    }
+  }, [activeProvider]);
 
   const makeNavChange = useCallback(
     (provider: PreferredAi) => (nav: WebViewNavigation) => {
@@ -107,24 +129,33 @@ export function AiHubProviderWebViews({
       if (isPersistableConversationUrl(nav.url) && providerFromUrl(nav.url) === provider) {
         void rememberConversationUrl(mapId, nav.url);
       }
+      logHubWebView("nav", {
+        provider,
+        loading: nav.loading,
+        url: nav.url?.slice(0, 80),
+        title: nav.title?.slice(0, 40),
+      });
       if (isCloudflareChallengePage(nav.url, nav.title) || !nav.loading) {
-        clearLoading(provider);
+        settleProvider(provider, "nav");
       }
     },
-    [clearLoading, mapId],
+    [mapId, settleProvider],
   );
 
   const activeLoad = activeProvider ? loadByProvider[activeProvider] : null;
   const activeUri = activeProvider ? sources[activeProvider] : undefined;
-  const showLoadingOverlay =
+  const showBlocking =
     activeProvider != null &&
     Boolean(activeUri) &&
-    Boolean(activeLoad?.loading) &&
     !activeLoad?.error &&
-    showLoadOverlayRef.current[activeProvider] !== false;
+    blockingOverlay[activeProvider] === true;
 
   return (
-    <View style={[styles.webSlot, { height: bodyHeight }]} collapsable={false}>
+    <View
+      style={[styles.webSlot, { height: bodyHeight }]}
+      collapsable={false}
+      removeClippedSubviews={false}
+    >
       {activeProvider != null && !activeUri ? (
         <View style={styles.feedback}>
           <ActivityIndicator color="#E54877" size="large" />
@@ -137,7 +168,7 @@ export function AiHubProviderWebViews({
           <Text style={[styles.feedbackBody, { color: theme.muted }]}>{activeLoad.error}</Text>
         </View>
       ) : null}
-      {showLoadingOverlay ? (
+      {showBlocking ? (
         <View style={styles.feedback} pointerEvents="none">
           <ActivityIndicator color="#E54877" size="large" />
           <Text style={[styles.loadingLabel, { color: theme.muted }]}>Loading…</Text>
@@ -150,66 +181,151 @@ export function AiHubProviderWebViews({
         const hideOAuth = shouldHideEmbeddedOAuthButtons(uri);
         const oauthInjection = hideOAuth ? HIDE_EMBEDDED_OAUTH_BUTTONS_SCRIPT : undefined;
         const epoch = remountEpoch[provider] ?? 0;
+        const webViewKey = `${provider}@${epoch}`;
         const layerZ = isActive ? 2 : 1;
         return (
-          <View
-            key={provider}
-            collapsable={false}
-            style={[styles.layer, { height: bodyHeight, zIndex: layerZ }]}
-            pointerEvents={isActive ? "auto" : "none"}
-            accessibilityElementsHidden={!isActive}
-            importantForAccessibility={isActive ? "auto" : "no-hide-descendants"}
-          >
-            <WebView
-              key={`${provider}:${epoch}:${uri}`}
-              ref={(ref) => {
-                if (ref) webRefs.current[provider] = ref;
-              }}
-              source={{ uri }}
-              style={{ height: bodyHeight, width: "100%" }}
-              javaScriptEnabled
-              domStorageEnabled
-              sharedCookiesEnabled
-              thirdPartyCookiesEnabled
-              setSupportMultipleWindows={false}
-              nestedScrollEnabled
-              cacheEnabled
-              injectedJavaScriptBeforeContentLoaded={oauthInjection ?? ""}
-              injectedJavaScript={oauthInjection ?? ""}
-              onLoadStart={() => {
-                inFlightRef.current[provider] = true;
-                if (showLoadOverlayRef.current[provider] !== false) {
-                  patchLoad(provider, { loading: true, error: null });
-                }
-              }}
-              onLoadEnd={() => {
-                clearLoading(provider);
-                if (hideOAuth) {
-                  webRefs.current[provider]?.injectJavaScript(HIDE_EMBEDDED_OAUTH_BUTTONS_SCRIPT);
-                }
-              }}
-              onNavigationStateChange={makeNavChange(provider)}
-              onError={(event: WebViewErrorEvent): void => {
-                inFlightRef.current[provider] = false;
-                patchLoad(provider, {
-                  loading: false,
-                  error: event.nativeEvent.description || "The page failed to load in the in-app browser.",
-                });
-              }}
-              onHttpError={(event: WebViewHttpErrorEvent): void => {
-                const { statusCode, url: failedUrl } = event.nativeEvent;
-                if (statusCode < 400) return;
-                if (isTransientClaudeHttpError(statusCode, failedUrl ?? uri)) return;
-                if (!inFlightRef.current[provider]) return;
-                patchLoad(provider, {
-                  loading: false,
-                  error: `Server returned HTTP ${statusCode}. Try again later.`,
-                });
-              }}
-            />
-          </View>
+          <ProviderWebViewLayer
+            key={webViewKey}
+            webViewKey={webViewKey}
+            provider={provider}
+            uri={uri}
+            isActive={isActive}
+            bodyHeight={bodyHeight}
+            layerZ={layerZ}
+            hideOAuth={hideOAuth}
+            oauthInjection={oauthInjection}
+            webRefs={webRefs}
+            inFlightRef={inFlightRef}
+            settledRef={settledRef}
+            onLoadStart={() => {
+              inFlightRef.current[provider] = true;
+              logHubWebView("loadStart", { provider, uri: uri.slice(0, 80), isActive });
+              if (isActive && !settledRef.current[provider]) {
+                setBlockingOverlay((prev) => ({ ...prev, [provider]: true }));
+                patchLoad(provider, { loading: true, error: null });
+              }
+            }}
+            onLoadProgress={(progress) => {
+              if (progress >= PROGRESS_CLEAR) {
+                settleProvider(provider, "progress", { progress });
+              }
+            }}
+            onLoadEnd={() => {
+              logHubWebView("loadEnd", { provider, isActive });
+              settleProvider(provider, "loadEnd");
+              if (hideOAuth) {
+                webRefs.current[provider]?.injectJavaScript(HIDE_EMBEDDED_OAUTH_BUTTONS_SCRIPT);
+              }
+            }}
+            onNavChange={makeNavChange(provider)}
+            onError={(event: WebViewErrorEvent) => {
+              inFlightRef.current[provider] = false;
+              setBlockingOverlay((prev) => ({ ...prev, [provider]: false }));
+              patchLoad(provider, {
+                loading: false,
+                error: event.nativeEvent.description || "The page failed to load in the in-app browser.",
+              });
+              logHubWebView("error", { provider, description: event.nativeEvent.description });
+            }}
+            onHttpError={(event: WebViewHttpErrorEvent) => {
+              const { statusCode, url: failedUrl } = event.nativeEvent;
+              if (statusCode < 400) return;
+              if (isTransientClaudeHttpError(statusCode, failedUrl ?? uri)) {
+                logHubWebView("httpIgnored", { provider, statusCode });
+                return;
+              }
+              if (!inFlightRef.current[provider]) return;
+              setBlockingOverlay((prev) => ({ ...prev, [provider]: false }));
+              patchLoad(provider, {
+                loading: false,
+                error: `Server returned HTTP ${statusCode}. Try again later.`,
+              });
+              logHubWebView("httpError", { provider, statusCode });
+            }}
+          />
         );
       })}
+    </View>
+  );
+}
+
+function ProviderWebViewLayer({
+  webViewKey,
+  provider,
+  uri,
+  isActive,
+  bodyHeight,
+  layerZ,
+  hideOAuth,
+  oauthInjection,
+  webRefs,
+  inFlightRef,
+  settledRef,
+  onLoadStart,
+  onLoadProgress,
+  onLoadEnd,
+  onNavChange,
+  onError,
+  onHttpError,
+}: {
+  webViewKey: string;
+  provider: PreferredAi;
+  uri: string;
+  isActive: boolean;
+  bodyHeight: number;
+  layerZ: number;
+  hideOAuth: boolean;
+  oauthInjection: string | undefined;
+  webRefs: MutableRefObject<Partial<Record<PreferredAi, InstanceType<typeof WebView>>>>;
+  inFlightRef: MutableRefObject<Partial<Record<PreferredAi, boolean>>>;
+  settledRef: MutableRefObject<Partial<Record<PreferredAi, boolean>>>;
+  onLoadStart: () => void;
+  onLoadProgress: (progress: number) => void;
+  onLoadEnd: () => void;
+  onNavChange: (nav: WebViewNavigation) => void;
+  onError: (event: WebViewErrorEvent) => void;
+  onHttpError: (event: WebViewHttpErrorEvent) => void;
+}) {
+  useEffect(() => {
+    logHubWebView("webviewMount", { provider, webViewKey, uri: uri.slice(0, 80) });
+    return () => {
+      logHubWebView("webviewUnmount", { provider, webViewKey });
+      inFlightRef.current[provider] = false;
+    };
+  }, [provider, webViewKey, uri, inFlightRef]);
+
+  return (
+    <View
+      collapsable={false}
+      removeClippedSubviews={false}
+      style={[styles.layer, { height: bodyHeight, zIndex: layerZ }]}
+      pointerEvents={isActive ? "auto" : "none"}
+      accessibilityElementsHidden={!isActive}
+      importantForAccessibility={isActive ? "auto" : "no-hide-descendants"}
+    >
+      <WebView
+        ref={(ref) => {
+          if (ref) webRefs.current[provider] = ref;
+        }}
+        source={{ uri }}
+        style={{ height: bodyHeight, width: "100%" }}
+        javaScriptEnabled
+        domStorageEnabled
+        sharedCookiesEnabled
+        thirdPartyCookiesEnabled
+        setSupportMultipleWindows={false}
+        nestedScrollEnabled
+        cacheEnabled
+        startInLoadingState={false}
+        injectedJavaScriptBeforeContentLoaded={oauthInjection ?? ""}
+        injectedJavaScript={oauthInjection ?? ""}
+        onLoadStart={onLoadStart}
+        onLoadProgress={({ nativeEvent }) => onLoadProgress(nativeEvent.progress)}
+        onLoadEnd={onLoadEnd}
+        onNavigationStateChange={onNavChange}
+        onError={onError}
+        onHttpError={onHttpError}
+      />
     </View>
   );
 }

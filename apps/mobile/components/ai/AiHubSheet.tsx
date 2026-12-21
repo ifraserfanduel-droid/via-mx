@@ -188,7 +188,7 @@ export function AiHubSheet({
             index={AI_BROWSER_DEFAULT_SNAP_INDEX}
             snapPoints={snapPoints}
             enableDynamicSizing={false}
-            enableContentPanningGesture={hubTab === "via"}
+            enableContentPanningGesture={false}
             enablePanDownToClose
             bottomInset={0}
             onChange={(index) => {
@@ -259,7 +259,7 @@ export function AiHubSheet({
                   })}
                 </ScrollView>
               </View>
-              <View style={[styles.bodyStack, { height: bodyHeight }]}>
+              <View style={[styles.bodyStack, { height: bodyHeight }]} collapsable={false} removeClippedSubviews={false}>
                 <AiHubProviderWebViews
                   mapId={request.mapId}
                   activeProvider={activeProvider}
