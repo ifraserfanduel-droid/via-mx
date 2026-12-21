@@ -15,8 +15,8 @@ import { Pressable, ScrollView, StyleSheet, Text, View, type StyleProp, type Vie
 import { IconTile, ViaIcon } from "@/components/icons/ViaIcon";
 import { iconLabel, resolveIconKey } from "@via-mx/shared/icons/catalog";
 
-const INK = "#1F1D20";
-const INK_TEXT = "#F7F3EC";
+import { pixelPress } from "@/lib/ui/pixel-press";
+import { useTheme } from "@/providers/ThemeProvider";
 
 function legendKeys(places: PlaceRecord[], lists: ListRecord[], countryCode: string | null): string[] {
   const counts = new Map<string, number>();
@@ -49,6 +49,7 @@ export function MapLegend({
   style?: StyleProp<ViewStyle>;
 }) {
   const [open, setOpen] = useState(false);
+  const theme = useTheme();
   const keys = useMemo(() => legendKeys(places, lists, countryCode ?? null), [places, lists, countryCode]);
   const count = legendFilterCount(filters, keys);
 
@@ -58,9 +59,11 @@ export function MapLegend({
     <View style={style} pointerEvents="box-none">
       <Pressable
         onPress={() => setOpen((value) => !value)}
-        style={[
+        style={({ pressed }) => [
           styles.toggle,
+          { backgroundColor: theme.surface, borderWidth: 2, borderColor: theme.text },
           count > 0 ? styles.toggleActive : null,
+          pixelPress(pressed),
         ]}
         accessibilityRole="button"
         accessibilityLabel={count > 0 ? `Map key, ${count} filters on` : "Map key"}
@@ -73,7 +76,7 @@ export function MapLegend({
         ) : null}
       </Pressable>
       {open ? (
-        <View style={styles.panel}>
+        <View style={[styles.panel, { backgroundColor: theme.surface, borderWidth: 2, borderColor: theme.text }]}>
           <ScrollView style={styles.panelScroll} nestedScrollEnabled>
             {keys.map((key) => {
               const active = legendFilterActive(filters, key);
@@ -84,18 +87,18 @@ export function MapLegend({
                 <Pressable
                   key={key}
                   onPress={() => onChange(toggleLegendFilter(filters, tag))}
-                  style={[styles.row, active ? styles.rowActive : styles.rowIdle]}
+                  style={[styles.row, { borderColor: theme.text, backgroundColor: active ? theme.text : theme.surface }]}
                   accessibilityRole="button"
                   accessibilityState={{ selected: active }}
                 >
                   <IconTile name={name} size={18} />
-                  <Text style={[styles.rowLabel, { color: active ? INK_TEXT : INK, fontFamily: "PixelifySans_600SemiBold" }]}>{label}</Text>
+                  <Text style={[styles.rowLabel, { color: active ? theme.bg : theme.text, fontFamily: "PixelifySans_600SemiBold" }]}>{label}</Text>
                 </Pressable>
               );
             })}
             {count > 0 ? (
               <Pressable onPress={() => onChange(clearLegendFilters(filters, keys))} style={styles.clearRow} accessibilityRole="button">
-                <Text style={{ color: INK, fontFamily: "PixelifySans_600SemiBold", fontSize: 14 }}>Clear</Text>
+                <Text style={{ color: theme.text, fontFamily: "PixelifySans_600SemiBold", fontSize: 14 }}>Clear</Text>
               </Pressable>
             ) : null}
           </ScrollView>
@@ -160,8 +163,6 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     marginBottom: 4,
   },
-  rowActive: { borderColor: INK, backgroundColor: INK },
-  rowIdle: { borderColor: "rgba(0,0,0,0.1)", backgroundColor: "#fff" },
   rowLabel: { fontSize: 14, flexShrink: 1 },
   clearRow: { minHeight: 44, alignItems: "center", justifyContent: "center" },
 });

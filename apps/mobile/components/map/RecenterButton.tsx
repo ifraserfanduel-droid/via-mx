@@ -1,7 +1,8 @@
 import { useRef } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet } from "react-native";
 import Svg, { Circle, Path } from "react-native-svg";
 
+import { pixelPress } from "@/lib/ui/pixel-press";
 import { useTheme } from "@/providers/ThemeProvider";
 
 export function RecenterButton({ onFit, onLocate }: { onFit: () => void; onLocate: () => void }) {
@@ -36,7 +37,7 @@ export function RecenterButton({ onFit, onLocate }: { onFit: () => void; onLocat
         }, 500);
       }}
       onPressOut={clearHold}
-      style={[styles.btn, { backgroundColor: "#fff", borderColor: theme.hairline }]}
+      style={({ pressed }) => [styles.btn, { backgroundColor: theme.surface, borderColor: theme.text }, pixelPress(pressed)]}
     >
       <CrosshairIcon color={theme.text} />
     </Pressable>

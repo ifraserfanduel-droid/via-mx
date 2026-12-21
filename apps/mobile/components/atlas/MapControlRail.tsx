@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } fro
 import type { PreferredAi } from "@via-mx/shared/ai/launch";
 
 import { AskAiButton } from "@/components/atlas/AskAiButton";
+import { pixelPress } from "@/lib/ui/pixel-press";
 import { useTheme } from "@/providers/ThemeProvider";
 
 export function MapControlRail({
@@ -30,7 +31,7 @@ export function MapControlRail({
   return (
     <View style={[styles.rail, style]} pointerEvents="box-none">
       {onShareLocation ? (
-        <Pressable onPress={onShareLocation} style={[styles.float, { backgroundColor: theme.bg, borderColor: theme.hairline }]} accessibilityRole="button">
+        <Pressable onPress={onShareLocation} style={({ pressed }) => [styles.float, { backgroundColor: theme.bg, borderColor: theme.text }, pixelPress(pressed)]} accessibilityRole="button">
           <Text style={[styles.floatLabel, { color: theme.text, fontFamily: "PixelifySans_600SemiBold" }]}>Share location</Text>
         </Pressable>
       ) : null}
@@ -39,7 +40,7 @@ export function MapControlRail({
         <Pressable
           onPress={onPing}
           disabled={pingBusy}
-          style={[styles.float, { backgroundColor: theme.bg, borderColor: theme.hairline, opacity: pingBusy ? 0.6 : 1 }]}
+          style={({ pressed }) => [styles.float, { backgroundColor: theme.bg, borderColor: theme.text, opacity: pingBusy ? 0.6 : 1 }, pixelPress(pressed)]}
           accessibilityRole="button"
         >
           <Text style={[styles.floatLabel, { color: theme.text, fontFamily: "PixelifySans_600SemiBold" }]}>Ping</Text>
