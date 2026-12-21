@@ -8,7 +8,7 @@ import type { MapFilters } from "@/lib/domain/filters";
 import { ClusterBubble, PlacePin, RouteStopMark, pinAccessibleName } from "@/components/map/place-pin";
 import { PersonAvatar } from "@/components/map/person-pin";
 import { RecenterButton } from "@/components/map/recenter-button";
-import { clusterItems, fanOffset } from "@/lib/icons/cluster";
+import { clusterItems, fanOffset, GOOGLE_UNCLUSTER_ZOOM, MAP_CLUSTER_RADIUS_PX } from "@/lib/icons/cluster";
 import type { PersonPin } from "@/lib/collab/model";
 import { pinProps } from "@/lib/places/pin-view";
 import type { MapRoute } from "@/lib/trips/route";
@@ -193,10 +193,10 @@ function ClusteredPlaces({
     const stick = new Set<string>();
     if (selectedId) stick.add(selectedId);
     if (focusId) stick.add(focusId);
-    if (!map || zoom >= 16) {
+    if (!map || zoom >= GOOGLE_UNCLUSTER_ZOOM) {
       return places.map((place) => ({ id: place.id, lat: place.lat, lng: place.lng, members: [place] }));
     }
-    return clusterItems(places, (place) => projectOnMap(map, place.lat, place.lng), 44, stick);
+    return clusterItems(places, (place) => projectOnMap(map, place.lat, place.lng), MAP_CLUSTER_RADIUS_PX, stick);
   }, [places, map, view, selectedId, focusId]);
   return (
     <>
