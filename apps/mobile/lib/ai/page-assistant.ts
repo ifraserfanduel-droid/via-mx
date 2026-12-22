@@ -102,9 +102,9 @@ export function launchRoute(input: { onThread: boolean; onNewChat: boolean; hasT
 }
 
 /**
- * Runs inside provider pages. Only fills text and draws a highlight: it never sends a message,
- * ticks a box or presses a button for the user. DOM is built without innerHTML because Gemini
- * enforces Trusted Types.
+ * Runs inside provider pages. Fills text and draws a highlight. Once the user starts the setup it
+ * also taps through to add the connector. It never sends a message, ticks a box or approves access:
+ * those stay with the user. DOM is built without innerHTML because Gemini enforces Trusted Types.
  */
 const INSTALL_SCRIPT = `
 (function () {
@@ -276,7 +276,7 @@ const INSTALL_SCRIPT = `
       var submit = all("button").filter(function (el) {
         return box.contains(el) && /^(add|connect|create|save|continue)$/i.test(label(el));
       })[0];
-      return { name: "form", el: submit || url, text: submit ? "Now tap " + label(submit) : "Check the link" };
+      return { name: "form", el: submit || url, text: submit ? "Now tap " + label(submit) : "Check the link", tap: !!submit };
     }
     var listed = all("p,span,div,h2,h3,h4,button,a").filter(function (el) {
       return !root || !root.contains(el) ? /^via-?mx$/i.test(compact(el.innerText)) : false;
@@ -291,7 +291,7 @@ const INSTALL_SCRIPT = `
     var targets = ADD[guide.provider];
     for (var t = 0; t < targets.length; t++) {
       var hit = clickable(targets[t]);
-      if (hit) return { name: "add", el: hit, text: "Tap here" };
+      if (hit) return { name: "add", el: hit, text: "Tap here", tap: true };
     }
     return { name: "add", el: null, text: "" };
   }
@@ -301,12 +301,22 @@ const INSTALL_SCRIPT = `
     var top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
     return !!top && !el.contains(top) && !top.contains(el) && !(el.labels && Array.prototype.some.call(el.labels, function (l) { return l.contains(top); }));
   }
+  var taps = 0, ready = null;
+  /** Presses a target once, after it has been highlighted for a moment so the user can follow. */
+  function autoTap(el) {
+    if (ready !== el) { ready = el; return; }
+    if (el.__viamxTapped || el.disabled || taps >= 8 || covered(el)) return;
+    el.__viamxTapped = true;
+    taps += 1;
+    el.click();
+  }
   function tick() {
     if (!guide || !allowed(guide.hosts)) return;
     var now = step();
     if (now.el && (guide.active || now.name === "login") && covered(now.el)) now = { name: "blocked", el: null, text: "" };
     if (now.name !== lastStep) { lastStep = now.name; post({ type: "viamx-step", step: now.name }); }
     point(guide.active || now.name === "login" ? now.el : null, now.text);
+    if (guide.active && now.tap && now.el) autoTap(now.el);
   }
   setInterval(tick, 600);
 
@@ -315,6 +325,7 @@ const INSTALL_SCRIPT = `
     guide: function (next) {
       guide = next;
       lastStep = null;
+      if (!next || !next.active) { taps = 0; ready = null; }
       if (!next && root) root.style.display = "none";
       tick();
     }

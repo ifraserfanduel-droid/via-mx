@@ -28,6 +28,7 @@ import { AiSetupGuideBar } from "@/components/ai/AiSetupGuideBar";
 import { AppModal } from "@/components/ui/AppModal";
 import { CloseHitTarget } from "@/components/ui/CloseHitTarget";
 import { AiBrandLogos } from "@/components/icons/AiBrandLogos";
+import { confirmAiSharing } from "@/lib/ai/ai-consent";
 import { setAndroidAiHubDismiss, type AiHubOpenRequest, type AiHubTab } from "@/lib/ai/ai-hub-portal";
 import { getLastUsedAiProvider, setLastUsedAiProvider } from "@/lib/ai/last-used-ai-provider";
 import { launchPromptInAiHub } from "@/lib/ai/open-ai-hub";
@@ -207,8 +208,10 @@ export function AiHubSheet({
   }, [beginDismiss]);
 
   const selectTab = useCallback(
-    (tab: AiHubTab) => {
+    async (tab: AiHubTab) => {
       if (!request || hubTabRef.current === tab) return;
+      // The chat box is pre-filled with trip details, so iPhone asks before showing a provider.
+      if (Platform.OS === "ios" && tab !== "via" && !(await confirmAiSharing(tab))) return;
       setHubTab(tab);
       if (tab !== "via") {
         setLaunchTargetProvider(tab);
@@ -297,6 +300,17 @@ export function AiHubSheet({
     };
   }, [activeProvider, pendingPrompt, request, starterDone, webSources]);
 
+  const openedSetupRef = useRef<PreferredAi | null>(null);
+  useEffect(() => {
+    if (!activeProvider || !guiding[activeProvider]) {
+      openedSetupRef.current = null;
+      return;
+    }
+    if (setupStep[activeProvider] !== "go" || openedSetupRef.current === activeProvider) return;
+    openedSetupRef.current = activeProvider;
+    loadInProvider(activeProvider, SETUP_URL[activeProvider]);
+  }, [activeProvider, guiding, loadInProvider, setupStep]);
+
   const needsSetup = activeProvider != null && connected != null && !connected.includes(activeProvider);
   const activeGuiding = activeProvider != null && guiding[activeProvider] === true;
   const guide = useMemo(
@@ -348,7 +362,7 @@ export function AiHubSheet({
                 return (
                   <Pressable
                     key={tab.id}
-                    onPress={() => selectTab(tab.id)}
+                    onPress={() => void selectTab(tab.id)}
                     style={[styles.tab, active ? { borderBottomColor: brand, borderBottomWidth: 2 } : null]}
                     accessibilityRole="tab"
                     accessibilityLabel={

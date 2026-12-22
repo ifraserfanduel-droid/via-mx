@@ -48,7 +48,7 @@ Sign in with the demo account below using "Sign in with email", or use Sign in w
 - Delete account: open the profile, then "Delete account" at the bottom.
 - Report or block: Discover tab, under each public map; or People on a shared trip.
 - Location is used only while the app is open, to centre the map and share with trip members.
-- AI: the app opens the provider's own website in Safari after asking permission. It sells nothing and has no in-app purchases.
+- AI: after asking permission, the app opens the provider's own website in an in-app browser. An optional guide helps the user connect Via-MX to their own AI account; the user signs in and approves access themselves. It sells nothing and has no in-app purchases.
 
 Demo account email:
 Demo account password: (enter in App Store Connect only, never in this file)

@@ -20,8 +20,8 @@ function message(step: SetupStep, name: string, provider: PreferredAi, guiding: 
   if (step === "login") return `Log in to ${name} with your email. Google and Apple buttons do not work inside apps.`;
   if (!guiding) return `Is Via-MX connected to ${name} yet?`;
   if (step === "go") return `Next, open the ${name} page where you add Via-MX.`;
-  if (step === "add") return ADD_HINT[provider];
-  if (step === "form") return "We fill in the Via-MX link for you. Check it, then follow the arrow.";
+  if (step === "add") return `Tapping through for you. If it stops: ${ADD_HINT[provider]}`;
+  if (step === "form") return "We fill in the Via-MX link and add it. Tick any trust box yourself.";
   return "Via-MX is on the list. Connect it and sign in, then tap Done.";
 }
 
@@ -52,7 +52,7 @@ export function AiSetupGuideBar({
   const primary = !loggedIn
     ? null
     : !guiding
-      ? { label: "Show me how", onPress: onStart }
+      ? { label: "Set it up for me", onPress: onStart }
       : step === "go"
         ? { label: "Take me there", onPress: onOpenSetup }
         : {
