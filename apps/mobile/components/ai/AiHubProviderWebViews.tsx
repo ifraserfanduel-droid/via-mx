@@ -6,7 +6,8 @@ import WebView from "react-native-webview";
 import type { WebViewHttpErrorEvent, WebViewErrorEvent, WebViewMessageEvent } from "react-native-webview/lib/WebViewTypes";
 import type { WebViewNavigation } from "react-native-webview";
 
-import { isProviderCallback, parseApprovalRequest } from "@/lib/ai/connector-approval";
+import { isProviderCallback } from "@via-mx/shared/ai/connector-callbacks";
+import { isConnectorSettingsPage, parseApprovalRequest } from "@/lib/ai/connector-approval";
 import {
   HIDE_EMBEDDED_OAUTH_BUTTONS_SCRIPT,
   shouldHideEmbeddedOAuthButtons,
@@ -25,6 +26,7 @@ import {
 } from "@/lib/ai/page-assistant";
 import { rememberConversationUrl } from "@/lib/ai/resolve-conversation-url";
 import { MCP_URL, webAppOrigin } from "@/lib/env-web";
+import { getSupabase } from "@/lib/supabase";
 import { approveConnector } from "@/lib/web-api";
 import { useTheme } from "@/providers/ThemeProvider";
 
@@ -190,9 +192,10 @@ export function AiHubProviderWebViews({
 
   const askedRef = useRef(new Set<string>());
   /** One tap instead of signing in to Via-MX again inside the provider's sign-in page. */
-  const offerApproval = useCallback((provider: PreferredAi, url: string) => {
+  const offerApproval = useCallback(async (provider: PreferredAi, url: string, expected: boolean) => {
     const fields = parseApprovalRequest(url, provider, new URL(webAppOrigin()).origin);
-    if (!fields || askedRef.current.has(fields.code_challenge)) return;
+    // A link from a chat must not raise the prompt: only the connector setup the user is in may.
+    if (!fields || !expected || askedRef.current.has(fields.code_challenge)) return;
     askedRef.current.add(fields.code_challenge);
     const name = PROVIDER_NAMES[provider];
     const allow = async () => {
@@ -204,9 +207,10 @@ export function AiHubProviderWebViews({
         Alert.alert("Could not connect", "Sign in on the page to finish connecting.");
       }
     };
+    const { data } = await getSupabase().auth.getSession();
     Alert.alert(
       `Connect ${name} to your maps?`,
-      `${name} will be able to view and create maps, add places, update itineraries and mark places visited.`,
+      `Signed in as ${data.session?.user.email ?? "your Via-MX account"}. ${name} will be able to view and create maps, add places, update itineraries and mark places visited.`,
       [
         { text: "Cancel", style: "cancel" },
         { text: "Allow", onPress: () => void allow() },
@@ -219,8 +223,10 @@ export function AiHubProviderWebViews({
       if (shouldHideEmbeddedOAuthButtons(nav.url)) {
         webRefs.current[provider]?.injectJavaScript(HIDE_EMBEDDED_OAUTH_BUTTONS_SCRIPT);
       }
+      const previous = pageUrlRef.current[provider] ?? "";
       pageUrlRef.current[provider] = nav.url;
-      offerApproval(provider, nav.url);
+      const expected = provider === activeProvider && (guide?.active === true || isConnectorSettingsPage(previous));
+      void offerApproval(provider, nav.url, expected);
       onUrlChange(provider, nav.url);
       if (isPersistableConversationUrl(nav.url) && providerFromUrl(nav.url) === provider) {
         void rememberConversationUrl(mapId, nav.url);
@@ -235,7 +241,7 @@ export function AiHubProviderWebViews({
         settleProvider(provider, "nav");
       }
     },
-    [mapId, offerApproval, onUrlChange, settleProvider],
+    [activeProvider, guide, mapId, offerApproval, onUrlChange, settleProvider],
   );
 
   const activeLoad = activeProvider ? loadByProvider[activeProvider] : null;

@@ -30,6 +30,7 @@
     "./plan/dates": "./src/plan/dates.ts",
     "./collab/model": "./src/collab/model.ts",
     "./theme": "./src/theme/tokens.ts",
-    "./theme/mode": "./src/theme/mode.ts"
+    "./theme/mode": "./src/theme/mode.ts",
+    "./ai/connector-callbacks": "./src/ai/connector-callbacks.ts"
   }
 }

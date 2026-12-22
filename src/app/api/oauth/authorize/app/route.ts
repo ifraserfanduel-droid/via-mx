@@ -1,3 +1,5 @@
+import { isKnownConnectorCallback } from "@via-mx/shared/ai/connector-callbacks";
+
 import { getActorFromBearer } from "@/lib/auth/context";
 import { issueAuthorizationCode, OAuthError } from "@/lib/auth/oauth";
 import { redirectWithQuery, resolveAuthorizeRequest } from "@/lib/auth/oauth-request";
@@ -16,6 +18,9 @@ export async function POST(request: Request) {
   }
   try {
     const { request: authRequest, client } = await resolveAuthorizeRequest(fields);
+    if (!isKnownConnectorCallback(authRequest.redirectUri)) {
+      return Response.json({ error: "Finish connecting on the Via-MX web page." }, { status: 400 });
+    }
     const code = await issueAuthorizationCode({
       client,
       userId: actor.userId,

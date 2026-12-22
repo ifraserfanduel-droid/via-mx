@@ -1,22 +1,6 @@
 import type { PreferredAi } from "@via-mx/shared/domain/types";
 
-/** Where each provider may receive the approval. Anything else goes through the web page instead. */
-const CALLBACK_HOSTS: Record<PreferredAi, readonly string[]> = {
-  claude: ["claude.ai", "claude.com"],
-  chatgpt: ["chatgpt.com"],
-  grok: ["grok.com"],
-  gemini: ["gemini.google.com"],
-};
-
-export function isProviderCallback(url: string, provider: PreferredAi): boolean {
-  try {
-    const { protocol, hostname, username, password } = new URL(url);
-    if (protocol !== "https:" || username || password) return false;
-    return CALLBACK_HOSTS[provider].includes(hostname.replace(/^www\./, ""));
-  } catch {
-    return false;
-  }
-}
+import { isProviderCallback } from "@via-mx/shared/ai/connector-callbacks";
 
 /**
  * The connector approval the in-app browser has landed on, if any: either the Via-MX consent page,
@@ -43,5 +27,15 @@ export function parseApprovalRequest(
     return isProviderCallback(fields.redirect_uri ?? "", provider) ? fields : null;
   } catch {
     return null;
+  }
+}
+
+/** True when the page before the approval was the provider's own connector settings. */
+export function isConnectorSettingsPage(pageUrl: string): boolean {
+  try {
+    const { pathname, hash } = new URL(pageUrl);
+    return /plugins|connectors?|connected/i.test(pathname + hash);
+  } catch {
+    return false;
   }
 }

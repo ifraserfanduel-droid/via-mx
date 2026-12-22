@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { isProviderCallback, parseApprovalRequest } from "./connector-approval.ts";
+import { isProviderCallback } from "../../../../packages/shared/src/ai/connector-callbacks.ts";
+import { isConnectorSettingsPage, parseApprovalRequest } from "./connector-approval.ts";
 
 const ORIGIN = "https://via-mx.vercel.app";
 const query = (redirect: string) =>
@@ -18,8 +19,12 @@ test("reads the approval from the consent page and from the sign-in page leading
 test("ignores requests that would send the approval anywhere but the open provider", () => {
   assert.equal(parseApprovalRequest(consent("https://evil.example/cb"), "chatgpt", ORIGIN), null);
   assert.equal(parseApprovalRequest(consent("https://claude.ai/api/mcp/auth_callback"), "chatgpt", ORIGIN), null);
-  assert.equal(isProviderCallback("http://chatgpt.com/cb", "chatgpt"), false);
-  assert.equal(isProviderCallback("https://chatgpt.com.evil.example/cb", "chatgpt"), false);
+  const path = "/connector_platform_oauth_redirect";
+  assert.equal(isProviderCallback(`https://chatgpt.com${path}`, "chatgpt"), true);
+  assert.equal(isProviderCallback("https://chatgpt.com/connector/oauth/abc_123", "chatgpt"), true);
+  assert.equal(isProviderCallback("https://chatgpt.com/share/abc", "chatgpt"), false);
+  assert.equal(isProviderCallback(`http://chatgpt.com${path}`, "chatgpt"), false);
+  assert.equal(isProviderCallback(`https://chatgpt.com.evil.example${path}`, "chatgpt"), false);
 });
 
 test("ignores other sites and other pages", () => {
@@ -28,4 +33,10 @@ test("ignores other sites and other pages", () => {
   assert.equal(parseApprovalRequest(`${ORIGIN}/privacy?${query(redirect)}`, "claude", ORIGIN), null);
   const offsite = `${ORIGIN}/login?next=${encodeURIComponent(`//evil.example/oauth/authorize?${query(redirect)}`)}`;
   assert.equal(parseApprovalRequest(offsite, "claude", ORIGIN), null);
+});
+
+test("only a connector settings page leads to the prompt", () => {
+  assert.equal(isConnectorSettingsPage("https://chatgpt.com/plugins"), true);
+  assert.equal(isConnectorSettingsPage("https://claude.ai/settings/connectors"), true);
+  assert.equal(isConnectorSettingsPage("https://chatgpt.com/c/550e8400"), false);
 });
