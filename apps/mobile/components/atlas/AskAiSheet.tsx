@@ -107,9 +107,10 @@ export function AskAiSheet({
     await SecureStore.setItemAsync(key, "yes").catch(() => undefined);
   }
 
-  async function launch(prompt: string, summary: string) {
+  /** Pass no summary for a typed question: history is visible to everyone on the trip. */
+  async function launch(prompt: string, summary?: string) {
     if (!provider || !map || !(await confirmAiSharing(provider))) return;
-    void postAiPromptLaunch(map.id, { provider, prompt_text: prompt, summary }).catch(() => undefined);
+    if (summary) void postAiPromptLaunch(map.id, { provider, prompt_text: prompt, summary }).catch(() => undefined);
     await openAiInAppBrowser(prefilledChatUrl(provider, prompt));
   }
 
@@ -196,7 +197,7 @@ export function AskAiSheet({
                   <Pressable
                     disabled={custom.trim().length === 0}
                     onPress={() => {
-                      void launch(customAsk(map, custom), custom.trim());
+                      void launch(customAsk(map, custom));
                       setCustom("");
                     }}
                     style={[styles.primary, { backgroundColor: theme.brand, opacity: custom.trim().length === 0 ? 0.5 : 1 }]}
