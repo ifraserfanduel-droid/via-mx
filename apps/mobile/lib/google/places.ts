@@ -67,11 +67,19 @@ const SEARCH_MASK = [
 
 const DETAIL_MASK = SEARCH_MASK.replaceAll("places.", "");
 
+/** A key restricted to an app is only accepted over REST when the request names that app. */
+function appIdentityHeaders(): Record<string, string> {
+  if (Platform.OS === "ios") return { "X-Ios-Bundle-Identifier": "com.inactra.viamx" };
+  const certificate = process.env.EXPO_PUBLIC_ANDROID_CERT_SHA1?.trim();
+  if (!certificate) return {};
+  return { "X-Android-Package": "com.inactra.viamx", "X-Android-Cert": certificate };
+}
+
 function placesHeaders(key: string, fieldMask: string, json = false): HeadersInit {
   return {
     ...(json ? { "Content-Type": "application/json" } : {}),
     "X-Goog-Api-Key": key,
-    ...(Platform.OS === "ios" ? { "X-Ios-Bundle-Identifier": "com.inactra.viamx" } : {}),
+    ...appIdentityHeaders(),
     "X-Goog-FieldMask": fieldMask,
   };
 }
