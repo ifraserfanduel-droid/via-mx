@@ -15,7 +15,7 @@ const ADD_HINT: Record<PreferredAi, string> = {
 };
 
 function message(step: SetupStep, name: string, provider: PreferredAi, guiding: boolean): string {
-  if (step === "blocked") return `${name} is showing a pop-up. Answer it first, then we will point the way.`;
+  if (step === "blocked") return `${name} is showing a pop-up. Close or answer it, then we carry on.`;
   if (step === "login" && provider === "gemini") return "Log in to Gemini with your Google account.";
   if (step === "login") return `Log in to ${name} with your email. Google and Apple buttons do not work inside apps.`;
   if (!guiding) return `Is Via-MX connected to ${name} yet?`;
