@@ -96,6 +96,7 @@ export const AtlasMap = forwardRef(function AtlasMap({
   onLongPress,
   onPoiPress,
   draftPin,
+  interactionEnabled = true,
 }: {
   places: PlaceRecord[];
   allPlaces?: PlaceRecord[];
@@ -114,6 +115,8 @@ export const AtlasMap = forwardRef(function AtlasMap({
   onLongPress?: (coordinate: { latitude: number; longitude: number }) => void;
   onPoiPress?: (placeId: string, coordinate: { latitude: number; longitude: number }) => void;
   draftPin?: { latitude: number; longitude: number } | null;
+  /** False while a finger is on the map key, so that touch cannot pan or select the map. */
+  interactionEnabled?: boolean;
 }, ref) {
   const theme = useTheme();
   const { palette } = useUiTheme();
@@ -219,6 +222,11 @@ export const AtlasMap = forwardRef(function AtlasMap({
         <MapView
           ref={mapRef}
           style={StyleSheet.absoluteFill}
+          pointerEvents={interactionEnabled ? "auto" : "none"}
+          scrollEnabled={interactionEnabled}
+          zoomEnabled={interactionEnabled}
+          rotateEnabled={interactionEnabled}
+          pitchEnabled={interactionEnabled}
           provider={useGoogleMaps ? PROVIDER_GOOGLE : undefined}
           customMapStyle={useGoogleMaps ? customMapStyle : undefined}
           initialRegion={region}

@@ -86,6 +86,7 @@ export default function HomeScreen() {
   const [bootError, setBootError] = useState<string | null>(null);
   const [dataLoading, setDataLoading] = useState(true);
   const [filters, setFilters] = useState<MapFilters>(emptyFilters);
+  const [legendCaptured, setLegendCaptured] = useState(false);
   const [tab, setTab] = useState<JournalTab>("places");
   const [planDayId, setPlanDayId] = useState("all");
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -628,6 +629,7 @@ export default function HomeScreen() {
               focusLat={focusLat}
               focusLng={focusLng}
               draftPin={draftPin}
+              interactionEnabled={!legendCaptured}
               onSelect={selectPlace}
               onSelectPerson={(userId) => {
                 setSelectedId(null);
@@ -678,6 +680,7 @@ export default function HomeScreen() {
                 filters={filters}
                 onChange={setFilters}
                 maxPanelHeight={legendScrollMaxHeight}
+                onCaptureChange={setLegendCaptured}
               />
             </Animated.View>
             <Animated.View style={mapRailStyle} pointerEvents="box-none">
@@ -1135,7 +1138,7 @@ const styles = StyleSheet.create({
     elevation: 0,
   },
   recenterTop: { position: "absolute", right: 12, zIndex: 25 },
-  legendSlot: { position: "absolute", left: 12, zIndex: 25, maxWidth: "72%" },
+  legendSlot: { position: "absolute", left: 12, zIndex: 25, elevation: 6, maxWidth: "72%" },
   sheetCloseRow: { alignItems: "flex-end", paddingHorizontal: 12, paddingTop: 4, zIndex: 2 },
   sheet: { flex: 1 },
   sheetBody: { paddingBottom: 24 },
