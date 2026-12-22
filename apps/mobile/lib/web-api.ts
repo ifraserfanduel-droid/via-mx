@@ -157,3 +157,10 @@ export async function startTestRun(areaQuery: string, aiName: string) {
     body: JSON.stringify({ area_query: areaQuery, ai_name: aiName }),
   });
 }
+
+export async function deleteAccountRequest(appleAuthorizationCode: string | null) {
+  return apiJson<{ ok: true }>("/api/account", {
+    method: "DELETE",
+    body: JSON.stringify({ appleAuthorizationCode }),
+  });
+}

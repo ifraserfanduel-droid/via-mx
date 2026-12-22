@@ -1,10 +1,12 @@
 import { Redirect } from "expo-router";
 import { useState } from "react";
-import { ActivityIndicator, Platform, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { EmailSignIn } from "@/components/EmailSignIn";
 import { ViaMxLogo } from "@/components/brand/ViaMxLogo";
 import { SocialSignInButtons } from "@/components/SocialSignInButtons";
+import { webAppOrigin } from "@/lib/env-web";
 import { useAuth } from "@/providers/AuthProvider";
 import { useTheme } from "@/providers/ThemeProvider";
 
@@ -28,7 +30,7 @@ export default function LoginScreen() {
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: theme.bg }]}>
-      <View style={styles.content}>
+      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <View style={styles.brandHeader}>
           <ViaMxLogo variant="horizontal" height={40} />
           <Text style={[styles.kicker, { color: theme.lilac, fontFamily: "PixelifySans_600SemiBold" }]}>
@@ -36,10 +38,13 @@ export default function LoginScreen() {
           </Text>
         </View>
         <Text style={[styles.body, { color: theme.muted, fontFamily: "PixelifySans_400Regular" }]}>
-          Native sign-in with {Platform.OS === "ios" ? "Google or Apple" : "Google"}. Your maps stay in the same Supabase account as the web app.
+          Sign in to keep your maps in step across your phone and the web.
         </Text>
         {configured ? (
-          <SocialSignInButtons onError={setError} />
+          <>
+            <SocialSignInButtons onError={setError} />
+            <EmailSignIn onError={setError} />
+          </>
         ) : (
           <Text style={[styles.body, { color: theme.rose, fontFamily: "PixelifySans_400Regular" }]}>
             Add EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_ANON_KEY to apps/mobile/.env (see .env.example).
@@ -50,7 +55,14 @@ export default function LoginScreen() {
             {error}
           </Text>
         ) : null}
-      </View>
+        <View style={styles.legal}>
+          {(["terms", "privacy"] as const).map((page) => (
+            <Pressable key={page} accessibilityRole="link" onPress={() => void Linking.openURL(`${webAppOrigin()}/${page}`)}>
+              <Text style={[styles.legalLink, { color: theme.muted }]}>{page === "terms" ? "Terms" : "Privacy"}</Text>
+            </Pressable>
+          ))}
+        </View>
+      </ScrollView>
     </SafeAreaView>
   );
 }
@@ -64,10 +76,21 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   content: {
-    flex: 1,
+    flexGrow: 1,
     paddingHorizontal: 24,
     paddingTop: 48,
+    paddingBottom: 24,
     gap: 20,
+  },
+  legal: {
+    flexDirection: "row",
+    justifyContent: "center",
+    gap: 24,
+  },
+  legalLink: {
+    fontSize: 14,
+    textDecorationLine: "underline",
+    fontFamily: "PixelifySans_400Regular",
   },
   brandHeader: {
     alignItems: "center",

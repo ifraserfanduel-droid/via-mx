@@ -2,6 +2,7 @@ import * as WebBrowser from "expo-web-browser";
 import type { ClientMap, PreferredAi } from "@via-mx/shared/domain/types";
 import { Platform } from "react-native";
 
+import { confirmAiSharing } from "@/lib/ai/ai-consent";
 import { getAndroidAiHubOpener } from "@/lib/ai/ai-hub-portal";
 import { prefilledChatUrl } from "@via-mx/shared/ai/launch";
 import { openAiInAppBrowser } from "@/lib/ai/in-app-browser";
@@ -35,6 +36,16 @@ export async function openAiHubForMap(
         onPreferredAi: options?.onPreferredAi,
       });
     }
+  }
+
+  if (pending) {
+    if (!(await confirmAiSharing(pending.provider))) return { type: WebBrowser.WebBrowserResultType.CANCEL };
+    void postAiPromptLaunch(map.id, {
+      provider: pending.provider,
+      prompt_text: pending.prompt,
+      summary: pending.summary,
+    }).catch(() => undefined);
+    return openAiInAppBrowser(prefilledChatUrl(pending.provider, pending.prompt));
   }
 
   const claudeResumeUrl = await resolveConversationUrl(map.id, "claude");
