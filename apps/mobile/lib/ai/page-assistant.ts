@@ -279,7 +279,8 @@ const INSTALL_SCRIPT = `
   // Only labels that open a menu or name a custom connector. A plain "Add" could install something else.
   var SAFE_TAP = /custom (connector|mcp|app)|^connected apps$|^personal intelligence$|^settings( .*)?$|^(main menu|open sidebar|menu)$/i;
   var SUBMIT = /^(add|connect|create|save|continue|next|submit|done)( (custom )?(connector|server|plugin|app))?$/i;
-  var linkField = null;
+  // Held here, not on the field: sites redraw the field, and the confirmation must survive that.
+  var linkOk = false;
   var SENT = /check your (e-?mail|inbox)|(sent|emailed) (you )?(a |an )?([a-z-]+ )?(link|code)|(link|code) (was )?sent to|verification code|enter (the |your )?code|click the link/i;
   /** After the email address is sent, the next step is in the user's inbox, not on a log-in button. */
   function waitingForEmail() {
@@ -320,13 +321,13 @@ const INSTALL_SCRIPT = `
     var inputs = all("input:not([type=checkbox]):not([type=radio]):not([type=search]),textarea", dialog);
     var url = inputs.filter(function (el) { return el.type === "url" || /\\burl\\b/i.test(describe(el)); })[0];
     if (url) {
-      linkField = url;
-      var box = url.closest('[role="dialog"],dialog,form') || document.documentElement;
+      // The whole pop-up before the form: the trust box and button often sit outside the form.
+      var box = url.closest('[role="dialog"],dialog,[aria-modal="true"]') || url.closest("form") || document.documentElement;
       var name = inputs.filter(function (el) { return el !== url && box.contains(el) && /\\bname\\b/i.test(describe(el)); })[0];
       if (guide.active && !url.value && !url.__viamx) { url.__viamx = true; setValue(url, guide.url); }
       if (guide.active && name && !name.value && !name.__viamx) { name.__viamx = true; setValue(name, guide.name); }
       if (url.value.trim() !== guide.url) return { name: "form", el: url, text: "Paste the Via-MX link here" };
-      if (!url.__viamxOk) return { name: "check", el: url, text: "Check the link" };
+      if (!linkOk) return { name: "check", el: url, text: "Check the link" };
       var consent = all('input[type="checkbox"],[role="checkbox"]').filter(function (el) {
         return box.contains(el) && !el.checked && el.getAttribute("aria-checked") !== "true";
       })[0];
@@ -397,14 +398,14 @@ const INSTALL_SCRIPT = `
   window.__viamx = {
     fill: fill,
     confirm: function () {
-      if (linkField) linkField.__viamxOk = true;
+      linkOk = true;
       lastStep = null;
       tick();
     },
     guide: function (next) {
       guide = next;
       lastStep = null;
-      if (!next || !next.active) { taps = 0; ready = null; }
+      if (!next || !next.active) { taps = 0; ready = null; linkOk = false; }
       if (!next && root) root.style.display = "none";
       tick();
     }
