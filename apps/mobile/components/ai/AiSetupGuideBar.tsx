@@ -18,6 +18,7 @@ function message(step: SetupStep, name: string, provider: PreferredAi, guiding: 
   if (step === "blocked") return `${name} is showing a pop-up. Close or answer it, then we carry on.`;
   if (step === "login" && provider === "gemini") return "Log in to Gemini with your Google account.";
   if (step === "login") return `Log in to ${name} with your email. Google and Apple buttons do not work inside apps.`;
+  if (step === "email") return `Open the email from ${name} on this phone and tap the link. It gives you a code: type it here.`;
   if (!guiding) return `Is Via-MX connected to ${name} yet?`;
   if (step === "go") return `Next, open the ${name} page where you add Via-MX.`;
   if (step === "add") return `Tapping through for you. If it stops: ${ADD_HINT[provider]}`;
@@ -50,7 +51,7 @@ export function AiSetupGuideBar({
 }) {
   const theme = useTheme();
   const [copied, setCopied] = useState(false);
-  const loggedIn = step !== "login" && step !== "blocked";
+  const loggedIn = step !== "login" && step !== "email" && step !== "blocked";
 
   const primary = !loggedIn
     ? null

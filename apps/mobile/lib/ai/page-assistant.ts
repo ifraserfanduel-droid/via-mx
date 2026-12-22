@@ -49,13 +49,13 @@ export function canGuidePage(provider: PreferredAi, pageUrl: string, mcpUrl: str
 }
 
 /** Where the user is in connecting Via-MX, as seen from the provider's page. */
-export type SetupStep = "blocked" | "login" | "go" | "add" | "form" | "check" | "finish";
+export type SetupStep = "blocked" | "login" | "email" | "go" | "add" | "form" | "check" | "finish";
 
 export type PageMessage =
   | { type: "viamx-fill"; id: string; ok: boolean }
   | { type: "viamx-step"; step: SetupStep };
 
-const SETUP_STEPS: readonly SetupStep[] = ["blocked", "login", "go", "add", "form", "check", "finish"];
+const SETUP_STEPS: readonly SetupStep[] = ["blocked", "login", "email", "go", "add", "form", "check", "finish"];
 
 /** Pages can post anything, so accept only the two shapes we send. */
 export function parsePageMessage(raw: string): PageMessage | null {
@@ -280,9 +280,22 @@ const INSTALL_SCRIPT = `
   var SAFE_TAP = /custom (connector|mcp|app)|^connected apps$|^personal intelligence$|^settings( .*)?$|^(main menu|open sidebar|menu)$/i;
   var SUBMIT = /^(add|connect|create|save|continue|next|submit|done)( (custom )?(connector|server|plugin|app))?$/i;
   var linkField = null;
+  var SENT = /check your (e-?mail|inbox)|(sent|emailed) (you )?(a |an )?([a-z-]+ )?(link|code)|(link|code) (was )?sent to|verification code|enter (the |your )?code|click the link/i;
+  /** After the email address is sent, the next step is in the user's inbox, not on a log-in button. */
+  function waitingForEmail() {
+    if (!loggedOut() && !/login|magic|verify|auth/i.test(location.pathname)) return null;
+    if (all('input[type="email"],input[name="email"],input[autocomplete="email"]').some(function (el) { return !el.value; })) return null;
+    if (!SENT.test(document.body.innerText)) return null;
+    var code = all('input:not([type=hidden]):not([type=email]):not([type=checkbox]):not([type=radio])').filter(function (el) {
+      return el.autocomplete === "one-time-code" || /code|otp/i.test(describe(el));
+    })[0];
+    return { name: "email", el: code || clickable(/enter .*code/i), text: code ? "Type the code here" : "Tap to enter the code" };
+  }
   function step() {
     // The provider hands over to Via-MX's own sign-in page to finish connecting.
     if (location.hostname === new URL(guide.url).hostname) return { name: "finish", el: null, text: "" };
+    var waiting = waitingForEmail();
+    if (waiting) return waiting;
     if (loggedOut()) {
       var email = all('input[type="email"],input[name="email"],input[name="username"],input[autocomplete="email"]')[0];
       return { name: "login", el: email || clickable(LOGIN), text: email ? "Log in with your email" : "Log in here" };
@@ -350,9 +363,10 @@ const INSTALL_SCRIPT = `
   function tick() {
     if (!guide || !allowed(guide.hosts)) return;
     var now = step();
-    if (now.el && (guide.active || now.name === "login") && covered(now.el)) now = blocked(topDialog());
+    var signingIn = now.name === "login" || now.name === "email";
+    if (now.el && (guide.active || signingIn) && covered(now.el)) now = blocked(topDialog());
     if (now.name !== lastStep) { lastStep = now.name; post({ type: "viamx-step", step: now.name }); }
-    point(guide.active || now.name === "login" ? now.el : null, now.text);
+    point(guide.active || signingIn || now.name === "blocked" ? now.el : null, now.text);
     if (guide.active && now.tap && now.el) autoTap(now.el);
   }
   setInterval(tick, 500);
