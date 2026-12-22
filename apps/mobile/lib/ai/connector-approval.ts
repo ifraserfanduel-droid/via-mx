@@ -42,7 +42,7 @@ export function isConnectorSettingsPage(pageUrl: string, provider: PreferredAi):
   try {
     const { protocol, hostname, pathname, hash } = new URL(pageUrl);
     if (protocol !== "https:" || hostname.replace(/^www\./, "") !== settings.host) return false;
-    return settings.path.test(pathname) || settings.hash?.test(hash) === true;
+    return settings.path.test(pathname) || (pathname === "/" && settings.hash?.test(hash) === true);
   } catch {
     return false;
   }
