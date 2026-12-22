@@ -4,6 +4,7 @@ import { useRouter } from "expo-router";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 
 import { StoredIcon } from "@/components/icons/ViaIcon";
+import { blockMapOwner, blockedUserIds, confirmBlock, promptReport, unblockEveryone } from "@/lib/moderation/moderation";
 import { discoverPublicMaps } from "@/lib/profile/discover";
 import { useTheme } from "@/providers/ThemeProvider";
 
@@ -21,6 +22,18 @@ export function DiscoverPanel({
   const [maps, setMaps] = useState<DiscoverMap[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(true);
+  const [reloadKey, setReloadKey] = useState(0);
+  const [hasBlocks, setHasBlocks] = useState(false);
+
+  useEffect(() => {
+    let cancel = false;
+    void blockedUserIds().then((ids) => {
+      if (!cancel) setHasBlocks(ids.size > 0);
+    });
+    return () => {
+      cancel = true;
+    };
+  }, [reloadKey]);
 
   useEffect(() => {
     let cancel = false;
@@ -41,7 +54,7 @@ export function DiscoverPanel({
     return () => {
       cancel = true;
     };
-  }, [allCities, city]);
+  }, [allCities, city, reloadKey]);
 
   return (
     <ScrollView contentContainerStyle={styles.scroll}>
@@ -100,15 +113,38 @@ export function DiscoverPanel({
                 Public page
               </Text>
             </Pressable>
+            <Pressable onPress={() => promptReport({ mapId: map.id }, "this map")} accessibilityRole="button">
+              <Text style={[styles.quiet, { color: theme.muted }]}>Report</Text>
+            </Pressable>
+            <Pressable
+              onPress={() =>
+                confirmBlock(`You will no longer see maps by ${map.creatorName} in Discover.`, async () => {
+                  await blockMapOwner(map.id);
+                  setReloadKey((key) => key + 1);
+                })
+              }
+              accessibilityRole="button"
+            >
+              <Text style={[styles.quiet, { color: theme.muted }]}>Block</Text>
+            </Pressable>
           </View>
         </View>
       ))}
+      {hasBlocks ? (
+        <Pressable
+          onPress={() => void unblockEveryone().then(() => setReloadKey((key) => key + 1))}
+          accessibilityRole="button"
+        >
+          <Text style={[styles.quiet, { color: theme.muted }]}>Unblock everyone</Text>
+        </Pressable>
+      ) : null}
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
   scroll: { padding: 16, paddingBottom: 40 },
+  quiet: { fontFamily: "PixelifySans_400Regular", fontSize: 14, textDecorationLine: "underline" },
   filters: { flexDirection: "row", gap: 8, marginBottom: 12, alignItems: "center" },
   input: {
     flex: 1,

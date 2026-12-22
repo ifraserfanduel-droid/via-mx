@@ -1,12 +1,12 @@
 import { Redirect } from "expo-router";
 import { useState } from "react";
-import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { EmailSignIn } from "@/components/EmailSignIn";
+import { LegalLinks } from "@/components/LegalLinks";
 import { ViaMxLogo } from "@/components/brand/ViaMxLogo";
 import { SocialSignInButtons } from "@/components/SocialSignInButtons";
-import { webAppOrigin } from "@/lib/env-web";
 import { useAuth } from "@/providers/AuthProvider";
 import { useTheme } from "@/providers/ThemeProvider";
 
@@ -55,13 +55,7 @@ export default function LoginScreen() {
             {error}
           </Text>
         ) : null}
-        <View style={styles.legal}>
-          {(["terms", "privacy"] as const).map((page) => (
-            <Pressable key={page} accessibilityRole="link" onPress={() => void Linking.openURL(`${webAppOrigin()}/${page}`)}>
-              <Text style={[styles.legalLink, { color: theme.muted }]}>{page === "terms" ? "Terms" : "Privacy"}</Text>
-            </Pressable>
-          ))}
-        </View>
+        <LegalLinks />
       </ScrollView>
     </SafeAreaView>
   );
@@ -81,16 +75,6 @@ const styles = StyleSheet.create({
     paddingTop: 48,
     paddingBottom: 24,
     gap: 20,
-  },
-  legal: {
-    flexDirection: "row",
-    justifyContent: "center",
-    gap: 24,
-  },
-  legalLink: {
-    fontSize: 14,
-    textDecorationLine: "underline",
-    fontFamily: "PixelifySans_400Regular",
   },
   brandHeader: {
     alignItems: "center",

@@ -12,6 +12,7 @@ import { DomainError } from "@via-mx/shared/domain/errors";
 import { assertCoord } from "@via-mx/shared/domain/text";
 import * as Crypto from "expo-crypto";
 
+import { blockedUserIds } from "@/lib/moderation/moderation";
 import { getSupabase } from "@/lib/supabase";
 
 type Row = Record<string, unknown>;
@@ -137,8 +138,9 @@ export async function listTripPeople(
 }
 
 export async function listLocationPins(mapId: string, userId: string, yourLabel: string): Promise<PersonPin[]> {
-  const [{ members }, rows] = await Promise.all([
+  const [{ members }, blocked, rows] = await Promise.all([
     listTripPeople(mapId, userId, yourLabel),
+    blockedUserIds(),
     getSupabase()
       .from("map_member_locations")
       .select("*")
@@ -152,7 +154,7 @@ export async function listLocationPins(mapId: string, userId: string, yourLabel:
   const byUser = new Map(members.map((member) => [member.userId, member]));
   const pins: PersonPin[] = [];
   for (const row of rows) {
-    if (!isRecentLocation(row.updatedAt)) continue;
+    if (blocked.has(row.userId) || !isRecentLocation(row.updatedAt)) continue;
     const person = byUser.get(row.userId);
     pins.push({
       userId: row.userId,

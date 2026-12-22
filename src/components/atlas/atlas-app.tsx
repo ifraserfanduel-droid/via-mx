@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 
 import { AskAi } from "@/components/atlas/ask-ai";
 import { DeleteAccountButton } from "@/components/auth/delete-account-button";
+import { LegalLinks } from "@/components/legal/legal-links";
 import { BottomSheet, type SheetSnap } from "@/components/atlas/bottom-sheet";
 import { DaysPanel } from "@/components/atlas/days-panel";
 import { DiscoverPanel } from "@/components/atlas/discover-panel";
@@ -770,6 +771,7 @@ export function AtlasApp({
             </form>
           ) : null}
           {boot.mode === "supabase" ? <DeleteAccountButton /> : null}
+          <LegalLinks />
         </Modal>
       ) : null}
       {dialog === "new" ? (
