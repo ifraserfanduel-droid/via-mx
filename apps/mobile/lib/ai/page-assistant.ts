@@ -291,11 +291,26 @@ const INSTALL_SCRIPT = `
     })[0];
     return { name: "email", el: code || clickable(/enter .*code/i), text: code ? "Type the code here" : "Tap to enter the code" };
   }
+  var OTHER_WAY = /^(try another (way|method)|use another (way|method)|choose another (way|method)|other (ways|options)( to (sign|log) ?in)?|(use|continue with|sign in with|log in with) (your |a |an )?(password|email( code)?|one-time code)( instead)?|email (me )?(a )?code)$/i;
+  /** Screens in the middle of signing in: a passkey dead end, a password, or a two-step code. */
+  function signInScreen() {
+    if (!loggedOut() && !/login|log-in|auth|mfa|verify|challenge|passkey/i.test(location.pathname)) return null;
+    var emailEmpty = all('input[type="email"],input[name="email"],input[autocomplete="email"]').some(function (el) { return !el.value; });
+    var other = !emailEmpty && /passkey|security key/i.test(document.body.innerText) && clickable(OTHER_WAY);
+    if (other) return { name: "login", el: other, text: "Use another way" };
+    var password = all('input[type="password"]').filter(function (el) { return !el.value; })[0];
+    if (password) return { name: "login", el: password, text: "Type your password" };
+    var code = all('input[autocomplete="one-time-code"]').filter(function (el) { return !el.value; })[0];
+    if (code) return { name: "login", el: code, text: "Type the code here" };
+    return null;
+  }
   function step() {
     // The provider hands over to Via-MX's own sign-in page to finish connecting.
     if (location.hostname === new URL(guide.url).hostname) return { name: "finish", el: null, text: "" };
     var waiting = waitingForEmail();
     if (waiting) return waiting;
+    var screen = signInScreen();
+    if (screen) return screen;
     if (loggedOut()) {
       var email = all('input[type="email"],input[name="email"],input[name="username"],input[autocomplete="email"]')[0];
       return { name: "login", el: email || clickable(LOGIN), text: email ? "Log in with your email" : "Log in here" };
@@ -400,6 +415,27 @@ const INSTALL_SCRIPT = `
 function callAssistant(call: string): string {
   return `${INSTALL_SCRIPT}\nwindow.__viamx.${call};\ntrue;`;
 }
+
+/**
+ * Passkeys only work in an app for sites that app owns, so an AI provider's passkey prompt dead-ends here.
+ * Reporting them as unavailable makes the site offer a password or an emailed code instead.
+ */
+export const NO_PASSKEYS_SCRIPT = `
+(function () {
+  try { Object.defineProperty(window, "PublicKeyCredential", { value: undefined, configurable: true }); } catch (e) {}
+  var store = navigator.credentials;
+  if (!store) return;
+  ["get", "create"].forEach(function (name) {
+    var original = store[name] && store[name].bind(store);
+    if (!original) return;
+    store[name] = function (options) {
+      if (options && options.publicKey) return Promise.reject(new DOMException("Passkeys are not available here", "NotAllowedError"));
+      return original(options);
+    };
+  });
+})();
+true;
+`;
 
 export type FillJob = { id: string; text: string; onlyIfEmpty: boolean; timeout: number };
 

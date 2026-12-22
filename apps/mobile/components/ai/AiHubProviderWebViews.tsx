@@ -17,6 +17,7 @@ import {
   confirmScript,
   fillScript,
   guideScript,
+  NO_PASSKEYS_SCRIPT,
   parsePageMessage,
   type FillJob,
   type SetupStep,
@@ -386,7 +387,7 @@ function ProviderWebViewLayer({
         nestedScrollEnabled
         cacheEnabled
         startInLoadingState={false}
-        injectedJavaScriptBeforeContentLoaded={oauthInjection ?? ""}
+        injectedJavaScriptBeforeContentLoaded={NO_PASSKEYS_SCRIPT + (oauthInjection ?? "")}
         injectedJavaScript={oauthInjection ?? ""}
         onLoadStart={onLoadStart}
         onLoadProgress={({ nativeEvent }) => onLoadProgress(nativeEvent.progress)}
