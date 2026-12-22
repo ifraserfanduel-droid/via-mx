@@ -2,7 +2,7 @@
 
 ## Fields
 - Name: Via-MX
-- Subtitle (30 max): Trip maps and city guides
+- Subtitle (30 max): Plan trips with your own AI
 - Primary category: Travel
 - Price: Free
 - Keywords (100 max): trip planner,itinerary,travel map,city guide,places,food map,group trip,visited,saved places,route
@@ -16,17 +16,20 @@ providers the app links to are not available there. The listing and the app are 
 Distribution in the EU needs the trader status declaration.
 
 ## Description
-Keep every place you want to go on your own map.
+Your AI plans it. Around everyone going.
 
-Via-MX turns saved places into trips and hometown guides you can actually use.
+Tell Via-MX what you love to eat, see and avoid. Then use your own AI to research and build your trip, and save the best finds to a map. Invite friends and plan it together.
 
+- Bring your own AI: ask Claude, ChatGPT, Grok or Gemini about your trip
+- Connect your AI so it can read your map and add places to it
+- On shared trips, a connected AI can see everyone's dietary needs and dealbreakers
 - Save places into lists, with notes and where you heard about them
 - Plan each day and see it as a route
 - Mark places visited and keep a record of where you have been
-- Share a trip by invite link and plan it together
 - Share your location with your group while the app is open
 - Browse public maps from other travellers
-- Ask Claude, ChatGPT, Grok or Gemini for ideas about your trip
+
+You need your own AI account. Whether it can connect to your maps depends on your AI provider and plan.
 
 Your maps are the same on your phone and on the web.
 

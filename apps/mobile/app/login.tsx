@@ -34,7 +34,7 @@ export default function LoginScreen() {
         <View style={styles.brandHeader}>
           <ViaMxLogo variant="horizontal" height={40} />
           <Text style={[styles.kicker, { color: theme.lilac, fontFamily: "PixelifySans_600SemiBold" }]}>
-            Trips and city guides
+            Plan trips with your own AI
           </Text>
         </View>
         <Text style={[styles.body, { color: theme.muted, fontFamily: "PixelifySans_400Regular" }]}>
