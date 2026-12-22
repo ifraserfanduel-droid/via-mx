@@ -10,6 +10,11 @@
 - Privacy policy URL: https://via-mx.vercel.app/privacy
 - Marketing URL: https://via-mx.vercel.app
 
+## Availability
+All countries and regions except China mainland. It needs a Chinese ICP filing, and Google Maps and the AI
+providers the app links to are not available there. The listing and the app are in English only for 1.0.
+Distribution in the EU needs the trader status declaration.
+
 ## Description
 Keep every place you want to go on your own map.
 
