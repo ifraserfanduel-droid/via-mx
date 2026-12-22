@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { isViaMxResource } from "./oauth-params.ts";
+import { isViaMxResource } from "./oauth-params";
 
 const ORIGIN = "https://via-mx.vercel.app";
 
