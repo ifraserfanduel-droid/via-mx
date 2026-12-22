@@ -14,6 +14,7 @@ import { logHubWebView } from "@/lib/ai/hub-webview-log";
 import {
   canFillPage,
   canGuidePage,
+  confirmScript,
   fillScript,
   guideScript,
   parsePageMessage,
@@ -66,6 +67,7 @@ export function AiHubProviderWebViews({
   fillJob,
   onFillResult,
   guide,
+  linkConfirms,
   onSetupStep,
   onUrlChange,
 }: {
@@ -83,6 +85,8 @@ export function AiHubProviderWebViews({
   onFillResult: (provider: PreferredAi, id: string, ok: boolean) => void;
   /** Connector walkthrough for the active provider; null once it is connected. */
   guide: { active: boolean } | null;
+  /** Goes up each time the user confirms the filled-in connector link. */
+  linkConfirms: number;
   onSetupStep: (provider: PreferredAi, step: SetupStep) => void;
   onUrlChange: (provider: PreferredAi, url: string) => void;
 }) {
@@ -161,6 +165,14 @@ export function AiHubProviderWebViews({
   useEffect(() => {
     runAssistant();
   }, [runAssistant]);
+
+  const handledConfirmsRef = useRef(linkConfirms);
+  useEffect(() => {
+    if (linkConfirms === handledConfirmsRef.current) return;
+    handledConfirmsRef.current = linkConfirms;
+    if (!activeProvider || !canGuidePage(activeProvider, pageUrlRef.current[activeProvider] ?? "", MCP_URL)) return;
+    webRefs.current[activeProvider]?.injectJavaScript(confirmScript());
+  }, [activeProvider, linkConfirms]);
 
   const onPageMessage = useCallback(
     (provider: PreferredAi, event: WebViewMessageEvent) => {

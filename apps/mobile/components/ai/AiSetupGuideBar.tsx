@@ -21,7 +21,8 @@ function message(step: SetupStep, name: string, provider: PreferredAi, guiding: 
   if (!guiding) return `Is Via-MX connected to ${name} yet?`;
   if (step === "go") return `Next, open the ${name} page where you add Via-MX.`;
   if (step === "add") return `Tapping through for you. If it stops: ${ADD_HINT[provider]}`;
-  if (step === "form") return "We fill in the Via-MX link for you. Check it, then follow the arrow.";
+  if (step === "check") return "We filled in the Via-MX link. If it looks right, tap Link is right.";
+  if (step === "form") return "Follow the arrow to finish adding Via-MX.";
   return "Via-MX is on the list. Connect it and sign in, then tap Done.";
 }
 
@@ -34,6 +35,7 @@ export function AiSetupGuideBar({
   onStart,
   onOpenSetup,
   onDone,
+  onConfirmLink,
   onHeight,
 }: {
   provider: PreferredAi;
@@ -43,6 +45,7 @@ export function AiSetupGuideBar({
   onStart: () => void;
   onOpenSetup: () => void;
   onDone: () => void;
+  onConfirmLink: () => void;
   onHeight: (height: number) => void;
 }) {
   const theme = useTheme();
@@ -55,7 +58,9 @@ export function AiSetupGuideBar({
       ? { label: "Set it up for me", onPress: onStart }
       : step === "go"
         ? { label: "Take me there", onPress: onOpenSetup }
-        : {
+        : step === "check"
+          ? { label: "Link is right", onPress: onConfirmLink }
+          : {
             label: copied ? "Copied" : "Copy link",
             onPress: () => {
               void Clipboard.setStringAsync(MCP_URL).then(() => setCopied(true));

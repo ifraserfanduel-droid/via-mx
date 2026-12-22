@@ -96,6 +96,7 @@ export function AiHubSheet({
   const [setupStep, setSetupStep] = useState<Partial<Record<PreferredAi, SetupStep>>>({});
   const [guiding, setGuiding] = useState<Partial<Record<PreferredAi, boolean>>>({});
   const [guideBarHeight, setGuideBarHeight] = useState(0);
+  const [linkConfirms, setLinkConfirms] = useState(0);
   const liveUrlRef = useRef<Partial<Record<PreferredAi, string>>>({});
   const threadRef = useRef<Partial<Record<PreferredAi, string>>>({});
   const promptCountRef = useRef(0);
@@ -329,6 +330,7 @@ export function AiHubSheet({
         onStart={() => setGuiding((prev) => ({ ...prev, [activeProvider]: true }))}
         onOpenSetup={() => loadInProvider(activeProvider, SETUP_URL[activeProvider])}
         onDone={() => markConnected(activeProvider)}
+        onConfirmLink={() => setLinkConfirms((count) => count + 1)}
         onHeight={setGuideBarHeight}
       />
     ) : null;
@@ -453,6 +455,7 @@ export function AiHubSheet({
                 fillJob={fillJob}
                 onFillResult={onFillResult}
                 guide={guide}
+                linkConfirms={linkConfirms}
                 onSetupStep={onSetupStep}
                 onUrlChange={onUrlChange}
               />

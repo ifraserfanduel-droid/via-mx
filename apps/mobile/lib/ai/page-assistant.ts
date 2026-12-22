@@ -49,13 +49,13 @@ export function canGuidePage(provider: PreferredAi, pageUrl: string, mcpUrl: str
 }
 
 /** Where the user is in connecting Via-MX, as seen from the provider's page. */
-export type SetupStep = "blocked" | "login" | "go" | "add" | "form" | "finish";
+export type SetupStep = "blocked" | "login" | "go" | "add" | "form" | "check" | "finish";
 
 export type PageMessage =
   | { type: "viamx-fill"; id: string; ok: boolean }
   | { type: "viamx-step"; step: SetupStep };
 
-const SETUP_STEPS: readonly SetupStep[] = ["blocked", "login", "go", "add", "form", "finish"];
+const SETUP_STEPS: readonly SetupStep[] = ["blocked", "login", "go", "add", "form", "check", "finish"];
 
 /** Pages can post anything, so accept only the two shapes we send. */
 export function parsePageMessage(raw: string): PageMessage | null {
@@ -278,6 +278,8 @@ const INSTALL_SCRIPT = `
   };
   // Only labels that open a menu or name a custom connector. A plain "Add" could install something else.
   var SAFE_TAP = /custom (connector|mcp|app)|^connected apps$|^personal intelligence$|^settings( .*)?$|^(main menu|open sidebar|menu)$/i;
+  var SUBMIT = /^(add|connect|create|save|continue|next|submit|done)( (custom )?(connector|server|plugin|app))?$/i;
+  var linkField = null;
   function step() {
     // The provider hands over to Via-MX's own sign-in page to finish connecting.
     if (location.hostname === new URL(guide.url).hostname) return { name: "finish", el: null, text: "" };
@@ -290,19 +292,20 @@ const INSTALL_SCRIPT = `
     var inputs = all("input:not([type=checkbox]):not([type=radio]):not([type=search]),textarea", dialog);
     var url = inputs.filter(function (el) { return el.type === "url" || /\\burl\\b/i.test(describe(el)); })[0];
     if (url) {
+      linkField = url;
       var box = url.closest('[role="dialog"],dialog,form') || document.documentElement;
       var name = inputs.filter(function (el) { return el !== url && box.contains(el) && /\\bname\\b/i.test(describe(el)); })[0];
       if (guide.active && !url.value && !url.__viamx) { url.__viamx = true; setValue(url, guide.url); }
       if (guide.active && name && !name.value && !name.__viamx) { name.__viamx = true; setValue(name, guide.name); }
-      if (!url.value) return { name: "form", el: url, text: "Paste the Via-MX link here" };
+      if (url.value.trim() !== guide.url) return { name: "form", el: url, text: "Paste the Via-MX link here" };
+      if (!url.__viamxOk) return { name: "check", el: url, text: "Check the link" };
       var consent = all('input[type="checkbox"],[role="checkbox"]').filter(function (el) {
         return box.contains(el) && !el.checked && el.getAttribute("aria-checked") !== "true";
       })[0];
       if (consent) return { name: "form", el: consent, text: "Read this, then tick it" };
-      var submit = all("button", box).filter(function (el) {
-        return box.contains(el) && /^(add|connect|create|save|continue)$/i.test(label(el));
-      })[0];
-      return { name: "form", el: submit || url, text: submit ? "Now tap " + label(submit) : "Check the link" };
+      var submit = all("button", box).filter(function (el) { return SUBMIT.test(label(el)); })[0] ||
+        all('button[type="submit"],input[type="submit"]', box)[0];
+      return { name: "form", el: submit || null, text: submit ? "Now tap " + (label(submit) || "this") : "" };
     }
     var listed = all("p,span,div,h2,h3,h4,button,a").filter(function (el) {
       return !root || !root.contains(el) ? /^via-?mx$/i.test(compact(el.innerText)) : false;
@@ -364,6 +367,11 @@ const INSTALL_SCRIPT = `
 
   window.__viamx = {
     fill: fill,
+    confirm: function () {
+      if (linkField) linkField.__viamxOk = true;
+      lastStep = null;
+      tick();
+    },
     guide: function (next) {
       guide = next;
       lastStep = null;
@@ -383,6 +391,11 @@ export type FillJob = { id: string; text: string; onlyIfEmpty: boolean; timeout:
 
 export function fillScript(provider: PreferredAi, job: FillJob): string {
   return callAssistant(`fill(${JSON.stringify({ ...job, hosts: CHAT_HOSTS[provider] })})`);
+}
+
+/** The user has checked the filled-in link, so point at what comes next. */
+export function confirmScript(): string {
+  return callAssistant("confirm()");
 }
 
 /** `active` draws the full walkthrough; otherwise only the log-in highlight shows. */
