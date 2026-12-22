@@ -8,14 +8,21 @@ const plugins: ExpoConfig["plugins"] = [
   "expo-font",
   "expo-apple-authentication",
   [
+    "react-native-maps",
+    {
+      iosGoogleMapsApiKey: process.env.EXPO_PUBLIC_GOOGLE_MAPS_API_KEY,
+      androidGoogleMapsApiKey: process.env.EXPO_PUBLIC_GOOGLE_MAPS_API_KEY,
+    },
+  ],
+  [
     "expo-splash-screen",
     {
-      backgroundColor: "#F0F7FA",
+      backgroundColor: "#C3CDB7",
       image: "./assets/splash-icon.png",
       imageWidth: 200,
       dark: {
-        image: "./assets/splash-icon.png",
-        backgroundColor: "#0F172A",
+        image: "./assets/splash-icon-dark.png",
+        backgroundColor: "#10160E",
       },
     },
   ],
@@ -50,8 +57,8 @@ const config: ExpoConfig = {
     supportsTablet: true,
     bundleIdentifier: "com.inactra.viamx",
     usesAppleSignIn: true,
-    config: {
-      googleMapsApiKey: process.env.EXPO_PUBLIC_GOOGLE_MAPS_API_KEY,
+    infoPlist: {
+      ITSAppUsesNonExemptEncryption: false,
     },
   },
   android: {
@@ -62,7 +69,7 @@ const config: ExpoConfig = {
       },
     },
     adaptiveIcon: {
-      backgroundColor: "#F0F7FA",
+      backgroundColor: "#C3CDB7",
       foregroundImage: "./assets/android-icon-foreground.png",
       backgroundImage: "./assets/android-icon-background.png",
       monochromeImage: "./assets/android-icon-monochrome.png",
