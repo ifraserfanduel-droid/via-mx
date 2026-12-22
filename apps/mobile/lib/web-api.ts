@@ -25,6 +25,14 @@ async function apiJson<T>(path: string, init?: RequestInit): Promise<T> {
   return body;
 }
 
+/** Approves an AI connector with the app's own sign-in, returning the provider's callback address. */
+export async function approveConnector(fields: Record<string, string>) {
+  return apiJson<{ redirectUrl: string }>("/api/oauth/authorize/app", {
+    method: "POST",
+    body: JSON.stringify(fields),
+  });
+}
+
 export async function previewImportedLink(mapId: string, url: string) {
   return apiJson<{ preview: unknown; query: string | null; results: unknown[] }>(`/api/maps/${mapId}/sources/preview`, {
     method: "POST",

@@ -45,6 +45,11 @@ async function actorFromSupabaseAccessToken(accessToken: string): Promise<Actor 
 export async function getActorForRequest(request: Request): Promise<Actor | null> {
   const cookieActor = await getActor();
   if (cookieActor) return cookieActor;
+  return getActorFromBearer(request);
+}
+
+/** The bearer token only, ignoring any cookie session. */
+export async function getActorFromBearer(request: Request): Promise<Actor | null> {
   const header = request.headers.get("Authorization");
   if (!header?.startsWith("Bearer ")) return null;
   const token = header.slice("Bearer ".length).trim();
