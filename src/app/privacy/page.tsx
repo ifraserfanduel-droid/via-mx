@@ -15,6 +15,7 @@ export default function Page() {
       <h2>What we keep</h2>
       <ul>
         <li>Account: your email address, display name and the sign-in provider you used (Apple, Google or email).</li>
+        <li>Usage: how many place searches and look-ups you make each month, to apply the free limit.</li>
         <li>Your content: maps, places, lists, notes, itineraries, links you import and visited places.</li>
         <li>
           Taste profile, if you fill it in: home city, budget, pace, interests, companions and dietary needs. Dietary
