@@ -49,13 +49,13 @@ export function canGuidePage(provider: PreferredAi, pageUrl: string, mcpUrl: str
 }
 
 /** Where the user is in connecting Via-MX, as seen from the provider's page. */
-export type SetupStep = "blocked" | "login" | "go" | "add" | "form" | "finish";
+export type SetupStep = "blocked" | "login" | "email" | "go" | "add" | "form" | "check" | "finish";
 
 export type PageMessage =
   | { type: "viamx-fill"; id: string; ok: boolean }
   | { type: "viamx-step"; step: SetupStep };
 
-const SETUP_STEPS: readonly SetupStep[] = ["blocked", "login", "go", "add", "form", "finish"];
+const SETUP_STEPS: readonly SetupStep[] = ["blocked", "login", "email", "go", "add", "form", "check", "finish"];
 
 /** Pages can post anything, so accept only the two shapes we send. */
 export function parsePageMessage(raw: string): PageMessage | null {
@@ -102,9 +102,9 @@ export function launchRoute(input: { onThread: boolean; onNewChat: boolean; hasT
 }
 
 /**
- * Runs inside provider pages. Only fills text and draws a highlight: it never sends a message,
- * ticks a box or presses a button for the user. DOM is built without innerHTML because Gemini
- * enforces Trusted Types.
+ * Runs inside provider pages. Fills text and draws a highlight. Once the user starts the setup it
+ * also taps menus that lead to the custom connector form. It never sends a message, ticks a box,
+ * submits the form or approves access: those stay with the user. DOM is built without innerHTML because Gemini enforces Trusted Types.
  */
 const INSTALL_SCRIPT = `
 (function () {
@@ -126,12 +126,12 @@ const INSTALL_SCRIPT = `
     var s = getComputedStyle(el);
     return s.visibility !== "hidden" && s.display !== "none" && s.opacity !== "0";
   }
-  function all(selector) {
-    return Array.prototype.slice.call(document.querySelectorAll(selector)).filter(visible);
+  function all(selector, scope) {
+    return Array.prototype.slice.call((scope || document).querySelectorAll(selector)).filter(visible);
   }
   function label(el) { return compact(el.innerText) || compact(el.getAttribute("aria-label")); }
-  function clickable(pattern) {
-    return all(CLICKABLE).filter(function (el) {
+  function clickable(pattern, scope) {
+    return all(CLICKABLE, scope).filter(function (el) {
       return pattern.test(label(el)) || pattern.test(compact(el.getAttribute("aria-label")));
     })[0] || null;
   }
@@ -196,12 +196,19 @@ const INSTALL_SCRIPT = `
     })();
   }
 
+  var DISMISS = /^(close( dialog| modal)?|dismiss|not now|no,? thanks|maybe later|skip( for now)?|got it|reject( all)?|decline|x|\\u00D7|\\u2715)$/i;
+  var DIALOGS = 'dialog[open],[role="dialog"],[role="alertdialog"],[aria-modal="true"]';
+  var OURS = /connector|plugin|\\bmcp\\b|connected apps|via-?mx/i;
+  /** The pop-up on top, if any. Later in the page means drawn later. */
+  function topDialog() { return all(DIALOGS).pop() || null; }
+
   var root = null, ring = null, tip = null, guide = null, lastStep = null, scrolledTo = null;
   function build() {
     root = document.createElement("div");
     root.setAttribute("data-viamx-guide", "");
     root.setAttribute("aria-hidden", "true");
-    root.style.cssText = "position:fixed;inset:0;pointer-events:none;z-index:2147483647;display:none";
+    root.style.cssText = "position:fixed;inset:0;width:100vw;height:100vh;max-width:none;max-height:none;margin:0;padding:0;" +
+      "border:0;background:transparent;overflow:visible;pointer-events:none;z-index:2147483647;display:none";
     ring = document.createElement("div");
     ring.style.cssText = "position:absolute;box-sizing:border-box;border:4px solid " + PINK +
       ";box-shadow:0 0 0 3px #fff,0 0 0 9999px rgba(0,0,0,.45)";
@@ -216,6 +223,20 @@ const INSTALL_SCRIPT = `
         { duration: 700, iterations: Infinity, direction: "alternate", easing: "steps(3)" });
     }
   }
+  var stacked = null;
+  /** Keeps the guide above pop-ups, including ones the browser draws over every z-index. */
+  function raise() {
+    var open = all(DIALOGS);
+    var key = open.length ? open[open.length - 1] : document.body;
+    var last = document.documentElement.lastElementChild === root;
+    if (stacked === key && last) return;
+    stacked = key;
+    document.documentElement.appendChild(root);
+    if (!root.showPopover) return;
+    root.setAttribute("popover", "manual");
+    try { root.hidePopover(); } catch (e) {}
+    try { root.showPopover(); } catch (e) {}
+  }
   function point(el, text) {
     if (!root) build();
     if (!el) { root.style.display = "none"; return; }
@@ -226,6 +247,7 @@ const INSTALL_SCRIPT = `
       r = el.getBoundingClientRect();
     }
     root.style.display = "block";
+    raise();
     ring.style.left = Math.max(2, r.left - 6) + "px";
     ring.style.top = r.top - 6 + "px";
     ring.style.width = Math.min(innerWidth - 4, r.width + 12) + "px";
@@ -234,7 +256,8 @@ const INSTALL_SCRIPT = `
     tip.textContent = below ? "\\u25B2 " + text : text + " \\u25BC";
     var width = tip.offsetWidth;
     tip.style.left = Math.min(Math.max(8, r.left + r.width / 2 - width / 2), innerWidth - width - 8) + "px";
-    tip.style.top = (below ? r.bottom + 18 : r.top - tip.offsetHeight - 24) + "px";
+    var top = below ? r.bottom + 18 : r.top - tip.offsetHeight - 24;
+    tip.style.top = Math.min(Math.max(8, top), innerHeight - tip.offsetHeight - 8) + "px";
   }
 
   function describe(input) {
@@ -253,30 +276,49 @@ const INSTALL_SCRIPT = `
     gemini: [/custom (app|mcp)|add (an? )?(custom )?app/i, /^connected apps$/i, /^personal intelligence$/i,
       /^settings( .*)?$/i, /^(main menu|open sidebar|menu)$/i]
   };
+  // Only labels that open a menu or name a custom connector. A plain "Add" could install something else.
+  var SAFE_TAP = /custom (connector|mcp|app)|^connected apps$|^personal intelligence$|^settings( .*)?$|^(main menu|open sidebar|menu)$/i;
+  var SUBMIT = /^(add|connect|create|save|continue|next|submit|done)( (custom )?(connector|server|plugin|app))?$/i;
+  var linkField = null;
+  var SENT = /check your (e-?mail|inbox)|(sent|emailed) (you )?(a |an )?([a-z-]+ )?(link|code)|(link|code) (was )?sent to|verification code|enter (the |your )?code|click the link/i;
+  /** After the email address is sent, the next step is in the user's inbox, not on a log-in button. */
+  function waitingForEmail() {
+    if (!loggedOut() && !/login|magic|verify|auth/i.test(location.pathname)) return null;
+    if (all('input[type="email"],input[name="email"],input[autocomplete="email"]').some(function (el) { return !el.value; })) return null;
+    if (!SENT.test(document.body.innerText)) return null;
+    var code = all('input:not([type=hidden]):not([type=email]):not([type=checkbox]):not([type=radio])').filter(function (el) {
+      return el.autocomplete === "one-time-code" || /code|otp/i.test(describe(el));
+    })[0];
+    return { name: "email", el: code || clickable(/enter .*code/i), text: code ? "Type the code here" : "Tap to enter the code" };
+  }
   function step() {
     // The provider hands over to Via-MX's own sign-in page to finish connecting.
     if (location.hostname === new URL(guide.url).hostname) return { name: "finish", el: null, text: "" };
+    var waiting = waitingForEmail();
+    if (waiting) return waiting;
     if (loggedOut()) {
       var email = all('input[type="email"],input[name="email"],input[name="username"],input[autocomplete="email"]')[0];
       return { name: "login", el: email || clickable(LOGIN), text: email ? "Log in with your email" : "Log in here" };
     }
     if (!onSetupPage()) return { name: "go", el: null, text: "" };
-    var inputs = all("input:not([type=checkbox]):not([type=radio]):not([type=search]),textarea");
+    var dialog = topDialog();
+    var inputs = all("input:not([type=checkbox]):not([type=radio]):not([type=search]),textarea", dialog);
     var url = inputs.filter(function (el) { return el.type === "url" || /\\burl\\b/i.test(describe(el)); })[0];
     if (url) {
-      var box = url.closest('[role="dialog"],dialog,form') || document.body;
+      linkField = url;
+      var box = url.closest('[role="dialog"],dialog,form') || document.documentElement;
       var name = inputs.filter(function (el) { return el !== url && box.contains(el) && /\\bname\\b/i.test(describe(el)); })[0];
       if (guide.active && !url.value && !url.__viamx) { url.__viamx = true; setValue(url, guide.url); }
       if (guide.active && name && !name.value && !name.__viamx) { name.__viamx = true; setValue(name, guide.name); }
-      if (!url.value) return { name: "form", el: url, text: "Paste the Via-MX link here" };
+      if (url.value.trim() !== guide.url) return { name: "form", el: url, text: "Paste the Via-MX link here" };
+      if (!url.__viamxOk) return { name: "check", el: url, text: "Check the link" };
       var consent = all('input[type="checkbox"],[role="checkbox"]').filter(function (el) {
         return box.contains(el) && !el.checked && el.getAttribute("aria-checked") !== "true";
       })[0];
       if (consent) return { name: "form", el: consent, text: "Read this, then tick it" };
-      var submit = all("button").filter(function (el) {
-        return box.contains(el) && /^(add|connect|create|save|continue)$/i.test(label(el));
-      })[0];
-      return { name: "form", el: submit || url, text: submit ? "Now tap " + label(submit) : "Check the link" };
+      var submit = all("button", box).filter(function (el) { return SUBMIT.test(label(el)); })[0] ||
+        all('button[type="submit"],input[type="submit"]', box)[0];
+      return { name: "form", el: submit || null, text: submit ? "Now tap " + (label(submit) || "this") : "" };
     }
     var listed = all("p,span,div,h2,h3,h4,button,a").filter(function (el) {
       return !root || !root.contains(el) ? /^via-?mx$/i.test(compact(el.innerText)) : false;
@@ -290,10 +332,17 @@ const INSTALL_SCRIPT = `
     }
     var targets = ADD[guide.provider];
     for (var t = 0; t < targets.length; t++) {
-      var hit = clickable(targets[t]);
-      if (hit) return { name: "add", el: hit, text: "Tap here" };
+      var hit = clickable(targets[t], dialog);
+      if (hit) return { name: "add", el: hit, text: "Tap here", tap: SAFE_TAP.test(label(hit)) };
     }
+    // A pop-up that has nothing to do with connectors is in the way: show how to close it.
+    if (dialog && !OURS.test(dialog.innerText)) return blocked(dialog);
     return { name: "add", el: null, text: "" };
+  }
+  /** Points at the way out of a pop-up. The user closes it: it may be asking for consent. */
+  function blocked(scope) {
+    var close = clickable(DISMISS, scope);
+    return { name: "blocked", el: close, text: "Close this first" };
   }
   /** True when a pop-up such as a cookie notice sits on top of the target. */
   function covered(el) {
@@ -301,20 +350,46 @@ const INSTALL_SCRIPT = `
     var top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
     return !!top && !el.contains(top) && !top.contains(el) && !(el.labels && Array.prototype.some.call(el.labels, function (l) { return l.contains(top); }));
   }
+  var taps = 0, ready = null, readyAt = 0;
+  /** Presses a target once, after it has been highlighted for a moment so the user can follow. */
+  function autoTap(el) {
+    if (ready !== el) { ready = el; readyAt = Date.now(); return; }
+    if (Date.now() - readyAt < 500) return;
+    if (el.__viamxTapped || el.disabled || el.getAttribute("aria-disabled") === "true" || taps >= 8 || covered(el)) return;
+    el.__viamxTapped = true;
+    taps += 1;
+    el.click();
+  }
   function tick() {
     if (!guide || !allowed(guide.hosts)) return;
     var now = step();
-    if (now.el && (guide.active || now.name === "login") && covered(now.el)) now = { name: "blocked", el: null, text: "" };
+    var signingIn = now.name === "login" || now.name === "email";
+    if (now.el && (guide.active || signingIn) && covered(now.el)) now = blocked(topDialog());
     if (now.name !== lastStep) { lastStep = now.name; post({ type: "viamx-step", step: now.name }); }
-    point(guide.active || now.name === "login" ? now.el : null, now.text);
+    point(guide.active || signingIn || now.name === "blocked" ? now.el : null, now.text);
+    if (guide.active && now.tap && now.el) autoTap(now.el);
   }
-  setInterval(tick, 600);
+  setInterval(tick, 500);
+  var queued = false;
+  function follow() {
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(function () { queued = false; tick(); });
+  }
+  addEventListener("scroll", follow, { capture: true, passive: true });
+  addEventListener("resize", follow);
 
   window.__viamx = {
     fill: fill,
+    confirm: function () {
+      if (linkField) linkField.__viamxOk = true;
+      lastStep = null;
+      tick();
+    },
     guide: function (next) {
       guide = next;
       lastStep = null;
+      if (!next || !next.active) { taps = 0; ready = null; }
       if (!next && root) root.style.display = "none";
       tick();
     }
@@ -330,6 +405,11 @@ export type FillJob = { id: string; text: string; onlyIfEmpty: boolean; timeout:
 
 export function fillScript(provider: PreferredAi, job: FillJob): string {
   return callAssistant(`fill(${JSON.stringify({ ...job, hosts: CHAT_HOSTS[provider] })})`);
+}
+
+/** The user has checked the filled-in link, so point at what comes next. */
+export function confirmScript(): string {
+  return callAssistant("confirm()");
 }
 
 /** `active` draws the full walkthrough; otherwise only the log-in highlight shows. */

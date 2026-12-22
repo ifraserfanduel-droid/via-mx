@@ -28,6 +28,7 @@ import { AiSetupGuideBar } from "@/components/ai/AiSetupGuideBar";
 import { AppModal } from "@/components/ui/AppModal";
 import { CloseHitTarget } from "@/components/ui/CloseHitTarget";
 import { AiBrandLogos } from "@/components/icons/AiBrandLogos";
+import { hasAiConsent } from "@/lib/ai/ai-consent";
 import { setAndroidAiHubDismiss, type AiHubOpenRequest, type AiHubTab } from "@/lib/ai/ai-hub-portal";
 import { getLastUsedAiProvider, setLastUsedAiProvider } from "@/lib/ai/last-used-ai-provider";
 import { launchPromptInAiHub } from "@/lib/ai/open-ai-hub";
@@ -95,6 +96,7 @@ export function AiHubSheet({
   const [setupStep, setSetupStep] = useState<Partial<Record<PreferredAi, SetupStep>>>({});
   const [guiding, setGuiding] = useState<Partial<Record<PreferredAi, boolean>>>({});
   const [guideBarHeight, setGuideBarHeight] = useState(0);
+  const [linkConfirms, setLinkConfirms] = useState(0);
   const liveUrlRef = useRef<Partial<Record<PreferredAi, string>>>({});
   const threadRef = useRef<Partial<Record<PreferredAi, string>>>({});
   const promptCountRef = useRef(0);
@@ -283,10 +285,24 @@ export function AiHubSheet({
     }
   }, [connected, guiding, loadInProvider]);
 
+  // iPhone only pre-fills trip details once the user has agreed to share them with that provider.
+  const [sharingAllowed, setSharingAllowed] = useState<PreferredAi | null>(null);
+  useEffect(() => {
+    if (Platform.OS !== "ios" || !activeProvider) return;
+    let cancelled = false;
+    void hasAiConsent(activeProvider).then((allowed) => {
+      if (!cancelled) setSharingAllowed(allowed ? activeProvider : null);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeProvider, pendingPrompt]);
+
   const fillJob = useMemo(() => {
     if (!activeProvider || !request) return null;
     const prompt = pendingPrompt[activeProvider];
     if (prompt) return { ...prompt, onlyIfEmpty: false, timeout: PROMPT_FILL_TIMEOUT_MS };
+    if (Platform.OS === "ios" && sharingAllowed !== activeProvider) return null;
     const source = webSources[activeProvider];
     if (!source || starterDone[activeProvider] || isPrefilledLaunchUrl(source)) return null;
     return {
@@ -295,7 +311,18 @@ export function AiHubSheet({
       onlyIfEmpty: true,
       timeout: STARTER_FILL_TIMEOUT_MS,
     };
-  }, [activeProvider, pendingPrompt, request, starterDone, webSources]);
+  }, [activeProvider, pendingPrompt, request, sharingAllowed, starterDone, webSources]);
+
+  const openedSetupRef = useRef<PreferredAi | null>(null);
+  useEffect(() => {
+    if (!activeProvider || !guiding[activeProvider]) {
+      openedSetupRef.current = null;
+      return;
+    }
+    if (setupStep[activeProvider] !== "go" || openedSetupRef.current === activeProvider) return;
+    openedSetupRef.current = activeProvider;
+    loadInProvider(activeProvider, SETUP_URL[activeProvider]);
+  }, [activeProvider, guiding, loadInProvider, setupStep]);
 
   const needsSetup = activeProvider != null && connected != null && !connected.includes(activeProvider);
   const activeGuiding = activeProvider != null && guiding[activeProvider] === true;
@@ -315,6 +342,7 @@ export function AiHubSheet({
         onStart={() => setGuiding((prev) => ({ ...prev, [activeProvider]: true }))}
         onOpenSetup={() => loadInProvider(activeProvider, SETUP_URL[activeProvider])}
         onDone={() => markConnected(activeProvider)}
+        onConfirmLink={() => setLinkConfirms((count) => count + 1)}
         onHeight={setGuideBarHeight}
       />
     ) : null;
@@ -439,6 +467,7 @@ export function AiHubSheet({
                 fillJob={fillJob}
                 onFillResult={onFillResult}
                 guide={guide}
+                linkConfirms={linkConfirms}
                 onSetupStep={onSetupStep}
                 onUrlChange={onUrlChange}
               />

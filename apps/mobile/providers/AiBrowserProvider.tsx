@@ -1,6 +1,5 @@
 import * as WebBrowser from "expo-web-browser";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Platform } from "react-native";
 
 import { AiHubSheet } from "@/components/ai/AiHubSheet";
 import { AiInAppBrowserSheet } from "@/components/ai/AiInAppBrowserSheet";
@@ -16,7 +15,6 @@ import { dismissAndroidAiHubSheet, setAndroidAiHubDismiss, setAndroidAiHubOpener
 export function useAndroidAiBrowserOpen(): boolean {
   const [open, setOpen] = useState(false);
   useEffect(() => {
-    if (Platform.OS !== "android") return;
     setAndroidAiBrowserOpenListener(setOpen);
     return () => setAndroidAiBrowserOpenListener(null);
   }, []);
@@ -39,8 +37,6 @@ export function AiBrowserProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
-    if (Platform.OS !== "android") return;
-
     setAndroidAiInAppBrowserOpener((targetUrl) => {
       return new Promise<WebBrowser.WebBrowserResult>((resolve) => {
         resolveRef.current = resolve;
@@ -87,12 +83,8 @@ export function AiBrowserProvider({ children }: { children: React.ReactNode }) {
   return (
     <>
       {children}
-      {Platform.OS === "android" ? (
-        <>
-          <AiInAppBrowserSheet url={url} onClose={onSheetClose} />
-          <AiHubSheet request={hubRequest} onClose={onSheetClose} />
-        </>
-      ) : null}
+      <AiInAppBrowserSheet url={url} onClose={onSheetClose} />
+      <AiHubSheet request={hubRequest} onClose={onSheetClose} />
     </>
   );
 }

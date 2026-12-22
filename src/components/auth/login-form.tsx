@@ -43,9 +43,9 @@ export function LoginForm({ nextPath = "/", initialError = null }: { nextPath?: 
       <section className="hidden flex-col justify-between bg-accent px-10 py-10 text-accent-ink lg:flex">
         <ViaMxLogo variant="stacked" tone="dark" markSize={84} />
         <div>
-          <p className="max-w-md font-serif text-5xl leading-tight">Maps your own AI can keep.</p>
+          <p className="max-w-md font-serif text-5xl leading-tight">Your AI plans it. Around everyone going.</p>
           <p className="mt-4 max-w-md text-accent-ink/90">
-            Trips, hometown guides, painted pins, and day routes. Connect ChatGPT, Claude, or Grok.
+            Tell Via-MX what you love, then use your own AI to research trips and save the best finds to a map.
           </p>
         </div>
         <p className="flex items-center gap-3 text-sm text-accent-ink/90" data-icon-mode="mono">
@@ -58,7 +58,7 @@ export function LoginForm({ nextPath = "/", initialError = null }: { nextPath?: 
         <div className="w-full max-w-sm space-y-5">
           <div className="lg:hidden">
             <ViaMxLogo variant="stacked" markSize={72} />
-            <p className="mt-2 text-sm text-muted">Maps your own AI can keep.</p>
+            <p className="mt-2 text-sm text-muted">Your AI plans it. Around everyone going.</p>
           </div>
           <div className="flex rounded-full bg-paper-2 p-1">
             <button type="button" className={`h-10 flex-1 rounded-full text-sm ${mode === "signin" ? "bg-card" : ""}`} onClick={() => setMode("signin")}>

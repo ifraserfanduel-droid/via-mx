@@ -11,7 +11,7 @@ import { providerHomeUrl } from "@via-mx/shared/ai/conversation-url";
 import { resolveConversationUrl } from "@/lib/ai/resolve-conversation-url";
 import { postAiPromptLaunch } from "@/lib/web-api";
 
-/** Open the Android AI hub on Via-MX (searches); Claude last chat is restored when that tab is selected. */
+/** Open the in-app AI hub on Via-MX (searches); Claude last chat is restored when that tab is selected. */
 export async function openAiHubForMap(
   map: ClientMap,
   options?: {
@@ -21,21 +21,22 @@ export async function openAiHubForMap(
 ): Promise<WebBrowser.WebBrowserResult> {
   const pending = options?.pendingLaunch;
 
-  if (Platform.OS === "android") {
-    const hub = getAndroidAiHubOpener();
-    if (hub) {
-      return hub({
-        mapId: map.id,
-        map,
-        initialTab: pending ? pending.provider : "via",
-        initialProvider: pending?.provider ?? "claude",
-        initialUrl: pending
-          ? prefilledChatUrl(pending.provider, pending.prompt)
-          : providerHomeUrl("claude"),
-        pendingLaunch: pending,
-        onPreferredAi: options?.onPreferredAi,
-      });
+  const hub = getAndroidAiHubOpener();
+  if (hub) {
+    if (Platform.OS === "ios" && pending && !(await confirmAiSharing(pending.provider))) {
+      return { type: WebBrowser.WebBrowserResultType.CANCEL };
     }
+    return hub({
+      mapId: map.id,
+      map,
+      initialTab: pending ? pending.provider : "via",
+      initialProvider: pending?.provider ?? "claude",
+      initialUrl: pending
+        ? prefilledChatUrl(pending.provider, pending.prompt)
+        : providerHomeUrl("claude"),
+      pendingLaunch: pending,
+      onPreferredAi: options?.onPreferredAi,
+    });
   }
 
   if (pending) {
@@ -62,8 +63,10 @@ export async function launchPromptInAiHub(input: {
   /** Puts the prompt in the saved thread. Returns false when a new chat is needed. */
   continueThread: () => boolean;
 }): Promise<void> {
+  if (Platform.OS === "ios" && !(await confirmAiSharing(input.provider))) return;
   input.setTab(input.provider);
   if (!input.continueThread()) input.setWebUrl(prefilledChatUrl(input.provider, input.prompt));
+  if (!input.summary) return;
   void postAiPromptLaunch(input.mapId, {
     provider: input.provider,
     prompt_text: input.prompt,

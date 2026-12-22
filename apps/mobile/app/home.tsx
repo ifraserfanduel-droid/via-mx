@@ -114,9 +114,9 @@ export default function HomeScreen() {
   const { height: windowHeight } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const [screenHeight, setScreenHeight] = useState(0);
-  // Android draws behind the status bar, so the open sheet stops just below it.
+  // The open sheet stops below the status bar and the wordmark, which always stays visible.
   const snapPoints = useMemo(
-    () => [120, screenHeight > 0 ? screenHeight - insets.top : "100%"],
+    () => [120, screenHeight > 0 ? screenHeight - insets.top - WORDMARK_ROW_HEIGHT : "100%"],
     [insets.top, screenHeight],
   );
   const mapRailStyle = useAnimatedStyle(() => ({
@@ -653,7 +653,7 @@ export default function HomeScreen() {
                 <View style={[styles.wordmarkCard, { backgroundColor: theme.bg }]}>
                   <ViaMxLogo variant="horizontal" height={28} />
                 </View>
-                <View style={styles.mapOverlayActions}>
+                <View style={[styles.mapOverlayActions, sheetIndex >= 1 && styles.hidden]}>
                   <Pressable
                     onPress={() => {
                       setTasteEdit(true);
@@ -669,10 +669,10 @@ export default function HomeScreen() {
                 </View>
               </View>
             </SafeAreaView>
-            <View style={[styles.recenterTop, { top: 12 + insets.top + 52 }]} pointerEvents="box-none">
+            <View style={[styles.recenterTop, { top: 12 + insets.top + WORDMARK_ROW_HEIGHT }]} pointerEvents="box-none">
               <RecenterButton onFit={() => mapRef.current?.fitAll()} onLocate={() => mapRef.current?.locateUser()} />
             </View>
-            <Animated.View style={[styles.legendSlot, mapLegendStyle]} pointerEvents="box-none">
+            <Animated.View style={[styles.legendSlot, mapLegendStyle, sheetIndex >= 1 && styles.hidden]} pointerEvents="box-none">
               <MapLegend
                 places={snapshot!.places}
                 lists={snapshot!.lists}
@@ -717,7 +717,18 @@ export default function HomeScreen() {
           </Text>
         ) : null}
 
+        {view === "discover" ? (
+          <SafeAreaView edges={["top"]} style={styles.mapOverlayTop} pointerEvents="none">
+            <View style={styles.mapOverlayRow}>
+              <View style={[styles.wordmarkCard, { backgroundColor: theme.bg }]}>
+                <ViaMxLogo variant="horizontal" height={28} />
+              </View>
+            </View>
+          </SafeAreaView>
+        ) : null}
+
         <BottomSheet
+          containerStyle={styles.sheetLayer}
           ref={bottomSheetRef}
           index={0}
           snapPoints={snapPoints}
@@ -1108,8 +1119,13 @@ export default function HomeScreen() {
   );
 }
 
+const WORDMARK_ROW_HEIGHT = 52;
+
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  hidden: { display: "none" },
+  // Above the floating map buttons, so they sit behind the sheet when it is swiped up.
+  sheetLayer: { zIndex: 30 },
   centered: { flex: 1, alignItems: "center", justifyContent: "center" },
   mapArea: { flex: 1, minHeight: 200 },
   mapOverlayTop: { position: "absolute", left: 0, right: 0, top: 0, zIndex: 20, paddingHorizontal: 12 },

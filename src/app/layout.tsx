@@ -29,7 +29,7 @@ export const viewport: Viewport = {
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || "https://via-mx.vercel.app"),
   title: "Via-MX",
-  description: "Via-MX — trip maps and hometown guides your own AI can keep, search, and share.",
+  description: "Via-MX — plan trips with your own AI, around everyone going.",
   applicationName: "Via-MX",
   manifest: "/manifest.webmanifest",
   icons: {
@@ -49,7 +49,7 @@ export const metadata: Metadata = {
   },
   openGraph: {
     title: "Via-MX",
-    description: "Trip maps and hometown guides your own AI can keep, search, and share.",
+    description: "Plan trips with your own AI, around everyone going.",
     images: [{ url: "/og.png", width: 1200, height: 630 }],
   },
 };
