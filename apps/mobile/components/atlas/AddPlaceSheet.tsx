@@ -4,7 +4,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, 
 
 import { AppModal } from "@/components/ui/AppModal";
 
-import { lookupPlace, searchPlaces } from "@/lib/google/places";
+import { searchPlaces } from "@/lib/google/places";
 import { CloseHitTarget } from "@/components/ui/CloseHitTarget";
 import { useTheme } from "@/providers/ThemeProvider";
 
@@ -58,31 +58,22 @@ export function AddPlaceSheet({
     }
   }, [query, snapshot.map.centerLat, snapshot.map.centerLng]);
 
-  async function pick(googlePlaceId: string) {
+  function pick(place: Awaited<ReturnType<typeof searchPlaces>>[number]) {
     if (!listId) {
       setError("Create a list first.");
       return;
     }
-    setSearching(true);
-    try {
-      const place = await lookupPlace(googlePlaceId);
-      if (!place) throw new Error("Could not load place details.");
-      onAdd({
-        listId,
-        googlePlaceId: place.googlePlaceId,
-        name: place.name,
-        lat: place.lat,
-        lng: place.lng,
-        address: place.address,
-      });
-      setQuery("");
-      setResults([]);
-      onClose();
-    } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Could not add place.");
-    } finally {
-      setSearching(false);
-    }
+    onAdd({
+      listId,
+      googlePlaceId: place.googlePlaceId,
+      name: place.name,
+      lat: place.lat,
+      lng: place.lng,
+      address: place.address,
+    });
+    setQuery("");
+    setResults([]);
+    onClose();
   }
 
   return (
@@ -134,7 +125,7 @@ export function AddPlaceSheet({
             <Pressable
               key={place.googlePlaceId}
               disabled={busy}
-              onPress={() => void pick(place.googlePlaceId)}
+              onPress={() => pick(place)}
               style={[styles.result, { borderBottomColor: theme.hairline }]}
             >
               <Text style={{ color: theme.text, fontFamily: "PixelifySans_600SemiBold" }}>{place.name}</Text>

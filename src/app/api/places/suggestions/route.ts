@@ -1,11 +1,13 @@
 import { connection } from "next/server";
 
+import { getActorForRequest } from "@/lib/auth/context";
 import type { TripType } from "@/lib/domain/types";
 import { suggestPlaces } from "@/lib/places/suggestions";
 import { TRIP_TYPES } from "@/lib/profile/model";
 
 export async function GET(request: Request) {
   await connection();
+  if (!(await getActorForRequest(request))) return Response.json({ error: "Sign in to continue." }, { status: 401 });
   const url = new URL(request.url);
   const destination = url.searchParams.get("destination")?.trim() ?? "";
   const lat = Number(url.searchParams.get("lat"));
