@@ -2,13 +2,18 @@ import { DomainError } from "@/lib/domain/errors";
 
 export const FREE_MONTHLY_SEARCHES = 50;
 
-type ConsumeSearch = (userId: string, limit: number) => Promise<boolean>;
+/** Ceilings for paid calls the user does not consciously make. Normal use stays well below them. */
+const BACKGROUND_CEILINGS = { autocomplete: 1000, suggestion: 50, enrich: 200 } as const;
 
-async function consumeInDatabase(userId: string, limit: number): Promise<boolean> {
+type BackgroundKind = keyof typeof BACKGROUND_CEILINGS;
+type CallKind = "search" | BackgroundKind;
+type ConsumeSearch = (userId: string, limit: number, kind: CallKind) => Promise<boolean>;
+
+async function consumeInDatabase(userId: string, limit: number, kind: CallKind): Promise<boolean> {
   const { isSupabaseConfigured } = await import("@/lib/env");
   if (!isSupabaseConfigured()) return true;
   const { createAdminClient } = await import("@/lib/supabase/admin");
-  const { data, error } = await createAdminClient().rpc("consume_place_search", { p_user_id: userId, p_limit: limit });
+  const { data, error } = await createAdminClient().rpc("consume_place_search", { p_user_id: userId, p_limit: limit, p_kind: kind });
   if (error) throw new Error("Could not check your search allowance. Try again.");
   return data === true;
 }
@@ -24,9 +29,18 @@ export async function spendPlaceSearch(
   consume: ConsumeSearch = consumeInDatabase,
   now: Date = new Date(),
 ): Promise<void> {
-  if (await consume(userId, FREE_MONTHLY_SEARCHES)) return;
+  if (await consume(userId, FREE_MONTHLY_SEARCHES, "search")) return;
   throw new DomainError(
     "SEARCH_LIMIT",
     `You've used your ${FREE_MONTHLY_SEARCHES} free place searches this month. They reset on ${nextResetDate(now)}.`,
   );
+}
+
+/** False once this month's ceiling is reached, so the caller can skip the paid call. */
+export async function allowBackgroundCall(
+  userId: string,
+  kind: BackgroundKind,
+  consume: ConsumeSearch = consumeInDatabase,
+): Promise<boolean> {
+  return consume(userId, BACKGROUND_CEILINGS[kind], kind);
 }

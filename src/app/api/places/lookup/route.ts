@@ -1,7 +1,7 @@
 import { getActorForRequest } from "@/lib/auth/context";
 import { collabStatus } from "@/lib/collab/service";
 import { autocompletePlaces, lookupExternalPlace, nearbyPlace, searchPlaces } from "@/lib/google/places";
-import { spendPlaceSearch } from "@/lib/places/allowance";
+import { allowBackgroundCall, spendPlaceSearch } from "@/lib/places/allowance";
 
 interface LookupBody {
   kind?: "autocomplete" | "search" | "details" | "nearby";
@@ -21,13 +21,14 @@ export async function POST(request: Request) {
   const actor = await getActorForRequest(request);
   if (!actor) return Response.json({ error: "Sign in to search for places." }, { status: 401 });
   const body = (await request.json().catch(() => null)) as LookupBody | null;
-  const query = body?.query?.trim() ?? "";
+  const query = body?.query?.trim().slice(0, 200) ?? "";
   const lat = Number.isFinite(body?.lat) ? body?.lat : undefined;
   const lng = Number.isFinite(body?.lng) ? body?.lng : undefined;
 
   try {
     if (body?.kind === "autocomplete") {
-      return Response.json({ suggestions: await autocompletePlaces({ input: query, lat, lng }) });
+      const allowed = await allowBackgroundCall(actor.userId, "autocomplete");
+      return Response.json({ suggestions: allowed ? await autocompletePlaces({ input: query, lat, lng }) : [] });
     }
     if (body?.kind === "search" && query) {
       await spendPlaceSearch(actor.userId);

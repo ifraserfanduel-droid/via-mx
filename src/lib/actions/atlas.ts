@@ -40,7 +40,7 @@ import {
   type CreateMapInput,
 } from "@/lib/domain/service";
 import type { AtlasBundle, AtlasSnapshot, PlanSettings, SourceDraft, TravelMode } from "@/lib/domain/types";
-import { spendPlaceSearch } from "@/lib/places/allowance";
+import { allowBackgroundCall, spendPlaceSearch } from "@/lib/places/allowance";
 import { loadProfile, preferredMapId } from "@/lib/profile/service";
 import { googleMapId, mapsBrowserKey, missingEnv } from "@/lib/env";
 import { autocompletePlaces, nearbyPlace, previewPlace, searchPlaces, type PlaceSearchInput } from "@/lib/google/places";
@@ -186,7 +186,9 @@ export async function nearbyPlaceAction(point: { lat: number; lng: number }) {
 }
 
 export async function autocompletePlacesAction(input: { input: string; lat?: number; lng?: number }) {
-  return act(async () => autocompletePlaces(input));
+  return act(async (actor) =>
+    (await allowBackgroundCall(actor.userId, "autocomplete")) ? autocompletePlaces(input) : [],
+  );
 }
 
 export async function addPlaceAction(mapId: string, input: AddPlaceInput): Promise<ActionResult<AtlasBundle>> {

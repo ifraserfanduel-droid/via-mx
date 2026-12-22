@@ -56,6 +56,7 @@ import type {
   VisitedPlaceView,
 } from "@/lib/domain/types";
 import { geocodeQuery, lookupExternalPlace } from "@/lib/google/places";
+import { allowBackgroundCall } from "@/lib/places/allowance";
 import { googleDirectionsUrl } from "@/lib/maps/route";
 
 export interface CreateMapInput {
@@ -570,7 +571,12 @@ export async function addPlace(
   let external: PlaceSearchResult | null = null;
   const needsLookup = Boolean(input.googlePlaceId) && (input.name == null || input.lat == null || input.lng == null);
   const needsDietary = Boolean(input.googlePlaceId) && input.servesVegetarianFood === undefined && !input.primaryType;
-  if (input.googlePlaceId && (needsLookup || needsDietary)) {
+  const wantsLookup = Boolean(input.googlePlaceId) && (needsLookup || needsDietary);
+  const mayLookUp = wantsLookup && (await allowBackgroundCall(ownerId, "enrich"));
+  if (needsLookup && !mayLookUp) {
+    throw new DomainError("SEARCH_LIMIT", "You've reached this month's limit for adding places by Google ID.");
+  }
+  if (input.googlePlaceId && mayLookUp) {
     try {
       external = await lookupExternalPlace(input.googlePlaceId);
     } catch (error) {

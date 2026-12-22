@@ -7,15 +7,17 @@ import { TRIP_TYPES } from "@/lib/profile/model";
 
 export async function GET(request: Request) {
   await connection();
-  if (!(await getActorForRequest(request))) return Response.json({ error: "Sign in to continue." }, { status: 401 });
+  const actor = await getActorForRequest(request);
+  if (!actor) return Response.json({ error: "Sign in to continue." }, { status: 401 });
   const url = new URL(request.url);
-  const destination = url.searchParams.get("destination")?.trim() ?? "";
+  const destination = url.searchParams.get("destination")?.trim().slice(0, 120) ?? "";
   const lat = Number(url.searchParams.get("lat"));
   const lng = Number(url.searchParams.get("lng"));
   const requested = url.searchParams.get("tripType")?.trim() ?? "";
   const tripType = (TRIP_TYPES as readonly string[]).includes(requested) ? (requested as TripType) : "";
   if (!destination) return Response.json({ error: "Add a destination." }, { status: 400 });
   const suggestions = await suggestPlaces({
+    userId: actor.userId,
     destination,
     lat: Number.isFinite(lat) ? lat : undefined,
     lng: Number.isFinite(lng) ? lng : undefined,
