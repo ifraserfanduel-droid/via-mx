@@ -2,13 +2,14 @@ import BottomSheet, { BottomSheetScrollView } from "@gorhom/bottom-sheet";
 import { LIST_COLORS } from "@/lib/demo/list-colors";
 import { type PreferredAi } from "@via-mx/shared/ai/launch";
 import { openAiHubForMap } from "@/lib/ai/open-ai-hub";
+import { AskAiSheet } from "@/components/atlas/AskAiSheet";
 import { emptyFilters, visiblePlaces, type MapFilters } from "@via-mx/shared/domain/filters";
 import type { ClientMap, UserProfile } from "@via-mx/shared/domain/types";
 import { emptyProfile } from "@via-mx/shared/profile/model";
 import { mapEmojiContext } from "@via-mx/shared/places/locale";
 import { Redirect, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { useHardwareBack } from "@/hooks/useHardwareBack";
 import { closeAndroidAiInAppBrowser } from "@/lib/ai/android-ai-browser-portal";
 import { legendPanelScrollMaxHeight, legendSlotBottom } from "@/lib/map/legend-scroll";
@@ -93,6 +94,7 @@ export default function HomeScreen() {
   const [mutating, setMutating] = useState(false);
   const [mutationError, setMutationError] = useState<string | null>(null);
   const [peopleOpen, setPeopleOpen] = useState(false);
+  const [askAi, setAskAi] = useState<{ pending: { prompt: string; summary: string } | null } | null>(null);
   const [selectedPersonId, setSelectedPersonId] = useState<string | null>(null);
   const [tasteOpen, setTasteOpen] = useState(false);
   const [tasteEdit, setTasteEdit] = useState(false);
@@ -689,6 +691,10 @@ export default function HomeScreen() {
                 preferredAi={profile?.preferredAi ?? null}
                 onAskAi={() => {
                   if (!snapshot?.map) return;
+                  if (Platform.OS === "ios") {
+                    setAskAi({ pending: null });
+                    return;
+                  }
                   void openAiHubForMap(snapshot.map, { onPreferredAi: applyPreferredAi });
                 }}
                 showPing={sharedMap}
@@ -845,6 +851,10 @@ export default function HomeScreen() {
                   onUpdateList={(listId, patch) => void applyMutation(mutations!.updateList(listId, patch))}
                   onAskAi={(prompt, summary) => {
                     if (!snapshot?.map) return;
+                    if (Platform.OS === "ios") {
+                      setAskAi({ pending: { prompt, summary } });
+                      return;
+                    }
                     const provider = profile?.preferredAi ?? "claude";
                     void openAiHubForMap(snapshot.map, {
                       onPreferredAi: applyPreferredAi,
@@ -1041,6 +1051,16 @@ export default function HomeScreen() {
           </>
         ) : null}
 
+        {askAi ? (
+          <AskAiSheet
+            visible
+            map={snapshot?.map ?? null}
+            preferredAi={profile?.preferredAi ?? null}
+            pending={askAi.pending}
+            onPreferredAi={applyPreferredAi}
+            onClose={() => setAskAi(null)}
+          />
+        ) : null}
         <PeopleSheet
           visible={peopleOpen}
           mapId={mapId}

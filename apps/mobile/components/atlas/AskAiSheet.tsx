@@ -12,17 +12,23 @@ import {
 } from "@via-mx/shared/ai/launch";
 import type { ClientMap } from "@via-mx/shared/domain/types";
 import { resolveIconKey } from "@via-mx/shared/icons/catalog";
+import BottomSheet, { BottomSheetScrollView, BottomSheetTextInput } from "@gorhom/bottom-sheet";
+import { providerHomeUrl } from "@via-mx/shared/ai/conversation-url";
+import * as SecureStore from "expo-secure-store";
 import { useEffect, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
 
 import { AppModal } from "@/components/ui/AppModal";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { IconTile } from "@/components/icons/ViaIcon";
 import { CloseHitTarget } from "@/components/ui/CloseHitTarget";
+import { confirmAiSharing } from "@/lib/ai/ai-consent";
 import { openAiInAppBrowser, PLATFORM_CONNECT_URL } from "@/lib/ai/in-app-browser";
+import { buildSecureStoreKey } from "@/lib/ai/secure-store-key";
 import { AI_GUIDE_URL } from "@/lib/env-web";
-import { fetchAiEvents } from "@/lib/web-api";
+import { fetchAiEvents, postAiPromptLaunch } from "@/lib/web-api";
 import { useTheme } from "@/providers/ThemeProvider";
 
 const PROVIDER_LABELS: Record<PreferredAi, string> = {
@@ -42,6 +48,7 @@ export function AskAiSheet({
   visible,
   map,
   preferredAi,
+  pending,
   onClose,
   onRefresh,
   onPreferredAi,
@@ -49,12 +56,16 @@ export function AskAiSheet({
   visible: boolean;
   map: ClientMap | null;
   preferredAi?: PreferredAi | null;
+  /** A question picked elsewhere, waiting for the user to choose an assistant. */
+  pending?: { prompt: string; summary: string } | null;
   onClose: () => void;
   onRefresh?: () => void;
   onPreferredAi?: (provider: PreferredAi) => void;
 }) {
   const theme = useTheme();
-  const [provider, setProvider] = useState<PreferredAi>(preferredAi ?? "chatgpt");
+  const insets = useSafeAreaInsets();
+  const { height: windowHeight } = useWindowDimensions();
+  const [provider, setProvider] = useState<PreferredAi | null>(preferredAi ?? null);
   const [tab, setTab] = useState<AskTab>("ask");
   const [custom, setCustom] = useState("");
   const [presetsOpen, setPresetsOpen] = useState(false);
@@ -87,18 +98,34 @@ export function AskAiSheet({
     if (onRefresh) queueMicrotask(() => onRefresh());
   }
 
-  function choose(next: PreferredAi) {
+  async function choose(next: PreferredAi) {
     setProvider(next);
     onPreferredAi?.(next);
+    const key = buildSecureStoreKey("viamx", "ai-signup", next);
+    if ((await SecureStore.getItemAsync(key).catch(() => null)) === "yes") return;
+    await openAiInAppBrowser(providerHomeUrl(next));
+    await SecureStore.setItemAsync(key, "yes").catch(() => undefined);
   }
 
-  async function launch(prompt: string) {
+  async function launch(prompt: string, summary: string) {
+    if (!provider || !map || !(await confirmAiSharing(provider))) return;
+    void postAiPromptLaunch(map.id, { provider, prompt_text: prompt, summary }).catch(() => undefined);
     await openAiInAppBrowser(prefilledChatUrl(provider, prompt));
   }
 
   return (
-    <AppModal visible={visible} animationType="slide" presentationStyle="pageSheet" onClose={close}>
-      <SafeAreaView style={[styles.root, { backgroundColor: theme.bg }]}>
+    <AppModal visible={visible} transparent animationType="fade" onClose={close}>
+      <GestureHandlerRootView style={styles.root}>
+        <Pressable style={styles.backdrop} accessibilityLabel="Close Ask AI" onPress={close} />
+        <BottomSheet
+          snapPoints={[Math.round(windowHeight * 0.75), Math.round(windowHeight * 0.92)]}
+          enableDynamicSizing={false}
+          enablePanDownToClose
+          keyboardBlurBehavior="restore"
+          onClose={close}
+          backgroundStyle={{ backgroundColor: theme.bg }}
+          handleIndicatorStyle={{ backgroundColor: theme.hairline }}
+        >
         <View style={[styles.header, { borderBottomColor: theme.hairline }]}>
           <Text style={[styles.title, { color: theme.text, fontFamily: "Silkscreen_700Bold" }]}>Ask AI</Text>
           <CloseHitTarget
@@ -106,12 +133,18 @@ export function AskAiSheet({
             textStyle={{ color: theme.muted, fontFamily: "PixelifySans_400Regular", fontSize: 16 }}
           />
         </View>
-        <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
+        <BottomSheetScrollView
+          contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + 24 }]}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+        >
+          <Text style={{ color: theme.text, fontFamily: "PixelifySans_600SemiBold", fontSize: 16 }}>Choose your AI</Text>
           <View style={styles.row}>
             {PROVIDERS.map((item) => (
               <Pressable
                 key={item.id}
-                onPress={() => choose(item.id)}
+                onPress={() => void choose(item.id)}
+                accessibilityState={{ selected: provider === item.id }}
                 style={[styles.chip, { backgroundColor: provider === item.id ? theme.accent : theme.map }]}
               >
                 <Text style={{ color: provider === item.id ? theme.accentInk : theme.text, fontFamily: "PixelifySans_600SemiBold" }}>{item.label}</Text>
@@ -134,14 +167,26 @@ export function AskAiSheet({
               </Pressable>
             ))}
           </View>
-          {tab === "ask" ? (
+          {!provider ? (
+            <Text style={{ color: theme.muted, fontFamily: "PixelifySans_400Regular", fontSize: 15, lineHeight: 22 }}>
+              Pick the assistant you want to use. You can sign up or sign in next.
+            </Text>
+          ) : null}
+
+          {provider && pending ? (
+            <Pressable onPress={() => void launch(pending.prompt, pending.summary)} style={[styles.primary, { backgroundColor: theme.brand }]}>
+              <Text style={{ color: "#fff", fontFamily: "PixelifySans_600SemiBold" }}>Send: {pending.summary}</Text>
+            </Pressable>
+          ) : null}
+
+          {provider && tab === "ask" ? (
             <>
               <Text style={{ color: theme.text, fontFamily: "PixelifySans_400Regular", fontSize: 15, lineHeight: 22 }}>
-                Launch a prefilled chat in your assistant. Via-MX does not call an AI itself.
+                Opens a prefilled chat in your assistant. Via-MX does not call an AI itself.
               </Text>
               {map ? (
                 <>
-                  <TextInput
+                  <BottomSheetTextInput
                     value={custom}
                     onChangeText={setCustom}
                     placeholder={`Ask about ${map.destination || map.title}`}
@@ -151,7 +196,7 @@ export function AskAiSheet({
                   <Pressable
                     disabled={custom.trim().length === 0}
                     onPress={() => {
-                      void launch(customAsk(map, custom));
+                      void launch(customAsk(map, custom), custom.trim());
                       setCustom("");
                     }}
                     style={[styles.primary, { backgroundColor: theme.brand, opacity: custom.trim().length === 0 ? 0.5 : 1 }]}
@@ -159,7 +204,7 @@ export function AskAiSheet({
                     <Text style={{ color: "#fff", fontFamily: "PixelifySans_600SemiBold" }}>Launch</Text>
                   </Pressable>
                   {asks.map((ask) => (
-                    <Pressable key={ask.label} onPress={() => void launch(ask.prompt)} style={[styles.linkRow, { borderColor: theme.hairline }]}>
+                    <Pressable key={ask.label} onPress={() => void launch(ask.prompt, ask.label)} style={[styles.linkRow, { borderColor: theme.hairline }]}>
                       <Text style={{ color: theme.text, fontFamily: "PixelifySans_600SemiBold" }}>{ask.label}</Text>
                     </Pressable>
                   ))}
@@ -171,7 +216,7 @@ export function AskAiSheet({
                     ? MOBILE_EXPERT_PRESETS.map((preset) => (
                         <Pressable
                           key={preset.slug}
-                          onPress={() => void launch(playbookPrompt({ slug: preset.slug, mapName: map.title }))}
+                          onPress={() => void launch(playbookPrompt({ slug: preset.slug, mapName: map.title }), preset.shortLabel)}
                           style={[styles.presetRow, { borderColor: theme.hairline }]}
                         >
                           <IconTile name={resolveIconKey(preset.icon)} size={22} />
@@ -204,20 +249,29 @@ export function AskAiSheet({
             </View>
           ) : null}
 
-          <Pressable onPress={() => void openAiInAppBrowser(PLATFORM_CONNECT_URL[provider])} style={[styles.linkRow, { borderColor: theme.hairline }]}>
-            <Text style={{ color: theme.accent, fontFamily: "PixelifySans_600SemiBold" }}>Connect {PROVIDERS.find((item) => item.id === provider)?.label}</Text>
-          </Pressable>
+          {provider ? (
+            <>
+              <Pressable onPress={() => void openAiInAppBrowser(providerHomeUrl(provider))} style={[styles.linkRow, { borderColor: theme.hairline }]}>
+                <Text style={{ color: theme.accent, fontFamily: "PixelifySans_600SemiBold" }}>Sign up or sign in to {PROVIDER_LABELS[provider]}</Text>
+              </Pressable>
+              <Pressable onPress={() => void openAiInAppBrowser(PLATFORM_CONNECT_URL[provider])} style={[styles.linkRow, { borderColor: theme.hairline }]}>
+                <Text style={{ color: theme.accent, fontFamily: "PixelifySans_600SemiBold" }}>Connect {PROVIDER_LABELS[provider]}</Text>
+              </Pressable>
+            </>
+          ) : null}
           <Pressable onPress={() => void openAiInAppBrowser(AI_GUIDE_URL)} style={[styles.linkRow, { borderColor: theme.hairline }]}>
             <Text style={{ color: theme.accent, fontFamily: "PixelifySans_600SemiBold" }}>Open AI setup guide</Text>
           </Pressable>
-        </ScrollView>
-      </SafeAreaView>
+        </BottomSheetScrollView>
+        </BottomSheet>
+      </GestureHandlerRootView>
     </AppModal>
   );
 }
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
+  backdrop: { ...StyleSheet.absoluteFill, backgroundColor: "rgba(15, 23, 42, 0.45)" },
   header: {
     flexDirection: "row",
     justifyContent: "space-between",
