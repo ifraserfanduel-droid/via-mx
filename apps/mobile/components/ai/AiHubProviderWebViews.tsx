@@ -1,11 +1,12 @@
 import { PREFERRED_AIS, type PreferredAi } from "@via-mx/shared/ai/launch";
 import { providerFromUrl, isPersistableConversationUrl } from "@via-mx/shared/ai/conversation-url";
 import { useCallback, useEffect, useRef, useState, type MutableRefObject } from "react";
-import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Alert, StyleSheet, Text, View } from "react-native";
 import WebView from "react-native-webview";
 import type { WebViewHttpErrorEvent, WebViewErrorEvent, WebViewMessageEvent } from "react-native-webview/lib/WebViewTypes";
 import type { WebViewNavigation } from "react-native-webview";
 
+import { isProviderCallback, parseApprovalRequest } from "@/lib/ai/connector-approval";
 import {
   HIDE_EMBEDDED_OAUTH_BUTTONS_SCRIPT,
   shouldHideEmbeddedOAuthButtons,
@@ -23,10 +24,12 @@ import {
   type SetupStep,
 } from "@/lib/ai/page-assistant";
 import { rememberConversationUrl } from "@/lib/ai/resolve-conversation-url";
-import { MCP_URL } from "@/lib/env-web";
+import { MCP_URL, webAppOrigin } from "@/lib/env-web";
+import { approveConnector } from "@/lib/web-api";
 import { useTheme } from "@/providers/ThemeProvider";
 
 const PROVIDERS = PREFERRED_AIS;
+const PROVIDER_NAMES: Record<PreferredAi, string> = { claude: "Claude", chatgpt: "ChatGPT", grok: "Grok", gemini: "Gemini" };
 
 const PROGRESS_CLEAR = 0.85;
 
@@ -185,12 +188,39 @@ export function AiHubProviderWebViews({
     [onFillResult, onSetupStep],
   );
 
+  const askedRef = useRef(new Set<string>());
+  /** One tap instead of signing in to Via-MX again inside the provider's sign-in page. */
+  const offerApproval = useCallback((provider: PreferredAi, url: string) => {
+    const fields = parseApprovalRequest(url, provider, new URL(webAppOrigin()).origin);
+    if (!fields || askedRef.current.has(fields.code_challenge)) return;
+    askedRef.current.add(fields.code_challenge);
+    const name = PROVIDER_NAMES[provider];
+    const allow = async () => {
+      try {
+        const { redirectUrl } = await approveConnector(fields);
+        if (!isProviderCallback(redirectUrl, provider)) throw new Error("Unexpected address.");
+        webRefs.current[provider]?.injectJavaScript(`location.replace(${JSON.stringify(redirectUrl)});true;`);
+      } catch {
+        Alert.alert("Could not connect", "Sign in on the page to finish connecting.");
+      }
+    };
+    Alert.alert(
+      `Connect ${name} to your maps?`,
+      `${name} will be able to view and create maps, add places, update itineraries and mark places visited.`,
+      [
+        { text: "Cancel", style: "cancel" },
+        { text: "Allow", onPress: () => void allow() },
+      ],
+    );
+  }, []);
+
   const makeNavChange = useCallback(
     (provider: PreferredAi) => (nav: WebViewNavigation) => {
       if (shouldHideEmbeddedOAuthButtons(nav.url)) {
         webRefs.current[provider]?.injectJavaScript(HIDE_EMBEDDED_OAUTH_BUTTONS_SCRIPT);
       }
       pageUrlRef.current[provider] = nav.url;
+      offerApproval(provider, nav.url);
       onUrlChange(provider, nav.url);
       if (isPersistableConversationUrl(nav.url) && providerFromUrl(nav.url) === provider) {
         void rememberConversationUrl(mapId, nav.url);
@@ -205,7 +235,7 @@ export function AiHubProviderWebViews({
         settleProvider(provider, "nav");
       }
     },
-    [mapId, onUrlChange, settleProvider],
+    [mapId, offerApproval, onUrlChange, settleProvider],
   );
 
   const activeLoad = activeProvider ? loadByProvider[activeProvider] : null;
