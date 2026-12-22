@@ -1,0 +1,77 @@
+import type { Metadata } from "next";
+
+import { ContactLink, LegalPage } from "@/components/legal/legal-page";
+
+export const metadata: Metadata = { title: "Privacy policy · Via-MX" };
+
+export default function Page() {
+  return (
+    <LegalPage title="Privacy policy" updated="22 December 2026">
+      <p>
+        Via-MX is a trip map and city guide app, on the web and on phones. This policy says what it keeps about you, why,
+        and who else handles it. Contact: <ContactLink />.
+      </p>
+
+      <h2>What we keep</h2>
+      <ul>
+        <li>Account: your email address, display name and the sign-in provider you used (Apple, Google or email).</li>
+        <li>Your content: maps, places, lists, notes, itineraries, links you import and visited places.</li>
+        <li>
+          Taste profile, if you fill it in: home city, budget, pace, interests, companions and dietary needs. Dietary
+          needs can reveal health or religious information, so only add what you want to.
+        </li>
+        <li>
+          Location: used to centre the map. If you share or ping, your position and status note are stored and shown to
+          the people on that trip until you turn sharing off, leave the trip or delete your account. Via-MX does not track
+          your location in the background.
+        </li>
+        <li>AI history: the prompts you send from Via-MX, saved conversation links and the AI apps you connect.</li>
+        <li>Reports you make and people you block.</li>
+      </ul>
+      <p>We use this only to run Via-MX. There is no advertising, no tracking across other apps and no sale of data.</p>
+
+      <h2>Who can see your content</h2>
+      <ul>
+        <li>Private maps: you, and people who join through your invite link.</li>
+        <li>Public maps: anyone, including your display name.</li>
+        <li>
+          On a shared trip, members can see each other&apos;s names, additions and shared location. Taste details you mark
+          private are not shown to them.
+        </li>
+      </ul>
+
+      <h2>Services that handle data for us</h2>
+      <ul>
+        <li>Supabase stores accounts and content.</li>
+        <li>Vercel hosts the website and API.</li>
+        <li>Google provides sign-in, maps and place search, and receives your search terms and map area.</li>
+        <li>Apple provides Sign in with Apple.</li>
+      </ul>
+
+      <h2>AI providers</h2>
+      <p>
+        If you use Claude (Anthropic), ChatGPT (OpenAI), Grok (xAI) or Gemini (Google) with Via-MX, the prompt, including
+        trip details, goes to that provider under its own terms and privacy policy. On iPhone, Via-MX asks you before the
+        first prompt to each one. An AI app you connect to your account can read and change your maps until you
+        disconnect it.
+      </p>
+
+      <h2>Keeping and deleting</h2>
+      <p>
+        We keep your data while you have an account. You can delete your account in the app or on the website, under your
+        profile. This removes your account, profile and every map you host, including for people you shared them with.
+        Places you added to someone else&apos;s trip stay on that trip without your name attached. Copies in routine
+        backups expire on their normal schedule.
+      </p>
+
+      <h2>Your rights</h2>
+      <p>
+        You can ask for a copy of your data, a correction or deletion, or object to how it is used, by emailing{" "}
+        <ContactLink />. If you are in the UK or EU you can also complain to your data protection authority.
+      </p>
+
+      <h2>Children</h2>
+      <p>Via-MX is not for children under 13.</p>
+    </LegalPage>
+  );
+}

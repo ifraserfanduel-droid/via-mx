@@ -10,6 +10,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { createInvite, listInvites, revokeInvite } from "@/lib/collab/invites";
 import { webAppOrigin } from "@/lib/env-web";
+import { blockUser, blockedUserIds, confirmBlock, promptReport, unblockUser } from "@/lib/moderation/moderation";
 import { CloseHitTarget } from "@/components/ui/CloseHitTarget";
 import { useTheme } from "@/providers/ThemeProvider";
 
@@ -137,11 +138,39 @@ export function PeopleSheet({
   const [inviteStatus, setInviteStatus] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [publicCopied, setPublicCopied] = useState(false);
+  const [blocked, setBlocked] = useState<Set<string>>(new Set());
   const [isPublic, setIsPublic] = useState(map?.isPublic ?? false);
   const [scope, setScope] = useState<ShareScope>(map?.shareScope ?? "all");
   const invite = invites.find((item) => item.role === inviteRole) ?? null;
   const inviteUrl = invite ? `${webAppOrigin()}${invite.path}` : "";
   const publicUrl = map ? `${webAppOrigin()}/m/${map.slug}` : "";
+
+  useEffect(() => {
+    if (!visible) return;
+    let cancel = false;
+    void blockedUserIds().then((ids) => {
+      if (!cancel) setBlocked(ids);
+    });
+    return () => {
+      cancel = true;
+    };
+  }, [visible]);
+
+  async function refreshBlocks() {
+    setBlocked(await blockedUserIds());
+  }
+
+  function toggleBlock(memberId: string) {
+    if (blocked.has(memberId)) {
+      void unblockUser(memberId).then(refreshBlocks);
+      return;
+    }
+    const exit = role === "owner" ? "Use Remove to take them off this trip." : "Use Leave to stop sharing this trip with them.";
+    confirmBlock(`Their location and public maps will be hidden from you. ${exit}`, async () => {
+      await blockUser(memberId);
+      await refreshBlocks();
+    });
+  }
 
   useEffect(() => {
     if (!visible || !map) return;
@@ -312,6 +341,21 @@ export function PeopleSheet({
                 <Pressable onPress={() => onRemove(member.userId)} disabled={busy} accessibilityRole="button">
                   <Text style={{ color: theme.rose, fontFamily: "PixelifySans_400Regular", fontSize: 14 }}>Leave</Text>
                 </Pressable>
+              ) : null}
+              {!member.isYou ? (
+                <>
+                  <Pressable
+                    onPress={() => promptReport({ userId: member.userId, mapId: mapId ?? undefined }, member.displayName)}
+                    accessibilityRole="button"
+                  >
+                    <Text style={{ color: theme.muted, fontFamily: "PixelifySans_400Regular", fontSize: 14 }}>Report</Text>
+                  </Pressable>
+                  <Pressable onPress={() => toggleBlock(member.userId)} accessibilityRole="button">
+                    <Text style={{ color: theme.muted, fontFamily: "PixelifySans_400Regular", fontSize: 14 }}>
+                      {blocked.has(member.userId) ? "Unblock" : "Block"}
+                    </Text>
+                  </Pressable>
+                </>
               ) : null}
             </View>
           ))}

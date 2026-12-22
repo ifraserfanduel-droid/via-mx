@@ -52,7 +52,7 @@ function raise(error: { message?: string; code?: string } | null) {
 export function collabStatus(error: unknown): Response {
   if (error instanceof DomainError) {
     const status =
-      error.code === "NOT_FOUND" ? 404 : error.code === "FORBIDDEN" ? 403 : error.code === "INVALID" ? 400 : 503;
+      error.code === "NOT_FOUND" ? 404 : error.code === "FORBIDDEN" ? 403 : error.code === "INVALID" ? 400 : error.code === "APPLE" ? 502 : 503;
     return Response.json({ error: error.message }, { status });
   }
   console.error(error);

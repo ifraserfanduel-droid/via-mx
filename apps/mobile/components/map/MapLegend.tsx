@@ -20,6 +20,7 @@ import { legendScrollViewportHeight } from "@/lib/map/legend-scroll";
 import { pixelPress } from "@/lib/ui/pixel-press";
 import { useTheme } from "@/providers/ThemeProvider";
 
+
 function legendKeys(places: PlaceRecord[], lists: ListRecord[], countryCode: string | null): string[] {
   const counts = new Map<string, number>();
   for (const place of places) {
@@ -41,6 +42,7 @@ export function MapLegend({
   filters,
   onChange,
   maxPanelHeight,
+  onCaptureChange,
   style,
 }: {
   places: PlaceRecord[];
@@ -50,6 +52,8 @@ export function MapLegend({
   onChange: (filters: MapFilters) => void;
   /** Definite cap for the open list, already inside the map chrome. */
   maxPanelHeight: number;
+  /** True while a finger is on the key, so the map underneath ignores that touch. */
+  onCaptureChange?: (captured: boolean) => void;
   style?: StyleProp<ViewStyle>;
 }) {
   const [open, setOpen] = useState(false);
@@ -61,12 +65,24 @@ export function MapLegend({
   const estimatedContentHeight = keys.length * 48 + (count > 0 ? 44 : 0);
   const scrollHeight = legendScrollViewportHeight(contentHeight || estimatedContentHeight, scrollMaxHeight);
 
+  function captureLegendTouch() {
+    onCaptureChange?.(true);
+  }
+
+  function releaseLegendTouch() {
+    requestAnimationFrame(() => onCaptureChange?.(false));
+  }
+
   if (keys.length === 0) return null;
 
   return (
     <View style={style} pointerEvents="box-none">
       <Pressable
         onPress={() => setOpen((value) => !value)}
+        onTouchStart={captureLegendTouch}
+        onTouchEnd={releaseLegendTouch}
+        onTouchCancel={releaseLegendTouch}
+        collapsable={false}
         style={({ pressed }) => [
           styles.toggle,
           { backgroundColor: theme.surface, borderWidth: 2, borderColor: theme.text },
@@ -87,6 +103,10 @@ export function MapLegend({
         <View
           style={[styles.panel, { backgroundColor: theme.surface, borderWidth: 2, borderColor: theme.text }]}
           pointerEvents="auto"
+          collapsable={false}
+          onTouchStart={captureLegendTouch}
+          onTouchEnd={releaseLegendTouch}
+          onTouchCancel={releaseLegendTouch}
         >
           <ScrollView
             testID="map-legend-scroll"
@@ -97,6 +117,9 @@ export function MapLegend({
             showsVerticalScrollIndicator
             persistentScrollbar={Platform.OS === "android"}
             keyboardShouldPersistTaps="handled"
+            onTouchStart={captureLegendTouch}
+            onTouchEnd={releaseLegendTouch}
+            onTouchCancel={releaseLegendTouch}
             onContentSizeChange={(_width, height) => {
               const next = Math.ceil(height);
               setContentHeight((current) => (current === next ? current : next));
@@ -112,6 +135,7 @@ export function MapLegend({
                   key={key}
                   testID={`map-legend-row-${tag}`}
                   onPress={() => onChange(toggleLegendFilter(filters, tag))}
+                  collapsable={false}
                   style={[styles.row, { borderColor: theme.text, backgroundColor: active ? theme.accent : theme.surface }]}
                   accessibilityRole="button"
                   accessibilityState={{ selected: active }}
@@ -122,7 +146,12 @@ export function MapLegend({
               );
             })}
             {count > 0 ? (
-              <Pressable onPress={() => onChange(clearLegendFilters(filters, keys))} style={styles.clearRow} accessibilityRole="button">
+              <Pressable
+                onPress={() => onChange(clearLegendFilters(filters, keys))}
+                collapsable={false}
+                style={styles.clearRow}
+                accessibilityRole="button"
+              >
                 <Text style={{ color: theme.text, fontFamily: "PixelifySans_600SemiBold", fontSize: 14 }}>Clear</Text>
               </Pressable>
             ) : null}
@@ -144,7 +173,7 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.45,
     shadowRadius: 0,
     shadowOffset: { width: 2, height: 2 },
-    elevation: 0,
+    elevation: 6,
   },
   toggleActive: { borderWidth: 2, borderColor: "#E54877" },
   badge: {
@@ -172,7 +201,7 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.45,
     shadowRadius: 0,
     shadowOffset: { width: 2, height: 2 },
-    elevation: 0,
+    elevation: 6,
   },
   scrollContent: { flexGrow: 0 },
   row: {

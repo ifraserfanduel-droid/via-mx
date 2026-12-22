@@ -19,6 +19,8 @@ import { AppModal } from "@/components/ui/AppModal";
 import { ModalScreen } from "@/components/ui/ModalScreen";
 
 import { ChoiceChips } from "@/components/profile/ChoiceChips";
+import { DeleteAccountButton } from "@/components/profile/DeleteAccountButton";
+import { LegalLinks } from "@/components/LegalLinks";
 import { saveIconMode, saveTasteProfile } from "@/lib/profile/profile-store";
 import { IconTile } from "@/components/icons/ViaIcon";
 import { IconModeProvider } from "@/components/icons/paint";
@@ -298,6 +300,8 @@ export function TasteSurvey({
                 <Text style={{ color: theme.muted, textAlign: "center", fontFamily: "PixelifySans_600SemiBold" }}>Sign out</Text>
               </Pressable>
             ) : null}
+            {editing ? <DeleteAccountButton /> : null}
+            {editing ? <LegalLinks /> : null}
           </View>
         </ScrollView>
       </ModalScreen>

@@ -4,18 +4,25 @@ const googleIosUrlScheme = process.env.EXPO_PUBLIC_GOOGLE_IOS_URL_SCHEME;
 
 const plugins: ExpoConfig["plugins"] = [
   "expo-router",
-  "expo-secure-store",
+  ["expo-secure-store", { faceIDPermission: false }],
   "expo-font",
   "expo-apple-authentication",
   [
+    "react-native-maps",
+    {
+      iosGoogleMapsApiKey: process.env.EXPO_PUBLIC_GOOGLE_MAPS_API_KEY,
+      androidGoogleMapsApiKey: process.env.EXPO_PUBLIC_GOOGLE_MAPS_API_KEY,
+    },
+  ],
+  [
     "expo-splash-screen",
     {
-      backgroundColor: "#F0F7FA",
+      backgroundColor: "#C3CDB7",
       image: "./assets/splash-icon.png",
       imageWidth: 200,
       dark: {
-        image: "./assets/splash-icon.png",
-        backgroundColor: "#0F172A",
+        image: "./assets/splash-icon-dark.png",
+        backgroundColor: "#10160E",
       },
     },
   ],
@@ -26,7 +33,11 @@ const plugins: ExpoConfig["plugins"] = [
     "expo-location",
     {
       locationWhenInUsePermission:
-        "Via-MX shares your location with people on this trip when you turn on live sharing.",
+        "Via-MX uses your location to centre the map and, when you share or ping, to show it to people on your trip.",
+      locationAlwaysAndWhenInUsePermission: false,
+      locationAlwaysPermission: false,
+      motionUsagePermission: false,
+      locationFullAccuracyPermission: false,
     },
   ],
 ];
@@ -42,16 +53,32 @@ const config: ExpoConfig = {
   name: "Via-MX",
   slug: "via-mx",
   scheme: "viamx",
-  version: "0.1.0",
+  version: "1.0.0",
   orientation: "portrait",
   userInterfaceStyle: "automatic",
   icon: "./assets/icon.png",
   ios: {
-    supportsTablet: true,
+    supportsTablet: false,
+    buildNumber: "1",
     bundleIdentifier: "com.inactra.viamx",
     usesAppleSignIn: true,
-    config: {
-      googleMapsApiKey: process.env.EXPO_PUBLIC_GOOGLE_MAPS_API_KEY,
+    infoPlist: {
+      ITSAppUsesNonExemptEncryption: false,
+    },
+    privacyManifests: {
+      NSPrivacyTracking: false,
+      NSPrivacyCollectedDataTypes: [
+        "NSPrivacyCollectedDataTypeName",
+        "NSPrivacyCollectedDataTypeEmailAddress",
+        "NSPrivacyCollectedDataTypeUserID",
+        "NSPrivacyCollectedDataTypePreciseLocation",
+        "NSPrivacyCollectedDataTypeOtherUserContent",
+      ].map((type) => ({
+        NSPrivacyCollectedDataType: type,
+        NSPrivacyCollectedDataTypeLinked: true,
+        NSPrivacyCollectedDataTypeTracking: false,
+        NSPrivacyCollectedDataTypePurposes: ["NSPrivacyCollectedDataTypePurposeAppFunctionality"],
+      })),
     },
   },
   android: {
@@ -62,7 +89,7 @@ const config: ExpoConfig = {
       },
     },
     adaptiveIcon: {
-      backgroundColor: "#F0F7FA",
+      backgroundColor: "#C3CDB7",
       foregroundImage: "./assets/android-icon-foreground.png",
       backgroundImage: "./assets/android-icon-background.png",
       monochromeImage: "./assets/android-icon-monochrome.png",
