@@ -2,6 +2,7 @@ import "server-only";
 
 import type { TripType } from "@/lib/domain/types";
 import { searchPlaces } from "@/lib/google/places";
+import { allowBackgroundCall } from "@/lib/places/allowance";
 import { placesApiKey } from "@/lib/env";
 
 export interface PlaceSuggestion {
@@ -143,6 +144,7 @@ function queryFor(destination: string, tripType: TripType | ""): string {
 }
 
 export async function suggestPlaces(input: {
+  userId: string;
   destination: string;
   lat?: number;
   lng?: number;
@@ -151,7 +153,7 @@ export async function suggestPlaces(input: {
   const destination = input.destination.trim();
   if (!destination) return [];
   const tripType = input.tripType ?? "";
-  if (placesApiKey()) {
+  if (placesApiKey() && (await allowBackgroundCall(input.userId, "suggestion"))) {
     try {
       const found = await searchPlaces({
         query: queryFor(destination, tripType),

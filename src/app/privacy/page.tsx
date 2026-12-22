@@ -15,6 +15,7 @@ export default function Page() {
       <h2>What we keep</h2>
       <ul>
         <li>Account: your email address, display name and the sign-in provider you used (Apple, Google or email).</li>
+        <li>Usage: how many place searches and look-ups you make each month, to apply the free limit.</li>
         <li>Your content: maps, places, lists, notes, itineraries, links you import and visited places.</li>
         <li>
           Taste profile, if you fill it in: home city, budget, pace, interests, companions and dietary needs. Dietary
@@ -67,11 +68,25 @@ export default function Page() {
       <h2>Your rights</h2>
       <p>
         You can ask for a copy of your data, a correction or deletion, or object to how it is used, by emailing{" "}
-        <ContactLink />. If you are in the UK or EU you can also complain to your data protection authority.
+        <ContactLink />. Depending on where you live, you may have further rights and can also complain to your local
+        data protection or privacy authority.
+      </p>
+
+      <h2>Where your data is handled</h2>
+      <p>
+        Via-MX is available in many countries. Accounts and content are stored in the United Kingdom. The services listed
+        above may process data in other countries, including the United States, where privacy laws can differ from yours.
+      </p>
+
+      <h2>Why we can use your data</h2>
+      <p>
+        Most of it is needed to provide the service you asked for. Optional details, such as dietary needs and location
+        sharing, are used because you choose to give them, and you can remove them or turn sharing off. We also use reports
+        and blocks to keep people safe.
       </p>
 
       <h2>Children</h2>
-      <p>Via-MX is not for children under 13.</p>
+      <p>Via-MX is not for children under 13, or under the minimum age for online services where you live if that is higher.</p>
     </LegalPage>
   );
 }

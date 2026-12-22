@@ -158,6 +158,10 @@ export async function startTestRun(areaQuery: string, aiName: string) {
   });
 }
 
+export async function placeLookup<T>(body: Record<string, unknown>) {
+  return apiJson<T>("/api/places/lookup", { method: "POST", body: JSON.stringify(body) });
+}
+
 export async function deleteAccountRequest(appleAuthorizationCode: string | null) {
   return apiJson<{ ok: true }>("/api/account", {
     method: "DELETE",

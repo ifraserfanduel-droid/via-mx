@@ -42,6 +42,7 @@ import { VIA_MX_AI_GUIDE_MD } from "@/lib/ai/guide";
 import { listPlaybookSummaries, renderPlaybook } from "@/lib/ai/playbooks";
 import { lookupExternalPlace, searchPlaces } from "@/lib/google/places";
 import { previewImportedLink } from "@/lib/sources/import";
+import { spendPlaceSearch } from "@/lib/places/allowance";
 import { resolveProvenance } from "@/lib/sources/policy";
 import { loadProfileForUser, mergeUserTaste } from "@/lib/profile/service";
 import {
@@ -571,6 +572,7 @@ export function registerViaMxTools(server: McpServer, actor: ToolActor) {
     },
     async (input) =>
       run(async () => {
+        await spendPlaceSearch(userId);
         const found = await searchPlaces({
           query: input.query,
           lat: input.lat,
@@ -608,6 +610,7 @@ export function registerViaMxTools(server: McpServer, actor: ToolActor) {
           const [sources, notes] = await Promise.all([repo.sourcesForMap(place.mapId), repo.notesForMap(place.mapId)]);
           return presentPlace(place, map ?? { centerLat: place.lat, centerLng: place.lng, countryCode: null }, { sources, notes });
         }
+        await spendPlaceSearch(userId);
         const details = await lookupExternalPlace(input.google_place_id!);
         if (!details) throw new Error("That place could not be found.");
         return presentSearch(details);
@@ -1203,7 +1206,7 @@ export function registerViaMxTools(server: McpServer, actor: ToolActor) {
     },
     async (input) =>
       run(async () => {
-        const preview = await previewImportedLink(input.url);
+        const preview = await previewImportedLink(input.url, userId);
         if (!input.place_id && !input.google_place_id) {
           return {
             saved: false,

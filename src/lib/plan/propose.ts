@@ -16,6 +16,7 @@ import type {
   TripDayRecord,
 } from "@/lib/domain/types";
 import { lookupExternalPlace, searchPlaces } from "@/lib/google/places";
+import { spendPlaceSearch } from "@/lib/places/allowance";
 import { parseWeekdayHours } from "@/lib/plan/hours";
 import { bestSlot, buildProposal, swapOptions, type PlannerDay, type PlannerPlace, type PlannerSuggestion } from "@/lib/plan/planner";
 import { unionDietary } from "@/lib/profile/model";
@@ -61,7 +62,7 @@ export async function createGeneratedProposal(
   });
   const open = result.days.flatMap((day) => day.openSlots);
   if (open.length > 0) {
-    const suggestions = await suggestionsFor(bundle, open);
+    const suggestions = await suggestionsFor(userId, bundle, open);
     if (suggestions.length > 0) {
       result = buildProposal({
         days,
@@ -105,7 +106,7 @@ export async function createSwapProposal(
     dietary: bundle.dietary,
   });
   if (first.length < 3 && day.baseLat != null && day.baseLng != null) {
-    suggestions = await suggestionsFor(bundle, [slot], { lat: day.baseLat, lng: day.baseLng });
+    suggestions = await suggestionsFor(userId, bundle, [slot], { lat: day.baseLat, lng: day.baseLng });
   }
   const alternatives = swapOptions({
     day: plannerDay,
@@ -387,6 +388,7 @@ async function refreshStaleHours(repo: AtlasRepository, places: PlaceRecord[]): 
 }
 
 async function suggestionsFor(
+  userId: string,
   bundle: PlanningBundle,
   slots: StopSlot[],
   around?: { lat: number; lng: number },
@@ -398,6 +400,7 @@ async function suggestionsFor(
   const suggestions: PlannerSuggestion[] = [];
   for (const query of queries) {
     try {
+      await spendPlaceSearch(userId);
       const found = await searchPlaces({
         query,
         lat: point && "baseLat" in point ? point.baseLat ?? undefined : point?.lat,

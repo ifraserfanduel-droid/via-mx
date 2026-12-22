@@ -7,7 +7,10 @@ export const metadata: Metadata = { title: "Terms of use · Via-MX" };
 export default function Page() {
   return (
     <LegalPage title="Terms of use" updated="22 December 2026">
-      <p>By using Via-MX you agree to these terms. You must be at least 13.</p>
+      <p>
+        By using Via-MX you agree to these terms. You must be at least 13, or the minimum age for online services where you
+        live if that is higher.
+      </p>
 
       <h2>Your content</h2>
       <p>

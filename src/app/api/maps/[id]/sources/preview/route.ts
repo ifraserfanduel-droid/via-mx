@@ -10,7 +10,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     await loadSnapshot(actor.repo, actor.userId, id);
     const body = (await request.json()) as { url?: string };
     if (!body.url?.trim()) return Response.json({ error: "Paste a link first." }, { status: 400 });
-    const preview = await previewImportedLink(body.url);
+    const preview = await previewImportedLink(body.url, actor.userId);
     return Response.json(preview);
   } catch (error) {
     const message = error instanceof Error ? error.message : "That link could not be read.";

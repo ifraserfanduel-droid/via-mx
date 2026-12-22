@@ -40,6 +40,7 @@ import {
   type CreateMapInput,
 } from "@/lib/domain/service";
 import type { AtlasBundle, AtlasSnapshot, PlanSettings, SourceDraft, TravelMode } from "@/lib/domain/types";
+import { allowBackgroundCall, spendPlaceSearch } from "@/lib/places/allowance";
 import { loadProfile, preferredMapId } from "@/lib/profile/service";
 import { googleMapId, mapsBrowserKey, missingEnv } from "@/lib/env";
 import { autocompletePlaces, nearbyPlace, previewPlace, searchPlaces, type PlaceSearchInput } from "@/lib/google/places";
@@ -162,11 +163,15 @@ export async function deleteListAction(mapId: string, listId: string): Promise<A
 }
 
 export async function searchPlacesAction(input: PlaceSearchInput) {
-  return act(async () => searchPlaces(input));
+  return act(async (actor) => {
+    await spendPlaceSearch(actor.userId);
+    return searchPlaces(input);
+  });
 }
 
 export async function lookupPlaceAction(placeId: string) {
-  return act(async () => {
+  return act(async (actor) => {
+    await spendPlaceSearch(actor.userId);
     const preview = await previewPlace(placeId);
     if (!preview) throw new DomainError("NOT_FOUND", "That place could not be found.");
     return preview;
@@ -174,11 +179,16 @@ export async function lookupPlaceAction(placeId: string) {
 }
 
 export async function nearbyPlaceAction(point: { lat: number; lng: number }) {
-  return act(async () => nearbyPlace(point.lat, point.lng));
+  return act(async (actor) => {
+    await spendPlaceSearch(actor.userId);
+    return nearbyPlace(point.lat, point.lng);
+  });
 }
 
 export async function autocompletePlacesAction(input: { input: string; lat?: number; lng?: number }) {
-  return act(async () => autocompletePlaces(input));
+  return act(async (actor) =>
+    (await allowBackgroundCall(actor.userId, "autocomplete")) ? autocompletePlaces(input) : [],
+  );
 }
 
 export async function addPlaceAction(mapId: string, input: AddPlaceInput): Promise<ActionResult<AtlasBundle>> {
@@ -370,9 +380,9 @@ export async function addPlaceSourceAction(mapId: string, placeId: string, sourc
 }
 
 export async function previewLinkAction(url: string) {
-  return act(async () => {
+  return act(async (actor) => {
     const { previewImportedLink } = await import("@/lib/sources/import");
-    return previewImportedLink(url);
+    return previewImportedLink(url, actor.userId);
   });
 }
 
