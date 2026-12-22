@@ -11,6 +11,12 @@ const PROVIDER_COMPANIES: Record<PreferredAi, { app: string; company: string }> 
   gemini: { app: "Gemini", company: "Google" },
 };
 
+/** Whether the user has already agreed to share trip details with this provider. Never prompts. */
+export async function hasAiConsent(provider: PreferredAi): Promise<boolean> {
+  const key = buildSecureStoreKey("viamx", "ai-consent", provider);
+  return (await SecureStore.getItemAsync(key).catch(() => null)) === "yes";
+}
+
 /** Asks once per provider before a prompt about the user's trip is sent to it. */
 export async function confirmAiSharing(provider: PreferredAi): Promise<boolean> {
   const key = buildSecureStoreKey("viamx", "ai-consent", provider);
