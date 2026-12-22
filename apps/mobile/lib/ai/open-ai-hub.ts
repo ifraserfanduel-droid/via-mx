@@ -66,6 +66,7 @@ export async function launchPromptInAiHub(input: {
   if (Platform.OS === "ios" && !(await confirmAiSharing(input.provider))) return;
   input.setTab(input.provider);
   if (!input.continueThread()) input.setWebUrl(prefilledChatUrl(input.provider, input.prompt));
+  if (!input.summary) return;
   void postAiPromptLaunch(input.mapId, {
     provider: input.provider,
     prompt_text: input.prompt,

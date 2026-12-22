@@ -164,7 +164,8 @@ export function AiHubSearchesPanel({
         disabled={custom.trim().length === 0}
         onPress={() => {
           const prompt = customAsk(map, custom);
-          onLaunch(prompt, custom.trim().slice(0, 80) || "Custom ask");
+          // Trip history is visible to every member, so iPhone does not record typed questions.
+          onLaunch(prompt, Platform.OS === "ios" ? "" : custom.trim().slice(0, 80) || "Custom ask");
           setCustom("");
         }}
         style={[styles.primary, { backgroundColor: theme.brand, opacity: custom.trim() ? 1 : 0.5 }]}
