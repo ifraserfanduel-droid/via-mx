@@ -1,3 +1,4 @@
+import { Platform } from "react-native";
 import type { PlaceSearchResult } from "@via-mx/shared/domain/types";
 import { distanceMeters } from "@via-mx/shared/domain/text";
 
@@ -70,6 +71,7 @@ function placesHeaders(key: string, fieldMask: string, json = false): HeadersIni
   return {
     ...(json ? { "Content-Type": "application/json" } : {}),
     "X-Goog-Api-Key": key,
+    ...(Platform.OS === "ios" ? { "X-Ios-Bundle-Identifier": "com.inactra.viamx" } : {}),
     "X-Goog-FieldMask": fieldMask,
   };
 }

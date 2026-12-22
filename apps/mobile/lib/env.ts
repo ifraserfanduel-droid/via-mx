@@ -1,3 +1,5 @@
+import { Platform } from "react-native";
+
 export function supabaseUrl(): string | null {
   const value = process.env.EXPO_PUBLIC_SUPABASE_URL?.trim();
   return value || null;
@@ -18,7 +20,8 @@ export function googleWebClientId(): string | null {
 }
 
 export function googleMapsApiKey(): string | null {
-  const value = process.env.EXPO_PUBLIC_GOOGLE_MAPS_API_KEY?.trim();
+  const iosKey = Platform.OS === "ios" ? process.env.EXPO_PUBLIC_GOOGLE_MAPS_IOS_API_KEY?.trim() : undefined;
+  const value = iosKey || process.env.EXPO_PUBLIC_GOOGLE_MAPS_API_KEY?.trim();
   return value || null;
 }
 
