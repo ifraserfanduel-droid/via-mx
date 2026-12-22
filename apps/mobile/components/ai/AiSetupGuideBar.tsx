@@ -21,7 +21,7 @@ function message(step: SetupStep, name: string, provider: PreferredAi, guiding: 
   if (!guiding) return `Is Via-MX connected to ${name} yet?`;
   if (step === "go") return `Next, open the ${name} page where you add Via-MX.`;
   if (step === "add") return `Tapping through for you. If it stops: ${ADD_HINT[provider]}`;
-  if (step === "form") return "We fill in the Via-MX link and add it. Tick any trust box yourself.";
+  if (step === "form") return "We fill in the Via-MX link for you. Check it, then follow the arrow.";
   return "Via-MX is on the list. Connect it and sign in, then tap Done.";
 }
 

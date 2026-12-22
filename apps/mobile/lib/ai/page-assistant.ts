@@ -103,8 +103,8 @@ export function launchRoute(input: { onThread: boolean; onNewChat: boolean; hasT
 
 /**
  * Runs inside provider pages. Fills text and draws a highlight. Once the user starts the setup it
- * also taps through to add the connector. It never sends a message, ticks a box or approves access:
- * those stay with the user. DOM is built without innerHTML because Gemini enforces Trusted Types.
+ * also taps menus that lead to the custom connector form. It never sends a message, ticks a box,
+ * submits the form or approves access: those stay with the user. DOM is built without innerHTML because Gemini enforces Trusted Types.
  */
 const INSTALL_SCRIPT = `
 (function () {
@@ -253,6 +253,8 @@ const INSTALL_SCRIPT = `
     gemini: [/custom (app|mcp)|add (an? )?(custom )?app/i, /^connected apps$/i, /^personal intelligence$/i,
       /^settings( .*)?$/i, /^(main menu|open sidebar|menu)$/i]
   };
+  // Only labels that open a menu or name a custom connector. A plain "Add" could install something else.
+  var SAFE_TAP = /custom (connector|mcp|app)|^connected apps$|^personal intelligence$|^settings( .*)?$|^(main menu|open sidebar|menu)$/i;
   function step() {
     // The provider hands over to Via-MX's own sign-in page to finish connecting.
     if (location.hostname === new URL(guide.url).hostname) return { name: "finish", el: null, text: "" };
@@ -276,7 +278,7 @@ const INSTALL_SCRIPT = `
       var submit = all("button").filter(function (el) {
         return box.contains(el) && /^(add|connect|create|save|continue)$/i.test(label(el));
       })[0];
-      return { name: "form", el: submit || url, text: submit ? "Now tap " + label(submit) : "Check the link", tap: !!submit };
+      return { name: "form", el: submit || url, text: submit ? "Now tap " + label(submit) : "Check the link" };
     }
     var listed = all("p,span,div,h2,h3,h4,button,a").filter(function (el) {
       return !root || !root.contains(el) ? /^via-?mx$/i.test(compact(el.innerText)) : false;
@@ -291,7 +293,7 @@ const INSTALL_SCRIPT = `
     var targets = ADD[guide.provider];
     for (var t = 0; t < targets.length; t++) {
       var hit = clickable(targets[t]);
-      if (hit) return { name: "add", el: hit, text: "Tap here", tap: true };
+      if (hit) return { name: "add", el: hit, text: "Tap here", tap: SAFE_TAP.test(label(hit)) };
     }
     return { name: "add", el: null, text: "" };
   }
@@ -305,7 +307,7 @@ const INSTALL_SCRIPT = `
   /** Presses a target once, after it has been highlighted for a moment so the user can follow. */
   function autoTap(el) {
     if (ready !== el) { ready = el; return; }
-    if (el.__viamxTapped || el.disabled || taps >= 8 || covered(el)) return;
+    if (el.__viamxTapped || el.disabled || el.getAttribute("aria-disabled") === "true" || taps >= 8 || covered(el)) return;
     el.__viamxTapped = true;
     taps += 1;
     el.click();
