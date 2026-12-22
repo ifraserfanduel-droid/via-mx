@@ -1,6 +1,6 @@
 import { Redirect } from "expo-router";
 import { useState } from "react";
-import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Platform, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { ViaMxLogo } from "@/components/brand/ViaMxLogo";
@@ -36,7 +36,7 @@ export default function LoginScreen() {
           </Text>
         </View>
         <Text style={[styles.body, { color: theme.muted, fontFamily: "PixelifySans_400Regular" }]}>
-          Native sign-in with Google or Apple. Your maps stay in the same Supabase account as the web app.
+          Native sign-in with {Platform.OS === "ios" ? "Google or Apple" : "Google"}. Your maps stay in the same Supabase account as the web app.
         </Text>
         {configured ? (
           <SocialSignInButtons onError={setError} />

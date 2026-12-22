@@ -1,7 +1,7 @@
 import { schemeOfPalette } from "@via-mx/shared/theme/mode";
 import * as AppleAuthentication from "expo-apple-authentication";
 import { useState } from "react";
-import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { GoogleLogo } from "@/components/GoogleLogo";
 import { signInWithAppleNative, isAppleSignInAvailable } from "@/lib/auth/apple-sign-in";
@@ -61,8 +61,6 @@ export function SocialSignInButtons({ onError }: { onError: (message: string | n
             onPress={() => void run("apple")}
           />
         </View>
-      ) : Platform.OS === "android" ? (
-        <Text style={[styles.hint, { color: theme.muted }]}>Sign in with Apple is available on the iOS build.</Text>
       ) : null}
     </View>
   );
@@ -91,10 +89,6 @@ const styles = StyleSheet.create({
   apple: {
     width: "100%",
     height: 44,
-  },
-  hint: {
-    fontSize: 14,
-    textAlign: "center",
   },
   pressed: {
     opacity: 0.85,
