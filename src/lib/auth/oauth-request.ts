@@ -8,6 +8,8 @@ import {
   type AuthorizeRequest,
   type OAuthClient,
 } from "@/lib/auth/oauth";
+import { isViaMxResource } from "@/lib/auth/oauth-params";
+import { appUrl } from "@/lib/env";
 
 const CHALLENGE = /^[A-Za-z0-9_-]{43,128}$/;
 
@@ -32,6 +34,9 @@ export function parseAuthorizeFields(fields: Record<string, string>): AuthorizeR
   const state = fields.state?.trim() || null;
   if (state && (state.length > 512 || /[\r\n]/.test(state))) {
     throw new OAuthError("invalid_request", "state is not valid.");
+  }
+  if (fields.resource && !isViaMxResource(fields.resource, appUrl())) {
+    throw new OAuthError("invalid_target", "That request is not for Via-MX.");
   }
   return {
     clientId: fields.client_id,
@@ -59,6 +64,8 @@ export async function resolveAuthorizeRequest(fields: Record<string, string>): P
 
 export function redirectWithQuery(redirectUri: string, params: Record<string, string>): string {
   const url = new URL(redirectUri);
+  // Names who is answering, so an app connected to several services can spot a swapped reply (RFC 9207).
+  url.searchParams.set("iss", appUrl());
   for (const [key, value] of Object.entries(params)) url.searchParams.set(key, value);
   return url.toString();
 }
