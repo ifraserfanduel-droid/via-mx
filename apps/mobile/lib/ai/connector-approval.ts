@@ -30,11 +30,19 @@ export function parseApprovalRequest(
   }
 }
 
-/** True when the page before the approval was the provider's own connector settings. */
-export function isConnectorSettingsPage(pageUrl: string): boolean {
+/** Each provider's own connector settings. Approval is only offered when coming straight from one. */
+const SETTINGS_PAGES: Partial<Record<PreferredAi, { host: string; path: RegExp; hash?: RegExp }>> = {
+  claude: { host: "claude.ai", path: /^\/(settings|customize)\/connectors(\/|$)/ },
+  chatgpt: { host: "chatgpt.com", path: /^\/(plugins|apps)(\/|$)/, hash: /^#settings\/(Connectors|Plugins)(\/|$)/i },
+};
+
+export function isConnectorSettingsPage(pageUrl: string, provider: PreferredAi): boolean {
+  const settings = SETTINGS_PAGES[provider];
+  if (!settings) return false;
   try {
-    const { pathname, hash } = new URL(pageUrl);
-    return /plugins|connectors?|connected/i.test(pathname + hash);
+    const { protocol, hostname, pathname, hash } = new URL(pageUrl);
+    if (protocol !== "https:" || hostname.replace(/^www\./, "") !== settings.host) return false;
+    return settings.path.test(pathname) || settings.hash?.test(hash) === true;
   } catch {
     return false;
   }

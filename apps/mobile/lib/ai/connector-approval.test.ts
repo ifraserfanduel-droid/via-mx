@@ -35,8 +35,11 @@ test("ignores other sites and other pages", () => {
   assert.equal(parseApprovalRequest(offsite, "claude", ORIGIN), null);
 });
 
-test("only a connector settings page leads to the prompt", () => {
-  assert.equal(isConnectorSettingsPage("https://chatgpt.com/plugins"), true);
-  assert.equal(isConnectorSettingsPage("https://claude.ai/settings/connectors"), true);
-  assert.equal(isConnectorSettingsPage("https://chatgpt.com/c/550e8400"), false);
+test("only the provider's own connector settings lead to the prompt", () => {
+  assert.equal(isConnectorSettingsPage("https://chatgpt.com/plugins", "chatgpt"), true);
+  assert.equal(isConnectorSettingsPage("https://chatgpt.com/#settings/Connectors", "chatgpt"), true);
+  assert.equal(isConnectorSettingsPage("https://claude.ai/settings/connectors", "claude"), true);
+  assert.equal(isConnectorSettingsPage("https://chatgpt.com/c/plugins-550e8400", "chatgpt"), false);
+  assert.equal(isConnectorSettingsPage("https://evil.example/plugins", "chatgpt"), false);
+  assert.equal(isConnectorSettingsPage("https://claude.ai/settings/connectors", "chatgpt"), false);
 });

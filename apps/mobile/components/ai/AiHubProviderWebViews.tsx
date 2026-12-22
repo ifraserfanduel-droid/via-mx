@@ -191,6 +191,7 @@ export function AiHubProviderWebViews({
   );
 
   const askedRef = useRef(new Set<string>());
+  const providerPageRef = useRef<Partial<Record<PreferredAi, string>>>({});
   /** One tap instead of signing in to Via-MX again inside the provider's sign-in page. */
   const offerApproval = useCallback(async (provider: PreferredAi, url: string, expected: boolean) => {
     const fields = parseApprovalRequest(url, provider, new URL(webAppOrigin()).origin);
@@ -223,10 +224,11 @@ export function AiHubProviderWebViews({
       if (shouldHideEmbeddedOAuthButtons(nav.url)) {
         webRefs.current[provider]?.injectJavaScript(HIDE_EMBEDDED_OAUTH_BUTTONS_SCRIPT);
       }
-      const previous = pageUrlRef.current[provider] ?? "";
       pageUrlRef.current[provider] = nav.url;
-      const expected = provider === activeProvider && (guide?.active === true || isConnectorSettingsPage(previous));
-      void offerApproval(provider, nav.url, expected);
+      // Via-MX's own pages are skipped, so this stays "the provider page the user came from".
+      if (!nav.url.startsWith(`${new URL(webAppOrigin()).origin}/`)) providerPageRef.current[provider] = nav.url;
+      const from = providerPageRef.current[provider] ?? "";
+      void offerApproval(provider, nav.url, provider === activeProvider && isConnectorSettingsPage(from, provider));
       onUrlChange(provider, nav.url);
       if (isPersistableConversationUrl(nav.url) && providerFromUrl(nav.url) === provider) {
         void rememberConversationUrl(mapId, nav.url);
@@ -241,7 +243,7 @@ export function AiHubProviderWebViews({
         settleProvider(provider, "nav");
       }
     },
-    [activeProvider, guide, mapId, offerApproval, onUrlChange, settleProvider],
+    [activeProvider, mapId, offerApproval, onUrlChange, settleProvider],
   );
 
   const activeLoad = activeProvider ? loadByProvider[activeProvider] : null;
