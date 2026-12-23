@@ -76,14 +76,10 @@ export function parsePageMessage(raw: string): PageMessage | null {
 
 export type LaunchRoute = "fill-open-thread" | "reload-thread" | "new-chat";
 
-/**
- * Where a search should go. Reuse the saved thread unless the user has moved to a fresh chat
- * (or the provider sent us there because the thread was deleted).
- */
-export function launchRoute(input: { onThread: boolean; onNewChat: boolean; hasThread: boolean }): LaunchRoute {
+/** Where a search should go. A saved thread is always reused, even from the provider's home page. */
+export function launchRoute(input: { onThread: boolean; hasThread: boolean }): LaunchRoute {
   if (input.onThread) return "fill-open-thread";
-  if (input.hasThread && !input.onNewChat) return "reload-thread";
-  return "new-chat";
+  return input.hasThread ? "reload-thread" : "new-chat";
 }
 
 /**

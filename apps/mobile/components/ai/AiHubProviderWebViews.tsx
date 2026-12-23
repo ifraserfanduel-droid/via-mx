@@ -75,6 +75,7 @@ export function AiHubProviderWebViews({
   onFillResult,
   guide,
   linkConfirms,
+  preloadProvider,
   onSetupStep,
   onUrlChange,
   onApproved,
@@ -96,6 +97,8 @@ export function AiHubProviderWebViews({
   guide: { active: boolean; connected: boolean } | null;
   /** Goes up each time the user confirms the filled-in connector link. */
   linkConfirms: number;
+  /** Loaded in the background so a search reaches it quickly. */
+  preloadProvider: PreferredAi;
   onSetupStep: (provider: PreferredAi, step: SetupStep) => void;
   onUrlChange: (provider: PreferredAi, url: string) => void;
   /** The user allowed access and the provider is finishing the connection. */
@@ -109,6 +112,9 @@ export function AiHubProviderWebViews({
   const settledRef = useRef<Partial<Record<PreferredAi, boolean>>>({});
   const pageUrlRef = useRef<Partial<Record<PreferredAi, string>>>({});
   const [blockingOverlay, setBlockingOverlay] = useState<Partial<Record<PreferredAi, boolean>>>({});
+  // Only load the sites in use: the one searches go to, plus any tab the user has opened.
+  const [opened, setOpened] = useState<Partial<Record<PreferredAi, boolean>>>({});
+  if (activeProvider && !opened[activeProvider]) setOpened({ ...opened, [activeProvider]: true });
 
   const patchLoad = useCallback(
     (provider: PreferredAi, patch: Partial<ProviderLoadState[PreferredAi]>) => {
@@ -309,7 +315,7 @@ export function AiHubProviderWebViews({
       ) : null}
       {PROVIDERS.map((provider) => {
         const uri = sources[provider];
-        if (!uri) return null;
+        if (!uri || !(opened[provider] || provider === preloadProvider)) return null;
         const isActive = activeProvider != null && provider === activeProvider;
         const hideOAuth = shouldHideEmbeddedOAuthButtons(uri);
         const oauthInjection = hideOAuth ? HIDE_EMBEDDED_OAUTH_BUTTONS_SCRIPT : undefined;
@@ -341,6 +347,8 @@ export function AiHubProviderWebViews({
             onLoadProgress={(progress) => {
               if (progress >= PROGRESS_CLEAR) {
                 settleProvider(provider, "progress", { progress });
+                // Chat pages keep loading long after the message box appears, so start typing now.
+                if (isActive) runAssistant();
               }
             }}
             onLoadEnd={() => {

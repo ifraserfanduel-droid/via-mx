@@ -4,8 +4,6 @@ import { forVisitedMap } from "@via-mx/shared/ai/visited-map";
 import {
   isPersistableConversationUrl,
   isPrefilledLaunchUrl,
-  isProviderEntryUrl,
-  providerHomeUrl,
 } from "@via-mx/shared/ai/conversation-url";
 import {
   memo,
@@ -16,7 +14,7 @@ import {
   useState,
   type ComponentProps,
 } from "react";
-import { Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { Alert, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 
 import {
@@ -33,7 +31,7 @@ import { hasAiConsent } from "@/lib/ai/ai-consent";
 import { setAndroidAiHubDismiss, type AiHubOpenRequest, type AiHubTab } from "@/lib/ai/ai-hub-portal";
 import { getLastUsedAiProvider, setLastUsedAiProvider } from "@/lib/ai/last-used-ai-provider";
 import { launchPromptInAiHub } from "@/lib/ai/open-ai-hub";
-import { pickConversationUrl, prefetchHubConversationUrls } from "@/lib/ai/prefetch-hub-conversations";
+import { resolveConversationUrl } from "@/lib/ai/resolve-conversation-url";
 import { launchRoute, SETUP_URL, type SetupStep } from "@/lib/ai/page-assistant";
 import type { Connections } from "@/lib/ai/connected-clients";
 import { fetchConnections } from "@/lib/ai/connection-status";
@@ -51,7 +49,7 @@ const AI_TAB_LABELS: Record<PreferredAi, string> = {
   gemini: "Gemini",
 };
 
-const PROMPT_FILL_TIMEOUT_MS = 15_000;
+const PROMPT_FILL_TIMEOUT_MS = 30_000;
 const STARTER_FILL_TIMEOUT_MS = 30_000;
 const CONNECTION_CHECK_MS = 3_000;
 const FINISHING_TIMEOUT_MS = 30_000;
@@ -152,7 +150,6 @@ export function AiHubSheet({
       return;
     }
     let cancelled = false;
-    const provider = request.initialProvider;
     setHubTab(request.initialTab);
     void (async () => {
       const lastUsed = await getLastUsedAiProvider();
@@ -164,24 +161,21 @@ export function AiHubSheet({
     setProviderLoad(INITIAL_PROVIDER_LOAD);
     setRemountEpoch({});
     setSnapIndex(AI_HUB_DEFAULT_SNAP_INDEX);
-    void (async () => {
-      const resolved = await prefetchHubConversationUrls(request.mapId);
-      if (cancelled) return;
-      const merged = Object.fromEntries(
-        PREFERRED_AIS.map((p) => [p, pickConversationUrl(providerHomeUrl(p), resolved[p])]),
-      ) as Record<PreferredAi, string>;
-      for (const p of PREFERRED_AIS) {
-        if (isPersistableConversationUrl(merged[p])) threadRef.current[p] = merged[p];
-      }
-      if (request.pendingLaunch) {
-        const target = request.pendingLaunch.provider;
-        if (threadRef.current[target]) queuePrompt(target, request.pendingLaunch.prompt);
-        else merged[target] = request.initialUrl;
-      } else if (request.initialTab !== "via") {
-        merged[provider] = request.initialUrl;
-      }
-      setWebSources(merged);
-    })();
+    // Each provider loads as soon as its own saved thread is known, so one slow lookup holds up nothing else.
+    for (const p of PREFERRED_AIS) {
+      void (async () => {
+        let url = await resolveConversationUrl(request.mapId, p);
+        if (cancelled) return;
+        const pending = request.pendingLaunch?.provider === p ? request.pendingLaunch : null;
+        if (isPersistableConversationUrl(url)) {
+          threadRef.current[p] = url;
+          if (pending) queuePrompt(p, pending.prompt);
+        } else if (pending) {
+          url = request.initialUrl;
+        }
+        setWebSources((prev) => ({ ...prev, [p]: prev[p] ?? url }));
+      })();
+    }
     if (request.pendingLaunch) {
       void postAiPromptLaunch(request.mapId, {
         provider: request.pendingLaunch.provider,
@@ -241,7 +235,6 @@ export function AiHubSheet({
           const live = liveUrlRef.current[launchTargetProvider];
           const route = launchRoute({
             onThread: Boolean(live && isPersistableConversationUrl(live)),
-            onNewChat: Boolean(live && isProviderEntryUrl(live, launchTargetProvider)),
             hasThread: Boolean(thread),
           });
           if (route === "new-chat") return false;
@@ -267,12 +260,22 @@ export function AiHubSheet({
       const prompt = pendingPrompt[provider];
       if (prompt?.id === id) {
         setPendingPrompt((prev) => ({ ...prev, [provider]: undefined }));
-        // The thread is gone or its page changed: open a new chat with the prompt instead.
-        if (!ok) loadInProvider(provider, prefilledChatUrl(provider, prompt.text));
+        if (!ok) {
+          const openNewChat = () => loadInProvider(provider, prefilledChatUrl(provider, prompt.text));
+          // A saved thread is only replaced when the user asks for it.
+          if (!threadRef.current[provider]) openNewChat();
+          else {
+            Alert.alert("Your search was not added", "The chat did not load in time. It has not been changed.", [
+              { text: "Cancel", style: "cancel" },
+              { text: "New chat", onPress: openNewChat },
+              { text: "Try again", onPress: () => queuePrompt(provider, prompt.text) },
+            ]);
+          }
+        }
       }
       if (ok) setStarterDone((prev) => ({ ...prev, [provider]: true }));
     },
-    [loadInProvider, pendingPrompt],
+    [loadInProvider, pendingPrompt, queuePrompt],
   );
 
   const onSetupStep = useCallback((provider: PreferredAi, step: SetupStep) => {
@@ -508,6 +511,7 @@ export function AiHubSheet({
             <View style={[styles.bodyStack, { height: bodyHeight }]} collapsable={false} removeClippedSubviews={false}>
               {guideBar}
               <MemoizedProviderWebViews
+                preloadProvider={launchTargetProvider}
                 mapId={request.mapId}
                 activeProvider={activeProvider}
                 bodyHeight={pageHeight}

@@ -4,13 +4,12 @@ import test from "node:test";
 import { canFillPage, canGuidePage, fillScript, guideScript, launchRoute, parsePageMessage } from "./page-assistant.ts";
 
 test("searches continue the saved thread", () => {
-  assert.equal(launchRoute({ onThread: true, onNewChat: false, hasThread: true }), "fill-open-thread");
-  assert.equal(launchRoute({ onThread: false, onNewChat: false, hasThread: true }), "reload-thread");
+  assert.equal(launchRoute({ onThread: true, hasThread: true }), "fill-open-thread");
+  assert.equal(launchRoute({ onThread: false, hasThread: true }), "reload-thread");
 });
 
-test("a fresh chat or a missing thread starts a new chat", () => {
-  assert.equal(launchRoute({ onThread: false, onNewChat: true, hasThread: true }), "new-chat");
-  assert.equal(launchRoute({ onThread: false, onNewChat: false, hasThread: false }), "new-chat");
+test("only a missing thread starts a new chat", () => {
+  assert.equal(launchRoute({ onThread: false, hasThread: false }), "new-chat");
 });
 
 test("page messages outside the two known shapes are ignored", () => {
