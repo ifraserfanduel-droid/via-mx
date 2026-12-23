@@ -181,7 +181,7 @@ const INSTALL_SCRIPT = `
     })();
   }
 
-  var DISMISS = /^(close( dialog| modal)?|dismiss|not now|no,? thanks|maybe later|skip( for now)?|got it|reject( all)?|decline|x|\\u00D7|\\u2715)$/i;
+  var DISMISS = /^(close( dialog| modal)?|dismiss|not now|no,? thanks|maybe later|skip( for now)?|got it|(reject|decline)( all| optional| non-essential)?( cookies)?|x|\\u00D7|\\u2715)$/i;
   var DIALOGS = 'dialog[open],[role="dialog"],[role="alertdialog"],[aria-modal="true"]';
   var OURS = /connector|plugin|\\bmcp\\b|connected apps|via-?mx/i;
   /** The pop-up on top, if any. Later in the page means drawn later. */

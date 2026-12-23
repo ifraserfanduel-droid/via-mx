@@ -1,16 +1,13 @@
 import type * as WebBrowser from "expo-web-browser";
 
+import { createLiveHandlers } from "@/lib/ai/live-handlers";
+
 export type AndroidAiBrowserOpener = (url: string) => Promise<WebBrowser.WebBrowserResult>;
 
-let opener: AndroidAiBrowserOpener | null = null;
+const openers = createLiveHandlers<AndroidAiBrowserOpener>();
 
-export function setAndroidAiInAppBrowserOpener(next: AndroidAiBrowserOpener | null): void {
-  opener = next;
-}
-
-export function getAndroidAiInAppBrowserOpener(): AndroidAiBrowserOpener | null {
-  return opener;
-}
+export const setAndroidAiInAppBrowserOpener = openers.register;
+export const getAndroidAiInAppBrowserOpener = openers.current;
 
 /** Used by Android hardware back on home — closes the in-app AI browser when open. */
 let openStateListener: ((open: boolean) => void) | null = null;
@@ -23,12 +20,10 @@ export function notifyAndroidAiBrowserOpen(open: boolean): void {
   openStateListener?.(open);
 }
 
-let requestClose: (() => void) | null = null;
+const closeRequests = createLiveHandlers<() => void>();
 
-export function setAndroidAiInAppBrowserRequestClose(handler: (() => void) | null): void {
-  requestClose = handler;
-}
+export const setAndroidAiInAppBrowserRequestClose = closeRequests.register;
 
 export function closeAndroidAiInAppBrowser(): void {
-  requestClose?.();
+  closeRequests.current()?.();
 }

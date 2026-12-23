@@ -25,6 +25,7 @@ import { saveIconMode, saveTasteProfile } from "@/lib/profile/profile-store";
 import { IconTile } from "@/components/icons/ViaIcon";
 import { IconModeProvider } from "@/components/icons/paint";
 import { CloseHitTarget } from "@/components/ui/CloseHitTarget";
+import { appVersionLabel } from "@/lib/app-version";
 import { useTheme, useUiTheme } from "@/providers/ThemeProvider";
 import { PALETTES } from "@via-mx/shared/theme";
 import { UI_THEME_CHOICES, UI_THEME_LABELS } from "@via-mx/shared/theme/mode";
@@ -302,6 +303,9 @@ export function TasteSurvey({
             ) : null}
             {editing ? <DeleteAccountButton /> : null}
             {editing ? <LegalLinks /> : null}
+            {editing ? (
+              <Text style={{ color: theme.muted, textAlign: "center", fontSize: 12, marginTop: 12 }}>{appVersionLabel()}</Text>
+            ) : null}
           </View>
         </ScrollView>
       </ModalScreen>

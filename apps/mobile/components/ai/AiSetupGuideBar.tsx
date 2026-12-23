@@ -12,7 +12,9 @@ type BarStep = SetupStep | "finishing" | "ready" | "website";
 
 const STAGES = ["Sign in", "Add", "Connect", "Ready"] as const;
 
-function stageOf(step: BarStep): number {
+function stageOf(step: BarStep, guiding: boolean): number {
+  // A pop-up before setup starts says nothing about being signed in yet.
+  if (step === "blocked" && !guiding) return 0;
   if (step === "login" || step === "email") return 0;
   if (step === "finish" || step === "finishing") return 2;
   if (step === "ready") return 3;
@@ -69,7 +71,7 @@ export function AiSetupGuideBar({
 }) {
   const theme = useTheme();
   const [copied, setCopied] = useState(false);
-  const stage = stageOf(step);
+  const stage = stageOf(step, guiding);
   const signingIn = step === "login" || step === "email" || step === "blocked";
 
   const primary =

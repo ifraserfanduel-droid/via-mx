@@ -2,6 +2,8 @@ import type { ClientMap, PreferredAi } from "@via-mx/shared/domain/types";
 
 import type * as WebBrowser from "expo-web-browser";
 
+import { createLiveHandlers } from "@/lib/ai/live-handlers";
+
 export type AiHubTab = "claude" | "chatgpt" | "grok" | "gemini" | "via";
 
 export type AiHubOpenRequest = {
@@ -16,15 +18,10 @@ export type AiHubOpenRequest = {
 
 type HubOpener = (request: AiHubOpenRequest) => Promise<WebBrowser.WebBrowserResult>;
 
-let hubOpener: HubOpener | null = null;
+const hubOpeners = createLiveHandlers<HubOpener>();
 
-export function setAndroidAiHubOpener(next: HubOpener | null): void {
-  hubOpener = next;
-}
-
-export function getAndroidAiHubOpener(): HubOpener | null {
-  return hubOpener;
-}
+export const setAndroidAiHubOpener = hubOpeners.register;
+export const getAndroidAiHubOpener = hubOpeners.current;
 
 let hubDismiss: (() => void) | null = null;
 

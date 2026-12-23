@@ -28,6 +28,7 @@ import { rememberConversationUrl } from "@/lib/ai/resolve-conversation-url";
 import { MCP_URL, webAppOrigin } from "@/lib/env-web";
 import { getSupabase } from "@/lib/supabase";
 import { approveConnector } from "@/lib/web-api";
+import { ANY_ORIGIN, staysInWebView } from "@/lib/ai/stays-in-web-view";
 import { useTheme } from "@/providers/ThemeProvider";
 
 const PROVIDERS = PREFERRED_AIS;
@@ -462,7 +463,12 @@ function ProviderWebViewLayer({
         onLoadProgress={({ nativeEvent }) => onLoadProgress(nativeEvent.progress)}
         onLoadEnd={onLoadEnd}
         onNavigationStateChange={onNavChange}
-        onShouldStartLoadWithRequest={(load) => load.isTopFrame === false || shouldLoad(load.url)}
+        // The WebView hands any address outside this list to the phone, which opens the AI's own
+        // app over Via-MX. Accept every address here so the check below can refuse those instead.
+        originWhitelist={ANY_ORIGIN}
+        onShouldStartLoadWithRequest={(load) =>
+          staysInWebView(load.url) && (load.isTopFrame === false || shouldLoad(load.url))
+        }
         onMessage={onMessage}
         onError={onError}
         onHttpError={onHttpError}

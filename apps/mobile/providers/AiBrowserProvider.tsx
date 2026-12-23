@@ -10,7 +10,7 @@ import {
   setAndroidAiInAppBrowserRequestClose,
   setAndroidAiBrowserOpenListener,
 } from "@/lib/ai/android-ai-browser-portal";
-import { dismissAndroidAiHubSheet, setAndroidAiHubDismiss, setAndroidAiHubOpener } from "@/lib/ai/ai-hub-portal";
+import { dismissAndroidAiHubSheet, setAndroidAiHubOpener } from "@/lib/ai/ai-hub-portal";
 
 export function useAndroidAiBrowserOpen(): boolean {
   const [open, setOpen] = useState(false);
@@ -37,7 +37,7 @@ export function AiBrowserProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
-    setAndroidAiInAppBrowserOpener((targetUrl) => {
+    const releaseBrowser = setAndroidAiInAppBrowserOpener((targetUrl) => {
       return new Promise<WebBrowser.WebBrowserResult>((resolve) => {
         resolveRef.current = resolve;
         setHubRequest(null);
@@ -46,7 +46,7 @@ export function AiBrowserProvider({ children }: { children: React.ReactNode }) {
       });
     });
 
-    setAndroidAiHubOpener((request) => {
+    const releaseHub = setAndroidAiHubOpener((request) => {
       return new Promise<WebBrowser.WebBrowserResult>((resolve) => {
         resolveRef.current = resolve;
         setUrl(null);
@@ -55,7 +55,7 @@ export function AiBrowserProvider({ children }: { children: React.ReactNode }) {
       });
     });
 
-    setAndroidAiInAppBrowserRequestClose(() => {
+    const releaseClose = setAndroidAiInAppBrowserRequestClose(() => {
       if (hubRequestRef.current) {
         dismissAndroidAiHubSheet();
         return;
@@ -64,10 +64,9 @@ export function AiBrowserProvider({ children }: { children: React.ReactNode }) {
     });
 
     return () => {
-      setAndroidAiInAppBrowserOpener(null);
-      setAndroidAiHubOpener(null);
-      setAndroidAiInAppBrowserRequestClose(null);
-      setAndroidAiHubDismiss(null);
+      releaseBrowser();
+      releaseHub();
+      releaseClose();
     };
   }, [settle]);
 
