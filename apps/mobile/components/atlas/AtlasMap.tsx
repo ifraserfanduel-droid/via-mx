@@ -11,6 +11,7 @@ import MapView, { Marker, PROVIDER_GOOGLE, type MapPressEvent, type Region } fro
 
 import { PersonPinMarker } from "@/components/atlas/PersonPinMarker";
 import { ClusterBubble, PlacePin } from "@/components/atlas/PlacePin";
+import { tripStopNumbers } from "@/lib/maps/trip-stops";
 import { useNewPlaces } from "@/lib/maps/use-new-places";
 import { googleMapsApiKey } from "@/lib/env";
 
@@ -97,6 +98,8 @@ export const AtlasMap = forwardRef(function AtlasMap({
   onLongPress,
   onPoiPress,
   draftPin,
+  tripDays,
+  tripStops,
   interactionEnabled = true,
 }: {
   places: PlaceRecord[];
@@ -116,6 +119,9 @@ export const AtlasMap = forwardRef(function AtlasMap({
   onLongPress?: (coordinate: { latitude: number; longitude: number }) => void;
   onPoiPress?: (placeId: string, coordinate: { latitude: number; longitude: number }) => void;
   draftPin?: { latitude: number; longitude: number } | null;
+  /** The itinerary, so that its stops are numbered and highlighted. */
+  tripDays?: readonly { id: string; dayNumber: number }[];
+  tripStops?: readonly { dayId: string; placeId: string; sortOrder: number }[];
   /** False while a finger is on the map key, so that touch cannot pan or select the map. */
   interactionEnabled?: boolean;
 }, ref) {
@@ -144,7 +150,8 @@ export const AtlasMap = forwardRef(function AtlasMap({
 
   // A new mark has to be redrawn into the marker image, the same as a palette change.
   const newIds = useNewPlaces(places, selectedId);
-  const newKey = [...newIds].sort().join(",");
+  const stopNumbers = useMemo(() => tripStopNumbers(tripDays ?? [], tripStops ?? []), [tripDays, tripStops]);
+  const newKey = JSON.stringify([[...newIds].sort(), [...stopNumbers]]);
   const [trackedNewKey, setTrackedNewKey] = useState(newKey);
   if (trackedNewKey !== newKey) {
     setTrackedNewKey(newKey);
@@ -176,7 +183,11 @@ export const AtlasMap = forwardRef(function AtlasMap({
     [region],
   );
 
-  const stick = useMemo(() => new Set(selectedId ? [selectedId] : []), [selectedId]);
+  // Trip stops never fold into a cluster, so the whole route stays readable.
+  const stick = useMemo(
+    () => new Set([...stopNumbers.keys(), ...(selectedId ? [selectedId] : [])]),
+    [selectedId, stopNumbers],
+  );
   const clusters = useMemo(
     () => clusterItems(places, project, MAP_CLUSTER_RADIUS_PX, stick),
     [places, project, stick],
@@ -273,6 +284,7 @@ export const AtlasMap = forwardRef(function AtlasMap({
                     mapContext={emojiContext}
                     selected={focused}
                     isNew={newIds.has(place.id)}
+                    tripStop={stopNumbers.get(place.id)}
                     visited={place.visited}
                     label={focused ? place.name : null}
                     size={44}
@@ -321,6 +333,7 @@ export const AtlasMap = forwardRef(function AtlasMap({
                     mapContext={emojiContext}
                     selected={selectedId === place.id}
                     isNew={newIds.has(place.id)}
+                    tripStop={stopNumbers.get(place.id)}
                     visited={place.visited}
                     size={40}
                   />

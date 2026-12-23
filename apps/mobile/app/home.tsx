@@ -710,6 +710,8 @@ export default function HomeScreen() {
               focusLat={focusLat}
               focusLng={focusLng}
               draftPin={draftPin}
+              tripDays={snapshot!.days}
+              tripStops={snapshot!.stops}
               interactionEnabled={!legendCaptured}
               onSelect={selectPlace}
               onSelectPerson={(userId) => {
