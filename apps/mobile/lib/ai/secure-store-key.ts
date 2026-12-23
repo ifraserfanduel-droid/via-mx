@@ -25,10 +25,6 @@ export function lastUsedAiProviderStorageKey(): string {
   return buildSecureStoreKey("viamx", "ai-hub", "last-provider");
 }
 
-export function connectorSetupStorageKey(): string {
-  return buildSecureStoreKey("viamx", "ai-hub", "connected-providers");
-}
-
 export function conversationStorageKey(mapId: string, provider: string): string {
   return buildSecureStoreKey("viamx", "ai-conversation", mapId, provider);
 }

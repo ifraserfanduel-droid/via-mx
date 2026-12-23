@@ -76,6 +76,8 @@ export function AiHubProviderWebViews({
   linkConfirms,
   onSetupStep,
   onUrlChange,
+  onApproved,
+  onSetupNeeded,
 }: {
   mapId: string;
   activeProvider: PreferredAi | null;
@@ -90,11 +92,15 @@ export function AiHubProviderWebViews({
   fillJob: FillJob | null;
   onFillResult: (provider: PreferredAi, id: string, ok: boolean) => void;
   /** Connector walkthrough for the active provider; null once it is connected. */
-  guide: { active: boolean } | null;
+  guide: { active: boolean; connected: boolean } | null;
   /** Goes up each time the user confirms the filled-in connector link. */
   linkConfirms: number;
   onSetupStep: (provider: PreferredAi, step: SetupStep) => void;
   onUrlChange: (provider: PreferredAi, url: string) => void;
+  /** The user allowed access and the provider is finishing the connection. */
+  onApproved: (provider: PreferredAi) => void;
+  /** The provider asked to connect outside the guided setup. */
+  onSetupNeeded: (provider: PreferredAi) => void;
 }) {
   const theme = useTheme();
   const webRefs = useRef<Partial<Record<PreferredAi, InstanceType<typeof WebView>>>>({});
@@ -155,6 +161,7 @@ export function AiHubProviderWebViews({
   }, [activeProvider]);
 
   const guideActive = guide?.active ?? null;
+  const guideConnected = guide?.connected ?? false;
   const runAssistant = useCallback(() => {
     if (!activeProvider || !settledRef.current[activeProvider]) return;
     const web = webRefs.current[activeProvider];
@@ -164,9 +171,9 @@ export function AiHubProviderWebViews({
     }
     if (!canGuidePage(activeProvider, pageUrl, MCP_URL)) return;
     web?.injectJavaScript(
-      guideScript(guideActive === null ? null : { provider: activeProvider, url: MCP_URL, active: guideActive }),
+      guideScript(guideActive === null ? null : { provider: activeProvider, url: MCP_URL, active: guideActive, connected: guideConnected }),
     );
-  }, [activeProvider, fillJob, guideActive]);
+  }, [activeProvider, fillJob, guideActive, guideConnected]);
 
   useEffect(() => {
     runAssistant();
@@ -191,32 +198,57 @@ export function AiHubProviderWebViews({
   );
 
   const askedRef = useRef(new Set<string>());
-  /** One tap instead of signing in to Via-MX again inside the provider's sign-in page. */
-  const offerApproval = useCallback(async (provider: PreferredAi, url: string, expected: boolean) => {
-    const fields = parseApprovalRequest(url, provider, new URL(webAppOrigin()).origin);
-    // Only for the tab on screen. The prompt still needs a tap, and approval can only go to that provider.
-    if (!fields || !expected || askedRef.current.has(fields.code_challenge)) return;
+  /**
+   * One tap instead of signing in to Via-MX again inside the provider's page. Returns true when the request was
+   * taken over. Access is only offered during the setup the user started, so a link in a chat cannot raise it.
+   */
+  const takeOverApproval = useCallback((provider: PreferredAi, url: string): boolean => {
+    if (provider !== activeProvider) return false;
+    const origin = new URL(webAppOrigin()).origin;
+    const fields = parseApprovalRequest(url, provider, origin);
+    if (!fields) return false;
+    if (askedRef.current.has(fields.code_challenge)) return true;
     askedRef.current.add(fields.code_challenge);
     const name = PROVIDER_NAMES[provider];
+    const release = () => {
+      askedRef.current.delete(fields.code_challenge);
+      // Android can start loading before we answer, so step back off our own page.
+      if (pageUrlRef.current[provider]?.startsWith(`${origin}/`)) webRefs.current[provider]?.goBack();
+    };
+    if (!guideActive) {
+      Alert.alert(
+        `${name} wants to connect`,
+        `If you asked ${name} to connect to Via-MX, start the setup and connect from there. Otherwise, ignore this.`,
+        [
+          { text: "Ignore", style: "cancel", onPress: release },
+          { text: "Start setup", onPress: () => { release(); onSetupNeeded(provider); } },
+        ],
+      );
+      return true;
+    }
     const allow = async () => {
       try {
         const { redirectUrl } = await approveConnector(fields);
         if (!isProviderCallback(redirectUrl, provider)) throw new Error("Unexpected address.");
         webRefs.current[provider]?.injectJavaScript(`location.replace(${JSON.stringify(redirectUrl)});true;`);
+        onApproved(provider);
       } catch {
-        Alert.alert("Could not connect", "Sign in on the page to finish connecting.");
+        release();
+        Alert.alert("Could not connect", `Tap Connect in ${name} to try again.`);
       }
     };
-    const { data } = await getSupabase().auth.getSession();
-    Alert.alert(
-      `Connect ${name} to your maps?`,
-      `Signed in as ${data.session?.user.email ?? "your Via-MX account"}. ${name} will be able to view and create maps, add places, update itineraries and mark places visited.`,
-      [
-        { text: "Cancel", style: "cancel" },
-        { text: "Allow", onPress: () => void allow() },
-      ],
-    );
-  }, []);
+    void getSupabase().auth.getSession().then(({ data }) => {
+      Alert.alert(
+        `Connect ${name} to your maps?`,
+        `Signed in as ${data.session?.user.email ?? "your Via-MX account"}. ${name} will be able to view and create maps, add places, update itineraries and mark places visited.`,
+        [
+          { text: "Cancel", style: "cancel", onPress: release },
+          { text: "Allow", onPress: () => void allow() },
+        ],
+      );
+    });
+    return true;
+  }, [activeProvider, guideActive, onApproved, onSetupNeeded]);
 
   const makeNavChange = useCallback(
     (provider: PreferredAi) => (nav: WebViewNavigation) => {
@@ -224,7 +256,7 @@ export function AiHubProviderWebViews({
         webRefs.current[provider]?.injectJavaScript(HIDE_EMBEDDED_OAUTH_BUTTONS_SCRIPT);
       }
       pageUrlRef.current[provider] = nav.url;
-      void offerApproval(provider, nav.url, provider === activeProvider);
+      takeOverApproval(provider, nav.url);
       onUrlChange(provider, nav.url);
       if (isPersistableConversationUrl(nav.url) && providerFromUrl(nav.url) === provider) {
         void rememberConversationUrl(mapId, nav.url);
@@ -239,7 +271,7 @@ export function AiHubProviderWebViews({
         settleProvider(provider, "nav");
       }
     },
-    [activeProvider, mapId, offerApproval, onUrlChange, settleProvider],
+    [mapId, onUrlChange, settleProvider, takeOverApproval],
   );
 
   const activeLoad = activeProvider ? loadByProvider[activeProvider] : null;
@@ -320,6 +352,7 @@ export function AiHubProviderWebViews({
             }}
             onMessage={(event) => onPageMessage(provider, event)}
             onNavChange={makeNavChange(provider)}
+            shouldLoad={(url) => !takeOverApproval(provider, url)}
             onError={(event: WebViewErrorEvent) => {
               inFlightRef.current[provider] = false;
               setBlockingOverlay((prev) => ({ ...prev, [provider]: false }));
@@ -367,6 +400,7 @@ function ProviderWebViewLayer({
   onLoadProgress,
   onLoadEnd,
   onNavChange,
+  shouldLoad,
   onMessage,
   onError,
   onHttpError,
@@ -386,6 +420,7 @@ function ProviderWebViewLayer({
   onLoadProgress: (progress: number) => void;
   onLoadEnd: () => void;
   onNavChange: (nav: WebViewNavigation) => void;
+  shouldLoad: (url: string) => boolean;
   onMessage: (event: WebViewMessageEvent) => void;
   onError: (event: WebViewErrorEvent) => void;
   onHttpError: (event: WebViewHttpErrorEvent) => void;
@@ -427,6 +462,7 @@ function ProviderWebViewLayer({
         onLoadProgress={({ nativeEvent }) => onLoadProgress(nativeEvent.progress)}
         onLoadEnd={onLoadEnd}
         onNavigationStateChange={onNavChange}
+        onShouldStartLoadWithRequest={(load) => load.isTopFrame === false || shouldLoad(load.url)}
         onMessage={onMessage}
         onError={onError}
         onHttpError={onHttpError}

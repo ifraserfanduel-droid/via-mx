@@ -1,5 +1,5 @@
 import BottomSheet, { BottomSheetHandle } from "@gorhom/bottom-sheet";
-import { connectorStarter, prefilledChatUrl, PREFERRED_AIS, type PreferredAi } from "@via-mx/shared/ai/launch";
+import { connectorStarter, firstQuestion, prefilledChatUrl, PREFERRED_AIS, type PreferredAi } from "@via-mx/shared/ai/launch";
 import {
   isPersistableConversationUrl,
   isPrefilledLaunchUrl,
@@ -33,9 +33,10 @@ import { setAndroidAiHubDismiss, type AiHubOpenRequest, type AiHubTab } from "@/
 import { getLastUsedAiProvider, setLastUsedAiProvider } from "@/lib/ai/last-used-ai-provider";
 import { launchPromptInAiHub } from "@/lib/ai/open-ai-hub";
 import { pickConversationUrl, prefetchHubConversationUrls } from "@/lib/ai/prefetch-hub-conversations";
-import { hasUsedConnector, launchRoute, SETUP_URL, type SetupStep } from "@/lib/ai/page-assistant";
-import { getConnectedProviders, setConnectedProviders } from "@/lib/ai/setup-store";
-import { fetchAiEvents, postAiPromptLaunch } from "@/lib/web-api";
+import { launchRoute, SETUP_URL, type SetupStep } from "@/lib/ai/page-assistant";
+import type { Connections } from "@/lib/ai/connected-clients";
+import { fetchConnections } from "@/lib/ai/connection-status";
+import { postAiPromptLaunch } from "@/lib/web-api";
 import { useTheme } from "@/providers/ThemeProvider";
 
 /** @gorhom/bottom-sheet default handle: padding + indicator (measured chrome is added separately). */
@@ -51,6 +52,8 @@ const AI_TAB_LABELS: Record<PreferredAi, string> = {
 
 const PROMPT_FILL_TIMEOUT_MS = 15_000;
 const STARTER_FILL_TIMEOUT_MS = 30_000;
+const CONNECTION_CHECK_MS = 3_000;
+const FINISHING_TIMEOUT_MS = 30_000;
 
 const HUB_TABS: { id: AiHubTab; provider?: PreferredAi; label: string }[] = [
   { id: "via", label: "Via-MX" },
@@ -92,9 +95,15 @@ export function AiHubSheet({
   const [pendingPrompt, setPendingPrompt] = useState<Partial<Record<PreferredAi, { id: string; text: string }>>>({});
   /** Providers whose message box already had its opening text handled since the hub opened. */
   const [starterDone, setStarterDone] = useState<Partial<Record<PreferredAi, boolean>>>({});
-  const [connected, setConnected] = useState<PreferredAi[] | null>(null);
+  const [connected, setConnected] = useState<Connections | null>(null);
+  /** Connections that existed when the provider asked to connect again: only a newer one counts. */
+  const [replacing, setReplacing] = useState<Connections>({});
   const [setupStep, setSetupStep] = useState<Partial<Record<PreferredAi, SetupStep>>>({});
   const [guiding, setGuiding] = useState<Partial<Record<PreferredAi, boolean>>>({});
+  /** Setup hidden by the user until the hub is opened again. */
+  const [skipped, setSkipped] = useState<Partial<Record<PreferredAi, boolean>>>({});
+  /** Access was just allowed; waiting for Via-MX to confirm the provider collected it. */
+  const [finishing, setFinishing] = useState<PreferredAi | null>(null);
   const [guideBarHeight, setGuideBarHeight] = useState(0);
   const [linkConfirms, setLinkConfirms] = useState(0);
   const liveUrlRef = useRef<Partial<Record<PreferredAi, string>>>({});
@@ -131,7 +140,10 @@ export function AiHubSheet({
     setStarterDone({});
     setSetupStep({});
     setGuiding({});
+    setSkipped({});
+    setFinishing(null);
     setConnected(null);
+    setReplacing({});
     if (!request) {
       setWebSources({});
       setProviderLoad(INITIAL_PROVIDER_LOAD);
@@ -176,17 +188,9 @@ export function AiHubSheet({
         summary: request.pendingLaunch.summary,
       }).catch(() => undefined);
     }
-    void (async () => {
-      const [saved, activity] = await Promise.all([
-        getConnectedProviders(),
-        fetchAiEvents(request.mapId).catch(() => null),
-      ]);
-      if (cancelled) return;
-      const events = activity?.events ?? [];
-      const known = PREFERRED_AIS.filter((p) => saved.includes(p) || hasUsedConnector(events, p));
-      setConnected(known);
-      if (known.length > saved.length) void setConnectedProviders(known);
-    })();
+    void fetchConnections().then((connections) => {
+      if (!cancelled) setConnected(connections);
+    }, () => undefined);
     return () => {
       cancelled = true;
     };
@@ -273,17 +277,52 @@ export function AiHubSheet({
     setSetupStep((prev) => ({ ...prev, [provider]: step }));
   }, []);
 
-  const markConnected = useCallback((provider: PreferredAi) => {
-    setGuiding((prev) => ({ ...prev, [provider]: false }));
-    const next = [...(connected ?? []).filter((p) => p !== provider), provider];
-    setConnected(next);
-    void setConnectedProviders(next);
-    // Setup happens on a settings page, so go back to the chat once it is finished.
-    const live = liveUrlRef.current[provider];
-    if (guiding[provider] && live && !isPersistableConversationUrl(live) && !isProviderEntryUrl(live, provider)) {
-      loadInProvider(provider, threadRef.current[provider] ?? providerHomeUrl(provider));
-    }
-  }, [connected, guiding, loadInProvider]);
+  const onApproved = useCallback((provider: PreferredAi) => setFinishing(provider), []);
+  const startSetup = useCallback((provider: PreferredAi) => {
+    setSkipped((prev) => ({ ...prev, [provider]: false }));
+    setSetupStep((prev) => ({ ...prev, [provider]: "go" }));
+    setGuiding((prev) => ({ ...prev, [provider]: true }));
+    setReplacing((prev) => ({ ...prev, [provider]: connected?.[provider] }));
+  }, [connected]);
+
+  const isConnected =
+    activeProvider != null &&
+    connected?.[activeProvider] != null &&
+    connected[activeProvider] !== replacing[activeProvider];
+  const guidingProvider = activeProvider && guiding[activeProvider] ? activeProvider : null;
+  const awaitingConnection = guidingProvider != null && !isConnected;
+  useEffect(() => {
+    if (!awaitingConnection) return;
+    const timer = setInterval(() => {
+      void fetchConnections().then((connections) => {
+        if (connections) setConnected(connections);
+      }, () => undefined);
+    }, CONNECTION_CHECK_MS);
+    return () => clearInterval(timer);
+  }, [awaitingConnection]);
+
+  useEffect(() => {
+    if (!finishing) return;
+    const timer = setTimeout(() => setFinishing(null), FINISHING_TIMEOUT_MS);
+    return () => clearTimeout(timer);
+  }, [finishing]);
+
+  const askFirstQuestion = useCallback((provider: PreferredAi) => {
+    if (!request) return;
+    void launchPromptInAiHub({
+      mapId: request.mapId,
+      provider,
+      prompt: firstQuestion(request.map),
+      summary: "",
+      setWebUrl: (url) => {
+        setGuiding((prev) => ({ ...prev, [provider]: false }));
+        loadInProvider(provider, url);
+      },
+      // An older chat may not see a connector added after it began.
+      continueThread: () => false,
+      setTab: (tab) => setHubTab(tab),
+    });
+  }, [loadInProvider, request]);
 
   // iPhone only pre-fills trip details once the user has agreed to share them with that provider.
   const [sharingAllowed, setSharingAllowed] = useState<PreferredAi | null>(null);
@@ -305,13 +344,15 @@ export function AiHubSheet({
     if (Platform.OS === "ios" && sharingAllowed !== activeProvider) return null;
     const source = webSources[activeProvider];
     if (!source || starterDone[activeProvider] || isPrefilledLaunchUrl(source)) return null;
+    // The opening text asks for the Via-MX connector, so it only helps once that is connected.
+    if (!isConnected) return null;
     return {
       id: `starter-${activeProvider}`,
       text: connectorStarter(request.map),
       onlyIfEmpty: true,
       timeout: STARTER_FILL_TIMEOUT_MS,
     };
-  }, [activeProvider, pendingPrompt, request, sharingAllowed, starterDone, webSources]);
+  }, [activeProvider, isConnected, pendingPrompt, request, sharingAllowed, starterDone, webSources]);
 
   const openedSetupRef = useRef<PreferredAi | null>(null);
   useEffect(() => {
@@ -324,24 +365,32 @@ export function AiHubSheet({
     loadInProvider(activeProvider, SETUP_URL[activeProvider]);
   }, [activeProvider, guiding, loadInProvider, setupStep]);
 
-  const needsSetup = activeProvider != null && connected != null && !connected.includes(activeProvider);
-  const activeGuiding = activeProvider != null && guiding[activeProvider] === true;
+  const activeGuiding = guidingProvider != null;
+  const showSetup =
+    activeProvider != null && connected != null && !skipped[activeProvider] && (!isConnected || activeGuiding);
+  // Gemini only accepts custom apps on its website, so there is nothing to walk through here.
   const guide = useMemo(
-    () => (needsSetup ? { active: activeGuiding } : null),
-    [activeGuiding, needsSetup],
+    () => (showSetup && activeProvider !== "gemini" ? { active: activeGuiding, connected: isConnected } : null),
+    [activeGuiding, activeProvider, isConnected, showSetup],
   );
-  const activeStep = activeProvider ? setupStep[activeProvider] : undefined;
+  const activeStep = activeProvider === "gemini" ? "website" : activeProvider ? setupStep[activeProvider] : undefined;
+  const barStep =
+    isConnected ? "ready" : finishing != null && finishing === activeProvider ? "finishing" : activeStep;
   const guideBar =
-    needsSetup && activeProvider && activeStep ? (
+    showSetup && activeProvider && barStep ? (
       <AiSetupGuideBar
         key={activeProvider}
-        provider={activeProvider}
         name={AI_TAB_LABELS[activeProvider]}
-        step={activeStep}
+        provider={activeProvider}
+        step={barStep}
         guiding={activeGuiding}
         onStart={() => setGuiding((prev) => ({ ...prev, [activeProvider]: true }))}
         onOpenSetup={() => loadInProvider(activeProvider, SETUP_URL[activeProvider])}
-        onDone={() => markConnected(activeProvider)}
+        onSkip={() => {
+          setSkipped((prev) => ({ ...prev, [activeProvider]: true }));
+          setGuiding((prev) => ({ ...prev, [activeProvider]: false }));
+        }}
+        onAskFirst={() => askFirstQuestion(activeProvider)}
         onConfirmLink={() => setLinkConfirms((count) => count + 1)}
         onHeight={setGuideBarHeight}
       />
@@ -470,6 +519,8 @@ export function AiHubSheet({
                 linkConfirms={linkConfirms}
                 onSetupStep={onSetupStep}
                 onUrlChange={onUrlChange}
+                onApproved={onApproved}
+                onSetupNeeded={startSetup}
               />
               <View
                 style={[

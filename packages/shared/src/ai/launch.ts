@@ -43,7 +43,13 @@ export function prefilledChatUrl(provider: PreferredAi, prompt: string): string 
 /** Opening text for a free question, so the assistant knows to use the Via-MX connector. */
 export function connectorStarter(map: ClientMap): string {
   const name = map.title.trim() || "this map";
-  return `Use the Via-MX connector (MCP) with my map "${name}". Read get_ai_guide and get_user_profile first. My question: `;
+  return `Use the Via-MX connector (MCP) with my map "${name}". Read get_ai_guide and get_user_profile first. If I have not added a question, ask me what I would like to know. `;
+}
+
+/** A complete first question, offered as soon as an assistant is connected. It only reads the map. */
+export function firstQuestion(map: ClientMap): string {
+  const name = map.title.trim() || "this map";
+  return `Use the Via-MX connector (MCP) with my map "${name}". Read get_ai_guide and get_user_profile first. Then tell me what is already on the map and suggest three places I would like that are not on it yet. Do not add anything until I say so.`;
 }
 
 /** Trip / city shortcuts that still use playbooks or lighter prompts (not primary food intents). */

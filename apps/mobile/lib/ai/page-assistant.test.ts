@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { canFillPage, canGuidePage, fillScript, guideScript, hasUsedConnector, launchRoute, parsePageMessage } from "./page-assistant.ts";
+import { canFillPage, canGuidePage, fillScript, guideScript, launchRoute, parsePageMessage } from "./page-assistant.ts";
 
 test("searches continue the saved thread", () => {
   assert.equal(launchRoute({ onThread: true, onNewChat: false, hasThread: true }), "fill-open-thread");
@@ -19,15 +19,6 @@ test("page messages outside the two known shapes are ignored", () => {
   assert.equal(parsePageMessage('{"type":"viamx-step","step":"other"}'), null);
   assert.equal(parsePageMessage("null"), null);
   assert.equal(parsePageMessage("not json"), null);
-});
-
-test("connector use is matched to the right provider", () => {
-  const events = [
-    { kind: "mcp_action", provider: "Claude" },
-    { kind: "prompt_launched", provider: "grok" },
-  ];
-  assert.equal(hasUsedConnector(events, "claude"), true);
-  assert.equal(hasUsedConnector(events, "grok"), false);
 });
 
 test("page scripts are valid JavaScript with awkward text", () => {

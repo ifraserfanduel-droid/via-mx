@@ -74,21 +74,6 @@ export function parsePageMessage(raw: string): PageMessage | null {
   return null;
 }
 
-/** MCP activity is logged under the AI client's own name, which varies by provider. */
-const CLIENT_NAME: Record<PreferredAi, RegExp> = {
-  claude: /claude|anthropic/i,
-  chatgpt: /chatgpt|openai/i,
-  grok: /grok|xai/i,
-  gemini: /gemini|google/i,
-};
-
-export function hasUsedConnector(
-  events: readonly { kind: string; provider: string }[],
-  provider: PreferredAi,
-): boolean {
-  return events.some((event) => event.kind === "mcp_action" && CLIENT_NAME[provider].test(event.provider));
-}
-
 export type LaunchRoute = "fill-open-thread" | "reload-thread" | "new-chat";
 
 /**
@@ -294,19 +279,17 @@ const INSTALL_SCRIPT = `
     return text;
   }
   function onSetupPage() {
-    if (guide.provider === "gemini") return true;
     return /connectors|plugins/i.test(location.pathname + location.hash);
   }
   var ADD = {
-    claude: [/^add custom connector$/i, /^custom$/i, /^add( connector)?$/i],
+    claude: [/^add (a )?custom connector$/i, /^custom$/i, /^add( connector)?$/i],
     chatgpt: [/^add custom mcp server$/i, /custom mcp/i, /^(add|create)( plugin)?$/i],
-    grok: [/^custom( connector)?$/i, /^\\+? ?(new|add) connector$/i],
-    gemini: [/custom (app|mcp)|add (an? )?(custom )?app/i, /^connected apps$/i, /^personal intelligence$/i,
-      /^settings( .*)?$/i, /^(main menu|open sidebar|menu)$/i]
+    grok: [/^add (a )?custom connector$/i, /^custom( connector)?$/i, /^\\+? ?(new|add) connector$/i],
+    gemini: []
   };
   // Only labels that open a menu or name a custom connector. A plain "Add" could install something else.
-  var SAFE_TAP = /custom (connector|mcp|app)|^connected apps$|^personal intelligence$|^settings( .*)?$|^(main menu|open sidebar|menu)$/i;
-  var SUBMIT = /^(add|connect|create|save|continue|next|submit|done)( as)?( an?)?( (custom )?(connector|server|plugin|app))?$/i;
+  var SAFE_TAP = /custom (connector|mcp)/i;
+  var SUBMIT = /^(add|connect|create|save|continue|next|submit|done)( as)?( an?)?( (custom )?(connector|server|plugin|app|mcp( server)?))?$/i;
   // Held here, not on the field: sites redraw the field, and the confirmation must survive that.
   var linkOk = false;
   var SENT = /check your (e-?mail|inbox)|(sent|emailed) (you )?(a |an )?([a-z-]+ )?(link|code)|(link|code) (was )?sent to|verification code|enter (the |your )?code|click the link/i;
@@ -346,7 +329,43 @@ const INSTALL_SCRIPT = `
     }
     return null;
   }
+  var ENABLE = /^(connect|reconnect|enable|turn on|activate|authorize|install|continue to via-?mx)( via-?mx)?$/i;
+  /** The control that connects or switches on Via-MX in this area, if there is exactly one. */
+  function enabler(scope) {
+    var hits = all('button,a,[role="button"]', scope).filter(function (el) { return ENABLE.test(label(el)); });
+    if (!hits.length) hits = all('[role="switch"][aria-checked="false"]', scope);
+    return hits.length === 1 ? hits[0] : null;
+  }
+  /** Finds Via-MX once it has been added, then what to tap next. Never strays into another connector's row. */
+  function added(dialog) {
+    var listed = all("p,span,div,h1,h2,h3,h4,button,a", dialog).filter(function (el) {
+      if ((root && root.contains(el)) || el.closest("nav,aside")) return false;
+      var r = el.getBoundingClientRect();
+      return r.right > 0 && r.left < innerWidth && /^via-?mx$/i.test(compact(el.innerText));
+    }).pop();
+    if (!listed) return null;
+    var ownPage = /^H1$/.test(listed.tagName) || parseFloat(getComputedStyle(listed).fontSize) >= 20;
+    var hit = null;
+    var line = listed.getBoundingClientRect();
+    for (var row = listed; row && !hit; row = row.parentElement) {
+      if (!ownPage && row !== listed && row.getBoundingClientRect().height > 140) break;
+      hit = enabler(row);
+      if (!hit || ownPage) continue;
+      // In a list, only a control on the same line belongs to Via-MX.
+      var at = hit.getBoundingClientRect();
+      var middle = (at.top + at.bottom) / 2;
+      if (middle < line.top - 12 || middle > line.bottom + 12) { hit = null; break; }
+    }
+    if (hit) return { name: "finish", el: hit, text: hit.getAttribute("role") === "switch" ? "Turn this on" : "Tap " + label(hit) };
+    return { name: "finish", el: ownPage ? null : listed, text: "Tap to open Via-MX" };
+  }
   function step() {
+    // Access is confirmed, so the only thing that can be left is a switch that is still off.
+    if (guide.connected) {
+      var last = onSetupPage() ? added(topDialog()) : null;
+      var off = last && last.el && last.el.getAttribute("role") === "switch";
+      return off ? last : { name: "finish", el: null, text: "" };
+    }
     // The provider hands over to Via-MX's own sign-in page to finish connecting.
     if (location.hostname === new URL(guide.url).hostname) return { name: "finish", el: null, text: "" };
     var waiting = waitingForEmail();
@@ -360,11 +379,11 @@ const INSTALL_SCRIPT = `
     if (!onSetupPage()) return { name: "go", el: null, text: "" };
     var dialog = topDialog();
     var inputs = all("input:not([type=checkbox]):not([type=radio]):not([type=search]),textarea", dialog);
-    var url = inputs.filter(function (el) { return el.type === "url" || /\\burl\\b/i.test(describe(el)); })[0];
+    var url = inputs.filter(function (el) { return el.type === "url" || /\\burl\\b/i.test(describe(el)) || /^https?:/i.test(el.placeholder); })[0];
     if (url) {
       // The whole pop-up before the form: the trust box and button often sit outside the form.
       var box = url.closest('[role="dialog"],dialog,[aria-modal="true"]') || url.closest("form") || document.documentElement;
-      var name = inputs.filter(function (el) { return el !== url && box.contains(el) && /\\bname\\b/i.test(describe(el)); })[0];
+      var name = inputs.filter(function (el) { return el !== url && box.contains(el) && /\\bname\\b|my-mcp/i.test(describe(el)); })[0];
       if (guide.active && !url.value && !url.__viamx) { url.__viamx = true; setValue(url, guide.url); }
       if (guide.active && name && !name.value && !name.__viamx) { name.__viamx = true; setValue(name, guide.name); }
       if (url.value.trim() !== guide.url) return { name: "form", el: url, text: "Paste the Via-MX link here" };
@@ -377,23 +396,15 @@ const INSTALL_SCRIPT = `
         all('button[type="submit"],input[type="submit"]', box)[0];
       return { name: "form", el: submit || null, text: submit ? "Now tap " + (label(submit) || "this") : "" };
     }
-    var listed = all("p,span,div,h2,h3,h4,button,a").filter(function (el) {
-      if ((root && root.contains(el)) || el.closest("nav,aside")) return false;
-      var r = el.getBoundingClientRect();
-      return r.right > 0 && r.left < innerWidth && /^via-?mx$/i.test(compact(el.innerText));
-    }).pop();
-    if (listed) {
-      var row = listed, connect = null;
-      for (var i = 0; i < 5 && row && !connect; i++, row = row.parentElement) {
-        connect = all("button").filter(function (el) { return row.contains(el) && /^connect$/i.test(label(el)); })[0];
-      }
-      return { name: "finish", el: connect, text: "Tap Connect and sign in to Via-MX" };
-    }
+    var found = added(dialog);
+    if (found) return found;
     var targets = ADD[guide.provider];
     for (var t = 0; t < targets.length; t++) {
       var hit = clickable(targets[t], dialog);
       if (hit) return { name: "add", el: hit, text: "Tap here", tap: SAFE_TAP.test(label(hit)) };
     }
+    var next = dialog ? all("button", dialog).filter(function (el) { return SUBMIT.test(label(el)); }) : [];
+    if (next.length === 1 && OURS.test(dialog.innerText)) return { name: "form", el: next[0], text: "Now tap " + label(next[0]) };
     // A pop-up that has nothing to do with connectors is in the way: show how to close it.
     if (dialog && !OURS.test(dialog.innerText)) return blocked(dialog);
     return { name: "add", el: null, text: "" };
@@ -489,7 +500,7 @@ export function confirmScript(): string {
 }
 
 /** `active` draws the full walkthrough; otherwise only the log-in highlight shows. */
-export function guideScript(guide: { provider: PreferredAi; url: string; active: boolean } | null): string {
+export function guideScript(guide: { provider: PreferredAi; url: string; active: boolean; connected?: boolean } | null): string {
   return callAssistant(`guide(${JSON.stringify(
     guide ? { ...guide, name: CONNECTOR_NAME, hosts: guideHosts(guide.provider, guide.url) } : null,
   )})`);
