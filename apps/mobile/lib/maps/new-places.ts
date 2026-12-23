@@ -1,4 +1,4 @@
-export const NEW_FOR_MS = 48 * 60 * 60 * 1000;
+export const NEW_FOR_MS = 24 * 60 * 60 * 1000;
 
 /** Short form of a place id, so the remembered list stays within secure storage limits. */
 export function seenKey(id: string): string {
