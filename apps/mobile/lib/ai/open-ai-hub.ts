@@ -5,7 +5,7 @@ import { Alert, Platform } from "react-native";
 import { confirmAiSharing } from "@/lib/ai/ai-consent";
 import { getAndroidAiHubOpener } from "@/lib/ai/ai-hub-portal";
 import { prefilledChatUrl } from "@via-mx/shared/ai/launch";
-import { forVisitedMap } from "@via-mx/shared/ai/visited-map";
+import { forVisitedMap, visitedMapForPrompts } from "@via-mx/shared/ai/visited-map";
 import { providerHomeUrl } from "@via-mx/shared/ai/conversation-url";
 
 import { postAiPromptLaunch } from "@/lib/web-api";
@@ -33,7 +33,7 @@ export async function openAiHubForMap(
   }
   return hub({
     mapId: map.id,
-    map,
+    map: options?.visiting ? visitedMapForPrompts(map) : map,
     visiting: options?.visiting,
     initialTab: pending ? pending.provider : "via",
     initialProvider: pending?.provider ?? "claude",

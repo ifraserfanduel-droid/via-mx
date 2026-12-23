@@ -56,7 +56,7 @@ import { loadUserProfile, savePreferredAi } from "@/lib/profile/profile-store";
 import type { AtlasSnapshot, OwnerStats } from "@via-mx/shared/domain/types";
 import { geocodeQuery } from "@/lib/geocode";
 import { readCurrentPlace } from "@/lib/maps/current-place";
-import { localMapAt, pickMapId, type CurrentPlace } from "@/lib/maps/local-map";
+import { coarsePoint, localMapAt, pickMapId, type CurrentPlace } from "@/lib/maps/local-map";
 import { readDeclinedCity, readLastLocalMap, saveDeclinedCity, saveLastLocalMap } from "@/lib/maps/local-memory";
 import { useAuth } from "@/providers/AuthProvider";
 import { useTheme } from "@/providers/ThemeProvider";
@@ -329,7 +329,7 @@ export default function HomeScreen() {
   function offerLocalMap(city: string, here: CurrentPlace) {
     Alert.alert(`You're in ${city}`, `Start a ${city} map?`, [
       { text: "Not now", style: "cancel", onPress: () => user && saveDeclinedCity(user.id, city) },
-      { text: "Start map", onPress: () => void startLocalMap(city, here) },
+      { text: "Start map", onPress: () => void startLocalMap(city, coarsePoint(here)) },
     ]);
   }
 

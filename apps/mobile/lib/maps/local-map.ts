@@ -13,6 +13,12 @@ export function ownMapsFilter(userId: string, sharedMapIds: string[]): string {
   return sharedMapIds.length ? `${owned},id.in.(${sharedMapIds.join(",")})` : owned;
 }
 
+/** About 11 km, so a map made from your position does not record where you were standing. */
+export function coarsePoint(here: CurrentPlace): { lat: number; lng: number } {
+  const round = (value: number) => Math.round(value * 10) / 10;
+  return { lat: round(here.lat), lng: round(here.lng) };
+}
+
 function distanceKm(from: CurrentPlace, map: PickableMap): number {
   if (!map.centerLat && !map.centerLng) return Number.POSITIVE_INFINITY;
   const rad = (degrees: number) => (degrees * Math.PI) / 180;

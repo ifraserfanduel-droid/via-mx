@@ -229,10 +229,11 @@ export function AiHubSheet({
   const onLaunchPrompt = useCallback(
     (prompt: string, summary: string) => {
       if (!request) return;
+      const safePrompt = request.visiting ? forVisitedMap(prompt, request.map) : prompt;
       void launchPromptInAiHub({
         mapId: request.mapId,
         provider: launchTargetProvider,
-        prompt: request.visiting ? forVisitedMap(prompt, request.map) : prompt,
+        prompt: safePrompt,
         summary,
         setWebUrl: (url) => loadInProvider(launchTargetProvider, url),
         continueThread: () => {
@@ -245,7 +246,7 @@ export function AiHubSheet({
           });
           if (route === "new-chat") return false;
           if (route === "reload-thread" && live && thread) loadInProvider(launchTargetProvider, thread);
-          queuePrompt(launchTargetProvider, prompt);
+          queuePrompt(launchTargetProvider, safePrompt);
           return true;
         },
         setTab: (tab) => setHubTab(tab),

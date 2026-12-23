@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { ownMapsFilter, pickLocalMapId, pickMapId } from "./local-map.ts";
+import { coarsePoint, ownMapsFilter, pickLocalMapId, pickMapId } from "./local-map.ts";
 
 const edinburgh = { id: "edi", kind: "hometown" as const, title: "Edinburgh", destination: null, centerLat: 55.95, centerLng: -3.19 };
 const glasgow = { id: "gla", kind: "hometown" as const, title: "Glasgow", destination: "Glasgow", centerLat: 0, centerLng: 0 };
@@ -38,4 +38,8 @@ test("switching view moves to a map of that kind", () => {
 test("someone else's public map stays open while you look at it", () => {
   assert.equal(pickMapId(maps, "trips", "theirs", null, null), "theirs");
   assert.equal(pickMapId(maps, "discover", "theirs", null, null), null);
+});
+
+test("a map made from your position stores only an approximate centre", () => {
+  assert.deepEqual(coarsePoint({ lat: 55.95123, lng: -3.18876, city: "Edinburgh" }), { lat: 56, lng: -3.2 });
 });
