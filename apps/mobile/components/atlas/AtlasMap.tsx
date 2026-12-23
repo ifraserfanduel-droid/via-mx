@@ -11,6 +11,7 @@ import MapView, { Marker, PROVIDER_GOOGLE, type MapPressEvent, type Region } fro
 
 import { PersonPinMarker } from "@/components/atlas/PersonPinMarker";
 import { ClusterBubble, PlacePin } from "@/components/atlas/PlacePin";
+import { useNewPlaces } from "@/lib/maps/use-new-places";
 import { googleMapsApiKey } from "@/lib/env";
 
 export type AtlasMapHandle = {
@@ -141,10 +142,19 @@ export const AtlasMap = forwardRef(function AtlasMap({
     setTrackPins(true);
   }
 
+  // A new mark has to be redrawn into the marker image, the same as a palette change.
+  const newIds = useNewPlaces(places, selectedId);
+  const newKey = [...newIds].sort().join(",");
+  const [trackedNewKey, setTrackedNewKey] = useState(newKey);
+  if (trackedNewKey !== newKey) {
+    setTrackedNewKey(newKey);
+    setTrackPins(true);
+  }
+
   useEffect(() => {
     const timer = setTimeout(() => setTrackPins(false), 1200);
     return () => clearTimeout(timer);
-  }, [places, palette]);
+  }, [places, palette, newKey]);
 
   useEffect(() => {
     if (focusLat == null || focusLng == null) return;
@@ -262,6 +272,7 @@ export const AtlasMap = forwardRef(function AtlasMap({
                     list={list}
                     mapContext={emojiContext}
                     selected={focused}
+                    isNew={newIds.has(place.id)}
                     visited={place.visited}
                     label={focused ? place.name : null}
                     size={44}
@@ -284,7 +295,11 @@ export const AtlasMap = forwardRef(function AtlasMap({
                   tracksViewChanges={trackPins}
                   zIndex={50}
                 >
-                  <ClusterBubble count={cluster.members.length} icon={icon} />
+                  <ClusterBubble
+                    count={cluster.members.length}
+                    icon={icon}
+                    isNew={cluster.members.some((member) => newIds.has(member.id))}
+                  />
                 </Marker>
               );
             }
@@ -305,6 +320,7 @@ export const AtlasMap = forwardRef(function AtlasMap({
                     list={listById.get(place.listId) ?? null}
                     mapContext={emojiContext}
                     selected={selectedId === place.id}
+                    isNew={newIds.has(place.id)}
                     visited={place.visited}
                     size={40}
                   />

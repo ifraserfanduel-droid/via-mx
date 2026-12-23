@@ -24,6 +24,19 @@ const BOX = 56;
 const BRAND_PINK = "#E54877";
 /** Split pins use one neutral border because each section has its own family colour. */
 const SPLIT_INK = "#263021";
+const NEW_BLUE = "#1F6FEB";
+
+/** Blue outline that marks a newly added place. */
+function NewRing({ tile }: { tile: TileGeometry }) {
+  return (
+    <Path
+      d={tileOutlinePath(tile.x - 3, tile.y - 3, tile.size + 6, tile.cut + 1)}
+      fill="none"
+      stroke={NEW_BLUE}
+      strokeWidth={4}
+    />
+  );
+}
 
 /** The flat dot-matrix square behind a pin icon: hard shadow, border, texture, selection ring. */
 function TileArt({ tile, fill, ink, selected }: { tile: TileGeometry; fill: string; ink: string; selected: boolean }) {
@@ -83,10 +96,12 @@ function SingleDisc({
   icon,
   size,
   selected,
+  isNew,
 }: {
   icon: ReturnType<typeof resolveIconKey>;
   size: number;
   selected: boolean;
+  isNew: boolean;
 }) {
   const family = usePinFamily()(icon);
   const scale = size / BOX;
@@ -95,6 +110,7 @@ function SingleDisc({
     <View style={{ width: size, height: size }} collapsable={false}>
       <Svg viewBox={`0 0 ${BOX} ${BOX}`} width={size} height={size}>
         <TileArt tile={PIN_TILE} fill={family.wash} ink={family.ink} selected={selected} />
+        {isNew && !selected ? <NewRing tile={PIN_TILE} /> : null}
         <GlyphInDisc name={icon} size={glyphSize} cx={28} cy={28} />
       </Svg>
     </View>
@@ -105,10 +121,12 @@ function SplitDisc({
   slices,
   size,
   selected,
+  isNew,
 }: {
   slices: WeightedSlice[];
   size: number;
   selected: boolean;
+  isNew: boolean;
 }) {
   const count = Math.min(slices.length, MAX_PIN_SECTIONS);
   const { sections, dividers } = splitLayout(count);
@@ -152,6 +170,7 @@ function SplitDisc({
             strokeWidth={2.5}
           />
         ) : null}
+        {isNew && !selected ? <NewRing tile={PIN_TILE} /> : null}
         {ordered.map((slice, index) => (
           <GlyphInDisc
             key={`${slice.key}-icon`}
@@ -170,10 +189,12 @@ export function ClusterBubble({
   count,
   icon,
   selected = false,
+  isNew = false,
 }: {
   count: number;
   icon?: string | null;
   selected?: boolean;
+  isNew?: boolean;
 }) {
   const theme = useTheme();
   const mode = useIconMode();
@@ -184,6 +205,7 @@ export function ClusterBubble({
     <View style={{ width: size, height: size }} collapsable={false} accessibilityLabel={`${count} places`}>
       <Svg viewBox="0 0 48 48" width={size} height={size}>
         <TileArt tile={CLUSTER_TILE} fill={family.wash} ink={family.ink} selected={selected} />
+        {isNew && !selected ? <NewRing tile={CLUSTER_TILE} /> : null}
         <GlyphInDisc name={name} size={16} cx={23} cy={23} />
       </Svg>
       <View style={[styles.clusterCount, { backgroundColor: family.ink }]}>
@@ -202,7 +224,9 @@ export function PlacePin({
   label,
   order = null,
   size = 44,
+  isNew = false,
 }: {
+  isNew?: boolean;
   place: PlaceRecord;
   list?: ListRecord | null;
   mapContext?: { countryCode: string | null };
@@ -220,9 +244,9 @@ export function PlacePin({
 
   return (
     <View
-      style={[styles.pinWrap, focus ? styles.pinFocused : null]}
+      style={[styles.pinWrap, isNew ? styles.pinNew : null, focus ? styles.pinFocused : null]}
       collapsable={false}
-      accessibilityLabel={pinAccessibleName(place.name, shown, { visited, selected: focus, order: order?.n })}
+      accessibilityLabel={pinAccessibleName(place.name, shown, { visited, selected: focus, order: order?.n }) + (isNew ? ", new" : "")}
     >
       {label ? (
         <View style={[styles.nameLabel, { backgroundColor: theme.text }]}>
@@ -230,10 +254,15 @@ export function PlacePin({
         </View>
       ) : null}
       {shown.length >= 2 ? (
-        <SplitDisc slices={shown} size={size} selected={focus} />
+        <SplitDisc slices={shown} size={size} selected={focus} isNew={isNew} />
       ) : (
-        <SingleDisc icon={resolveIconKey(shown[0]?.key)} size={size} selected={focus} />
+        <SingleDisc icon={resolveIconKey(shown[0]?.key)} size={size} selected={focus} isNew={isNew} />
       )}
+      {isNew && !focus ? (
+        <View style={styles.newTag} collapsable={false}>
+          <Text style={styles.newTagText}>New</Text>
+        </View>
+      ) : null}
       {order ? (
         <View style={[styles.orderBadge, { backgroundColor: order.color }]}>
           <Text style={styles.orderBadgeText}>{order.n}</Text>
@@ -265,6 +294,24 @@ const styles = StyleSheet.create({
   pinWrap: {
     alignItems: "center",
     justifyContent: "center",
+  },
+  pinNew: {
+    paddingTop: 12,
+    paddingHorizontal: 4,
+  },
+  newTag: {
+    position: "absolute",
+    top: 0,
+    alignSelf: "center",
+    borderRadius: 2,
+    paddingHorizontal: 5,
+    backgroundColor: NEW_BLUE,
+  },
+  newTagText: {
+    color: "#fff",
+    fontSize: 10,
+    lineHeight: 13,
+    fontFamily: "PixelifySans_600SemiBold",
   },
   pinFocused: {
     transform: [{ scale: 1.1 }],
