@@ -306,7 +306,7 @@ const INSTALL_SCRIPT = `
   };
   // Only labels that open a menu or name a custom connector. A plain "Add" could install something else.
   var SAFE_TAP = /custom (connector|mcp|app)|^connected apps$|^personal intelligence$|^settings( .*)?$|^(main menu|open sidebar|menu)$/i;
-  var SUBMIT = /^(add|connect|create|save|continue|next|submit|done)( (custom )?(connector|server|plugin|app))?$/i;
+  var SUBMIT = /^(add|connect|create|save|continue|next|submit|done)( as)?( an?)?( (custom )?(connector|server|plugin|app))?$/i;
   // Held here, not on the field: sites redraw the field, and the confirmation must survive that.
   var linkOk = false;
   var SENT = /check your (e-?mail|inbox)|(sent|emailed) (you )?(a |an )?([a-z-]+ )?(link|code)|(link|code) (was )?sent to|verification code|enter (the |your )?code|click the link/i;
@@ -333,6 +333,19 @@ const INSTALL_SCRIPT = `
     if (code) return { name: "login", el: code, text: "Type the code here" };
     return null;
   }
+  /** The next trust box to tick. Sites often hide the real box and draw their own, so point at its label. */
+  function unticked(scope) {
+    var boxes = Array.prototype.slice.call(scope.querySelectorAll('input[type="checkbox"],[role="checkbox"]'));
+    for (var i = 0; i < boxes.length; i++) {
+      var el = boxes[i];
+      if (el.checked || el.getAttribute("aria-checked") === "true") continue;
+      var shown = [el, el.labels && el.labels[0], el.closest("label"), el.parentElement].filter(function (node) {
+        return node && visible(node);
+      })[0];
+      if (shown) return shown;
+    }
+    return null;
+  }
   function step() {
     // The provider hands over to Via-MX's own sign-in page to finish connecting.
     if (location.hostname === new URL(guide.url).hostname) return { name: "finish", el: null, text: "" };
@@ -356,9 +369,9 @@ const INSTALL_SCRIPT = `
       if (guide.active && name && !name.value && !name.__viamx) { name.__viamx = true; setValue(name, guide.name); }
       if (url.value.trim() !== guide.url) return { name: "form", el: url, text: "Paste the Via-MX link here" };
       if (!linkOk) return { name: "check", el: url, text: "Check the link" };
-      var consent = all('input[type="checkbox"],[role="checkbox"]').filter(function (el) {
-        return box.contains(el) && !el.checked && el.getAttribute("aria-checked") !== "true";
-      })[0];
+      // Some forms put the trust box and button just outside the <form> element.
+      if (box.tagName === "FORM" && !box.querySelector('input[type="checkbox"],[role="checkbox"]')) box = document.documentElement;
+      var consent = unticked(box);
       if (consent) return { name: "form", el: consent, text: "Read this, then tick it" };
       var submit = all("button", box).filter(function (el) { return SUBMIT.test(label(el)); })[0] ||
         all('button[type="submit"],input[type="submit"]', box)[0];
@@ -394,7 +407,7 @@ const INSTALL_SCRIPT = `
   function covered(el) {
     var r = el.getBoundingClientRect();
     var top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-    return !!top && !el.contains(top) && !top.contains(el) && !(el.labels && Array.prototype.some.call(el.labels, function (l) { return l.contains(top); }));
+    return !!top && !(root && root.contains(top)) && !el.contains(top) && !top.contains(el) && !(el.labels && Array.prototype.some.call(el.labels, function (l) { return l.contains(top); }));
   }
   var taps = 0, ready = null, readyAt = 0;
   /** Presses a target once, after it has been highlighted for a moment so the user can follow. */
