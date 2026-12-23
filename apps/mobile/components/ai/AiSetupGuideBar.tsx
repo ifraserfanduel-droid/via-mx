@@ -22,7 +22,7 @@ function message(step: SetupStep, name: string, provider: PreferredAi, guiding: 
   if (!guiding) return `Is Via-MX connected to ${name} yet?`;
   if (step === "go") return `Next, open the ${name} page where you add Via-MX.`;
   if (step === "add") return `Tapping through for you. If it stops: ${ADD_HINT[provider]}`;
-  if (step === "check") return "We filled in the Via-MX link. If it looks right, tap Link is right.";
+  if (step === "check") return "We filled in the Via-MX link. If it looks right, tap the tick on the pink label.";
   if (step === "form") return "Follow the arrow. No arrow? Scroll down, tick the trust box, then tap Create or Add.";
   return "Via-MX is on the list. Connect it and sign in, then tap Done.";
 }

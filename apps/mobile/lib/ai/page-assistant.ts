@@ -202,7 +202,7 @@ const INSTALL_SCRIPT = `
   /** The pop-up on top, if any. Later in the page means drawn later. */
   function topDialog() { return all(DIALOGS).pop() || null; }
 
-  var root = null, ring = null, tip = null, guide = null, lastStep = null, scrolledTo = null;
+  var root = null, ring = null, tip = null, tickMark = null, guide = null, lastStep = null, scrolledTo = null;
   function build() {
     root = document.createElement("div");
     root.setAttribute("data-viamx-guide", "");
@@ -237,7 +237,34 @@ const INSTALL_SCRIPT = `
     try { root.hidePopover(); } catch (e) {}
     try { root.showPopover(); } catch (e) {}
   }
-  function point(el, text) {
+  /** A tick on the label itself, so the link can be confirmed where the user is looking. */
+  function addTick() {
+    tickMark = document.createElement("div");
+    tickMark.textContent = "\\u2713 Looks right";
+    tickMark.style.cssText = "margin-top:8px;padding:10px 12px;background:#fff;color:#000;border:2px solid #000;pointer-events:auto";
+    tip.appendChild(tickMark);
+  }
+  // Matched by position: a site's pop-up can block taps outside itself, or close when it sees one.
+  function onTick(event) {
+    if (!tickMark || !tickMark.isConnected || root.style.display === "none") return;
+    var at = event.changedTouches ? event.changedTouches[0] : event;
+    var r = tickMark.getBoundingClientRect();
+    if (at.clientX < r.left || at.clientX > r.right || at.clientY < r.top || at.clientY > r.bottom) return;
+    event.stopImmediatePropagation();
+    if (event.type === "click") {
+      event.preventDefault();
+      confirmLink();
+    }
+  }
+  ["pointerdown", "pointerup", "mousedown", "mouseup", "touchstart", "touchend", "click"].forEach(function (type) {
+    addEventListener(type, onTick, { capture: true, passive: type.indexOf("touch") === 0 });
+  });
+  function confirmLink() {
+    linkOk = true;
+    lastStep = null;
+    tick();
+  }
+  function point(el, text, confirmable) {
     if (!root) build();
     if (!el) { root.style.display = "none"; return; }
     var r = el.getBoundingClientRect();
@@ -254,6 +281,7 @@ const INSTALL_SCRIPT = `
     ring.style.height = r.height + 12 + "px";
     var below = r.top < 80;
     tip.textContent = below ? "\\u25B2 " + text : text + " \\u25BC";
+    if (confirmable) addTick();
     var width = tip.offsetWidth;
     tip.style.left = Math.min(Math.max(8, r.left + r.width / 2 - width / 2), innerWidth - width - 8) + "px";
     var top = below ? r.bottom + 18 : r.top - tip.offsetHeight - 24;
@@ -337,7 +365,9 @@ const INSTALL_SCRIPT = `
       return { name: "form", el: submit || null, text: submit ? "Now tap " + (label(submit) || "this") : "" };
     }
     var listed = all("p,span,div,h2,h3,h4,button,a").filter(function (el) {
-      return !root || !root.contains(el) ? /^via-?mx$/i.test(compact(el.innerText)) : false;
+      if ((root && root.contains(el)) || el.closest("nav,aside")) return false;
+      var r = el.getBoundingClientRect();
+      return r.right > 0 && r.left < innerWidth && /^via-?mx$/i.test(compact(el.innerText));
     }).pop();
     if (listed) {
       var row = listed, connect = null;
@@ -382,7 +412,7 @@ const INSTALL_SCRIPT = `
     var signingIn = now.name === "login" || now.name === "email";
     if (now.el && (guide.active || signingIn) && covered(now.el)) now = blocked(topDialog());
     if (now.name !== lastStep) { lastStep = now.name; post({ type: "viamx-step", step: now.name }); }
-    point(guide.active || signingIn || now.name === "blocked" ? now.el : null, now.text);
+    point(guide.active || signingIn || now.name === "blocked" ? now.el : null, now.text, now.name === "check");
     if (guide.active && now.tap && now.el) autoTap(now.el);
   }
   setInterval(tick, 500);
@@ -397,11 +427,7 @@ const INSTALL_SCRIPT = `
 
   window.__viamx = {
     fill: fill,
-    confirm: function () {
-      linkOk = true;
-      lastStep = null;
-      tick();
-    },
+    confirm: confirmLink,
     guide: function (next) {
       guide = next;
       lastStep = null;
