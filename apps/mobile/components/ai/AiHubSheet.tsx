@@ -222,9 +222,9 @@ export function AiHubSheet({
   );
 
   const onLaunchPrompt = useCallback(
-    (prompt: string, summary: string) => {
+    (prompt: string, summary: string, typed = false) => {
       if (!request) return;
-      const safePrompt = withPickDetails(request.visiting ? forVisitedMap(prompt, request.map) : prompt, summary);
+      const safePrompt = withPickDetails(request.visiting ? forVisitedMap(prompt, request.map) : prompt, typed ? "" : summary);
       void launchPromptInAiHub({
         mapId: request.mapId,
         provider: launchTargetProvider,

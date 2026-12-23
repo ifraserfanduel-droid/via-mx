@@ -41,7 +41,8 @@ export function AiHubSearchesPanel({
   map: ClientMap;
   /** AI tab last opened; searches launch here until the user switches tabs above. */
   launchTargetProvider: PreferredAi;
-  onLaunch: (prompt: string, summary: string) => void;
+  /** `typed` marks the user's own words, which must not be copied onto places that others can see. */
+  onLaunch: (prompt: string, summary: string, typed?: boolean) => void;
   /** Close the hub when the user flings down while scrolled to the top. */
   onPullDownAtTop?: () => void;
 }) {
@@ -165,7 +166,7 @@ export function AiHubSearchesPanel({
         onPress={() => {
           const prompt = customAsk(map, custom);
           // Trip history is visible to every member, so iPhone does not record typed questions.
-          onLaunch(prompt, Platform.OS === "ios" ? "" : custom.trim().slice(0, 80) || "Custom ask");
+          onLaunch(prompt, Platform.OS === "ios" ? "" : custom.trim().slice(0, 80) || "Custom ask", true);
           setCustom("");
         }}
         style={[styles.primary, { backgroundColor: theme.brand, opacity: custom.trim() ? 1 : 0.5 }]}
