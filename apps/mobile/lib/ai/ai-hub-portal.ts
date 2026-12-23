@@ -9,6 +9,8 @@ export type AiHubTab = "claude" | "chatgpt" | "grok" | "gemini" | "via";
 export type AiHubOpenRequest = {
   mapId: string;
   map: ClientMap;
+  /** True when the map belongs to someone else, so the assistant cannot open it. */
+  visiting?: boolean;
   initialTab: AiHubTab;
   initialProvider: PreferredAi;
   initialUrl: string;

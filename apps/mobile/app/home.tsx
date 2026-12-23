@@ -8,7 +8,7 @@ import { emptyProfile } from "@via-mx/shared/profile/model";
 import { mapEmojiContext } from "@via-mx/shared/places/locale";
 import { Redirect, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { Alert, ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { useHardwareBack } from "@/hooks/useHardwareBack";
 import { closeAndroidAiInAppBrowser } from "@/lib/ai/android-ai-browser-portal";
 import { legendPanelScrollMaxHeight, legendSlotBottom } from "@/lib/map/legend-scroll";
@@ -54,23 +54,16 @@ import { patchPreferredAi, refreshPlanLegs } from "@/lib/web-api";
 import { ensureHometownMap } from "@/lib/profile/plan-trip";
 import { loadUserProfile, savePreferredAi } from "@/lib/profile/profile-store";
 import type { AtlasSnapshot, OwnerStats } from "@via-mx/shared/domain/types";
+import { geocodeQuery } from "@/lib/geocode";
+import { readCurrentPlace } from "@/lib/maps/current-place";
+import { localMapAt, pickMapId, type CurrentPlace } from "@/lib/maps/local-map";
+import { readDeclinedCity, readLastLocalMap, saveDeclinedCity, saveLastLocalMap } from "@/lib/maps/local-memory";
 import { useAuth } from "@/providers/AuthProvider";
 import { useTheme } from "@/providers/ThemeProvider";
 import { IconModeProvider } from "@/components/icons/paint";
 import { DEFAULT_ICON_MODE } from "@via-mx/shared/icons/mode";
 
 type JournalTab = "places" | "days" | "plan" | "today" | "visited";
-
-function pickMapId(maps: ClientMap[], view: AtlasView, current: string | null): string | null {
-  if (view === "discover") return null;
-  if (view === "local") {
-    const home = maps.find((map) => map.kind === "hometown");
-    return home?.id ?? current;
-  }
-  const trips = maps.filter((map) => map.kind === "trip");
-  if (current && trips.some((map) => map.id === current)) return current;
-  return trips[0]?.id ?? null;
-}
 
 export default function HomeScreen() {
   const theme = useTheme();
@@ -81,6 +74,9 @@ export default function HomeScreen() {
   const [maps, setMaps] = useState<ClientMap[]>([]);
   const [view, setView] = useState<AtlasView>("local");
   const [activeMapId, setActiveMapId] = useState<string | null>(null);
+  const hereRef = useRef<CurrentPlace | null>(null);
+  const lastLocalRef = useRef<string | null>(null);
+  const locatedRef = useRef(false);
   const [snapshot, setSnapshot] = useState<AtlasSnapshot | null>(null);
   const [stats, setStats] = useState<OwnerStats | null>(null);
   const [bootError, setBootError] = useState<string | null>(null);
@@ -209,12 +205,17 @@ export default function HomeScreen() {
     setDataLoading(true);
     setBootError(null);
     try {
-      const [loadedProfile, loadedMaps] = await Promise.all([loadUserProfile(user.id), listOwnedMaps(user.id)]);
+      const [loadedProfile, loadedMaps, lastLocal] = await Promise.all([
+        loadUserProfile(user.id),
+        listOwnedMaps(user.id),
+        readLastLocalMap(user.id),
+      ]);
+      lastLocalRef.current ??= lastLocal;
       setProfile(loadedProfile);
       setMaps(loadedMaps);
       if (!loadedProfile.onboardingCompleted) setTasteOpen(true);
 
-      const nextId = pickMapId(loadedMaps, view, activeMapId);
+      const nextId = pickMapId(loadedMaps, view, activeMapId, hereRef.current, lastLocalRef.current);
       if (view === "discover" || !nextId) {
         setSnapshot(null);
         setActiveMapId(null);
@@ -242,7 +243,7 @@ export default function HomeScreen() {
     void (async () => {
       const loadedMaps = await listOwnedMaps(user.id);
       setMaps(loadedMaps);
-      const nextId = pickMapId(loadedMaps, view, activeMapId);
+      const nextId = pickMapId(loadedMaps, view, activeMapId, hereRef.current, lastLocalRef.current);
       if (view === "discover" || !nextId) {
         setSnapshot(null);
         setActiveMapId(null);
@@ -292,6 +293,83 @@ export default function HomeScreen() {
       }
     })();
   }, [openMapId, user, dataLoading, loadMap, maps.length]);
+
+  useEffect(() => {
+    if (!user || snapshot?.map.kind !== "hometown" || !maps.some((map) => map.id === snapshot.map.id)) return;
+    lastLocalRef.current = snapshot.map.id;
+    saveLastLocalMap(user.id, snapshot.map.id);
+  }, [user, snapshot?.map.id, snapshot?.map.kind, maps]);
+
+  const selectMap = useCallback(
+    async (id: string, list: ClientMap[]) => {
+      const map = list.find((item) => item.id === id);
+      setActiveMapId(id);
+      if (map) setView(map.kind === "trip" ? "trips" : "local");
+      try {
+        await loadMap(id, list.length);
+      } catch (error) {
+        setMutationError(error instanceof Error ? error.message : "Could not open this map.");
+      }
+    },
+    [loadMap],
+  );
+
+  async function startLocalMap(city: string, center: { lat: number; lng: number }) {
+    if (!user || !mutations) return;
+    try {
+      const id = await ensureHometownMap(user.id, city, mutations, center);
+      const loadedMaps = await listOwnedMaps(user.id);
+      setMaps(loadedMaps);
+      await selectMap(id, loadedMaps);
+    } catch (error) {
+      setMutationError(error instanceof Error ? error.message : "Could not start this map.");
+    }
+  }
+
+  function offerLocalMap(city: string, here: CurrentPlace) {
+    Alert.alert(`You're in ${city}`, `Start a ${city} map?`, [
+      { text: "Not now", style: "cancel", onPress: () => user && saveDeclinedCity(user.id, city) },
+      { text: "Start map", onPress: () => void startLocalMap(city, here) },
+    ]);
+  }
+
+  // Once per visit, and only if location is already allowed: open the map for the city you are in.
+  useEffect(() => {
+    if (!user || dataLoading || locatedRef.current || view !== "local" || maps.length === 0) return;
+    locatedRef.current = true;
+    void (async () => {
+      const here = await readCurrentPlace(false);
+      if (!here) return;
+      hereRef.current = here;
+      const found = localMapAt(maps, here);
+      if (found) await selectMap(found, maps);
+      else if (here.city && (await readDeclinedCity(user.id)) !== here.city) offerLocalMap(here.city, here);
+    })();
+  }, [user, dataLoading, view, maps]);
+
+  async function openCurrentLocation() {
+    setMapSwitcherOpen(false);
+    const here = await readCurrentPlace(true);
+    if (!here) {
+      Alert.alert("Location is off", "Allow location for Via-MX in your phone's settings, or add a place by name.");
+      return;
+    }
+    hereRef.current = here;
+    const found = localMapAt(maps, here);
+    if (found) await selectMap(found, maps);
+    else if (here.city) offerLocalMap(here.city, here);
+    else Alert.alert("Couldn't name this place", "Add it by name instead.");
+  }
+
+  async function addLocalPlace(name: string) {
+    setMapSwitcherOpen(false);
+    const point = await geocodeQuery(name);
+    if (!point) {
+      Alert.alert("Couldn't find that place", "Check the spelling or add the country.");
+      return;
+    }
+    await startLocalMap(name.trim(), point);
+  }
 
   const journalTab: JournalTab =
     snapshot?.map.kind !== "trip" && (tab === "days" || tab === "plan" || tab === "today") ? "places" : tab;
@@ -497,6 +575,7 @@ export default function HomeScreen() {
   }
   const shown = snapshot ? visiblePlaces(snapshot, filters) : [];
   const tripMaps = maps.filter((map) => map.kind === "trip");
+  const visitingMap = !!snapshot && !maps.some((map) => map.id === snapshot.map.id);
   const selectedPlace = snapshot?.places.find((place) => place.id === selectedId) ?? null;
   const selectedList = snapshot?.lists.find((list) => list.id === selectedPlace?.listId);
   const selectedPerson = collab.pins.find((pin) => pin.userId === selectedPersonId) ?? null;
@@ -555,8 +634,10 @@ export default function HomeScreen() {
         onMapSwitcherClose={() => setMapSwitcherOpen(false)}
         onSelectMap={(id) => {
           setMapSwitcherOpen(false);
-          void loadMap(id, maps.length);
+          void selectMap(id, maps);
         }}
+        onUseLocation={() => void openCurrentLocation()}
+        onAddPlace={(name) => void addLocalPlace(name)}
         onNewTrip={() => {
           setMapSwitcherOpen(false);
           setTripOpen(true);
@@ -689,7 +770,7 @@ export default function HomeScreen() {
                 preferredAi={profile?.preferredAi ?? null}
                 onAskAi={() => {
                   if (!snapshot?.map) return;
-                  void openAiHubForMap(snapshot.map, { onPreferredAi: applyPreferredAi });
+                  void openAiHubForMap(snapshot.map, { onPreferredAi: applyPreferredAi, visiting: visitingMap });
                 }}
                 showPing={sharedMap}
                 pingBusy={collab.busy}
@@ -859,6 +940,7 @@ export default function HomeScreen() {
                     const provider = profile?.preferredAi ?? "claude";
                     void openAiHubForMap(snapshot.map, {
                       onPreferredAi: applyPreferredAi,
+                      visiting: visitingMap,
                       pendingLaunch: { provider, prompt, summary },
                     });
                   }}

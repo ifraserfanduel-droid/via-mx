@@ -43,6 +43,8 @@ type CreateMapMutations = {
     kind: "trip" | "hometown";
     destination?: string | null;
     coverEmoji?: string | null;
+    centerLat?: number;
+    centerLng?: number;
   }) => Promise<{ ok: true; data: AtlasSnapshot } | { ok: false; error: string }>;
 };
 
@@ -250,7 +252,12 @@ function sameCity(value: string | null, city: string): boolean {
   return (value ?? "").trim().toLowerCase() === city.trim().toLowerCase();
 }
 
-export async function ensureHometownMap(ownerId: string, city: string, mutations: CreateMapMutations): Promise<string> {
+export async function ensureHometownMap(
+  ownerId: string,
+  city: string,
+  mutations: CreateMapMutations,
+  center?: { lat: number; lng: number },
+): Promise<string> {
   const maps = await import("@/lib/atlas/load-atlas").then((m) => m.listOwnedMaps(ownerId));
   const existing = maps.find(
     (map) => map.kind === "hometown" && (sameCity(map.destination, city) || sameCity(map.title, city)),
@@ -261,6 +268,8 @@ export async function ensureHometownMap(ownerId: string, city: string, mutations
     kind: "hometown",
     destination: city,
     coverEmoji: "neighborhood",
+    centerLat: center?.lat,
+    centerLng: center?.lng,
   });
   if (!created.ok) throw new DomainError("DATABASE", created.error);
   return created.data.map.id;

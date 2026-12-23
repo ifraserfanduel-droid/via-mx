@@ -5,6 +5,7 @@ import { Alert, Platform } from "react-native";
 import { confirmAiSharing } from "@/lib/ai/ai-consent";
 import { getAndroidAiHubOpener } from "@/lib/ai/ai-hub-portal";
 import { prefilledChatUrl } from "@via-mx/shared/ai/launch";
+import { forVisitedMap } from "@via-mx/shared/ai/visited-map";
 import { providerHomeUrl } from "@via-mx/shared/ai/conversation-url";
 
 import { postAiPromptLaunch } from "@/lib/web-api";
@@ -14,10 +15,12 @@ export async function openAiHubForMap(
   map: ClientMap,
   options?: {
     onPreferredAi?: (provider: PreferredAi) => void;
+    visiting?: boolean;
     pendingLaunch?: { provider: PreferredAi; prompt: string; summary: string };
   },
 ): Promise<WebBrowser.WebBrowserResult> {
-  const pending = options?.pendingLaunch;
+  const asked = options?.pendingLaunch;
+  const pending = asked && options?.visiting ? { ...asked, prompt: forVisitedMap(asked.prompt, map) } : asked;
 
   // The panel is the only way in: there is deliberately no full-screen browser to fall back to.
   const hub = getAndroidAiHubOpener();
@@ -31,6 +34,7 @@ export async function openAiHubForMap(
   return hub({
     mapId: map.id,
     map,
+    visiting: options?.visiting,
     initialTab: pending ? pending.provider : "via",
     initialProvider: pending?.provider ?? "claude",
     initialUrl: pending ? prefilledChatUrl(pending.provider, pending.prompt) : providerHomeUrl("claude"),

@@ -26,6 +26,7 @@ import { IconTile } from "@/components/icons/ViaIcon";
 import { IconModeProvider } from "@/components/icons/paint";
 import { CloseHitTarget } from "@/components/ui/CloseHitTarget";
 import { appVersionLabel } from "@/lib/app-version";
+import { useAuth } from "@/providers/AuthProvider";
 import { useTheme, useUiTheme } from "@/providers/ThemeProvider";
 import { PALETTES } from "@via-mx/shared/theme";
 import { UI_THEME_CHOICES, UI_THEME_LABELS } from "@via-mx/shared/theme/mode";
@@ -51,6 +52,7 @@ export function TasteSurvey({
   onSaved: (profile: UserProfile) => void;
   onSignOut?: () => void;
 }) {
+  const { user } = useAuth();
   const theme = useTheme();
   const taste = profile.tasteProfile ?? emptyTaste();
   const editing = mode === "edit";
@@ -295,6 +297,9 @@ export function TasteSurvey({
               <Pressable onPress={onClose}>
                 <Text style={{ color: theme.muted, textAlign: "center", marginTop: 8 }}>Skip for now</Text>
               </Pressable>
+            ) : null}
+            {editing && user?.email ? (
+              <Text style={{ color: theme.muted, textAlign: "center", fontSize: 12, marginTop: 12 }}>Signed in as {user.email}</Text>
             ) : null}
             {editing && onSignOut ? (
               <Pressable onPress={onSignOut} style={{ marginTop: 12 }}>

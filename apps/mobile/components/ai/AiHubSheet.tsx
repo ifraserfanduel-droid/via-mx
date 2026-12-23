@@ -1,5 +1,6 @@
 import BottomSheet, { BottomSheetHandle } from "@gorhom/bottom-sheet";
 import { connectorStarter, firstQuestion, prefilledChatUrl, PREFERRED_AIS, type PreferredAi } from "@via-mx/shared/ai/launch";
+import { forVisitedMap } from "@via-mx/shared/ai/visited-map";
 import {
   isPersistableConversationUrl,
   isPrefilledLaunchUrl,
@@ -231,7 +232,7 @@ export function AiHubSheet({
       void launchPromptInAiHub({
         mapId: request.mapId,
         provider: launchTargetProvider,
-        prompt,
+        prompt: request.visiting ? forVisitedMap(prompt, request.map) : prompt,
         summary,
         setWebUrl: (url) => loadInProvider(launchTargetProvider, url),
         continueThread: () => {
@@ -312,7 +313,7 @@ export function AiHubSheet({
     void launchPromptInAiHub({
       mapId: request.mapId,
       provider,
-      prompt: firstQuestion(request.map),
+      prompt: request.visiting ? forVisitedMap(firstQuestion(request.map), request.map) : firstQuestion(request.map),
       summary: "",
       setWebUrl: (url) => {
         setGuiding((prev) => ({ ...prev, [provider]: false }));
@@ -348,7 +349,7 @@ export function AiHubSheet({
     if (!isConnected) return null;
     return {
       id: `starter-${activeProvider}`,
-      text: connectorStarter(request.map),
+      text: request.visiting ? forVisitedMap(connectorStarter(request.map), request.map) : connectorStarter(request.map),
       onlyIfEmpty: true,
       timeout: STARTER_FILL_TIMEOUT_MS,
     };

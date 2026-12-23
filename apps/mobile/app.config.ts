@@ -33,7 +33,7 @@ const plugins: ExpoConfig["plugins"] = [
     "expo-location",
     {
       locationWhenInUsePermission:
-        "Via-MX uses your location to centre the map and, when you share or ping, to show it to people on your trip.",
+        "Via-MX uses your location to centre the map and open the map for the city you are in and, when you share or ping, to show it to people on your trip.",
       locationAlwaysAndWhenInUsePermission: false,
       locationAlwaysPermission: false,
       motionUsagePermission: false,
@@ -59,7 +59,7 @@ const config: ExpoConfig = {
   icon: "./assets/icon.png",
   ios: {
     supportsTablet: false,
-    buildNumber: "12",
+    buildNumber: "13",
     bundleIdentifier: "com.inactra.viamx",
     usesAppleSignIn: true,
     infoPlist: {

@@ -22,7 +22,7 @@ export default function Page() {
           needs can reveal health or religious information, so only add what you want to.
         </li>
         <li>
-          Location: used to centre the map. If you share or ping, your position and status note are stored and shown to
+          Location: used to centre the map and to open or start a map for the city you are in. If you share or ping, your position and status note are stored and shown to
           the people on that trip until you turn sharing off, leave the trip or delete your account. Via-MX does not track
           your location in the background.
         </li>

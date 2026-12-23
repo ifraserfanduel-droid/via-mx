@@ -1,3 +1,4 @@
+import { ownMapsFilter } from "@/lib/maps/local-map";
 import type {
   AtlasSnapshot,
   ClientMap,
@@ -249,9 +250,19 @@ function stopFromRow(row: Row): ItineraryStopRecord {
   };
 }
 
-export async function listOwnedMaps(_userId: string): Promise<ClientMap[]> {
+export async function listOwnedMaps(userId: string): Promise<ClientMap[]> {
   const supabase = getSupabase();
-  const { data, error } = await supabase.from("maps").select("*").order("updated_at", { ascending: false });
+  const { data: memberships, error: membershipError } = await supabase
+    .from("map_members")
+    .select("map_id")
+    .eq("user_id", userId);
+  if (membershipError) throw new Error(membershipError.message);
+  const sharedIds = (memberships ?? []).map((row) => String(row.map_id));
+  const { data, error } = await supabase
+    .from("maps")
+    .select("*")
+    .or(ownMapsFilter(userId, sharedIds))
+    .order("updated_at", { ascending: false });
   if (error) throw new Error(error.message);
   return ((data ?? []) as Row[]).map((row) => mapFromRow(row));
 }

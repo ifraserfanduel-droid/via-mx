@@ -26,6 +26,8 @@ export function SheetBodyHeader({
   onMapSwitcherOpen,
   onMapSwitcherClose,
   onSelectMap,
+  onUseLocation,
+  onAddPlace,
   onNewTrip,
   onNewMap,
   onDeleteMap,
@@ -46,6 +48,8 @@ export function SheetBodyHeader({
   onMapSwitcherOpen: () => void;
   onMapSwitcherClose: () => void;
   onSelectMap: (id: string) => void;
+  onUseLocation: () => void;
+  onAddPlace: (name: string) => void;
   onNewTrip: () => void;
   onNewMap?: () => void;
   onDeleteMap?: () => void;
@@ -117,6 +121,8 @@ export function SheetBodyHeader({
             currentId={snapshot.map.id}
             onClose={onMapSwitcherClose}
             onSelect={onSelectMap}
+            onUseLocation={onUseLocation}
+            onAddPlace={onAddPlace}
             onNewTrip={onNewTrip}
             onNewMap={onNewMap}
           />
