@@ -59,7 +59,7 @@ const config: ExpoConfig = {
   icon: "./assets/icon.png",
   ios: {
     supportsTablet: false,
-    buildNumber: "9",
+    buildNumber: "10",
     bundleIdentifier: "com.inactra.viamx",
     usesAppleSignIn: true,
     infoPlist: {

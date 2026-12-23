@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { isProviderCallback } from "../../../../packages/shared/src/ai/connector-callbacks.ts";
-import { isConnectorSettingsPage, parseApprovalRequest } from "./connector-approval.ts";
+import { parseApprovalRequest } from "./connector-approval.ts";
 
 const ORIGIN = "https://via-mx.vercel.app";
 const query = (redirect: string) =>
@@ -33,15 +33,4 @@ test("ignores other sites and other pages", () => {
   assert.equal(parseApprovalRequest(`${ORIGIN}/privacy?${query(redirect)}`, "claude", ORIGIN), null);
   const offsite = `${ORIGIN}/login?next=${encodeURIComponent(`//evil.example/oauth/authorize?${query(redirect)}`)}`;
   assert.equal(parseApprovalRequest(offsite, "claude", ORIGIN), null);
-});
-
-test("only the provider's own connector settings lead to the prompt", () => {
-  assert.equal(isConnectorSettingsPage("https://chatgpt.com/plugins", "chatgpt"), true);
-  assert.equal(isConnectorSettingsPage("https://chatgpt.com/#settings/Connectors", "chatgpt"), true);
-  assert.equal(isConnectorSettingsPage("https://claude.ai/settings/connectors", "claude"), true);
-  assert.equal(isConnectorSettingsPage("https://chatgpt.com/c/plugins-550e8400", "chatgpt"), false);
-  assert.equal(isConnectorSettingsPage("https://chatgpt.com/share/x#settings/Connectors", "chatgpt"), false);
-  assert.equal(isConnectorSettingsPage("https://chatgpt.com/c/x#settings/Connectors", "chatgpt"), false);
-  assert.equal(isConnectorSettingsPage("https://evil.example/plugins", "chatgpt"), false);
-  assert.equal(isConnectorSettingsPage("https://claude.ai/settings/connectors", "chatgpt"), false);
 });

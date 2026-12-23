@@ -365,7 +365,7 @@ export function AiHubSheet({
           <View style={[styles.chrome, { borderBottomColor: theme.hairline }]}>
             <View style={styles.chromeTop}>
               <Text style={[styles.title, { color: theme.text, fontFamily: "Silkscreen_700Bold" }]}>Ask AI</Text>
-              <CloseHitTarget onPress={beginDismiss} label="Close" />
+              <CloseHitTarget onPress={beginDismiss} label="Close" textStyle={{ color: theme.text }} />
             </View>
             <View style={styles.tabsRow}>
               {HUB_TABS.map((tab) => {

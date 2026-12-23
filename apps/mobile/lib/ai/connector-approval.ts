@@ -29,21 +29,3 @@ export function parseApprovalRequest(
     return null;
   }
 }
-
-/** Each provider's own connector settings. Approval is only offered when coming straight from one. */
-const SETTINGS_PAGES: Partial<Record<PreferredAi, { host: string; path: RegExp; hash?: RegExp }>> = {
-  claude: { host: "claude.ai", path: /^\/(settings|customize)\/connectors(\/|$)/ },
-  chatgpt: { host: "chatgpt.com", path: /^\/(plugins|apps)(\/|$)/, hash: /^#settings\/(Connectors|Plugins)(\/|$)/i },
-};
-
-export function isConnectorSettingsPage(pageUrl: string, provider: PreferredAi): boolean {
-  const settings = SETTINGS_PAGES[provider];
-  if (!settings) return false;
-  try {
-    const { protocol, hostname, pathname, hash } = new URL(pageUrl);
-    if (protocol !== "https:" || hostname.replace(/^www\./, "") !== settings.host) return false;
-    return settings.path.test(pathname) || (pathname === "/" && settings.hash?.test(hash) === true);
-  } catch {
-    return false;
-  }
-}

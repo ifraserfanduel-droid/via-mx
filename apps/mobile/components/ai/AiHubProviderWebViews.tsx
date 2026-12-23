@@ -7,7 +7,7 @@ import type { WebViewHttpErrorEvent, WebViewErrorEvent, WebViewMessageEvent } fr
 import type { WebViewNavigation } from "react-native-webview";
 
 import { isProviderCallback } from "@via-mx/shared/ai/connector-callbacks";
-import { isConnectorSettingsPage, parseApprovalRequest } from "@/lib/ai/connector-approval";
+import { parseApprovalRequest } from "@/lib/ai/connector-approval";
 import {
   HIDE_EMBEDDED_OAUTH_BUTTONS_SCRIPT,
   shouldHideEmbeddedOAuthButtons,
@@ -191,11 +191,10 @@ export function AiHubProviderWebViews({
   );
 
   const askedRef = useRef(new Set<string>());
-  const providerPageRef = useRef<Partial<Record<PreferredAi, string>>>({});
   /** One tap instead of signing in to Via-MX again inside the provider's sign-in page. */
   const offerApproval = useCallback(async (provider: PreferredAi, url: string, expected: boolean) => {
     const fields = parseApprovalRequest(url, provider, new URL(webAppOrigin()).origin);
-    // A link from a chat must not raise the prompt: only the connector setup the user is in may.
+    // Only for the tab on screen. The prompt still needs a tap, and approval can only go to that provider.
     if (!fields || !expected || askedRef.current.has(fields.code_challenge)) return;
     askedRef.current.add(fields.code_challenge);
     const name = PROVIDER_NAMES[provider];
@@ -225,10 +224,7 @@ export function AiHubProviderWebViews({
         webRefs.current[provider]?.injectJavaScript(HIDE_EMBEDDED_OAUTH_BUTTONS_SCRIPT);
       }
       pageUrlRef.current[provider] = nav.url;
-      // Via-MX's own pages are skipped, so this stays "the provider page the user came from".
-      if (!nav.url.startsWith(`${new URL(webAppOrigin()).origin}/`)) providerPageRef.current[provider] = nav.url;
-      const from = providerPageRef.current[provider] ?? "";
-      void offerApproval(provider, nav.url, provider === activeProvider && isConnectorSettingsPage(from, provider));
+      void offerApproval(provider, nav.url, provider === activeProvider);
       onUrlChange(provider, nav.url);
       if (isPersistableConversationUrl(nav.url) && providerFromUrl(nav.url) === provider) {
         void rememberConversationUrl(mapId, nav.url);
