@@ -1,4 +1,3 @@
-import { clusterItems, fanOffset, MAP_CLUSTER_RADIUS_PX } from "@via-mx/shared/icons/cluster";
 import { presentSlices } from "@via-mx/shared/icons/present";
 import { mapEmojiContext } from "@via-mx/shared/places/locale";
 import { pinProps } from "@via-mx/shared/places/pin-view";
@@ -7,11 +6,12 @@ import type { ListRecord, PlaceRecord } from "@via-mx/shared/domain/types";
 import { mapStyleForPalette } from "@via-mx/shared/maps/style";
 import { Component, forwardRef, useImperativeHandle, type ErrorInfo, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as Location from "expo-location";
-import { Alert, Linking, Platform, StyleSheet, Text, View } from "react-native";
+import { Alert, Linking, Platform, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import MapView, { Marker, PROVIDER_GOOGLE, type MapPressEvent, type Region } from "react-native-maps";
 
 import { PersonPinMarker } from "@/components/atlas/PersonPinMarker";
 import { ClusterBubble, PlacePin } from "@/components/atlas/PlacePin";
+import { fanPosition, groupPins, regionToSplit } from "@/lib/map/group-pins";
 import { tripStopNumbers } from "@/lib/maps/trip-stops";
 import { useNewPlaces } from "@/lib/maps/use-new-places";
 import { googleMapsApiKey } from "@/lib/env";
@@ -141,6 +141,8 @@ export const AtlasMap = forwardRef(function AtlasMap({
   const [region, setRegion] = useState<Region>(() =>
     startAt ? cityRegion(startAt) : regionForPlaces(places, centerLat, centerLng),
   );
+  const window = useWindowDimensions();
+  const [mapSize, setMapSize] = useState({ width: window.width, height: window.height });
   const [trackPins, setTrackPins] = useState(true);
   const [expandedCluster, setExpandedCluster] = useState<string | null>(null);
   const mapsKeyConfigured = Boolean(googleMapsApiKey());
@@ -169,11 +171,6 @@ export const AtlasMap = forwardRef(function AtlasMap({
     setTrackPins(true);
   }
 
-  useEffect(() => {
-    const timer = setTimeout(() => setTrackPins(false), 1200);
-    return () => clearTimeout(timer);
-  }, [places, palette, newKey]);
-
   const focusOn = useCallback(
     (lat: number, lng: number) => {
       mapRef.current?.animateToRegion(
@@ -195,27 +192,33 @@ export const AtlasMap = forwardRef(function AtlasMap({
       .catch(() => undefined);
   }, []);
 
-  const project = useCallback(
-    (place: PlaceRecord) => {
-      const latDelta = region.latitudeDelta || 0.08;
-      const lngDelta = region.longitudeDelta || 0.08;
-      const x = ((place.lng - region.longitude) / lngDelta) * 320 + 160;
-      const y = ((region.latitude - place.lat) / latDelta) * 320 + 160;
-      if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
-      return { x, y };
-    },
-    [region],
-  );
-
   // Trip stops never fold into a cluster, so the whole route stays readable.
   const stick = useMemo(
     () => new Set([...stopNumbers.keys(), ...(selectedId ? [selectedId] : [])]),
     [selectedId, stopNumbers],
   );
   const clusters = useMemo(
-    () => clusterItems(places, project, MAP_CLUSTER_RADIUS_PX, stick),
-    [places, project, stick],
+    () => groupPins(places, region, mapSize, stick),
+    [places, region, mapSize, stick],
   );
+
+  // A group that has just formed or split is a new marker, so it needs drawing before tracking stops.
+  const groupKey = clusters.map((cluster) => cluster.id).join("|");
+  const [trackedGroupKey, setTrackedGroupKey] = useState(groupKey);
+  if (trackedGroupKey !== groupKey) {
+    setTrackedGroupKey(groupKey);
+    setTrackPins(true);
+  }
+  useEffect(() => {
+    const timer = setTimeout(() => setTrackPins(false), 1200);
+    return () => clearTimeout(timer);
+  }, [places, palette, newKey, groupKey]);
+
+  function openGroup(id: string, members: PlaceRecord[]) {
+    const closer = regionToSplit(members, region);
+    if (closer) mapRef.current?.animateToRegion(closer, 350);
+    else setExpandedCluster(id);
+  }
 
   const fitAll = useCallback(() => {
     const source = allPlaces ?? places;
@@ -271,7 +274,12 @@ export const AtlasMap = forwardRef(function AtlasMap({
   }
 
   return (
-    <View style={[styles.wrap, { backgroundColor: theme.map }]}>
+    <View
+      style={[styles.wrap, { backgroundColor: theme.map }]}
+      onLayout={({ nativeEvent: { layout } }) => {
+        if (layout.width > 0 && layout.height > 0) setMapSize({ width: layout.width, height: layout.height });
+      }}
+    >
       <MapErrorBoundary fallback={fallback} onError={() => setMapFailed(true)}>
         <MapView
           ref={mapRef}
@@ -289,6 +297,7 @@ export const AtlasMap = forwardRef(function AtlasMap({
           onRegionChangeComplete={setRegion}
           onPress={(event: MapPressEvent) => {
             if (event.nativeEvent.action !== "marker-press") {
+              setExpandedCluster(null);
               onMapPress?.(event.nativeEvent.coordinate);
             }
           }}
@@ -330,15 +339,18 @@ export const AtlasMap = forwardRef(function AtlasMap({
             const clusterKey = cluster.id;
             const fanned = expandedCluster === clusterKey;
             if (!fanned) {
-              const head = cluster.members[0]!;
-              const list = listById.get(head.listId) ?? null;
-              const { slices } = pinProps(head, list, emojiContext.countryCode);
-              const icon = presentSlices(slices)[0]?.key ?? head.icon;
+              const icons = new Set(
+                cluster.members.map((member) => {
+                  const { slices } = pinProps(member, listById.get(member.listId) ?? null, emojiContext.countryCode);
+                  return presentSlices(slices)[0]?.key ?? member.icon;
+                }),
+              );
+              const icon = icons.size === 1 ? [...icons][0] : null;
               return (
                 <Marker
                   key={clusterKey}
                   coordinate={{ latitude: cluster.lat, longitude: cluster.lng }}
-                  onPress={() => setExpandedCluster(clusterKey)}
+                  onPress={() => openGroup(clusterKey, cluster.members)}
                   tracksViewChanges={trackPins}
                   zIndex={50}
                 >
@@ -351,16 +363,16 @@ export const AtlasMap = forwardRef(function AtlasMap({
               );
             }
             return cluster.members.map((place, index) => {
-              const offset = fanOffset(index, cluster.members.length, 0.00035);
               return (
                 <Marker
                   key={place.id}
-                  coordinate={{ latitude: cluster.lat + offset.y, longitude: cluster.lng + offset.x }}
+                  coordinate={fanPosition(cluster, index, cluster.members.length, region, mapSize)}
                   onPress={() => {
                     setExpandedCluster(null);
                     onSelect(place.id);
                   }}
                   tracksViewChanges={trackPins || selectedId === place.id}
+                  zIndex={300}
                 >
                   <PlacePin
                     place={place}

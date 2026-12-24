@@ -194,6 +194,7 @@ export function ClusterBubble({
   isNew = false,
 }: {
   count: number;
+  /** The icon every place in the group shares. Without one, the count is the mark. */
   icon?: string | null;
   selected?: boolean;
   isNew?: boolean;
@@ -208,11 +209,17 @@ export function ClusterBubble({
       <Svg viewBox="0 0 48 48" width={size} height={size}>
         <TileArt tile={CLUSTER_TILE} fill={family.wash} ink={family.ink} selected={selected} />
         {isNew && !selected ? <MarkRing tile={CLUSTER_TILE} color={NEW_BLUE} /> : null}
-        <GlyphInDisc name={name} size={16} cx={23} cy={23} />
+        {icon ? <GlyphInDisc name={name} size={16} cx={23} cy={23} /> : null}
       </Svg>
-      <View style={[styles.clusterCount, { backgroundColor: family.ink }]}>
-        <Text style={[styles.clusterCountText, { color: mode === "mono" ? theme.bg : "#fff" }]}>{count}</Text>
-      </View>
+      {icon ? (
+        <View style={[styles.clusterCount, { backgroundColor: family.ink }]}>
+          <Text style={[styles.clusterCountText, { color: mode === "mono" ? theme.bg : "#fff" }]}>{count}</Text>
+        </View>
+      ) : (
+        <View style={styles.clusterTotal}>
+          <Text style={[styles.clusterTotalText, { color: family.ink }]}>{count}</Text>
+        </View>
+      )}
     </View>
   );
 }
@@ -381,6 +388,8 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     paddingHorizontal: 4,
   },
+  clusterTotal: { position: "absolute", left: 0, top: 0, width: 46, height: 46, alignItems: "center", justifyContent: "center" },
+  clusterTotalText: { fontFamily: "PixelifySans_600SemiBold", fontSize: 18 },
   clusterCountText: {
     fontSize: 10,
     fontWeight: "700",
