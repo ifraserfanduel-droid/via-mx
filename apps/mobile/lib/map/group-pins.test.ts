@@ -10,8 +10,8 @@ const pin = (id: string, x: number, y: number) => ({ id, lat: y * PX, lng: x * P
 const none = new Set<string>();
 
 test("pins join by their real distance on a tall screen, the same in both directions", () => {
-  assert.equal(groupPins([pin("a", 0, 0), pin("b", 0, 40)], region, size, none).length, 2);
-  assert.equal(groupPins([pin("a", 0, 0), pin("b", 40, 0)], region, size, none).length, 2);
+  assert.equal(groupPins([pin("a", 0, 0), pin("b", 0, 45)], region, size, none).length, 2);
+  assert.equal(groupPins([pin("a", 0, 0), pin("b", 45, 0)], region, size, none).length, 2);
   assert.equal(groupPins([pin("a", 0, 0), pin("b", 0, 30)], region, size, none).length, 1);
 });
 

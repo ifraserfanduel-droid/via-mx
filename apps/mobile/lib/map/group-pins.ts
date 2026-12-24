@@ -4,7 +4,7 @@ type Size = { width: number; height: number };
 export type PinGroup<T extends Pin> = { id: string; lat: number; lng: number; members: T[] };
 
 /** Pins are 44 wide, so they join once they would cover most of each other. */
-export const GROUP_RADIUS = 34;
+export const GROUP_RADIUS = 40;
 const FAN_RADIUS = 52;
 const FAN_SPACING = 48;
 /** At this zoom, pins that still touch are at the same address and are fanned out instead. */

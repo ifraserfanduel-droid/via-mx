@@ -251,7 +251,10 @@ export const AtlasMap = forwardRef(function AtlasMap({
         goTo(recent);
         moved = true;
       }
-      goTo(await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }));
+      // Android's accuracy prompt is only worth showing when there is no position at all.
+      goTo(
+        await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced, mayShowUserSettingsDialog: !moved }),
+      );
     } catch {
       if (!moved) Alert.alert("Couldn't find you", "Check that location is turned on for your phone, then try again.");
     }
