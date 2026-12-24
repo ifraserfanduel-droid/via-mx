@@ -49,14 +49,15 @@ import { AtlasViewTabs, type AtlasView } from "@/components/shell/AtlasViewTabs"
 import { useTripCollab } from "@/hooks/useTripCollab";
 import { subscribeMapChanges } from "@/lib/collab/realtime";
 import { lookupPlace } from "@/lib/google/places";
-import { listOwnedMaps, loadAtlasSnapshot, statsForSnapshot } from "@/lib/atlas/load-atlas";
+import { listOwnedMaps, listPlacePoints, loadAtlasSnapshot, statsForSnapshot } from "@/lib/atlas/load-atlas";
 import { createAtlasMutations, type MutationResult } from "@/lib/atlas/mutations";
 import { patchPreferredAi, refreshPlanLegs } from "@/lib/web-api";
 import { ensureHometownMap } from "@/lib/profile/plan-trip";
 import { loadUserProfile, savePreferredAi } from "@/lib/profile/profile-store";
 import type { AtlasSnapshot, OwnerStats } from "@via-mx/shared/domain/types";
 import { geocodeQuery } from "@/lib/geocode";
-import { readCurrentPlace } from "@/lib/maps/current-place";
+import { cityNameAt, readCurrentPlace } from "@/lib/maps/current-place";
+import { nameCities, placeClusters, type SavedCity } from "@/lib/maps/saved-cities";
 import { menuPrompt } from "@/lib/sources/place-menu";
 import { coarsePoint, localMapAt, pickMapId, type CurrentPlace } from "@/lib/maps/local-map";
 import { readDeclinedCity, readLastLocalMap, saveDeclinedCity, saveLastLocalMap } from "@/lib/maps/local-memory";
@@ -79,6 +80,8 @@ export default function HomeScreen() {
   const hereRef = useRef<CurrentPlace | null>(null);
   const lastLocalRef = useRef<string | null>(null);
   const locatedRef = useRef(false);
+  const [savedCities, setSavedCities] = useState<SavedCity[]>([]);
+  const [openCity, setOpenCity] = useState<SavedCity | null>(null);
   const [hereId, setHereId] = useState<string | null>(null);
   const [snapshot, setSnapshot] = useState<AtlasSnapshot | null>(null);
   const [stats, setStats] = useState<OwnerStats | null>(null);
@@ -314,6 +317,22 @@ export default function HomeScreen() {
     },
     [loadMap],
   );
+
+  // A place saved outside your city maps adds its city to the list.
+  const mapsKey = maps.map((map) => map.id).join();
+  useEffect(() => {
+    if (maps.length === 0) return;
+    let stale = false;
+    void listPlacePoints(maps.map((map) => map.id))
+      .then((points) => nameCities(placeClusters(maps, points), maps, cityNameAt))
+      .then((cities) => {
+        if (!stale) setSavedCities(cities);
+      })
+      .catch(() => undefined);
+    return () => {
+      stale = true;
+    };
+  }, [mapsKey, mapSwitcherOpen]);
 
   async function startLocalMap(city: string, center: { lat: number; lng: number }) {
     if (!user || !mutations) return;
@@ -632,11 +651,18 @@ export default function HomeScreen() {
         }}
         onPeople={() => setPeopleOpen(true)}
         hereId={hereId}
+        savedCities={savedCities}
+        onSelectCity={(city) => {
+          setMapSwitcherOpen(false);
+          setOpenCity(city);
+          void selectMap(city.mapId, maps);
+        }}
         mapSwitcherOpen={mapSwitcherOpen}
         onMapSwitcherOpen={() => setMapSwitcherOpen(true)}
         onMapSwitcherClose={() => setMapSwitcherOpen(false)}
         onSelectMap={(id) => {
           setMapSwitcherOpen(false);
+          setOpenCity(null);
           void selectMap(id, maps);
         }}
         onUseLocation={() => void openCurrentLocation()}
@@ -706,6 +732,7 @@ export default function HomeScreen() {
               centerLng={snapshot!.map.centerLng}
               selectedId={selectedId}
               selectedPersonId={selectedPersonId}
+              startAt={openCity?.mapId === snapshot!.map.id ? openCity : null}
               draftPin={draftPin}
               tripDays={snapshot!.days}
               tripStops={snapshot!.stops}

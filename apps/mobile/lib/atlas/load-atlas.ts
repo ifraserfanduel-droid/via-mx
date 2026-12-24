@@ -1,4 +1,5 @@
 import { ownMapsFilter } from "@/lib/maps/local-map";
+import type { PlacePoint } from "@/lib/maps/saved-cities";
 import type {
   AtlasSnapshot,
   ClientMap,
@@ -265,6 +266,14 @@ export async function listOwnedMaps(userId: string): Promise<ClientMap[]> {
     .order("updated_at", { ascending: false });
   if (error) throw new Error(error.message);
   return ((data ?? []) as Row[]).map((row) => mapFromRow(row));
+}
+
+/** Where every saved place on these maps is, for working out which cities they are in. */
+export async function listPlacePoints(mapIds: string[]): Promise<PlacePoint[]> {
+  if (mapIds.length === 0) return [];
+  const { data, error } = await getSupabase().from("places").select("map_id, lat, lng").in("map_id", mapIds).order("id");
+  if (error) throw new Error(error.message);
+  return ((data ?? []) as Row[]).map((row) => ({ mapId: String(row.map_id), lat: Number(row.lat), lng: Number(row.lng) }));
 }
 
 const PROPOSAL_KINDS: ProposalKind[] = ["generate", "regenerate", "swap"];

@@ -16,6 +16,14 @@ import { tripStopNumbers } from "@/lib/maps/trip-stops";
 import { useNewPlaces } from "@/lib/maps/use-new-places";
 import { googleMapsApiKey } from "@/lib/env";
 
+const CITY_DELTA = 0.12;
+const cityRegion = ({ lat, lng }: { lat: number; lng: number }): Region => ({
+  latitude: lat,
+  longitude: lng,
+  latitudeDelta: CITY_DELTA,
+  longitudeDelta: CITY_DELTA,
+});
+
 export type AtlasMapHandle = {
   fitAll: () => void;
   focusOn: (lat: number, lng: number) => void;
@@ -92,6 +100,7 @@ export const AtlasMap = forwardRef(function AtlasMap({
   centerLng,
   selectedId,
   selectedPersonId,
+  startAt = null,
   onSelect,
   onSelectPerson,
   onMapPress,
@@ -111,6 +120,8 @@ export const AtlasMap = forwardRef(function AtlasMap({
   centerLng: number;
   selectedId: string | null;
   selectedPersonId?: string | null;
+  /** Opens on this point instead of showing every pin. */
+  startAt?: { lat: number; lng: number } | null;
   onSelect: (id: string) => void;
   onSelectPerson?: (userId: string) => void;
   onMapPress?: (coordinate: { latitude: number; longitude: number }) => void;
@@ -127,7 +138,9 @@ export const AtlasMap = forwardRef(function AtlasMap({
   const { palette } = useUiTheme();
   const mapRef = useRef<MapView>(null);
   const [mapFailed, setMapFailed] = useState(false);
-  const [region, setRegion] = useState<Region>(() => regionForPlaces(places, centerLat, centerLng));
+  const [region, setRegion] = useState<Region>(() =>
+    startAt ? cityRegion(startAt) : regionForPlaces(places, centerLat, centerLng),
+  );
   const [trackPins, setTrackPins] = useState(true);
   const [expandedCluster, setExpandedCluster] = useState<string | null>(null);
   const mapsKeyConfigured = Boolean(googleMapsApiKey());
@@ -170,6 +183,10 @@ export const AtlasMap = forwardRef(function AtlasMap({
     },
     [region.latitudeDelta, region.longitudeDelta],
   );
+
+  useEffect(() => {
+    if (startAt) mapRef.current?.animateToRegion(cityRegion(startAt), 400);
+  }, [startAt]);
 
   const [showsUser, setShowsUser] = useState(false);
   useEffect(() => {

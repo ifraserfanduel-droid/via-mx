@@ -7,7 +7,7 @@ export type CurrentPlace = { lat: number; lng: number; city: string | null };
 type PickableMap = Pick<ClientMap, "id" | "kind" | "title" | "destination" | "centerLat" | "centerLng"> &
   Partial<Pick<ClientMap, "startDate" | "endDate">>;
 
-const SAME_CITY_KM = 30;
+export const SAME_CITY_KM = 30;
 const EARTH_RADIUS_KM = 6371;
 
 /** PostgREST filter: the database also lets everyone read public maps, which are not yours. */
@@ -22,13 +22,19 @@ export function coarsePoint(here: CurrentPlace): { lat: number; lng: number } {
   return { lat: round(here.lat), lng: round(here.lng) };
 }
 
-function distanceKm(from: CurrentPlace, map: PickableMap): number {
-  if (!map.centerLat && !map.centerLng) return Number.POSITIVE_INFINITY;
+type Point = { lat: number; lng: number };
+
+export function kmBetween(from: Point, to: Point): number {
   const rad = (degrees: number) => (degrees * Math.PI) / 180;
   const a =
-    Math.sin(rad(map.centerLat - from.lat) / 2) ** 2 +
-    Math.cos(rad(from.lat)) * Math.cos(rad(map.centerLat)) * Math.sin(rad(map.centerLng - from.lng) / 2) ** 2;
+    Math.sin(rad(to.lat - from.lat) / 2) ** 2 +
+    Math.cos(rad(from.lat)) * Math.cos(rad(to.lat)) * Math.sin(rad(to.lng - from.lng) / 2) ** 2;
   return 2 * EARTH_RADIUS_KM * Math.asin(Math.sqrt(a));
+}
+
+function distanceKm(from: Point, map: PickableMap): number {
+  if (!map.centerLat && !map.centerLng) return Number.POSITIVE_INFINITY;
+  return kmBetween(from, { lat: map.centerLat, lng: map.centerLng });
 }
 
 /** The local map for where the person is standing, if they have one. */

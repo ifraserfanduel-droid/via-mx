@@ -1,0 +1,59 @@
+import type { ClientMap } from "@via-mx/shared/domain/types";
+
+import { kmBetween, SAME_CITY_KM } from "./local-map";
+
+export type PlacePoint = { mapId: string; lat: number; lng: number };
+/** A city you have saved places in. `mapId` is the map holding most of them. */
+export type SavedCity = { name: string; mapId: string; count: number; lat: number; lng: number };
+type Cluster = { lat: number; lng: number; points: PlacePoint[] };
+type CityMap = Pick<ClientMap, "id" | "kind" | "title" | "destination" | "centerLat" | "centerLng" | "tripBrief">;
+
+/** Groups the places that are not in a city you already have a map for. */
+export function placeClusters(maps: readonly CityMap[], points: readonly PlacePoint[]): Cluster[] {
+  const cityMaps = maps.filter((map) => map.kind === "hometown");
+  const centred = cityMaps.filter((map) => map.centerLat || map.centerLng);
+  const uncentred = new Set(cityMaps.filter((map) => !centred.includes(map)).map((map) => map.id));
+  const clusters: Cluster[] = [];
+  for (const point of points) {
+    if (uncentred.has(point.mapId)) continue;
+    if (centred.some((map) => kmBetween(point, { lat: map.centerLat, lng: map.centerLng }) <= SAME_CITY_KM)) continue;
+    const cluster = clusters.find((item) => kmBetween(point, item) <= SAME_CITY_KM);
+    if (cluster) cluster.points.push(point);
+    else clusters.push({ lat: point.lat, lng: point.lng, points: [point] });
+  }
+  return clusters;
+}
+
+const cityKey = (name: string) => name.trim().toLowerCase();
+
+function busiestMap(points: readonly PlacePoint[]): string {
+  const counts = new Map<string, number>();
+  for (const point of points) counts.set(point.mapId, (counts.get(point.mapId) ?? 0) + 1);
+  return [...counts].sort((a, b) => b[1] - a[1])[0]![0];
+}
+
+/** Uses the name you gave a trip stop, or else asks `lookUp`. Cities that already have a map are left out. */
+export async function nameCities(
+  clusters: readonly Cluster[],
+  maps: readonly CityMap[],
+  lookUp: (lat: number, lng: number) => Promise<string | null>,
+): Promise<SavedCity[]> {
+  const taken = new Set(
+    maps.filter((map) => map.kind === "hometown").flatMap((map) => [cityKey(map.destination ?? ""), cityKey(map.title)]),
+  );
+  const stops = maps.flatMap((map) => (map.kind === "trip" ? map.tripBrief.stops ?? [] : []));
+  const merged = new Map<string, Cluster & { name: string }>();
+  for (const cluster of clusters) {
+    const stop = stops.find(
+      ({ lat, lng }) => lat != null && lng != null && kmBetween(cluster, { lat, lng }) <= SAME_CITY_KM,
+    );
+    const name = (stop?.name ?? (await lookUp(cluster.lat, cluster.lng)))?.trim();
+    if (!name || taken.has(cityKey(name))) continue;
+    const same = merged.get(cityKey(name));
+    if (same) same.points.push(...cluster.points);
+    else merged.set(cityKey(name), { ...cluster, name, points: [...cluster.points] });
+  }
+  return [...merged.values()]
+    .map(({ name, lat, lng, points }) => ({ name, lat, lng, count: points.length, mapId: busiestMap(points) }))
+    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+}

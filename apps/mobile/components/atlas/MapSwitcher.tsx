@@ -9,7 +9,8 @@ import { CloseHitTarget } from "@/components/ui/CloseHitTarget";
 import { ModalScreen } from "@/components/ui/ModalScreen";
 import { todayIso } from "@via-mx/shared/domain/text";
 
-import { citiesFromTrips, sortTrips, tripStatus, type TripStatus } from "@/lib/maps/map-groups";
+import { sortTrips, tripStatus, type TripStatus } from "@/lib/maps/map-groups";
+import type { SavedCity } from "@/lib/maps/saved-cities";
 import { useTheme } from "@/providers/ThemeProvider";
 
 const TRIP_SECTIONS: { status: TripStatus; label: string }[] = [
@@ -25,6 +26,8 @@ export function MapSwitcher({
   currentId,
   hereId = null,
   tripsFirst = false,
+  savedCities = [],
+  onSelectCity,
   onClose,
   onSelect,
   onUseLocation,
@@ -38,6 +41,9 @@ export function MapSwitcher({
   /** The city map for where the person is now. */
   hereId?: string | null;
   tripsFirst?: boolean;
+  /** Places saved somewhere without a city map of its own. */
+  savedCities?: SavedCity[];
+  onSelectCity?: (city: SavedCity) => void;
   onClose: () => void;
   onSelect: (mapId: string) => void;
   onUseLocation?: () => void;
@@ -71,7 +77,6 @@ export function MapSwitcher({
   const cities = maps
     .filter((map) => map.kind === "hometown")
     .sort((a, b) => Number(b.id === hereId) - Number(a.id === hereId));
-  const tripCities = citiesFromTrips(maps);
   const trips = sortTrips(maps.filter((map) => map.kind === "trip"), today);
 
   const citySection = (
@@ -85,6 +90,22 @@ export function MapSwitcher({
           current={map.id === currentId}
           onPress={() => onSelect(map.id)}
         />
+      ))}
+      {savedCities.map((city) => (
+        <Pressable
+          key={`${city.mapId}-${city.name}`}
+          onPress={() => onSelectCity?.(city)}
+          accessibilityRole="button"
+          style={[styles.row, { borderColor: theme.hairline }]}
+        >
+          <StoredIcon value="neighborhood" size={24} />
+          <View style={{ flex: 1 }}>
+            <Text style={{ color: theme.text, fontFamily: "PixelifySans_600SemiBold" }}>{city.name}</Text>
+            <Text style={{ color: theme.muted, fontSize: 13, fontFamily: "PixelifySans_400Regular" }}>
+              {city.count === 1 ? "1 place" : `${city.count} places`} · on {maps.find((map) => map.id === city.mapId)?.title ?? "your map"}
+            </Text>
+          </View>
+        </Pressable>
       ))}
       {onUseLocation && onAddPlace ? (
         <>
@@ -113,20 +134,6 @@ export function MapSwitcher({
           </View>
         </>
       ) : null}
-      {tripCities.length > 0 ? <SectionLabel text="Cities from your trips" /> : null}
-      {tripCities.map((city) => (
-        <Pressable
-          key={`${city.mapId}-${city.name}`}
-          onPress={() => onSelect(city.mapId)}
-          accessibilityRole="button"
-          style={[styles.row, { borderColor: theme.hairline }]}
-        >
-          <View style={{ flex: 1 }}>
-            <Text style={{ color: theme.text, fontFamily: "PixelifySans_600SemiBold" }}>{city.name}</Text>
-            <Text style={{ color: theme.muted, fontSize: 13, fontFamily: "PixelifySans_400Regular" }}>Opens {city.tripTitle}</Text>
-          </View>
-        </Pressable>
-      ))}
     </View>
   );
 

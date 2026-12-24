@@ -7,6 +7,7 @@ import { PeopleButton } from "@/components/atlas/PeopleSheet";
 import { UnderlineTabs } from "@/components/atlas/UnderlineTabs";
 import { AtlasViewTabs, type AtlasView } from "@/components/shell/AtlasViewTabs";
 import type { CollabMember } from "@via-mx/shared/collab/model";
+import type { SavedCity } from "@/lib/maps/saved-cities";
 import { useTheme } from "@/providers/ThemeProvider";
 
 type JournalTab = "places" | "days" | "plan" | "today" | "visited";
@@ -23,6 +24,8 @@ export function SheetBodyHeader({
   onProfile,
   onPeople,
   hereId,
+  savedCities,
+  onSelectCity,
   mapSwitcherOpen,
   onMapSwitcherOpen,
   onMapSwitcherClose,
@@ -45,6 +48,8 @@ export function SheetBodyHeader({
   onProfile: () => void;
   onPeople: () => void;
   hereId: string | null;
+  savedCities: SavedCity[];
+  onSelectCity: (city: SavedCity) => void;
   mapSwitcherOpen: boolean;
   onMapSwitcherOpen: () => void;
   onMapSwitcherClose: () => void;
@@ -124,6 +129,8 @@ export function SheetBodyHeader({
             title={view === "trips" ? "Your trips" : "Your cities"}
             tripsFirst={view === "trips"}
             hereId={hereId}
+            savedCities={savedCities}
+            onSelectCity={onSelectCity}
             maps={maps}
             currentId={snapshot.map.id}
             onClose={onMapSwitcherClose}
