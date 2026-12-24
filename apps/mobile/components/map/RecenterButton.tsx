@@ -20,20 +20,20 @@ export function RecenterButton({ onFit, onLocate }: { onFit: () => void; onLocat
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel="Fit to pins. Hold for my location."
+      accessibilityLabel="My location. Hold to show all pins."
       onPress={() => {
         if (held.current) {
           held.current = false;
           return;
         }
-        onFit();
+        onLocate();
       }}
       onPressIn={() => {
         held.current = false;
         holdTimer.current = setTimeout(() => {
           holdTimer.current = null;
           held.current = true;
-          void onLocate();
+          onFit();
         }, 500);
       }}
       onPressOut={clearHold}

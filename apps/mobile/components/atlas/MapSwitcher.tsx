@@ -1,104 +1,191 @@
 import type { ClientMap } from "@via-mx/shared/domain/types";
-import { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { useRef, useState } from "react";
+import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 
 import { AppModal } from "@/components/ui/AppModal";
 
 import { StoredIcon } from "@/components/icons/ViaIcon";
 import { CloseHitTarget } from "@/components/ui/CloseHitTarget";
+import { ModalScreen } from "@/components/ui/ModalScreen";
+import { todayIso } from "@via-mx/shared/domain/text";
+
+import { citiesFromTrips, sortTrips, tripStatus, type TripStatus } from "@/lib/maps/map-groups";
 import { useTheme } from "@/providers/ThemeProvider";
+
+const TRIP_SECTIONS: { status: TripStatus; label: string }[] = [
+  { status: "now", label: "On now" },
+  { status: "planning", label: "Planning" },
+  { status: "done", label: "Done" },
+];
 
 export function MapSwitcher({
   visible,
   title,
   maps,
   currentId,
+  hereId = null,
+  tripsFirst = false,
   onClose,
   onSelect,
   onUseLocation,
   onAddPlace,
   onNewTrip,
-  onNewMap,
 }: {
   visible: boolean;
   title: string;
   maps: ClientMap[];
   currentId: string | null;
+  /** The city map for where the person is now. */
+  hereId?: string | null;
+  tripsFirst?: boolean;
   onClose: () => void;
   onSelect: (mapId: string) => void;
   onUseLocation?: () => void;
   onAddPlace?: (name: string) => void;
   onNewTrip: () => void;
-  onNewMap?: () => void;
 }) {
   const theme = useTheme();
   const [placeName, setPlaceName] = useState("");
+  // iOS cannot show a second sheet or an alert until this one has finished closing.
+  const afterClose = useRef<(() => void) | null>(null);
+  const closeThen = (action: () => void) => {
+    if (Platform.OS !== "ios") {
+      action();
+      return;
+    }
+    afterClose.current = action;
+    onClose();
+  };
+  const onDismiss = () => {
+    const action = afterClose.current;
+    afterClose.current = null;
+    action?.();
+  };
   const addPlace = () => {
     const name = placeName.trim();
-    if (!name) return;
+    if (!name || !onAddPlace) return;
     setPlaceName("");
-    onAddPlace?.(name);
+    closeThen(() => onAddPlace(name));
   };
-  const hometown = maps.filter((map) => map.kind === "hometown");
-  const trips = maps.filter((map) => map.kind === "trip");
+  const today = todayIso();
+  const cities = maps
+    .filter((map) => map.kind === "hometown")
+    .sort((a, b) => Number(b.id === hereId) - Number(a.id === hereId));
+  const tripCities = citiesFromTrips(maps);
+  const trips = sortTrips(maps.filter((map) => map.kind === "trip"), today);
 
-  return (
-    <AppModal visible={visible} animationType="slide" presentationStyle="pageSheet" onClose={onClose}>
-      <View style={[styles.safe, { backgroundColor: theme.bg }]}>
-        <View style={styles.header}>
-          <CloseHitTarget onPress={onClose} textStyle={{ color: theme.muted, fontFamily: "PixelifySans_400Regular", fontSize: 16 }} />
-          <Text style={[styles.title, { color: theme.text, fontFamily: "Silkscreen_700Bold" }]}>{title}</Text>
-          <View style={{ width: 48 }} />
-        </View>
-        <ScrollView contentContainerStyle={styles.list} keyboardShouldPersistTaps="handled">
-          <Text style={[styles.section, { color: theme.lilac, fontFamily: "PixelifySans_600SemiBold" }]}>Local</Text>
-          {hometown.map((map) => (
-            <MapRow key={map.id} map={map} current={map.id === currentId} onPress={() => onSelect(map.id)} />
-          ))}
-          {onUseLocation && onAddPlace ? (
-            <>
-              <Pressable onPress={onUseLocation} accessibilityRole="button" style={[styles.row, { borderColor: theme.hairline }]}>
-                <Text style={{ color: theme.accent, fontFamily: "PixelifySans_600SemiBold" }}>Use my current location</Text>
-              </Pressable>
-              <View style={styles.addRow}>
-                <TextInput
-                  value={placeName}
-                  onChangeText={setPlaceName}
-                  onSubmitEditing={addPlace}
-                  placeholder="Add a place, e.g. Glasgow"
-                  placeholderTextColor={theme.muted}
-                  returnKeyType="done"
-                  maxLength={60}
-                  accessibilityLabel="Add a place"
-                  style={[styles.input, { color: theme.text, borderColor: theme.hairline, fontFamily: "PixelifySans_400Regular" }]}
-                />
-                <Pressable onPress={addPlace} accessibilityRole="button" style={[styles.add, { backgroundColor: theme.accent }]}>
-                  <Text style={{ color: theme.accentInk, fontFamily: "PixelifySans_600SemiBold" }}>Add</Text>
-                </Pressable>
-              </View>
-            </>
-          ) : null}
-          <Text style={[styles.section, { color: theme.lilac, fontFamily: "PixelifySans_600SemiBold" }]}>Trips</Text>
-          {trips.map((map) => (
-            <MapRow key={map.id} map={map} current={map.id === currentId} onPress={() => onSelect(map.id)} />
-          ))}
-          <View style={styles.newRow}>
-            {onNewMap ? (
-              <Pressable onPress={onNewMap} style={[styles.newTrip, { backgroundColor: theme.accent, flex: 1 }]}>
-                <Text style={{ color: theme.accentInk, fontFamily: "PixelifySans_600SemiBold" }}>+ New map</Text>
-              </Pressable>
-            ) : null}
-            <Pressable onPress={onNewTrip} style={[styles.newTrip, { backgroundColor: theme.accent, flex: 1 }]}>
-              <Text style={{ color: theme.accentInk, fontFamily: "PixelifySans_600SemiBold" }}>+ Plan a trip</Text>
+  const citySection = (
+    <View key="cities" style={styles.group}>
+      <SectionLabel text="Cities" />
+      {cities.map((map) => (
+        <MapRow
+          key={map.id}
+          map={map}
+          detail={map.id === hereId ? "You're here" : map.destination ?? "City"}
+          current={map.id === currentId}
+          onPress={() => onSelect(map.id)}
+        />
+      ))}
+      {onUseLocation && onAddPlace ? (
+        <>
+          <Pressable
+            onPress={() => closeThen(onUseLocation)}
+            accessibilityRole="button"
+            style={[styles.row, { borderColor: theme.hairline }]}
+          >
+            <Text style={{ color: theme.accent, fontFamily: "PixelifySans_600SemiBold" }}>Go to where I am now</Text>
+          </Pressable>
+          <View style={styles.addRow}>
+            <TextInput
+              value={placeName}
+              onChangeText={setPlaceName}
+              onSubmitEditing={addPlace}
+              placeholder="Add a city or town"
+              placeholderTextColor={theme.muted}
+              returnKeyType="done"
+              maxLength={60}
+              accessibilityLabel="Add a city or town"
+              style={[styles.input, { color: theme.text, borderColor: theme.hairline, fontFamily: "PixelifySans_400Regular" }]}
+            />
+            <Pressable onPress={addPlace} accessibilityRole="button" style={[styles.add, { backgroundColor: theme.accent }]}>
+              <Text style={{ color: theme.accentInk, fontFamily: "PixelifySans_600SemiBold" }}>Add</Text>
             </Pressable>
           </View>
+        </>
+      ) : null}
+      {tripCities.length > 0 ? <SectionLabel text="Cities from your trips" /> : null}
+      {tripCities.map((city) => (
+        <Pressable
+          key={`${city.mapId}-${city.name}`}
+          onPress={() => onSelect(city.mapId)}
+          accessibilityRole="button"
+          style={[styles.row, { borderColor: theme.hairline }]}
+        >
+          <View style={{ flex: 1 }}>
+            <Text style={{ color: theme.text, fontFamily: "PixelifySans_600SemiBold" }}>{city.name}</Text>
+            <Text style={{ color: theme.muted, fontSize: 13, fontFamily: "PixelifySans_400Regular" }}>Opens {city.tripTitle}</Text>
+          </View>
+        </Pressable>
+      ))}
+    </View>
+  );
+
+  const tripSection = (
+    <View key="trips" style={styles.group}>
+      {TRIP_SECTIONS.map(({ status, label }) => {
+        const matching = trips.filter((trip) => tripStatus(trip, today) === status);
+        if (matching.length === 0) return null;
+        return (
+          <View key={status} style={styles.group}>
+            <SectionLabel text={`Trips · ${label}`} />
+            {matching.map((map) => (
+              <MapRow
+                key={map.id}
+                map={map}
+                detail={[map.destination, tripDates(map)].filter(Boolean).join(" · ") || "No dates yet"}
+                current={map.id === currentId}
+                onPress={() => onSelect(map.id)}
+              />
+            ))}
+          </View>
+        );
+      })}
+      {trips.length === 0 ? <SectionLabel text="Trips" /> : null}
+      <Pressable
+        onPress={() => closeThen(onNewTrip)}
+        accessibilityRole="button"
+        style={[styles.newTrip, { backgroundColor: theme.accent }]}
+      >
+        <Text style={{ color: theme.accentInk, fontFamily: "PixelifySans_600SemiBold" }}>+ Plan a trip</Text>
+      </Pressable>
+    </View>
+  );
+
+  return (
+    <AppModal visible={visible} animationType="slide" presentationStyle="pageSheet" onClose={onClose} onDismiss={onDismiss}>
+      <ModalScreen style={{ backgroundColor: theme.bg }}>
+        <View style={styles.header}>
+          <Text style={[styles.title, { color: theme.text, fontFamily: "Silkscreen_700Bold" }]}>{title}</Text>
+          <CloseHitTarget onPress={onClose} textStyle={{ color: theme.muted, fontFamily: "PixelifySans_600SemiBold", fontSize: 16 }} />
+        </View>
+        <ScrollView contentContainerStyle={styles.list} keyboardShouldPersistTaps="handled">
+          {tripsFirst ? [tripSection, citySection] : [citySection, tripSection]}
         </ScrollView>
-      </View>
+      </ModalScreen>
     </AppModal>
   );
 }
 
-function MapRow({ map, current, onPress }: { map: ClientMap; current: boolean; onPress: () => void }) {
+function tripDates(map: ClientMap): string {
+  return [...new Set([map.startDate, map.endDate].filter(Boolean))].join(" to ");
+}
+
+function SectionLabel({ text }: { text: string }) {
+  const theme = useTheme();
+  return <Text style={[styles.section, { color: theme.lilac, fontFamily: "PixelifySans_600SemiBold" }]}>{text}</Text>;
+}
+
+function MapRow({ map, detail, current, onPress }: { map: ClientMap; detail: string; current: boolean; onPress: () => void }) {
   const theme = useTheme();
   return (
     <Pressable
@@ -109,7 +196,7 @@ function MapRow({ map, current, onPress }: { map: ClientMap; current: boolean; o
       <View style={{ flex: 1 }}>
         <Text style={{ color: theme.text, fontFamily: "PixelifySans_600SemiBold" }}>{map.title}</Text>
         <Text style={{ color: theme.muted, fontSize: 13, fontFamily: "PixelifySans_400Regular" }}>
-          {map.destination ?? map.kind}
+          {detail}
         </Text>
       </View>
       {current ? <Text style={{ color: theme.accent, fontFamily: "PixelifySans_600SemiBold" }}>●</Text> : null}
@@ -118,7 +205,7 @@ function MapRow({ map, current, onPress }: { map: ClientMap; current: boolean; o
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, paddingTop: 16 },
+  group: { gap: 8 },
   header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16, paddingBottom: 8 },
   title: { fontSize: 18 },
   list: { padding: 16, gap: 8, paddingBottom: 40 },
@@ -134,6 +221,5 @@ const styles = StyleSheet.create({
   addRow: { flexDirection: "row", gap: 8 },
   input: { flex: 1, borderWidth: 2, borderRadius: 2, paddingHorizontal: 12, paddingVertical: 10 },
   add: { borderRadius: 2, paddingHorizontal: 16, justifyContent: "center" },
-  newRow: { flexDirection: "row", gap: 8, marginTop: 16 },
   newTrip: { borderRadius: 2, paddingVertical: 12, alignItems: "center" },
 });

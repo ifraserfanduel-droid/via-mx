@@ -19,9 +19,17 @@ import { HeardFrom, emptyHeard, heardSource } from "@/components/atlas/HeardFrom
 import { PasteLinkPanel } from "@/components/atlas/PasteLinkPanel";
 import { PinIconPicker, PricePicker, TagPicker } from "@/components/atlas/PlaceAttributes";
 import { PlacePhotos } from "@/components/atlas/PlacePhotos";
+import { PlaceMenu } from "@/components/atlas/PlaceMenu";
 import { PlacePin } from "@/components/atlas/PlacePin";
+import { UnderlineTabs } from "@/components/atlas/UnderlineTabs";
 import { notesForPlace } from "@/lib/sources/notes-for-place";
+import { isMenuNote, isMenuSource, menuForPlace, servesFood } from "@/lib/sources/place-menu";
 import { useTheme } from "@/providers/ThemeProvider";
+
+const CARD_TABS: { id: "details" | "menu"; label: string }[] = [
+  { id: "details", label: "Details" },
+  { id: "menu", label: "Menu" },
+];
 
 export function PlaceCard({
   place,
@@ -43,6 +51,7 @@ export function PlaceCard({
   onAddToDay,
   onSaveNote,
   onPasteCommitted,
+  onFindMenu,
   snapshot,
 }: {
   place: PlaceRecord;
@@ -68,6 +77,7 @@ export function PlaceCard({
   onSaveComposition?: (composition: { slices: { key: string; weight: number }[]; source: "user" }) => void;
   onDeletePlace?: () => void;
   onPasteCommitted?: () => void;
+  onFindMenu?: () => void;
   snapshot?: AtlasSnapshot;
   onAddToDay?: (dayId: string) => void;
   onSaveNote?: (body: string) => void;
@@ -83,12 +93,15 @@ export function PlaceCard({
   const [dayId, setDayId] = useState(days[0]?.id ?? "");
   const [pickersOpen, setPickersOpen] = useState(false);
   const [pasting, setPasting] = useState(false);
+  const [tab, setTab] = useState<"details" | "menu">("details");
 
   const hours = hoursForToday(place.weekdayHours);
   const reviews = formatReviewCount(place.userRatingsTotal);
   const price = priceLabel(place.priceLevel);
-  const placeSources = sources.filter((source) => source.placeId === place.id);
-  const recorded = notesForPlace(place.id, notes, sources, noteLinks);
+  const placeSources = sources.filter((source) => source.placeId === place.id && !isMenuSource(source));
+  const menu = menuForPlace(place.id, notes, sources);
+  const hasMenuTab = Boolean(menu) || (servesFood(place) && Boolean(onFindMenu));
+  const recorded = notesForPlace(place.id, notes, sources, noteLinks).filter((item) => !isMenuNote(item.note));
   const showHeardSection =
     placeSources.length > 0 || recorded.length > 0 || Boolean(place.researchNotes?.trim());
 
@@ -118,6 +131,11 @@ export function PlaceCard({
           <Text style={{ color: theme.text, fontFamily: "Silkscreen_700Bold", fontSize: 28, lineHeight: 34 }}>{place.name}</Text>
         </View>
       </View>
+      {hasMenuTab ? <UnderlineTabs value={tab} options={CARD_TABS} onChange={setTab} /> : null}
+      {hasMenuTab && tab === "menu" ? (
+        <PlaceMenu menu={menu} onFindMenu={onFindMenu} />
+      ) : (
+      <>
       {onSaveComposition ? (
         <CompositionEditor place={place} map={map} busy={busy} onSave={onSaveComposition} />
       ) : null}
@@ -348,6 +366,8 @@ export function PlaceCard({
           <Text style={{ color: theme.rose, fontFamily: "PixelifySans_600SemiBold" }}>Remove place</Text>
         </Pressable>
       ) : null}
+      </>
+      )}
     </View>
   );
 }

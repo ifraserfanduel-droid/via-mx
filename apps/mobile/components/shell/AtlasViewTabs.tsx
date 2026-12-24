@@ -7,7 +7,7 @@ export type AtlasView = "local" | "trips" | "discover";
 export function AtlasViewTabs({ value, onChange }: { value: AtlasView; onChange: (view: AtlasView) => void }) {
   const theme = useTheme();
   const options: { id: AtlasView; label: string }[] = [
-    { id: "local", label: "Local" },
+    { id: "local", label: "Cities" },
     { id: "trips", label: "Trips" },
     { id: "discover", label: "Discover" },
   ];

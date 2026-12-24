@@ -22,6 +22,7 @@ export function SheetBodyHeader({
   onJournalTab,
   onProfile,
   onPeople,
+  hereId,
   mapSwitcherOpen,
   onMapSwitcherOpen,
   onMapSwitcherClose,
@@ -29,7 +30,6 @@ export function SheetBodyHeader({
   onUseLocation,
   onAddPlace,
   onNewTrip,
-  onNewMap,
   onDeleteMap,
   sheetFull,
   deleting,
@@ -44,6 +44,7 @@ export function SheetBodyHeader({
   onJournalTab: (tab: JournalTab) => void;
   onProfile: () => void;
   onPeople: () => void;
+  hereId: string | null;
   mapSwitcherOpen: boolean;
   onMapSwitcherOpen: () => void;
   onMapSwitcherClose: () => void;
@@ -51,7 +52,6 @@ export function SheetBodyHeader({
   onUseLocation: () => void;
   onAddPlace: (name: string) => void;
   onNewTrip: () => void;
-  onNewMap?: () => void;
   onDeleteMap?: () => void;
   sheetFull?: boolean;
   deleting?: boolean;
@@ -81,7 +81,7 @@ export function SheetBodyHeader({
             <View style={{ flex: 1, minWidth: 0 }}>
               {sheetFull ? (
                 <Text style={[styles.eyebrow, { color: theme.lilac, fontFamily: "PixelifySans_600SemiBold" }]}>
-                  {snapshot.map.kind === "trip" ? "Trip" : "City guide"}
+                  {snapshot.map.kind === "trip" ? "Trip" : "City"}
                   {snapshot.map.destination ? ` · ${snapshot.map.destination}` : ""}
                 </Text>
               ) : null}
@@ -100,6 +100,11 @@ export function SheetBodyHeader({
                 {snapshot.map.kind === "trip" ? ` · ${snapshot.days.length} days` : ""}
               </Text>
               <View style={styles.mapActions}>
+                <Pressable onPress={onMapSwitcherOpen} accessibilityRole="button">
+                  <Text style={{ color: theme.accent, fontFamily: "PixelifySans_600SemiBold", fontSize: 14 }}>
+                    {snapshot.map.kind === "trip" ? "Change trip" : "Change city"}
+                  </Text>
+                </Pressable>
                 {snapshot.map.kind === "trip" ? (
                   <Pressable onPress={() => router.push({ pathname: "/route-editor", params: { mapId: snapshot.map.id } })}>
                     <Text style={{ color: theme.accent, fontFamily: "PixelifySans_600SemiBold", fontSize: 14 }}>Edit route</Text>
@@ -116,7 +121,9 @@ export function SheetBodyHeader({
           </View>
           <MapSwitcher
             visible={mapSwitcherOpen}
-            title="Your maps"
+            title={view === "trips" ? "Your trips" : "Your cities"}
+            tripsFirst={view === "trips"}
+            hereId={hereId}
             maps={maps}
             currentId={snapshot.map.id}
             onClose={onMapSwitcherClose}
@@ -124,7 +131,6 @@ export function SheetBodyHeader({
             onUseLocation={onUseLocation}
             onAddPlace={onAddPlace}
             onNewTrip={onNewTrip}
-            onNewMap={onNewMap}
           />
           <UnderlineTabs value={journalTab} options={journalOptions} onChange={(id) => onJournalTab(id as JournalTab)} />
         </>

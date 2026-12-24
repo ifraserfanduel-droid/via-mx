@@ -6,7 +6,8 @@ import type { PersonPin } from "@via-mx/shared/collab/model";
 import type { ListRecord, PlaceRecord } from "@via-mx/shared/domain/types";
 import { mapStyleForPalette } from "@via-mx/shared/maps/style";
 import { Component, forwardRef, useImperativeHandle, type ErrorInfo, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Platform, StyleSheet, Text, View } from "react-native";
+import * as Location from "expo-location";
+import { Alert, Linking, Platform, StyleSheet, Text, View } from "react-native";
 import MapView, { Marker, PROVIDER_GOOGLE, type MapPressEvent, type Region } from "react-native-maps";
 
 import { PersonPinMarker } from "@/components/atlas/PersonPinMarker";
@@ -17,6 +18,7 @@ import { googleMapsApiKey } from "@/lib/env";
 
 export type AtlasMapHandle = {
   fitAll: () => void;
+  focusOn: (lat: number, lng: number) => void;
   locateUser: () => void;
 };
 import { useTheme, useUiTheme } from "@/providers/ThemeProvider";
@@ -90,8 +92,6 @@ export const AtlasMap = forwardRef(function AtlasMap({
   centerLng,
   selectedId,
   selectedPersonId,
-  focusLat,
-  focusLng,
   onSelect,
   onSelectPerson,
   onMapPress,
@@ -111,8 +111,6 @@ export const AtlasMap = forwardRef(function AtlasMap({
   centerLng: number;
   selectedId: string | null;
   selectedPersonId?: string | null;
-  focusLat?: number | null;
-  focusLng?: number | null;
   onSelect: (id: string) => void;
   onSelectPerson?: (userId: string) => void;
   onMapPress?: (coordinate: { latitude: number; longitude: number }) => void;
@@ -163,13 +161,22 @@ export const AtlasMap = forwardRef(function AtlasMap({
     return () => clearTimeout(timer);
   }, [places, palette, newKey]);
 
+  const focusOn = useCallback(
+    (lat: number, lng: number) => {
+      mapRef.current?.animateToRegion(
+        { latitude: lat, longitude: lng, latitudeDelta: region.latitudeDelta * 0.65, longitudeDelta: region.longitudeDelta * 0.65 },
+        350,
+      );
+    },
+    [region.latitudeDelta, region.longitudeDelta],
+  );
+
+  const [showsUser, setShowsUser] = useState(false);
   useEffect(() => {
-    if (focusLat == null || focusLng == null) return;
-    mapRef.current?.animateToRegion(
-      { latitude: focusLat, longitude: focusLng, latitudeDelta: region.latitudeDelta * 0.65, longitudeDelta: region.longitudeDelta * 0.65 },
-      350,
-    );
-  }, [focusLat, focusLng, region.latitudeDelta, region.longitudeDelta]);
+    void Location.getForegroundPermissionsAsync()
+      .then((permission) => setShowsUser(permission.granted))
+      .catch(() => undefined);
+  }, []);
 
   const project = useCallback(
     (place: PlaceRecord) => {
@@ -202,26 +209,35 @@ export const AtlasMap = forwardRef(function AtlasMap({
   }, [allPlaces, places, centerLat, centerLng]);
 
   const recenterUser = useCallback(async () => {
-    try {
-      const { getCurrentPositionAsync, requestForegroundPermissionsAsync } = await import("expo-location");
-      const perm = await requestForegroundPermissionsAsync();
-      if (!perm.granted) return;
-      const pos = await getCurrentPositionAsync({});
+    const goTo = ({ coords }: Location.LocationObject) =>
       mapRef.current?.animateToRegion(
-        {
-          latitude: pos.coords.latitude,
-          longitude: pos.coords.longitude,
-          latitudeDelta: 0.03,
-          longitudeDelta: 0.03,
-        },
+        { latitude: coords.latitude, longitude: coords.longitude, latitudeDelta: 0.03, longitudeDelta: 0.03 },
         400,
       );
+    let moved = false;
+    try {
+      const permission = await Location.requestForegroundPermissionsAsync();
+      setShowsUser(permission.granted);
+      if (!permission.granted) {
+        Alert.alert("Location is off", "Allow location for Via-MX in your phone's settings to see where you are.", [
+          { text: "Not now", style: "cancel" },
+          { text: "Open settings", onPress: () => void Linking.openSettings() },
+        ]);
+        return;
+      }
+      // A recent position moves the map straight away while a fresh one is found.
+      const recent = await Location.getLastKnownPositionAsync({ maxAge: 10 * 60 * 1000 });
+      if (recent) {
+        goTo(recent);
+        moved = true;
+      }
+      goTo(await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }));
     } catch {
-      fitAll();
+      if (!moved) Alert.alert("Couldn't find you", "Check that location is turned on for your phone, then try again.");
     }
-  }, [fitAll]);
+  }, []);
 
-  useImperativeHandle(ref, () => ({ fitAll, locateUser: () => void recenterUser() }), [fitAll, recenterUser]);
+  useImperativeHandle(ref, () => ({ fitAll, focusOn, locateUser: () => void recenterUser() }), [fitAll, focusOn, recenterUser]);
 
   const fallback = (
     <MapUnavailable
@@ -251,6 +267,8 @@ export const AtlasMap = forwardRef(function AtlasMap({
           provider={useGoogleMaps ? PROVIDER_GOOGLE : undefined}
           customMapStyle={useGoogleMaps ? customMapStyle : undefined}
           initialRegion={region}
+          showsUserLocation={showsUser}
+          showsMyLocationButton={false}
           onRegionChangeComplete={setRegion}
           onPress={(event: MapPressEvent) => {
             if (event.nativeEvent.action !== "marker-press") {

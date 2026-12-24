@@ -1,8 +1,11 @@
 import type { ClientMap } from "@via-mx/shared/domain/types";
 
+import { sortTrips } from "./map-groups";
+
 export type MapView = "local" | "trips" | "discover";
 export type CurrentPlace = { lat: number; lng: number; city: string | null };
-type PickableMap = Pick<ClientMap, "id" | "kind" | "title" | "destination" | "centerLat" | "centerLng">;
+type PickableMap = Pick<ClientMap, "id" | "kind" | "title" | "destination" | "centerLat" | "centerLng"> &
+  Partial<Pick<ClientMap, "startDate" | "endDate">>;
 
 const SAME_CITY_KM = 30;
 const EARTH_RADIUS_KM = 6371;
@@ -50,6 +53,7 @@ export function pickMapId(
   currentId: string | null,
   here: CurrentPlace | null,
   lastLocalId: string | null,
+  today: string,
 ): string | null {
   if (view === "discover") return null;
   const current = maps.find((map) => map.id === currentId);
@@ -58,5 +62,5 @@ export function pickMapId(
   const kind = view === "local" ? "hometown" : "trip";
   if (current?.kind === kind) return current.id;
   if (view === "local") return pickLocalMapId(maps, here, lastLocalId);
-  return maps.find((map) => map.kind === "trip")?.id ?? null;
+  return sortTrips(maps.filter((map) => map.kind === "trip"), today)[0]?.id ?? null;
 }
