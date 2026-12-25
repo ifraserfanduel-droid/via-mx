@@ -9,9 +9,10 @@ import * as Location from "expo-location";
 import { Alert, Linking, Platform, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import MapView, { Marker, PROVIDER_GOOGLE, type MapPressEvent, type Region } from "react-native-maps";
 
+import { ClusterList } from "@/components/atlas/ClusterList";
 import { PersonPinMarker } from "@/components/atlas/PersonPinMarker";
 import { ClusterBubble, PlacePin } from "@/components/atlas/PlacePin";
-import { fanPosition, groupPins, regionToSplit } from "@/lib/map/group-pins";
+import { groupPins } from "@/lib/map/group-pins";
 import { tripStopNumbers } from "@/lib/maps/trip-stops";
 import { useNewPlaces } from "@/lib/maps/use-new-places";
 import { googleMapsApiKey } from "@/lib/env";
@@ -144,7 +145,9 @@ export const AtlasMap = forwardRef(function AtlasMap({
   const window = useWindowDimensions();
   const [mapSize, setMapSize] = useState({ width: window.width, height: window.height });
   const [trackPins, setTrackPins] = useState(true);
-  const [expandedCluster, setExpandedCluster] = useState<string | null>(null);
+  /** The group whose places are listed, and the single pin showing its name. */
+  const [listedIds, setListedIds] = useState<string[] | null>(null);
+  const [previewId, setPreviewId] = useState<string | null>(null);
   const mapsKeyConfigured = Boolean(googleMapsApiKey());
   const canMountMap = Platform.OS !== "android" || mapsKeyConfigured;
   // Apple Maps cannot be recoloured, so iOS uses Google Maps whenever a key is configured.
@@ -164,7 +167,7 @@ export const AtlasMap = forwardRef(function AtlasMap({
   // A new mark has to be redrawn into the marker image, the same as a palette change.
   const newIds = useNewPlaces(places, selectedId);
   const stopNumbers = useMemo(() => tripStopNumbers(tripDays ?? [], tripStops ?? []), [tripDays, tripStops]);
-  const newKey = JSON.stringify([[...newIds].sort(), [...stopNumbers]]);
+  const newKey = JSON.stringify([[...newIds].sort(), [...stopNumbers], previewId]);
   const [trackedNewKey, setTrackedNewKey] = useState(newKey);
   if (trackedNewKey !== newKey) {
     setTrackedNewKey(newKey);
@@ -214,10 +217,13 @@ export const AtlasMap = forwardRef(function AtlasMap({
     return () => clearTimeout(timer);
   }, [places, palette, newKey, groupKey]);
 
-  function openGroup(id: string, members: PlaceRecord[]) {
-    const closer = regionToSplit(members, region);
-    if (closer) mapRef.current?.animateToRegion(closer, 350);
-    else setExpandedCluster(id);
+  function tapPin(id: string) {
+    if (previewId !== id && selectedId !== id) {
+      setPreviewId(id);
+      return;
+    }
+    setPreviewId(null);
+    onSelect(id);
   }
 
   const fitAll = useCallback(() => {
@@ -225,7 +231,7 @@ export const AtlasMap = forwardRef(function AtlasMap({
   const next = regionForPlaces(source, centerLat, centerLng);
     setRegion(next);
     mapRef.current?.animateToRegion(next, 400);
-    setExpandedCluster(null);
+    setPreviewId(null);
   }, [allPlaces, places, centerLat, centerLng]);
 
   const recenterUser = useCallback(async () => {
@@ -300,7 +306,7 @@ export const AtlasMap = forwardRef(function AtlasMap({
           onRegionChangeComplete={setRegion}
           onPress={(event: MapPressEvent) => {
             if (event.nativeEvent.action !== "marker-press") {
-              setExpandedCluster(null);
+              setPreviewId(null);
               onMapPress?.(event.nativeEvent.coordinate);
             }
           }}
@@ -317,13 +323,14 @@ export const AtlasMap = forwardRef(function AtlasMap({
               const place = cluster.members[0]!;
               const list = listById.get(place.listId) ?? null;
               const focused = selectedId === place.id;
+              const previewed = previewId === place.id;
               return (
                 <Marker
                   key={place.id}
                   coordinate={{ latitude: place.lat, longitude: place.lng }}
-                  onPress={() => onSelect(place.id)}
-                  tracksViewChanges={trackPins || focused}
-                  zIndex={focused ? 500 : 1}
+                  onPress={() => tapPin(place.id)}
+                  tracksViewChanges={trackPins || focused || previewed}
+                  zIndex={previewed ? 600 : focused ? 500 : 1}
                 >
                   <PlacePin
                     place={place}
@@ -333,63 +340,37 @@ export const AtlasMap = forwardRef(function AtlasMap({
                     isNew={newIds.has(place.id)}
                     tripStop={stopNumbers.get(place.id)}
                     visited={place.visited}
-                    label={focused ? place.name : null}
+                    label={focused || previewed ? place.name : null}
                     size={44}
                   />
                 </Marker>
               );
             }
-            const clusterKey = cluster.id;
-            const fanned = expandedCluster === clusterKey;
-            if (!fanned) {
-              const icons = new Set(
-                cluster.members.map((member) => {
-                  const { slices } = pinProps(member, listById.get(member.listId) ?? null, emojiContext.countryCode);
-                  return presentSlices(slices)[0]?.key ?? member.icon;
-                }),
-              );
-              const icon = icons.size === 1 ? [...icons][0] : null;
-              return (
-                <Marker
-                  key={clusterKey}
-                  coordinate={{ latitude: cluster.lat, longitude: cluster.lng }}
-                  onPress={() => openGroup(clusterKey, cluster.members)}
-                  tracksViewChanges={trackPins}
-                  zIndex={50}
-                >
-                  <ClusterBubble
-                    count={cluster.members.length}
-                    icon={icon}
-                    isNew={cluster.members.some((member) => newIds.has(member.id))}
-                  />
-                </Marker>
-              );
-            }
-            return cluster.members.map((place, index) => {
-              return (
-                <Marker
-                  key={place.id}
-                  coordinate={fanPosition(cluster, index, cluster.members.length, region, mapSize)}
-                  onPress={() => {
-                    setExpandedCluster(null);
-                    onSelect(place.id);
-                  }}
-                  tracksViewChanges={trackPins || selectedId === place.id}
-                  zIndex={300}
-                >
-                  <PlacePin
-                    place={place}
-                    list={listById.get(place.listId) ?? null}
-                    mapContext={emojiContext}
-                    selected={selectedId === place.id}
-                    isNew={newIds.has(place.id)}
-                    tripStop={stopNumbers.get(place.id)}
-                    visited={place.visited}
-                    size={40}
-                  />
-                </Marker>
-              );
-            });
+            const icons = new Set(
+              cluster.members.map((member) => {
+                const { slices } = pinProps(member, listById.get(member.listId) ?? null, emojiContext.countryCode);
+                return presentSlices(slices)[0]?.key ?? member.icon;
+              }),
+            );
+            const icon = icons.size === 1 ? [...icons][0] : null;
+            return (
+              <Marker
+                key={cluster.id}
+                coordinate={{ latitude: cluster.lat, longitude: cluster.lng }}
+                onPress={() => {
+                  setPreviewId(null);
+                  setListedIds(cluster.members.map((member) => member.id));
+                }}
+                tracksViewChanges={trackPins}
+                zIndex={50}
+              >
+                <ClusterBubble
+                  count={cluster.members.length}
+                  icon={icon}
+                  isNew={cluster.members.some((member) => newIds.has(member.id))}
+                />
+              </Marker>
+            );
           })}
           {draftPin ? (
             <Marker coordinate={draftPin} pinColor="#E54877" zIndex={400} />
@@ -407,6 +388,16 @@ export const AtlasMap = forwardRef(function AtlasMap({
           ))}
         </MapView>
       </MapErrorBoundary>
+      <ClusterList
+        places={listedIds ? places.filter((place) => listedIds.includes(place.id)) : []}
+        listById={listById}
+        mapContext={emojiContext}
+        onClose={() => setListedIds(null)}
+        onPick={(id) => {
+          setListedIds(null);
+          onSelect(id);
+        }}
+      />
     </View>
   );
 });

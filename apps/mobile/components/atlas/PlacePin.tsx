@@ -263,7 +263,9 @@ export function PlacePin({
     >
       {label ? (
         <View style={[styles.nameLabel, { backgroundColor: theme.text }]}>
-          <Text style={[styles.nameLabelText, { color: theme.bg }]}>{label}</Text>
+          <Text style={[styles.nameLabelText, { color: theme.bg }]} numberOfLines={1}>
+            {label}
+          </Text>
         </View>
       ) : null}
       {(tripStop || isNew) && !focus ? (
@@ -280,25 +282,28 @@ export function PlacePin({
           ) : null}
         </View>
       ) : null}
-      {shown.length >= 2 ? (
-        <SplitDisc slices={shown} size={size} selected={focus} mark={mark} />
-      ) : (
-        <SingleDisc icon={resolveIconKey(shown[0]?.key)} size={size} selected={focus} mark={mark} />
-      )}
-      {order ? (
-        <View style={[styles.orderBadge, { backgroundColor: order.color }]}>
-          <Text style={styles.orderBadgeText}>{order.n}</Text>
-        </View>
-      ) : null}
-      {visited ? (
-        <View style={[styles.visitedBadge, { backgroundColor: theme.accent }]} collapsable={false}>
-          <Svg width={10} height={10} viewBox="0 0 24 24">
-            <IconPaintOverrides overrides={{ outline: theme.accentInk, green: theme.accentInk, ink: theme.accentInk }}>
-              <GlyphInDisc name="check" size={10} cx={12} cy={12} />
-            </IconPaintOverrides>
-          </Svg>
-        </View>
-      ) : null}
+      {/* Badges are placed against the icon, not against the wider name label. */}
+      <View collapsable={false}>
+        {shown.length >= 2 ? (
+          <SplitDisc slices={shown} size={size} selected={focus} mark={mark} />
+        ) : (
+          <SingleDisc icon={resolveIconKey(shown[0]?.key)} size={size} selected={focus} mark={mark} />
+        )}
+        {order ? (
+          <View style={[styles.orderBadge, { backgroundColor: order.color }]}>
+            <Text style={styles.orderBadgeText}>{order.n}</Text>
+          </View>
+        ) : null}
+        {visited ? (
+          <View style={[styles.visitedBadge, { backgroundColor: theme.accent }]} collapsable={false}>
+            <Svg width={10} height={10} viewBox="0 0 24 24">
+              <IconPaintOverrides overrides={{ outline: theme.accentInk, green: theme.accentInk, ink: theme.accentInk }}>
+                <GlyphInDisc name="check" size={10} cx={12} cy={12} />
+              </IconPaintOverrides>
+            </Svg>
+          </View>
+        ) : null}
+      </View>
     </View>
   );
 }
@@ -339,8 +344,6 @@ const styles = StyleSheet.create({
     transform: [{ scale: 1.1 }],
   },
   nameLabel: {
-    position: "absolute",
-    bottom: "100%",
     marginBottom: 4,
     borderRadius: 2,
     paddingHorizontal: 8,
