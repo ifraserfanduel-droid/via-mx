@@ -630,7 +630,7 @@ export async function addPlace(
     visitedOn: null,
     isFavorite: false,
     addedBy: ownerId,
-    photoRefs: input.photoRefs && input.photoRefs.length > 0 ? input.photoRefs.slice(0, 2) : null,
+    photoRefs: input.photoRefs && input.photoRefs.length > 0 ? input.photoRefs.slice(0, 5) : null,
     composition: null,
     ...blankPlaceHours(),
     createdAt: stamp,

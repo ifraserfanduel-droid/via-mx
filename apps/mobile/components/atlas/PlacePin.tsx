@@ -392,10 +392,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
   },
   clusterTotal: { position: "absolute", left: 0, top: 0, width: 46, height: 46, alignItems: "center", justifyContent: "center" },
-  clusterTotalText: { fontFamily: "PixelifySans_600SemiBold", fontSize: 18 },
+  clusterTotalText: { fontWeight: "700", fontSize: 18 },
   clusterCountText: {
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: "700",
-    fontFamily: "PixelifySans_600SemiBold",
   },
 });

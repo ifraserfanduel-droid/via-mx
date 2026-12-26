@@ -78,7 +78,7 @@ function photoRefsFromJson(value: unknown): PlacePhotoRef[] | null {
     const name = typeof record.name === "string" ? record.name : "";
     if (!isPlacePhotoName(name)) continue;
     photos.push({ name, attributions: photoAttributions(record.attributions) });
-    if (photos.length === 2) break;
+    if (photos.length === 5) break;
   }
   return photos.length > 0 ? photos : null;
 }

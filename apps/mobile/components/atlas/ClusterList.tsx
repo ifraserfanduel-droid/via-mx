@@ -25,7 +25,9 @@ export function ClusterList({
       <View style={styles.screen}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close list" />
         <View style={[styles.card, { backgroundColor: theme.bg, borderColor: theme.hairline }]}>
-          <Text style={[styles.title, { color: theme.text }]}>{places.length} places here</Text>
+          <Text style={[styles.title, { color: theme.text }]}>
+            <Text style={styles.count}>{places.length}</Text> places here
+          </Text>
           <ScrollView>
             {places.map((place) => (
               <Pressable key={place.id} onPress={() => onPick(place.id)} style={styles.row} accessibilityRole="button">
@@ -47,6 +49,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1, justifyContent: "center", paddingHorizontal: 24, backgroundColor: "rgba(0,0,0,0.35)" },
   card: { maxHeight: "65%", borderWidth: 2, borderRadius: 2, padding: 12, gap: 8 },
   title: { fontFamily: "PixelifySans_600SemiBold", fontSize: 16 },
+  count: { fontFamily: "System", fontWeight: "700" },
   row: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 52 },
   name: { flex: 1, fontFamily: "PixelifySans_600SemiBold", fontSize: 15 },
   rating: { fontFamily: "PixelifySans_400Regular", fontSize: 13 },

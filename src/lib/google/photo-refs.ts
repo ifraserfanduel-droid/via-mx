@@ -18,7 +18,7 @@ export function photoRefsFromJson(value: unknown): PlacePhotoRef[] | null {
     const photo = photoFromJson(item);
     if (!photo) continue;
     photos.push(photo);
-    if (photos.length === 2) break;
+    if (photos.length === 5) break;
   }
   return photos;
 }

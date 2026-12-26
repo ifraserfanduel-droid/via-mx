@@ -11,7 +11,7 @@ const PHOTO_WIDTH = 800;
 const memory = new Map<string, PlacePhotoRef[]>();
 
 export async function placePhotos(repo: AtlasRepository, place: PlaceRecord): Promise<PlacePhotoRef[]> {
-  if (Array.isArray(place.photoRefs)) return place.photoRefs.slice(0, 2);
+  if (Array.isArray(place.photoRefs)) return place.photoRefs.slice(0, 5);
   const cached = memory.get(place.id);
   if (cached) return cached;
   const result = await fetchPlacePhotos(place.googlePlaceId);

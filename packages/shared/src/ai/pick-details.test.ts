@@ -8,7 +8,8 @@ test("a search asks for its reason, the price and the menu on every added place"
   assert.ok(prompt.startsWith("Find me pizza."));
   assert.match(prompt, /"You were looking for: Best pizza\."/);
   assert.match(prompt, /price per person/);
-  assert.match(prompt, /menu/);
+  assert.match(prompt, /add_place_note/);
+  assert.match(prompt, /"Menu:"/);
 });
 
 test("the reason is one short, plain line", () => {

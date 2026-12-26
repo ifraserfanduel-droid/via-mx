@@ -29,7 +29,7 @@ export function PlacePhotos({ place }: { place: PlaceRecord }) {
     void fetchPlacePhotos(place.id)
       .then((result) => {
         if (cancel) return;
-        const next = (result.photos ?? []).slice(0, 2).map((photo) => ({
+        const next = (result.photos ?? []).slice(0, 5).map((photo) => ({
           name: photo.name,
           attributions: (photo.attributions ?? photo.authorAttributions ?? []).map((author) => ({
             displayName: author.displayName ?? "",
@@ -59,7 +59,7 @@ export function PlacePhotos({ place }: { place: PlaceRecord }) {
     );
   }
 
-  const shown = (photos ?? []).slice(0, 2);
+  const shown = (photos ?? []).slice(0, 5);
   if (shown.length === 0) return null;
 
   return (
