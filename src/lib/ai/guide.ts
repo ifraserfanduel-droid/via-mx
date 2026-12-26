@@ -14,6 +14,8 @@ The MCP server is https://via-mx.vercel.app/api/mcp. This file is also at ${AI_G
 
 ## Workflow
 
+Reading this guide, the profile, and the map is preparation, not an answer. When the traveler has already asked for something, carry on in the same turn without waiting for another message, and always finish with a written reply in the chat.
+
 1. Call \`get_user_profile\` first. Learn the home city, dietary requirements, food and drink vibes, interests, must-haves, budget, pace, companions, and dealbreakers.
 2. Call \`list_maps\`, then \`get_map\` for the map you will edit. Read existing places, lists, \`trip_brief\` (trip type, arrival, departure, ordered \`stops\` with dates and stay names, hotel coordinates, trip vibe, must-dos, dietaryOverride), member count, and \`ai_events\` so you continue the recent requests and edits. On a multi-stop trip, follow \`stops\` in chronological order. Reuse a map that already covers that city or trip. Do not create a duplicate. ${GROUP_RULE}
 3. Call \`search_places\` before every \`add_place\`. Use the verified Google place id, coordinates, address, rating, and opening hours. Never invent coordinates or place details.

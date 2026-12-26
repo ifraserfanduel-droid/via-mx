@@ -1,5 +1,5 @@
 import { type PreferredAi } from "@via-mx/shared/ai/launch";
-import { activeFilterCount, visiblePlaces, type MapFilters } from "@via-mx/shared/domain/filters";
+import { activeFilterCount, visiblePlaces, type MapFilters, type RecentPlaceIds } from "@via-mx/shared/domain/filters";
 import type { AtlasSnapshot, PlaceRecord, PlaceSearchResult } from "@via-mx/shared/domain/types";
 import { mapEmojiContext } from "@via-mx/shared/places/locale";
 import { placePinView } from "@via-mx/shared/places/pin-view";
@@ -12,6 +12,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, 
 import { EmptyFilterAsk } from "@/components/atlas/EmptyFilterAsk";
 import { HeardFrom, emptyHeard, heardSource } from "@/components/atlas/HeardFrom";
 import { ListEmojiPicker, PinIconPicker, PricePicker, TagPicker } from "@/components/atlas/PlaceAttributes";
+import { NewTag } from "@/components/atlas/PlacePin";
 import { StoredIcon, ViaIcon } from "@/components/icons/ViaIcon";
 import { resolveIconKey } from "@via-mx/shared/icons/catalog";
 import { LIST_COLORS } from "@/lib/demo/list-colors";
@@ -62,7 +63,7 @@ export function PlacesTab({
   onAskAi,
   onAddFromSearch,
 }: {
-  snapshot: AtlasSnapshot;
+  snapshot: AtlasSnapshot & { recentIds: RecentPlaceIds };
   filters: MapFilters;
   preferredAi?: PreferredAi | null;
   busy?: boolean;
@@ -99,7 +100,7 @@ export function PlacesTab({
   const listed = needle ? shown.filter((place) => place.name.toLowerCase().includes(needle)) : shown;
   const filtering = activeFilterCount(filters) > 0 || needle.length > 0;
   const filterSig = filtering
-    ? `${filters.listId ?? ""}|${filters.visit}|${filters.dayId ?? ""}|${filters.price ?? ""}|${filters.query}|${filters.tags.join(",")}|${needle}`
+    ? `${filters.listId ?? ""}|${filters.visit}|${filters.dayId ?? ""}|${filters.price ?? ""}|${filters.query}|${filters.recent ?? ""}|${filters.tags.join(",")}|${needle}`
     : "";
 
   useEffect(() => {
@@ -350,7 +351,7 @@ export function PlacesTab({
             {open ? (
               <View style={styles.placeList}>
                 {places.map((place) => (
-                  <ListPlaceRow key={place.id} place={place} list={list} countryCode={countryCode ?? null} onPress={() => onSelect(place.id)} />
+                  <ListPlaceRow key={place.id} place={place} isNew={snapshot.recentIds.new.has(place.id)} list={list} countryCode={countryCode ?? null} onPress={() => onSelect(place.id)} />
                 ))}
                 {places.length === 0 ? (
                   <Text style={{ color: theme.muted, fontSize: 12, paddingVertical: 4 }}>
@@ -368,11 +369,13 @@ export function PlacesTab({
 
 function ListPlaceRow({
   place,
+  isNew,
   list,
   countryCode,
   onPress,
 }: {
   place: PlaceRecord;
+  isNew: boolean;
   list: { emoji: string; color: string; id: string; name: string };
   countryCode: string | null;
   onPress: () => void;
@@ -395,6 +398,7 @@ function ListPlaceRow({
           {place.isFavorite ? " · Favorite" : ""}
         </Text>
       </View>
+      {isNew ? <NewTag /> : null}
       {place.rating != null ? <Text style={{ color: theme.text, fontSize: 13 }}>{place.rating.toFixed(1)}</Text> : null}
     </Pressable>
   );

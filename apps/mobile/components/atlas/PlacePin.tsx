@@ -24,7 +24,7 @@ const BOX = 56;
 const BRAND_PINK = "#E54877";
 /** Split pins use one neutral border because each section has its own family colour. */
 const SPLIT_INK = "#263021";
-const NEW_BLUE = "#1F6FEB";
+export const NEW_BLUE = "#1F6FEB";
 
 const TRIP_PURPLE = "#7C3AED";
 
@@ -187,17 +187,27 @@ function SplitDisc({
   );
 }
 
+/** Marks something added since you last looked. */
+export function NewTag({ label = "New" }: { label?: string }) {
+  return (
+    <View style={[styles.tag, { backgroundColor: NEW_BLUE }]} collapsable={false}>
+      <Text style={styles.tagText}>{label}</Text>
+    </View>
+  );
+}
+
 export function ClusterBubble({
   count,
   icon,
   selected = false,
-  isNew = false,
+  newCount = 0,
 }: {
   count: number;
   /** The icon every place in the group shares. Without one, the count is the mark. */
   icon?: string | null;
   selected?: boolean;
-  isNew?: boolean;
+  /** How many of the places have not been opened yet. */
+  newCount?: number;
 }) {
   const theme = useTheme();
   const mode = useIconMode();
@@ -205,10 +215,12 @@ export function ClusterBubble({
   const family = usePinFamily()(name);
   const size = 48;
   return (
-    <View style={{ width: size, height: size }} collapsable={false} accessibilityLabel={`${count} places`}>
+    <View style={styles.pinWrap} collapsable={false} accessibilityLabel={`${count} places${newCount > 0 ? `, ${newCount} new` : ""}`}>
+      {newCount > 0 ? <NewTag label={`${newCount} new`} /> : null}
+      <View style={{ width: size, height: size }} collapsable={false}>
       <Svg viewBox="0 0 48 48" width={size} height={size}>
         <TileArt tile={CLUSTER_TILE} fill={family.wash} ink={family.ink} selected={selected} />
-        {isNew && !selected ? <MarkRing tile={CLUSTER_TILE} color={NEW_BLUE} /> : null}
+        {newCount > 0 && !selected ? <MarkRing tile={CLUSTER_TILE} color={NEW_BLUE} /> : null}
         {icon ? <GlyphInDisc name={name} size={16} cx={23} cy={23} /> : null}
       </Svg>
       {icon ? (
@@ -220,6 +232,7 @@ export function ClusterBubble({
           <Text style={[styles.clusterTotalText, { color: family.ink }]}>{count}</Text>
         </View>
       )}
+      </View>
     </View>
   );
 }
@@ -275,11 +288,7 @@ export function PlacePin({
               <Text style={styles.tagText}>Trip stop {tripStop}</Text>
             </View>
           ) : null}
-          {isNew ? (
-            <View style={[styles.tag, { backgroundColor: NEW_BLUE }]}>
-              <Text style={styles.tagText}>New</Text>
-            </View>
-          ) : null}
+          {isNew ? <NewTag /> : null}
         </View>
       ) : null}
       {/* Badges are placed against the icon, not against the wider name label. */}
@@ -336,9 +345,9 @@ const styles = StyleSheet.create({
   },
   tagText: {
     color: "#fff",
-    fontSize: 10,
-    lineHeight: 13,
-    fontFamily: "PixelifySans_600SemiBold",
+    fontSize: 11,
+    lineHeight: 14,
+    fontWeight: "700",
   },
   pinFocused: {
     transform: [{ scale: 1.1 }],

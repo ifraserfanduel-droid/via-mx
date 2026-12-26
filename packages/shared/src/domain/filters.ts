@@ -40,7 +40,14 @@ export interface MapFilters {
   tags: string[];
   price: number | null;
   query: string;
+  /** Only places not opened yet, or only those from the latest question to an assistant. */
+  recent: RecentFilter | null;
 }
+
+export type RecentFilter = "new" | "ask";
+
+/** The places each recent filter keeps. */
+export type RecentPlaceIds = Record<RecentFilter, ReadonlySet<string>>;
 
 export const emptyFilters: MapFilters = {
   listId: null,
@@ -49,6 +56,7 @@ export const emptyFilters: MapFilters = {
   tags: [],
   price: null,
   query: "",
+  recent: null,
 };
 
 export function activeFilterCount(filters: MapFilters): number {
@@ -58,11 +66,12 @@ export function activeFilterCount(filters: MapFilters): number {
     (filters.visit === "all" ? 0 : 1) +
     (filters.listId ? 1 : 0) +
     (filters.dayId ? 1 : 0) +
-    (filters.query.trim() ? 1 : 0)
+    (filters.query.trim() ? 1 : 0) +
+    (filters.recent ? 1 : 0)
   );
 }
 
-type FilterSnapshot = Pick<AtlasSnapshot, "places" | "stops"> & Partial<Pick<AtlasSnapshot, "lists" | "map">>;
+type FilterSnapshot = Pick<AtlasSnapshot, "places" | "stops"> & Partial<Pick<AtlasSnapshot, "lists" | "map">> & { recentIds?: RecentPlaceIds };
 
 export function visiblePlaces(snapshot: FilterSnapshot, filters: MapFilters): PlaceRecord[] {
   const dayPlaceIds = filters.dayId
@@ -71,6 +80,7 @@ export function visiblePlaces(snapshot: FilterSnapshot, filters: MapFilters): Pl
   const query = filters.query.trim().toLowerCase();
   const countryCode = snapshot.map ? mapEmojiContext(snapshot.map).countryCode : null;
   return snapshot.places.filter((place) => {
+    if (filters.recent && !snapshot.recentIds?.[filters.recent].has(place.id)) return false;
     if (filters.listId && place.listId !== filters.listId) return false;
     if (filters.visit === "visited" && !place.visited) return false;
     if (filters.visit === "unvisited" && place.visited) return false;

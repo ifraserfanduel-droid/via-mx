@@ -1,6 +1,6 @@
 import { GROUP_RULE, VEGAN_RULE } from "@/lib/ai/planning-rules";
 
-export const VIA_MX_INSTRUCTIONS = `You are connected to Via-MX. Before making recommendations or editing maps, call get_ai_guide (or read via-mx://guide.md) and get_user_profile. On a shared map, call get_group_preferences before you add places.
+export const VIA_MX_INSTRUCTIONS = `You are connected to Via-MX. Before making recommendations or editing maps, call get_ai_guide (or read via-mx://guide.md) and get_user_profile. On a shared map, call get_group_preferences before you add places. Those reads are preparation: when the traveler has already asked for something, carry on in the same turn and always finish with a written reply in the chat.
 
 ${GROUP_RULE}
 

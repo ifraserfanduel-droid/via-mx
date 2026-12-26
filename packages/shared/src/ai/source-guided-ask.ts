@@ -216,13 +216,13 @@ export function mapPlaceContext(map: ClientMap): { mapName: string; destination:
 
 const WORKFLOW = `## What to do
 
-1. Call get_ai_guide, get_user_profile, and get_map on my Via-MX map first. Respect my Taste Profile and dietary needs (${"{{DIETARY}}"}use get_user_profile for specifics).
+1. Call get_ai_guide, get_user_profile, and get_map on my Via-MX map first. Respect my Taste Profile and dietary needs (${"{{DIETARY}}"}use get_user_profile for specifics). Reading these is only preparation: carry on with the steps below in the same reply, without waiting for me to say go on.
 2. Prefer places that **two or more** trusted source types agree on. When sources conflict, say so in the note and prefer the stronger evidence.
 3. For **every** place you pin: call search_places and verify name, address, and coordinates before add_place or bulk_add_places. Never invent venues, scores, or awards.
 4. Pin to a suitable list (for example "{{LIST}}") with sources on each place: link, creator handle or publication, score or award when applicable, and a short note on what was said.
 5. If a place is already on the map, skip it or add the new source to research_notes — do not duplicate pins.
 6. If you only see a place inside a TikTok/Instagram preview and cannot open the post, you may list it with provenance but mark it **unconfirmed** in research_notes until search_places backs it.
-7. Finish with a short summary of what you added and why (sources used, any gaps).`;
+7. Always finish with a written answer in this chat: a short summary of what you added and why (sources used, any gaps).`;
 
 export function buildSourceGuidedAsk(map: ClientMap, intent: SourceGuidedIntent): string {
   const spec = INTENT_SPECS[intent];

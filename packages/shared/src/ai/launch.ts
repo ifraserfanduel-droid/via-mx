@@ -22,7 +22,7 @@ export interface AiEventJson {
 
 export const PREFERRED_AIS: PreferredAi[] = ["claude", "chatgpt", "grok", "gemini"];
 
-const CLOSER = "Read get_ai_guide and get_user_profile first, then search_places before you pin anything.";
+const CLOSER = "Read get_ai_guide and get_user_profile first, then search_places before you pin anything. Do it all in one reply without waiting for me, and finish with a written answer.";
 
 export function isPreferredAi(value: string): value is PreferredAi {
   return value === "claude" || value === "chatgpt" || value === "grok" || value === "gemini";

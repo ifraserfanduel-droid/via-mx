@@ -3,13 +3,13 @@ import { LIST_COLORS } from "@/lib/demo/list-colors";
 import { type PreferredAi } from "@via-mx/shared/ai/launch";
 import { openAiHubForMap } from "@/lib/ai/open-ai-hub";
 import { emptyFilters, visiblePlaces, type MapFilters } from "@via-mx/shared/domain/filters";
-import type { ClientMap, UserProfile } from "@via-mx/shared/domain/types";
+import type { ClientMap, PlaceRecord, UserProfile } from "@via-mx/shared/domain/types";
 import { emptyProfile } from "@via-mx/shared/profile/model";
 import { todayIso } from "@via-mx/shared/domain/text";
 import { mapEmojiContext } from "@via-mx/shared/places/locale";
 import { Redirect, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Alert, ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { Alert, ActivityIndicator, AppState, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { useHardwareBack } from "@/hooks/useHardwareBack";
 import { closeAndroidAiInAppBrowser } from "@/lib/ai/android-ai-browser-portal";
 import { legendPanelScrollMaxHeight, legendSlotBottom } from "@/lib/map/legend-scroll";
@@ -48,6 +48,8 @@ import { ViaMxLogo } from "@/components/brand/ViaMxLogo";
 import { CloseHitTarget } from "@/components/ui/CloseHitTarget";
 import { SheetMenu, type AtlasView } from "@/components/shell/SheetMenu";
 import { useTripCollab } from "@/hooks/useTripCollab";
+import { useLatestAsk } from "@/lib/maps/use-latest-ask";
+import { useNewPlaces } from "@/lib/maps/use-new-places";
 import { subscribeMapChanges } from "@/lib/collab/realtime";
 import { lookupPlace } from "@/lib/google/places";
 import { listOwnedMaps, listPlacePoints, loadAtlasSnapshot, statsForSnapshot } from "@/lib/atlas/load-atlas";
@@ -174,6 +176,7 @@ export default function HomeScreen() {
   const loadMap = useCallback(async (id: string, mapCount: number) => {
     const loaded = await loadAtlasSnapshot(id);
     setSnapshot(loaded);
+    setFilters((current) => (current.recent ? { ...current, recent: null } : current));
     setStats(statsForSnapshot(loaded, mapCount));
     setActiveMapId(id);
   }, []);
@@ -266,6 +269,60 @@ export default function HomeScreen() {
     });
     return stop;
   }, [mapId, reloadSnapshot]);
+
+  const newIds = useNewPlaces(snapshot?.places ?? NO_PLACES, selectedId);
+  const askIds = useLatestAsk(snapshot?.map.id ?? null, snapshot?.places);
+  // The place you are looking at stays in the New filter until you close it.
+  const atlas = useMemo(
+    () => (snapshot ? { ...snapshot, recentIds: { new: selectedId ? new Set([...newIds, selectedId]) : newIds, ask: askIds } } : null),
+    [snapshot, newIds, askIds, selectedId],
+  );
+
+  /** Loads the open map again, leaving the screen as it is when the phone is offline. */
+  const catchUp = useCallback(async (): Promise<AtlasSnapshot | null> => {
+    if (!mapId) return null;
+    try {
+      const loaded = await loadAtlasSnapshot(mapId);
+      setSnapshot((current) => (current?.map.id === loaded.map.id ? loaded : current));
+      return loaded;
+    } catch {
+      return null;
+    }
+  }, [mapId]);
+
+  // Changes made while the app was in the background were never announced to it.
+  useEffect(() => {
+    const listener = AppState.addEventListener("change", (state) => {
+      if (state === "active") void catchUp();
+    });
+    return () => listener.remove();
+  }, [catchUp]);
+
+  // The assistant can still be adding places after its chat is closed.
+  const [aiClosedAt, setAiClosedAt] = useState<number | null>(null);
+  useEffect(() => {
+    if (aiClosedAt === null) return;
+    const timer = setInterval(() => {
+      if (Date.now() - aiClosedAt > AI_CATCH_UP_MS) setAiClosedAt(null);
+      else void catchUp();
+    }, AI_CATCH_UP_EVERY_MS);
+    return () => clearInterval(timer);
+  }, [aiClosedAt, catchUp]);
+
+  /** Opens Ask AI, then shows whatever was added to the map while it was open. */
+  async function askAi(options: Omit<NonNullable<Parameters<typeof openAiHubForMap>[1]>, "onPreferredAi">) {
+    if (!snapshot) return;
+    const before = new Set(snapshot.places.map((place) => place.id));
+    await openAiHubForMap(snapshot.map, { ...options, onPreferredAi: applyPreferredAi });
+    setAiClosedAt(Date.now());
+    const loaded = await catchUp();
+    const added = loaded?.places.filter((place) => !before.has(place.id)) ?? [];
+    if (added.length === 0) return;
+    setFilters(emptyFilters);
+    setSelectedId(null);
+    snapSheet(0);
+    mapRef.current?.fitPlaces(added);
+  }
 
   useEffect(() => {
     const id = Array.isArray(openMapId) ? openMapId[0] : openMapId;
@@ -602,7 +659,14 @@ export default function HomeScreen() {
     const resolved = await resolveMapPick({ lat: coordinate.latitude, lng: coordinate.longitude });
     setMapPick(resolved);
   }
-  const shown = snapshot ? visiblePlaces(snapshot, filters) : [];
+  const shown = atlas ? visiblePlaces(atlas, filters) : [];
+
+  function changeFilters(next: MapFilters) {
+    setFilters(next);
+    if (!atlas || !next.recent || next.recent === filters.recent) return;
+    const matches = visiblePlaces(atlas, next);
+    if (matches.length > 0) mapRef.current?.fitPlaces(matches);
+  }
   const tripMaps = maps.filter((map) => map.kind === "trip");
   const visitingMap = !!snapshot && !maps.some((map) => map.id === snapshot.map.id);
   const selectedPlace = snapshot?.places.find((place) => place.id === selectedId) ?? null;
@@ -624,9 +688,9 @@ export default function HomeScreen() {
 
   const sheetFilterHeader = showMapChrome ? (
     <FilterBar
-      snapshot={snapshot!}
+      snapshot={atlas!}
       filters={filters}
-      onChange={setFilters}
+      onChange={changeFilters}
       filterSheetOpen={filterSheetOpen}
       onFilterSheetOpenChange={setFilterSheetOpen}
     />
@@ -710,6 +774,7 @@ export default function HomeScreen() {
               key={snapshot!.map.id}
               ref={mapRef}
               places={shown}
+              newIds={newIds}
               allPlaces={snapshot!.places}
               lists={snapshot!.lists}
               mapMeta={snapshot!.map}
@@ -790,7 +855,7 @@ export default function HomeScreen() {
                 preferredAi={profile?.preferredAi ?? null}
                 onAskAi={() => {
                   if (!snapshot?.map) return;
-                  void openAiHubForMap(snapshot.map, { onPreferredAi: applyPreferredAi, visiting: visitingMap });
+                  void askAi({ visiting: visitingMap });
                 }}
                 showPing={sharedMap}
                 pingBusy={collab.busy}
@@ -951,8 +1016,7 @@ export default function HomeScreen() {
                   onFindMenu={
                     canEdit
                       ? () =>
-                          void openAiHubForMap(snapshot!.map, {
-                            onPreferredAi: applyPreferredAi,
+                          void askAi({
                             pendingLaunch: {
                               provider: profile?.preferredAi ?? "claude",
                               prompt: menuPrompt(selectedPlace, snapshot!.map.title),
@@ -983,7 +1047,7 @@ export default function HomeScreen() {
                 />
                 <PlacesTab
                   key={snapshot!.map.id}
-                  snapshot={snapshot!}
+                  snapshot={atlas!}
                   filters={filters}
                   preferredAi={profile?.preferredAi ?? null}
                   busy={mutating}
@@ -1002,8 +1066,7 @@ export default function HomeScreen() {
                   onAskAi={(prompt, summary) => {
                     if (!snapshot?.map) return;
                     const provider = profile?.preferredAi ?? "claude";
-                    void openAiHubForMap(snapshot.map, {
-                      onPreferredAi: applyPreferredAi,
+                    void askAi({
                       visiting: visitingMap,
                       pendingLaunch: { provider, prompt, summary },
                     });
@@ -1266,6 +1329,10 @@ export default function HomeScreen() {
 }
 
 const WORDMARK_ROW_HEIGHT = 52;
+const NO_PLACES: PlaceRecord[] = [];
+/** How long, and how often, the map is checked for new places after Ask AI closes. */
+const AI_CATCH_UP_MS = 5 * 60 * 1000;
+const AI_CATCH_UP_EVERY_MS = 20 * 1000;
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },

@@ -14,7 +14,6 @@ import { PersonPinMarker } from "@/components/atlas/PersonPinMarker";
 import { ClusterBubble, PlacePin } from "@/components/atlas/PlacePin";
 import { groupPins } from "@/lib/map/group-pins";
 import { tripStopNumbers } from "@/lib/maps/trip-stops";
-import { useNewPlaces } from "@/lib/maps/use-new-places";
 import { googleMapsApiKey } from "@/lib/env";
 
 const CITY_DELTA = 0.12;
@@ -27,6 +26,7 @@ const cityRegion = ({ lat, lng }: { lat: number; lng: number }): Region => ({
 
 export type AtlasMapHandle = {
   fitAll: () => void;
+  fitPlaces: (places: PlaceRecord[]) => void;
   focusOn: (lat: number, lng: number) => void;
   locateUser: () => void;
 };
@@ -93,6 +93,7 @@ function regionForPlaces(places: PlaceRecord[], centerLat: number, centerLng: nu
 
 export const AtlasMap = forwardRef(function AtlasMap({
   places,
+  newIds,
   allPlaces,
   lists,
   mapMeta,
@@ -113,6 +114,8 @@ export const AtlasMap = forwardRef(function AtlasMap({
   interactionEnabled = true,
 }: {
   places: PlaceRecord[];
+  /** Places to mark as new. */
+  newIds: ReadonlySet<string>;
   allPlaces?: PlaceRecord[];
   lists?: ListRecord[];
   mapMeta?: { countryCode?: string | null; centerLat?: number | null; centerLng?: number | null };
@@ -165,7 +168,6 @@ export const AtlasMap = forwardRef(function AtlasMap({
   }
 
   // A new mark has to be redrawn into the marker image, the same as a palette change.
-  const newIds = useNewPlaces(places, selectedId);
   const stopNumbers = useMemo(() => tripStopNumbers(tripDays ?? [], tripStops ?? []), [tripDays, tripStops]);
   const newKey = JSON.stringify([[...newIds].sort(), [...stopNumbers], previewId]);
   const [trackedNewKey, setTrackedNewKey] = useState(newKey);
@@ -226,13 +228,14 @@ export const AtlasMap = forwardRef(function AtlasMap({
     onSelect(id);
   }
 
-  const fitAll = useCallback(() => {
-    const source = allPlaces ?? places;
-  const next = regionForPlaces(source, centerLat, centerLng);
+  const fitPlaces = useCallback((source: PlaceRecord[]) => {
+    const next = regionForPlaces(source, centerLat, centerLng);
     setRegion(next);
     mapRef.current?.animateToRegion(next, 400);
     setPreviewId(null);
-  }, [allPlaces, places, centerLat, centerLng]);
+  }, [centerLat, centerLng]);
+
+  const fitAll = useCallback(() => fitPlaces(allPlaces ?? places), [fitPlaces, allPlaces, places]);
 
   const recenterUser = useCallback(async () => {
     const goTo = ({ coords }: Location.LocationObject) =>
@@ -266,7 +269,7 @@ export const AtlasMap = forwardRef(function AtlasMap({
     }
   }, []);
 
-  useImperativeHandle(ref, () => ({ fitAll, focusOn, locateUser: () => void recenterUser() }), [fitAll, focusOn, recenterUser]);
+  useImperativeHandle(ref, () => ({ fitAll, fitPlaces, focusOn, locateUser: () => void recenterUser() }), [fitAll, fitPlaces, focusOn, recenterUser]);
 
   const fallback = (
     <MapUnavailable
@@ -367,7 +370,7 @@ export const AtlasMap = forwardRef(function AtlasMap({
                 <ClusterBubble
                   count={cluster.members.length}
                   icon={icon}
-                  isNew={cluster.members.some((member) => newIds.has(member.id))}
+                  newCount={cluster.members.filter((member) => newIds.has(member.id)).length}
                 />
               </Marker>
             );
@@ -390,6 +393,7 @@ export const AtlasMap = forwardRef(function AtlasMap({
       </MapErrorBoundary>
       <ClusterList
         places={listedIds ? places.filter((place) => listedIds.includes(place.id)) : []}
+        newIds={newIds}
         listById={listById}
         mapContext={emojiContext}
         onClose={() => setListedIds(null)}

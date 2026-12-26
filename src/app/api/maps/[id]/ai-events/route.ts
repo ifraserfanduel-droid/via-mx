@@ -1,8 +1,8 @@
 import { getActorForRequest } from "@/lib/auth/context";
-import { listMapEvents, readThreadUrl, recordPromptLaunch } from "@/lib/ai/activity";
+import { listMapEvents, readThreadUrlForUser, recordPromptLaunch } from "@/lib/ai/activity";
 import { isPreferredAi } from "@/lib/ai/launch";
 import { DomainError } from "@/lib/domain/errors";
-import { loadProfile } from "@/lib/profile/service";
+import { loadProfileForUser } from "@/lib/profile/service";
 
 async function ownerMap(request: Request, mapId: string) {
   const actor = await getActorForRequest(request);
@@ -18,8 +18,8 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
   if (!owned.ok) return owned.response;
   const [events, thread, profile] = await Promise.all([
     listMapEvents(owned.actor.userId, id, 50),
-    readThreadUrl(owned.actor, id),
-    loadProfile(owned.actor),
+    readThreadUrlForUser(owned.actor.userId, id),
+    loadProfileForUser(owned.actor.userId),
   ]);
   return Response.json({ events, ai_thread_url: thread, preferred_ai: profile.preferredAi });
 }

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { activeFilterCount, emptyFilters, visiblePlaces, type MapFilters } from "@via-mx/shared/domain/filters";
+import { activeFilterCount, emptyFilters, visiblePlaces, type MapFilters, type RecentPlaceIds } from "@via-mx/shared/domain/filters";
 import type { AtlasSnapshot } from "@via-mx/shared/domain/types";
 import { QUICK_FILTER_TAGS } from "@via-mx/shared/places/filter-tags";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
@@ -8,8 +8,14 @@ import Svg, { Circle, Path } from "react-native-svg";
 import type { ThemeTokens } from "@via-mx/shared/theme/tokens";
 
 import { FilterSheet } from "@/components/atlas/FilterSheet";
+import { NEW_BLUE } from "@/components/atlas/PlacePin";
 import { pixelPress } from "@/lib/ui/pixel-press";
 import { useTheme } from "@/providers/ThemeProvider";
+
+const RECENT_FILTERS = [
+  { id: "new", label: "New" },
+  { id: "ask", label: "Latest ask" },
+] as const;
 
 export function FilterBar({
   snapshot,
@@ -18,7 +24,7 @@ export function FilterBar({
   filterSheetOpen,
   onFilterSheetOpenChange,
 }: {
-  snapshot: AtlasSnapshot;
+  snapshot: AtlasSnapshot & { recentIds: RecentPlaceIds };
   filters: MapFilters;
   onChange: (filters: MapFilters) => void;
   /** When set, filter sheet open state is controlled by the parent (for Android back). */
@@ -46,6 +52,28 @@ export function FilterBar({
             Filter{count > 0 ? ` · ${count}` : ""}
           </Text>
         </Pressable>
+        {RECENT_FILTERS.map(({ id, label }) => {
+          const active = filters.recent === id;
+          const total = snapshot.places.filter((place) => snapshot.recentIds[id].has(place.id)).length;
+          if (total === 0 && !active) return null;
+          return (
+            <Pressable
+              key={id}
+              onPress={() => onChange({ ...filters, recent: active ? null : id })}
+              accessibilityRole="button"
+              accessibilityState={{ selected: active }}
+              style={({ pressed }) => [
+                styles.chip,
+                { borderColor: NEW_BLUE, backgroundColor: active ? NEW_BLUE : theme.surface },
+                pixelPress(pressed, 1),
+              ]}
+            >
+              <Text style={[styles.chipLabel, { color: active ? "#fff" : theme.text, fontFamily: "PixelifySans_600SemiBold" }]}>
+                {label} <Text style={styles.chipCount}>{total}</Text>
+              </Text>
+            </Pressable>
+          );
+        })}
         {QUICK_FILTER_TAGS.map((tag) => {
           const active = filters.tags.includes(tag.id);
           return (
@@ -119,6 +147,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
   },
   chipLabel: { fontSize: 12 },
+  chipCount: { fontFamily: "System", fontWeight: "700" },
   summary: {
     flexDirection: "row",
     alignItems: "center",

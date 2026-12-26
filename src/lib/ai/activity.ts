@@ -7,7 +7,6 @@ import { isSupabaseConfigured } from "@/lib/env";
 import type { AiEventJson, PreferredAi } from "@/lib/ai/launch";
 import { isPreferredAi } from "@/lib/ai/launch";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { createClient } from "@/lib/supabase/server";
 
 export const AI_HISTORY_MIGRATION = "supabase/migrations/20261213140000_ai_assistant_history.sql";
 
@@ -207,19 +206,7 @@ export async function readThreadUrlForUser(userId: string, mapId: string): Promi
   }
 }
 
-export async function readThreadUrl(actor: Actor, mapId: string): Promise<string | null> {
-  if (!isSupabaseConfigured()) {
-    return withDemoDb((db) => db.aiThreads[mapId] ?? null);
-  }
-  const supabase = await createClient();
-  const { data, error } = await supabase.from("maps").select("ai_thread_url").eq("id", mapId).eq("owner_id", actor.userId).maybeSingle();
-  if (error) {
-    if (missingHistory(error)) return null;
-    throw new DomainError("DATABASE", error.message);
-  }
-  return typeof data?.ai_thread_url === "string" && data.ai_thread_url ? data.ai_thread_url : null;
-}
-
+/** The caller has already checked that the actor owns the map. The phone app has no cookie session, so this cannot use one. */
 export async function writeThreadUrl(actor: Actor, mapId: string, url: string | null): Promise<string | null> {
   if (!isSupabaseConfigured()) {
     return withDemoDb((db) => {
@@ -228,8 +215,8 @@ export async function writeThreadUrl(actor: Actor, mapId: string, url: string | 
       return url;
     });
   }
-  const supabase = await createClient();
-  const { error } = await supabase.from("maps").update({ ai_thread_url: url }).eq("id", mapId).eq("owner_id", actor.userId);
+  const admin = createAdminClient();
+  const { error } = await admin.from("maps").update({ ai_thread_url: url }).eq("id", mapId).eq("owner_id", actor.userId);
   if (error) {
     if (missingHistory(error)) {
       throw new DomainError("DATABASE", `Apply ${AI_HISTORY_MIGRATION} before saving a chat link.`);
