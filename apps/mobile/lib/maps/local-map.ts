@@ -2,7 +2,6 @@ import type { ClientMap } from "@via-mx/shared/domain/types";
 
 import { sortTrips } from "./map-groups";
 
-export type MapView = "local" | "trips" | "discover";
 export type CurrentPlace = { lat: number; lng: number; city: string | null };
 type PickableMap = Pick<ClientMap, "id" | "kind" | "title" | "destination" | "centerLat" | "centerLng"> &
   Partial<Pick<ClientMap, "startDate" | "endDate">>;
@@ -53,20 +52,15 @@ export function pickLocalMapId(maps: PickableMap[], here: CurrentPlace | null, l
   return found ?? local.find((map) => map.id === lastId)?.id ?? local[0]?.id ?? null;
 }
 
+/** The open map stays open. With none open, it is your city, or else your next trip. */
 export function pickMapId(
   maps: PickableMap[],
-  view: MapView,
   currentId: string | null,
   here: CurrentPlace | null,
   lastLocalId: string | null,
   today: string,
 ): string | null {
-  if (view === "discover") return null;
-  const current = maps.find((map) => map.id === currentId);
   // An open map that is not in your list is someone else's public map.
-  if (currentId && !current) return currentId;
-  const kind = view === "local" ? "hometown" : "trip";
-  if (current?.kind === kind) return current.id;
-  if (view === "local") return pickLocalMapId(maps, here, lastLocalId);
-  return sortTrips(maps.filter((map) => map.kind === "trip"), today)[0]?.id ?? null;
+  if (currentId) return currentId;
+  return pickLocalMapId(maps, here, lastLocalId) ?? sortTrips(maps.filter((map) => map.kind === "trip"), today)[0]?.id ?? null;
 }

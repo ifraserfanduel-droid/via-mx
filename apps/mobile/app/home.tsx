@@ -161,7 +161,7 @@ export default function HomeScreen() {
     topInset: insets.top,
   });
 
-  const mapId = view === "discover" ? null : snapshot?.map.id ?? activeMapId;
+  const mapId = snapshot?.map.id ?? activeMapId;
   const collab = useTripCollab(mapId, user);
   const canEdit = collab.role === "owner" || collab.role === "editor";
 
@@ -222,8 +222,8 @@ export default function HomeScreen() {
       setMaps(loadedMaps);
       if (!loadedProfile.onboardingCompleted) setTasteOpen(true);
 
-      const nextId = pickMapId(loadedMaps, view, activeMapId, hereRef.current, lastLocalRef.current, todayIso());
-      if (view === "discover" || !nextId) {
+      const nextId = pickMapId(loadedMaps, activeMapId, hereRef.current, lastLocalRef.current, todayIso());
+      if (!nextId) {
         setSnapshot(null);
         setActiveMapId(null);
         setStats({ maps: loadedMaps.length, cities: 0, places: 0, visited: 0, favorites: 0 });
@@ -235,7 +235,7 @@ export default function HomeScreen() {
     } finally {
       setDataLoading(false);
     }
-  }, [user, view, activeMapId, loadMap]);
+  }, [user, activeMapId, loadMap]);
 
   useEffect(() => {
     if (!user) return;
@@ -244,27 +244,6 @@ export default function HomeScreen() {
     }, 0);
     return () => clearTimeout(timer);
   }, [user, refresh]);
-
-  useEffect(() => {
-    if (!user || dataLoading) return;
-    void (async () => {
-      const loadedMaps = await listOwnedMaps(user.id);
-      setMaps(loadedMaps);
-      const nextId = pickMapId(loadedMaps, view, activeMapId, hereRef.current, lastLocalRef.current, todayIso());
-      if (view === "discover" || !nextId) {
-        setSnapshot(null);
-        setActiveMapId(null);
-        return;
-      }
-      if (nextId !== snapshot?.map.id) {
-        try {
-          await loadMap(nextId, loadedMaps.length);
-        } catch (error) {
-          setBootError(error instanceof Error ? error.message : "Could not load map.");
-        }
-      }
-    })();
-  }, [view]);
 
   const reloadSnapshot = useCallback(async () => {
     if (!user || !mapId) return;
@@ -506,6 +485,7 @@ export default function HomeScreen() {
 
   function selectPlace(id: string) {
     setMapListOpen(false);
+    setView(snapshot?.map.kind === "trip" ? "trips" : "local");
     setSelectedPersonId(null);
     setSelectedId(id);
     snapSheet(1);
@@ -605,7 +585,8 @@ export default function HomeScreen() {
     );
   }
 
-  const showMapChrome = view !== "discover" && snapshot;
+  // The open map stays behind the sheet, whatever the menu is showing.
+  const showMapChrome = Boolean(snapshot);
 
   async function startMapPick(coordinate: { latitude: number; longitude: number }) {
     setDraftPin(coordinate);
@@ -674,7 +655,9 @@ export default function HomeScreen() {
       />
     ) : null;
 
-  const sheetMenu = <SheetMenu value={view} onChange={openMenu} onProfile={openProfile} />;
+  const mapView: AtlasView = snapshot?.map.kind === "trip" ? "trips" : "local";
+  const menuView = mapListOpen || view === "discover" || !snapshot ? view : mapView;
+  const sheetMenu = <SheetMenu value={menuView} onChange={openMenu} onProfile={openProfile} />;
 
   const sharedMap = (collab.members.length > 1) || (snapshot?.map.memberCount ?? 1) > 1;
 
@@ -801,7 +784,7 @@ export default function HomeScreen() {
           </View>
         ) : null}
 
-        {view === "local" && !maps.some((map) => map.kind === "hometown") ? (
+        {view === "local" && !snapshot && !maps.some((map) => map.kind === "hometown") ? (
           <View style={[styles.emptyTrips, { paddingTop: 24 + insets.top }]}>
             <Text style={{ color: theme.muted, fontFamily: "System", textAlign: "center" }}>
               No cities yet. Start with where you are, or finish your taste profile to add your home city.
@@ -825,7 +808,7 @@ export default function HomeScreen() {
           </Text>
         ) : null}
 
-        {view === "discover" ? (
+        {view === "discover" && !snapshot ? (
           <SafeAreaView edges={["top"]} style={styles.mapOverlayTop} pointerEvents="none">
             <View style={styles.mapOverlayRow}>
               <View style={[styles.wordmarkCard, { backgroundColor: theme.bg }]}>
@@ -853,6 +836,7 @@ export default function HomeScreen() {
         >
           {view === "discover" ? (
             <BottomSheetScrollView keyboardShouldPersistTaps="handled">
+              {sheetCloseBar}
               {sheetMenu}
               <DiscoverPanel
                 homeCity={profile?.homeCity ?? null}

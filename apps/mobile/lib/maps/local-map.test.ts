@@ -25,25 +25,17 @@ test("local falls back to the last one used, then the first", () => {
   assert.equal(pickLocalMapId([rome], null, "rom"), null);
 });
 
-test("a map you picked stays open", () => {
-  assert.equal(pickMapId(maps, "local", "gla", null, null, TODAY), "gla");
-  assert.equal(pickMapId(maps, "trips", "rom", null, null, TODAY), "rom");
+test("the open map stays open, including someone else's public map", () => {
+  assert.equal(pickMapId(maps, "gla", null, "edi", TODAY), "gla");
+  assert.equal(pickMapId(maps, "rom", null, null, TODAY), "rom");
+  assert.equal(pickMapId(maps, "theirs", null, null, TODAY), "theirs");
 });
 
-test("switching view moves to a map of that kind", () => {
-  assert.equal(pickMapId(maps, "trips", "edi", null, null, TODAY), "rom");
-  assert.equal(pickMapId(maps, "local", "rom", null, "gla", TODAY), "gla");
-  assert.equal(pickMapId([edinburgh], "trips", "edi", null, null, TODAY), null);
-});
-
-test("trips opens the next trip before a finished one", () => {
+test("with no map open, your last city opens, or else your next trip", () => {
   const done = { ...rome, id: "done", startDate: "2026-05-01", endDate: "2026-05-04" };
-  assert.equal(pickMapId([done, rome], "trips", null, null, null, TODAY), "rom");
-});
-
-test("someone else's public map stays open while you look at it", () => {
-  assert.equal(pickMapId(maps, "trips", "theirs", null, null, TODAY), "theirs");
-  assert.equal(pickMapId(maps, "discover", "theirs", null, null, TODAY), null);
+  assert.equal(pickMapId(maps, null, null, "gla", TODAY), "gla");
+  assert.equal(pickMapId([done, rome], null, null, null, TODAY), "rom");
+  assert.equal(pickMapId([], null, null, null, TODAY), null);
 });
 
 test("a map made from your position stores only an approximate centre", () => {

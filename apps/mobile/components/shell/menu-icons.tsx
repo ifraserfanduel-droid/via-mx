@@ -72,7 +72,7 @@ const PATHS = Object.fromEntries(
   ]),
 ) as Record<MenuIconName, string>;
 
-export function MenuIcon({ name, color, size = 18 }: { name: MenuIconName; color: string; size?: number }) {
+export function MenuIcon({ name, color, size = 12 }: { name: MenuIconName; color: string; size?: number }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 12 12">
       <Path d={PATHS[name]} fill={color} />

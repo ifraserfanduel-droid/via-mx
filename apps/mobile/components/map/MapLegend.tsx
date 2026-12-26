@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import {
   clearLegendFilters,
   legendFilterActive,
@@ -65,40 +65,39 @@ export function MapLegend({
   const estimatedContentHeight = keys.length * 48 + (count > 0 ? 44 : 0);
   const scrollHeight = legendScrollViewportHeight(contentHeight || estimatedContentHeight, scrollMaxHeight);
 
+  const draggingRef = useRef(false);
+
   function captureLegendTouch() {
     onCaptureChange?.(true);
   }
 
+  /** A scroll cancels the row's touch while the finger is still down, so a drag holds on until it ends. */
   function releaseLegendTouch() {
-    requestAnimationFrame(() => onCaptureChange?.(false));
+    requestAnimationFrame(() => {
+      if (!draggingRef.current) onCaptureChange?.(false);
+    });
+  }
+
+  function startLegendDrag() {
+    draggingRef.current = true;
+    captureLegendTouch();
+  }
+
+  function endLegendDrag() {
+    draggingRef.current = false;
+    releaseLegendTouch();
+  }
+
+  function toggleOpen() {
+    draggingRef.current = false;
+    setOpen((value) => !value);
   }
 
   if (keys.length === 0) return null;
 
   return (
-    <View style={style} pointerEvents="box-none">
-      <Pressable
-        onPress={() => setOpen((value) => !value)}
-        onTouchStart={captureLegendTouch}
-        onTouchEnd={releaseLegendTouch}
-        onTouchCancel={releaseLegendTouch}
-        collapsable={false}
-        style={({ pressed }) => [
-          styles.toggle,
-          { backgroundColor: theme.surface, borderWidth: 2, borderColor: theme.text },
-          count > 0 ? styles.toggleActive : null,
-          pixelPress(pressed),
-        ]}
-        accessibilityRole="button"
-        accessibilityLabel={count > 0 ? `Map key, ${count} filters on` : "Map key"}
-      >
-        <ViaIcon name="map" size={22} />
-        {count > 0 ? (
-          <View style={styles.badge}>
-            <Text style={styles.badgeText}>{count}</Text>
-          </View>
-        ) : null}
-      </Pressable>
+    <View style={[styles.root, style]} pointerEvents="box-none">
+      {/* In the layout, not absolute: Android sends scrolls outside the parent's bounds to the map. */}
       {open ? (
         <View
           style={[styles.panel, { backgroundColor: theme.surface, borderWidth: 2, borderColor: theme.text }]}
@@ -120,6 +119,8 @@ export function MapLegend({
             onTouchStart={captureLegendTouch}
             onTouchEnd={releaseLegendTouch}
             onTouchCancel={releaseLegendTouch}
+            onScrollBeginDrag={startLegendDrag}
+            onScrollEndDrag={endLegendDrag}
             onContentSizeChange={(_width, height) => {
               const next = Math.ceil(height);
               setContentHeight((current) => (current === next ? current : next));
@@ -158,11 +159,34 @@ export function MapLegend({
           </ScrollView>
         </View>
       ) : null}
+      <Pressable
+        onPress={toggleOpen}
+        onTouchStart={captureLegendTouch}
+        onTouchEnd={releaseLegendTouch}
+        onTouchCancel={releaseLegendTouch}
+        collapsable={false}
+        style={({ pressed }) => [
+          styles.toggle,
+          { backgroundColor: theme.surface, borderWidth: 2, borderColor: theme.text },
+          count > 0 ? styles.toggleActive : null,
+          pixelPress(pressed),
+        ]}
+        accessibilityRole="button"
+        accessibilityLabel={count > 0 ? `Map key, ${count} filters on` : "Map key"}
+      >
+        <ViaIcon name="map" size={22} />
+        {count > 0 ? (
+          <View style={styles.badge}>
+            <Text style={styles.badgeText}>{count}</Text>
+          </View>
+        ) : null}
+      </Pressable>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  root: { alignItems: "flex-start" },
   toggle: {
     width: 44,
     height: 44,
@@ -190,9 +214,7 @@ const styles = StyleSheet.create({
   },
   badgeText: { color: "#fff", fontSize: 11, fontFamily: "PixelifySans_600SemiBold" },
   panel: {
-    position: "absolute",
-    bottom: 48,
-    left: 0,
+    marginBottom: 4,
     minWidth: 168,
     maxWidth: 256,
     borderRadius: 2,

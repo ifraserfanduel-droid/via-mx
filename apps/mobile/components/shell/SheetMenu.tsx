@@ -53,6 +53,6 @@ export function SheetMenu({
 
 const styles = StyleSheet.create({
   row: { flexDirection: "row", gap: 6, paddingHorizontal: 12, paddingVertical: 6 },
-  item: { flex: 1, height: 54, gap: 4, alignItems: "center", justifyContent: "center", borderRadius: 2, borderWidth: 2, paddingHorizontal: 4 },
-  label: { fontFamily: "PixelifySans_600SemiBold", fontSize: 14 },
+  item: { flex: 1, height: 44, gap: 2, alignItems: "center", justifyContent: "center", borderRadius: 2, borderWidth: 2, paddingHorizontal: 4 },
+  label: { fontFamily: "PixelifySans_600SemiBold", fontSize: 12 },
 });

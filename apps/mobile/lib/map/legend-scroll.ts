@@ -1,6 +1,6 @@
 /** Body of the top map chrome below the status bar: wordmark row plus a gap. */
 export const LEGEND_TOP_CHROME_BODY = 56;
-/** The key panel sits above the layers button. Matches `bottom` on the panel. */
+/** The key panel sits above the layers button. The button height plus the panel's bottom margin. */
 export const LEGEND_TOGGLE_CLEARANCE = 48;
 /** Vertical padding inside the key panel. The scrollport is inside that padding. */
 export const LEGEND_PANEL_PADDING = 12;
