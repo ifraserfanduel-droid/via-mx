@@ -28,5 +28,5 @@ export function LegalLinks() {
 
 const styles = StyleSheet.create({
   row: { flexDirection: "row", justifyContent: "center", gap: 24, marginTop: 12 },
-  link: { fontSize: 14, textDecorationLine: "underline", fontFamily: "PixelifySans_400Regular" },
+  link: { fontSize: 14, textDecorationLine: "underline", fontFamily: "System" },
 });

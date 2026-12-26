@@ -51,7 +51,7 @@ export function PlaceCard({
 }: {
   place: PlaceRecord;
   list: ListRecord | undefined;
-  map: { countryCode?: string | null; centerLat: number; centerLng: number; id?: string };
+  map: { countryCode?: string | null; centerLat: number; centerLng: number; id?: string; title?: string };
   sources?: PlaceSourceRecord[];
   notes?: PlaceNoteRecord[];
   noteLinks?: NoteSourceLink[];
@@ -115,7 +115,7 @@ export function PlaceCard({
   return (
     <View style={styles.scroll}>
       <Pressable onPress={onBack} accessibilityRole="button">
-        <Text style={{ color: theme.accent, fontFamily: "PixelifySans_600SemiBold", fontSize: 14 }}>Back to list</Text>
+        <Text style={{ color: theme.accent, fontFamily: "PixelifySans_600SemiBold", fontSize: 14 }}>Back to {map.title ?? "list"}</Text>
       </Pressable>
       <View style={styles.header}>
         <PlacePin place={place} list={list} mapContext={mapEmojiContext(map)} selected visited={place.visited} size={44} />
@@ -139,23 +139,23 @@ export function PlaceCard({
         <Text style={{ color: theme.lilac, fontFamily: "PixelifySans_600SemiBold", fontSize: 12, letterSpacing: 1, textTransform: "uppercase" }}>
           Why it&apos;s here
         </Text>
-        <Text style={{ color: why ? theme.text : theme.muted, fontFamily: "PixelifySans_400Regular", fontSize: 16, lineHeight: 23 }}>
+        <Text style={{ color: why ? theme.text : theme.muted, fontFamily: "System", fontSize: 16, lineHeight: 23 }}>
           {why?.text ?? "No reason recorded yet."}
         </Text>
         {why?.from ? (
           <Text style={{ color: theme.muted, fontFamily: "PixelifySans_600SemiBold", fontSize: 12 }}>From {why.from}</Text>
         ) : null}
       </View>
-      <Text style={{ color: theme.text, fontFamily: "PixelifySans_400Regular", fontSize: 14 }}>
+      <Text style={{ color: theme.text, fontFamily: "System", fontSize: 14 }}>
         {place.rating != null ? (
-          <Text style={{ fontFamily: "PixelifySans_600SemiBold" }}>{place.rating.toFixed(1)}</Text>
+          <Text style={{ fontWeight: "700" }}>{place.rating.toFixed(1)}</Text>
         ) : (
           "No rating yet"
         )}
         {reviews ? <Text style={{ color: theme.muted }}>{` · ${reviews}`}</Text> : null}
         {price ? <Text style={{ color: theme.muted }}>{` · ${price}`}</Text> : null}
       </Text>
-      {hours ? <Text style={{ color: theme.text, fontFamily: "PixelifySans_400Regular", fontSize: 14 }}>{hours}</Text> : null}
+      {hours ? <Text style={{ color: theme.text, fontFamily: "System", fontSize: 14 }}>{hours}</Text> : null}
       <View style={styles.actions}>
         <Pressable
           onPress={() => void Linking.openURL(googlePlaceUrl(place))}
@@ -205,10 +205,10 @@ export function PlaceCard({
           ) : null}
         </View>
       ) : null}
-      {place.address ? <Text style={{ color: theme.muted, fontFamily: "PixelifySans_400Regular", fontSize: 14 }}>{place.address}</Text> : null}
+      {place.address ? <Text style={{ color: theme.muted, fontFamily: "System", fontSize: 14 }}>{place.address}</Text> : null}
       {place.weekdayHours.length > 1
         ? place.weekdayHours.map((line) => (
-            <Text key={line} style={{ color: theme.muted, fontFamily: "PixelifySans_400Regular", fontSize: 13 }}>
+            <Text key={line} style={{ color: theme.muted, fontFamily: "System", fontSize: 13 }}>
               {line}
             </Text>
           ))
@@ -234,7 +234,7 @@ export function PlaceCard({
         <View style={styles.tags}>
           {place.tags.map((tag) => (
             <View key={tag} style={[styles.tag, { backgroundColor: theme.map }]}>
-              <Text style={{ color: theme.muted, fontFamily: "PixelifySans_400Regular", fontSize: 12 }}>{tagLabel(tag)}</Text>
+              <Text style={{ color: theme.muted, fontFamily: "System", fontSize: 12 }}>{tagLabel(tag)}</Text>
             </View>
           ))}
         </View>
@@ -250,15 +250,15 @@ export function PlaceCard({
                 {sourceName(source)}
               </Text>
               {source.snippet ? (
-                <Text style={{ color: theme.muted, fontFamily: "PixelifySans_400Regular", fontSize: 13, marginTop: 4 }}>{source.snippet}</Text>
+                <Text style={{ color: theme.muted, fontFamily: "System", fontSize: 13, marginTop: 4 }}>{source.snippet}</Text>
               ) : null}
             </View>
           ))}
           {otherNotes.map(({ note, sources: attached, missing }) => (
             <View key={note.id} style={[styles.noteCard, { backgroundColor: theme.map }]}>
-              <Text style={{ color: theme.text, fontFamily: "PixelifySans_400Regular", fontSize: 14, lineHeight: 20 }}>{note.body}</Text>
+              <Text style={{ color: theme.text, fontFamily: "System", fontSize: 14, lineHeight: 20 }}>{note.body}</Text>
               {missing ? (
-                <Text style={{ color: theme.muted, fontFamily: "PixelifySans_400Regular", fontSize: 12, marginTop: 4 }}>Source not recorded</Text>
+                <Text style={{ color: theme.muted, fontFamily: "System", fontSize: 12, marginTop: 4 }}>Source not recorded</Text>
               ) : (
                 attached.map((source) => (
                   <Text key={source.id} style={{ color: theme.muted, fontFamily: "PixelifySans_600SemiBold", fontSize: 12, marginTop: 4 }}>
@@ -401,8 +401,8 @@ const styles = StyleSheet.create({
   noteCard: { borderRadius: 2, paddingHorizontal: 12, paddingVertical: 8 },
   section: { gap: 8, marginTop: 4 },
   sectionLabel: { fontSize: 14 },
-  notesInput: { borderWidth: 2, borderRadius: 2, padding: 12, minHeight: 72, fontFamily: "PixelifySans_400Regular", textAlignVertical: "top" },
-  dateInput: { borderWidth: 2, borderRadius: 2, paddingHorizontal: 12, paddingVertical: 10, fontFamily: "PixelifySans_400Regular" },
+  notesInput: { borderWidth: 2, borderRadius: 2, padding: 12, minHeight: 72, fontFamily: "System", textAlignVertical: "top" },
+  dateInput: { borderWidth: 2, borderRadius: 2, paddingHorizontal: 12, paddingVertical: 10, fontFamily: "System" },
   dayRow: { gap: 8 },
   dayChip: { borderRadius: 2, paddingHorizontal: 12, paddingVertical: 8 },
 });

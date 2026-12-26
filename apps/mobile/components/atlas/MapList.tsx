@@ -1,16 +1,13 @@
 import type { ClientMap } from "@via-mx/shared/domain/types";
-import { useRef, useState } from "react";
-import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
-
-import { AppModal } from "@/components/ui/AppModal";
+import { BottomSheetScrollView } from "@gorhom/bottom-sheet";
+import { useState } from "react";
+import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 
 import { StoredIcon } from "@/components/icons/ViaIcon";
-import { CloseHitTarget } from "@/components/ui/CloseHitTarget";
-import { ModalScreen } from "@/components/ui/ModalScreen";
 import { todayIso } from "@via-mx/shared/domain/text";
 
 import { sortTrips, tripStatus, type TripStatus } from "@/lib/maps/map-groups";
-import type { SavedCity } from "@/lib/maps/saved-cities";
+import { placeBreakdown, type PlacePoint, type SavedCity } from "@/lib/maps/saved-cities";
 import { useTheme } from "@/providers/ThemeProvider";
 
 const TRIP_SECTIONS: { status: TripStatus; label: string }[] = [
@@ -19,59 +16,43 @@ const TRIP_SECTIONS: { status: TripStatus; label: string }[] = [
   { status: "done", label: "Done" },
 ];
 
-export function MapSwitcher({
-  visible,
-  title,
+/** Your cities or your trips, with how much is saved in each. Picking one opens its map and places. */
+export function MapList({
+  kind,
   maps,
+  points,
   currentId,
   hereId = null,
-  tripsFirst = false,
   savedCities = [],
   onSelectCity,
-  onClose,
   onSelect,
   onUseLocation,
   onAddPlace,
   onNewTrip,
 }: {
-  visible: boolean;
-  title: string;
+  kind: "cities" | "trips";
   maps: ClientMap[];
+  /** Every saved place, or null until they have loaded. */
+  points: PlacePoint[] | null;
   currentId: string | null;
   /** The city map for where the person is now. */
   hereId?: string | null;
-  tripsFirst?: boolean;
   /** Places saved somewhere without a city map of its own. */
   savedCities?: SavedCity[];
-  onSelectCity?: (city: SavedCity) => void;
-  onClose: () => void;
+  onSelectCity: (city: SavedCity) => void;
   onSelect: (mapId: string) => void;
-  onUseLocation?: () => void;
-  onAddPlace?: (name: string) => void;
+  onUseLocation: () => void;
+  onAddPlace: (name: string) => void;
   onNewTrip: () => void;
 }) {
   const theme = useTheme();
   const [placeName, setPlaceName] = useState("");
-  // iOS cannot show a second sheet or an alert until this one has finished closing.
-  const afterClose = useRef<(() => void) | null>(null);
-  const closeThen = (action: () => void) => {
-    if (Platform.OS !== "ios") {
-      action();
-      return;
-    }
-    afterClose.current = action;
-    onClose();
-  };
-  const onDismiss = () => {
-    const action = afterClose.current;
-    afterClose.current = null;
-    action?.();
-  };
+  const pointsOn = (mapId: string) => points?.filter((point) => point.mapId === mapId) ?? null;
   const addPlace = () => {
     const name = placeName.trim();
-    if (!name || !onAddPlace) return;
+    if (!name) return;
     setPlaceName("");
-    closeThen(() => onAddPlace(name));
+    onAddPlace(name);
   };
   const today = todayIso();
   const cities = maps
@@ -81,36 +62,28 @@ export function MapSwitcher({
 
   const citySection = (
     <View key="cities" style={styles.group}>
-      <SectionLabel text="Cities" />
       {cities.map((map) => (
         <MapRow
           key={map.id}
           map={map}
-          detail={map.id === hereId ? "You're here" : map.destination ?? "City"}
+          points={pointsOn(map.id)}
+          note={map.id === hereId ? "You're here" : null}
           current={map.id === currentId}
           onPress={() => onSelect(map.id)}
         />
       ))}
       {savedCities.map((city) => (
-        <Pressable
+        <ListRow
           key={`${city.mapId}-${city.name}`}
-          onPress={() => onSelectCity?.(city)}
-          accessibilityRole="button"
-          style={[styles.row, { borderColor: theme.hairline }]}
-        >
-          <StoredIcon value="neighborhood" size={24} />
-          <View style={{ flex: 1 }}>
-            <Text style={{ color: theme.text, fontFamily: "PixelifySans_600SemiBold" }}>{city.name}</Text>
-            <Text style={{ color: theme.muted, fontSize: 13, fontFamily: "PixelifySans_400Regular" }}>
-              {city.count === 1 ? "1 place" : `${city.count} places`} · on {maps.find((map) => map.id === city.mapId)?.title ?? "your map"}
-            </Text>
-          </View>
-        </Pressable>
+          icon="neighborhood"
+          title={city.name}
+          detail={`On ${maps.find((map) => map.id === city.mapId)?.title ?? "your map"}`}
+          count={city.count}
+          onPress={() => onSelectCity(city)}
+        />
       ))}
-      {onUseLocation && onAddPlace ? (
-        <>
           <Pressable
-            onPress={() => closeThen(onUseLocation)}
+            onPress={onUseLocation}
             accessibilityRole="button"
             style={[styles.row, { borderColor: theme.hairline }]}
           >
@@ -126,14 +99,12 @@ export function MapSwitcher({
               returnKeyType="done"
               maxLength={60}
               accessibilityLabel="Add a city or town"
-              style={[styles.input, { color: theme.text, borderColor: theme.hairline, fontFamily: "PixelifySans_400Regular" }]}
+              style={[styles.input, { color: theme.text, borderColor: theme.hairline, fontFamily: "System" }]}
             />
             <Pressable onPress={addPlace} accessibilityRole="button" style={[styles.add, { backgroundColor: theme.accent }]}>
               <Text style={{ color: theme.accentInk, fontFamily: "PixelifySans_600SemiBold" }}>Add</Text>
             </Pressable>
           </View>
-        </>
-      ) : null}
     </View>
   );
 
@@ -144,12 +115,13 @@ export function MapSwitcher({
         if (matching.length === 0) return null;
         return (
           <View key={status} style={styles.group}>
-            <SectionLabel text={`Trips · ${label}`} />
+            <SectionLabel text={label} />
             {matching.map((map) => (
               <MapRow
                 key={map.id}
                 map={map}
-                detail={[map.destination, tripDates(map)].filter(Boolean).join(" · ") || "No dates yet"}
+                points={pointsOn(map.id)}
+                note={tripDates(map) || "No dates yet"}
                 current={map.id === currentId}
                 onPress={() => onSelect(map.id)}
               />
@@ -157,9 +129,9 @@ export function MapSwitcher({
           </View>
         );
       })}
-      {trips.length === 0 ? <SectionLabel text="Trips" /> : null}
+      {trips.length === 0 ? <Text style={{ color: theme.muted, fontSize: 15 }}>No trips yet.</Text> : null}
       <Pressable
-        onPress={() => closeThen(onNewTrip)}
+        onPress={onNewTrip}
         accessibilityRole="button"
         style={[styles.newTrip, { backgroundColor: theme.accent }]}
       >
@@ -169,17 +141,12 @@ export function MapSwitcher({
   );
 
   return (
-    <AppModal visible={visible} animationType="slide" presentationStyle="pageSheet" onClose={onClose} onDismiss={onDismiss}>
-      <ModalScreen style={{ backgroundColor: theme.bg }}>
-        <View style={styles.header}>
-          <Text style={[styles.title, { color: theme.text, fontFamily: "Silkscreen_700Bold" }]}>{title}</Text>
-          <CloseHitTarget onPress={onClose} textStyle={{ color: theme.muted, fontFamily: "PixelifySans_600SemiBold", fontSize: 16 }} />
-        </View>
-        <ScrollView contentContainerStyle={styles.list} keyboardShouldPersistTaps="handled">
-          {tripsFirst ? [tripSection, citySection] : [citySection, tripSection]}
-        </ScrollView>
-      </ModalScreen>
-    </AppModal>
+    <BottomSheetScrollView contentContainerStyle={styles.list} keyboardShouldPersistTaps="handled">
+      <Text accessibilityRole="header" style={[styles.title, { color: theme.text, fontFamily: "Silkscreen_700Bold" }]}>
+        {kind === "trips" ? "Your trips" : "Your cities"}
+      </Text>
+      {kind === "trips" ? tripSection : citySection}
+    </BottomSheetScrollView>
   );
 }
 
@@ -192,29 +159,76 @@ function SectionLabel({ text }: { text: string }) {
   return <Text style={[styles.section, { color: theme.lilac, fontFamily: "PixelifySans_600SemiBold" }]}>{text}</Text>;
 }
 
-function MapRow({ map, detail, current, onPress }: { map: ClientMap; detail: string; current: boolean; onPress: () => void }) {
+function MapRow({
+  map,
+  points,
+  note,
+  current,
+  onPress,
+}: {
+  map: ClientMap;
+  points: PlacePoint[] | null;
+  note: string | null;
+  current: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <ListRow
+      icon={map.coverEmoji}
+      title={map.title}
+      detail={points ? placeBreakdown(points) : ""}
+      note={note}
+      count={points?.length ?? null}
+      current={current}
+      onPress={onPress}
+    />
+  );
+}
+
+function ListRow({
+  icon,
+  title,
+  detail,
+  note = null,
+  count,
+  current = false,
+  onPress,
+}: {
+  icon: string;
+  title: string;
+  detail: string;
+  note?: string | null;
+  count: number | null;
+  current?: boolean;
+  onPress: () => void;
+}) {
   const theme = useTheme();
   return (
     <Pressable
       onPress={onPress}
-      style={[styles.row, { borderColor: current ? theme.accent : theme.hairline, backgroundColor: theme.bg }]}
+      accessibilityRole="button"
+      style={[styles.row, { borderColor: current ? theme.accent : theme.hairline, backgroundColor: theme.surface }]}
     >
-      <StoredIcon value={map.coverEmoji} size={24} />
+      <StoredIcon value={icon} size={28} />
       <View style={{ flex: 1 }}>
-        <Text style={{ color: theme.text, fontFamily: "PixelifySans_600SemiBold" }}>{map.title}</Text>
-        <Text style={{ color: theme.muted, fontSize: 13, fontFamily: "PixelifySans_400Regular" }}>
-          {detail}
-        </Text>
+        <Text style={{ color: theme.text, fontFamily: "PixelifySans_600SemiBold", fontSize: 18 }}>{title}</Text>
+        {detail ? <Text style={{ color: theme.muted, fontSize: 14, marginTop: 2 }}>{detail}</Text> : null}
+        {note ? <Text style={{ color: theme.accent, fontSize: 14, marginTop: 2 }}>{note}</Text> : null}
       </View>
-      {current ? <Text style={{ color: theme.accent, fontFamily: "PixelifySans_600SemiBold" }}>●</Text> : null}
+      {count === null ? null : (
+        <View style={styles.count}>
+          <Text style={{ color: theme.text, fontSize: 24, fontWeight: "700" }}>{count}</Text>
+          <Text style={{ color: theme.muted, fontSize: 13 }}>{count === 1 ? "place" : "places"}</Text>
+        </View>
+      )}
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
   group: { gap: 8 },
-  header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16, paddingBottom: 8 },
-  title: { fontSize: 18 },
+  title: { fontSize: 22, marginBottom: 4 },
+  count: { alignItems: "flex-end" },
   list: { padding: 16, gap: 8, paddingBottom: 40 },
   section: { fontSize: 12, textTransform: "uppercase", letterSpacing: 1, marginTop: 8, marginBottom: 4 },
   row: {

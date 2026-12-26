@@ -26,6 +26,7 @@ import { PasteLinkSheet } from "@/components/atlas/PasteLinkSheet";
 import { AtlasMap, type AtlasMapHandle } from "@/components/atlas/AtlasMap";
 import { MapControlRail } from "@/components/atlas/MapControlRail";
 import { PlaceSearchBox } from "@/components/atlas/PlaceSearchBox";
+import { MapList } from "@/components/atlas/MapList";
 import { SheetBodyHeader } from "@/components/atlas/SheetBodyHeader";
 import { RouteBar } from "@/components/atlas/RouteBar";
 import { TodayTab } from "@/components/atlas/TodayTab";
@@ -45,7 +46,7 @@ import { TasteSurvey } from "@/components/profile/TasteSurvey";
 import { TripSurvey } from "@/components/profile/TripSurvey";
 import { ViaMxLogo } from "@/components/brand/ViaMxLogo";
 import { CloseHitTarget } from "@/components/ui/CloseHitTarget";
-import { AtlasViewTabs, type AtlasView } from "@/components/shell/AtlasViewTabs";
+import { SheetMenu, type AtlasView } from "@/components/shell/SheetMenu";
 import { useTripCollab } from "@/hooks/useTripCollab";
 import { subscribeMapChanges } from "@/lib/collab/realtime";
 import { lookupPlace } from "@/lib/google/places";
@@ -57,7 +58,7 @@ import { loadUserProfile, savePreferredAi } from "@/lib/profile/profile-store";
 import type { AtlasSnapshot, OwnerStats } from "@via-mx/shared/domain/types";
 import { geocodeQuery } from "@/lib/geocode";
 import { cityNameAt, readCurrentPlace } from "@/lib/maps/current-place";
-import { nameCities, placeClusters, type SavedCity } from "@/lib/maps/saved-cities";
+import { nameCities, placeClusters, type PlacePoint, type SavedCity } from "@/lib/maps/saved-cities";
 import { menuPrompt } from "@/lib/sources/place-menu";
 import { coarsePoint, localMapAt, pickMapId, type CurrentPlace } from "@/lib/maps/local-map";
 import { readDeclinedCity, readLastLocalMap, saveDeclinedCity, saveLastLocalMap } from "@/lib/maps/local-memory";
@@ -100,7 +101,9 @@ export default function HomeScreen() {
   const [tasteEdit, setTasteEdit] = useState(false);
   const [tripOpen, setTripOpen] = useState(false);
   const [connectOpen, setConnectOpen] = useState(false);
-  const [mapSwitcherOpen, setMapSwitcherOpen] = useState(false);
+  /** The sheet shows your cities or trips instead of the open map. */
+  const [mapListOpen, setMapListOpen] = useState(false);
+  const [placePoints, setPlacePoints] = useState<PlacePoint[] | null>(null);
   const [addPlaceOpen, setAddPlaceOpen] = useState(false);
   const [pasteLinkOpen, setPasteLinkOpen] = useState(false);
   const [addFromMapOpen, setAddFromMapOpen] = useState(false);
@@ -309,8 +312,10 @@ export default function HomeScreen() {
       const map = list.find((item) => item.id === id);
       setActiveMapId(id);
       if (map) setView(map.kind === "trip" ? "trips" : "local");
+      setSelectedId(null);
       try {
         await loadMap(id, list.length);
+        setMapListOpen(false);
       } catch (error) {
         setMutationError(error instanceof Error ? error.message : "Could not open this map.");
       }
@@ -324,7 +329,10 @@ export default function HomeScreen() {
     if (maps.length === 0) return;
     let stale = false;
     void listPlacePoints(maps.map((map) => map.id))
-      .then((points) => nameCities(placeClusters(maps, points), maps, cityNameAt))
+      .then((points) => {
+        if (!stale) setPlacePoints(points);
+        return nameCities(placeClusters(maps, points), maps, cityNameAt);
+      })
       .then((cities) => {
         if (!stale) setSavedCities(cities);
       })
@@ -332,7 +340,7 @@ export default function HomeScreen() {
     return () => {
       stale = true;
     };
-  }, [mapsKey, mapSwitcherOpen]);
+  }, [mapsKey, mapListOpen]);
 
   async function startLocalMap(city: string, center: { lat: number; lng: number }) {
     if (!user || !mutations) return;
@@ -369,7 +377,6 @@ export default function HomeScreen() {
   }, [user, dataLoading, view, maps]);
 
   async function openCurrentLocation() {
-    setMapSwitcherOpen(false);
     const here = await readCurrentPlace(true);
     if (!here) {
       Alert.alert("Location is off", "Allow location for Via-MX in your phone's settings, or add a city by name.");
@@ -384,7 +391,6 @@ export default function HomeScreen() {
   }
 
   async function addLocalPlace(name: string) {
-    setMapSwitcherOpen(false);
     const point = await geocodeQuery(name);
     if (!point) {
       Alert.alert("Couldn't find that place", "Check the spelling or add the country.");
@@ -412,7 +418,7 @@ export default function HomeScreen() {
       peopleOpen,
       tasteOpen,
       tripOpen,
-      mapSwitcherOpen,
+      mapListOpen,
       filterSheetOpen,
       selectedPlaceId: selectedId,
       sheetIndex,
@@ -449,8 +455,8 @@ export default function HomeScreen() {
       case "closeTrip":
         setTripOpen(false);
         break;
-      case "closeMapSwitcher":
-        setMapSwitcherOpen(false);
+      case "closeMapList":
+        setMapListOpen(false);
         break;
       case "closeFilterSheet":
         setFilterSheetOpen(false);
@@ -473,7 +479,7 @@ export default function HomeScreen() {
     peopleOpen,
     tasteOpen,
     tripOpen,
-    mapSwitcherOpen,
+    mapListOpen,
     filterSheetOpen,
     selectedId,
     sheetIndex,
@@ -485,7 +491,21 @@ export default function HomeScreen() {
     snapSheet(sheetIndex >= 1 ? 0 : 1);
   }
 
+  function openMenu(next: AtlasView) {
+    setSelectedId(null);
+    setSelectedPersonId(null);
+    setView(next);
+    setMapListOpen(next !== "discover");
+    snapSheet(1);
+  }
+
+  function openProfile() {
+    setTasteEdit(true);
+    setTasteOpen(true);
+  }
+
   function selectPlace(id: string) {
+    setMapListOpen(false);
     setSelectedPersonId(null);
     setSelectedId(id);
     snapSheet(1);
@@ -559,7 +579,8 @@ export default function HomeScreen() {
 
   const iconMode = profile?.iconMode ?? DEFAULT_ICON_MODE;
 
-  if (loading || dataLoading) {
+  // Later reloads keep the screen, so the sheet stays where it is.
+  if (loading || (dataLoading && maps.length === 0)) {
     return (
       <IconModeProvider mode={iconMode}>
         <View style={[styles.centered, { backgroundColor: theme.bg }]}>
@@ -573,7 +594,7 @@ export default function HomeScreen() {
     return (
       <IconModeProvider mode={iconMode}>
         <SafeAreaView style={[styles.centered, { backgroundColor: theme.bg, padding: 24 }]}>
-          <Text style={{ color: theme.accent, fontFamily: "PixelifySans_400Regular", textAlign: "center" }}>{bootError}</Text>
+          <Text style={{ color: theme.accent, fontFamily: "System", textAlign: "center" }}>{bootError}</Text>
           <Pressable onPress={() => void refresh()} style={{ marginTop: 16 }}>
             <Text style={{ color: theme.accent, fontFamily: "PixelifySans_600SemiBold", borderBottomWidth: 2, borderBottomColor: theme.accent }}>
               Retry
@@ -637,40 +658,13 @@ export default function HomeScreen() {
   const sheetBodyHeader =
     showMapChrome && snapshot ? (
       <SheetBodyHeader
-        view={view}
-        onView={setView}
         snapshot={snapshot}
-        maps={maps}
         members={collab.members}
         journalTab={journalTab}
         journalOptions={journalOptions}
         onJournalTab={(id) => setTab(id)}
-        onProfile={() => {
-          setTasteEdit(true);
-          setTasteOpen(true);
-        }}
         onPeople={() => setPeopleOpen(true)}
-        hereId={hereId}
-        savedCities={savedCities}
-        onSelectCity={(city) => {
-          setMapSwitcherOpen(false);
-          setOpenCity(city);
-          void selectMap(city.mapId, maps);
-        }}
-        mapSwitcherOpen={mapSwitcherOpen}
-        onMapSwitcherOpen={() => setMapSwitcherOpen(true)}
-        onMapSwitcherClose={() => setMapSwitcherOpen(false)}
-        onSelectMap={(id) => {
-          setMapSwitcherOpen(false);
-          setOpenCity(null);
-          void selectMap(id, maps);
-        }}
-        onUseLocation={() => void openCurrentLocation()}
-        onAddPlace={(name) => void addLocalPlace(name)}
-        onNewTrip={() => {
-          setMapSwitcherOpen(false);
-          setTripOpen(true);
-        }}
+        onShowList={() => openMenu(snapshot.map.kind === "trip" ? "trips" : "local")}
         onDeleteMap={() => {
           if (!mutations || !user) return;
           void applyMutation(mutations.deleteMap(snapshot.map.id));
@@ -679,6 +673,8 @@ export default function HomeScreen() {
         deleting={mutating}
       />
     ) : null;
+
+  const sheetMenu = <SheetMenu value={view} onChange={openMenu} onProfile={openProfile} />;
 
   const sharedMap = (collab.members.length > 1) || (snapshot?.map.memberCount ?? 1) > 1;
 
@@ -693,7 +689,7 @@ export default function HomeScreen() {
         {view === "trips" && !snapshot ? (
           <View style={[styles.emptyTrips, { flex: 1, paddingTop: 24 + insets.top }]}>
             <Text style={{ color: theme.text, fontFamily: "Silkscreen_700Bold", fontSize: 20 }}>No trips yet</Text>
-            <Text style={{ color: theme.muted, textAlign: "center", marginTop: 8, fontFamily: "PixelifySans_400Regular" }}>
+            <Text style={{ color: theme.muted, textAlign: "center", marginTop: 8, fontFamily: "System" }}>
               Plan a route with stops and dates. Stay pins are added when we can geocode your hotels.
             </Text>
             <Pressable onPress={() => setTripOpen(true)} style={[styles.primaryBtn, { backgroundColor: theme.accent, marginTop: 16 }]}>
@@ -722,6 +718,7 @@ export default function HomeScreen() {
         {showMapChrome ? (
           <View style={styles.mapArea}>
             <AtlasMap
+              key={snapshot!.map.id}
               ref={mapRef}
               places={shown}
               allPlaces={snapshot!.places}
@@ -762,10 +759,7 @@ export default function HomeScreen() {
                 </View>
                 <View style={[styles.mapOverlayActions, sheetIndex >= 1 && styles.hidden]}>
                   <Pressable
-                    onPress={() => {
-                      setTasteEdit(true);
-                      setTasteOpen(true);
-                    }}
+                    onPress={openProfile}
                     accessibilityRole="button"
                     accessibilityLabel="Profile"
                     style={[styles.profileOrb, { backgroundColor: theme.bg }]}
@@ -809,7 +803,7 @@ export default function HomeScreen() {
 
         {view === "local" && !maps.some((map) => map.kind === "hometown") ? (
           <View style={[styles.emptyTrips, { paddingTop: 24 + insets.top }]}>
-            <Text style={{ color: theme.muted, fontFamily: "PixelifySans_400Regular", textAlign: "center" }}>
+            <Text style={{ color: theme.muted, fontFamily: "System", textAlign: "center" }}>
               No cities yet. Start with where you are, or finish your taste profile to add your home city.
             </Text>
             <Pressable
@@ -826,7 +820,7 @@ export default function HomeScreen() {
         ) : null}
 
         {mutationError ? (
-          <Text style={[styles.mutationError, { color: theme.accent, fontFamily: "PixelifySans_400Regular" }]} accessibilityLiveRegion="polite">
+          <Text style={[styles.mutationError, { color: theme.accent, fontFamily: "System" }]} accessibilityLiveRegion="polite">
             {mutationError}
           </Text>
         ) : null}
@@ -858,7 +852,8 @@ export default function HomeScreen() {
           )}
         >
           {view === "discover" ? (
-            <BottomSheetScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.sheet}>
+            <BottomSheetScrollView keyboardShouldPersistTaps="handled">
+              {sheetMenu}
               <DiscoverPanel
                 homeCity={profile?.homeCity ?? null}
                 onOpenMap={(id) => {
@@ -874,17 +869,36 @@ export default function HomeScreen() {
                 }}
               />
             </BottomSheetScrollView>
+          ) : mapListOpen ? (
+            <View style={styles.sheet}>
+              {sheetCloseBar}
+              {sheetMenu}
+              <MapList
+                kind={view === "trips" ? "trips" : "cities"}
+                maps={maps}
+                points={placePoints}
+                currentId={snapshot?.map.id ?? null}
+                hereId={hereId}
+                savedCities={savedCities}
+                onSelectCity={(city) => {
+                  setOpenCity(city);
+                  void selectMap(city.mapId, maps);
+                }}
+                onSelect={(id) => {
+                  setOpenCity(null);
+                  void selectMap(id, maps);
+                }}
+                onUseLocation={() => void openCurrentLocation()}
+                onAddPlace={(name) => void addLocalPlace(name)}
+                onNewTrip={() => setTripOpen(true)}
+              />
+            </View>
           ) : showMapChrome ? (
             selectedPlace ? (
               <>
                 {sheetCloseBar}
                 <BottomSheetScrollView keyboardShouldPersistTaps="handled">
-                {sheetFilterHeader}
-                {sheetBodyHeader}
-                <PlaceSearchBox
-                  center={{ lat: snapshot!.map.centerLat, lng: snapshot!.map.centerLng }}
-                  onChoose={openPlaceFromSearch}
-                />
+                {sheetMenu}
                 <PlaceCard
                   key={selectedPlace.id}
                   place={selectedPlace}
@@ -959,13 +973,15 @@ export default function HomeScreen() {
             ) : journalTab === "places" ? (
               <View style={styles.sheet}>
                 {sheetCloseBar}
-                {sheetFilterHeader}
+                {sheetMenu}
                 {sheetBodyHeader}
+                {sheetFilterHeader}
                 <PlaceSearchBox
                   center={{ lat: snapshot!.map.centerLat, lng: snapshot!.map.centerLng }}
                   onChoose={openPlaceFromSearch}
                 />
                 <PlacesTab
+                  key={snapshot!.map.id}
                   snapshot={snapshot!}
                   filters={filters}
                   preferredAi={profile?.preferredAi ?? null}
@@ -1012,8 +1028,9 @@ export default function HomeScreen() {
               <>
                 {sheetCloseBar}
                 <BottomSheetScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.sheetBody}>
-                {sheetFilterHeader}
+                {sheetMenu}
                 {sheetBodyHeader}
+                {sheetFilterHeader}
                 <PlaceSearchBox
                   center={{ lat: snapshot!.map.centerLat, lng: snapshot!.map.centerLng }}
                   onChoose={openPlaceFromSearch}
@@ -1092,9 +1109,7 @@ export default function HomeScreen() {
               </>
             )
           ) : (
-            <BottomSheetScrollView contentContainerStyle={styles.emptySheet}>
-              <AtlasViewTabs value={view} onChange={setView} />
-            </BottomSheetScrollView>
+            <View style={styles.emptySheet}>{sheetMenu}</View>
           )}
         </BottomSheet>
 
@@ -1231,6 +1246,7 @@ export default function HomeScreen() {
                   const loadedMaps = await listOwnedMaps(user.id);
                   setMaps(loadedMaps);
                   setView("trips");
+                  setMapListOpen(false);
                   setSnapshot(next);
                   setActiveMapId(next.map.id);
                   setStats(statsForSnapshot(next, loadedMaps.length));

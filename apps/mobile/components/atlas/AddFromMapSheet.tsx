@@ -114,18 +114,18 @@ export function AddFromMapSheet({
         ) : pick.status === "loading" ? (
           <View style={styles.center}>
             <ActivityIndicator color={theme.accent} />
-            <Text style={{ color: theme.muted, marginTop: 12, fontFamily: "PixelifySans_400Regular" }}>Fetching the place…</Text>
+            <Text style={{ color: theme.muted, marginTop: 12, fontFamily: "System" }}>Fetching the place…</Text>
           </View>
         ) : pick.status === "error" ? (
-          <Text style={{ color: theme.accent, padding: 16, fontFamily: "PixelifySans_400Regular" }}>{pick.message}</Text>
+          <Text style={{ color: theme.accent, padding: 16, fontFamily: "System" }}>{pick.message}</Text>
         ) : (
           <ScrollView contentContainerStyle={styles.body}>
             <Text style={{ color: theme.text, fontFamily: "Silkscreen_700Bold", fontSize: 22 }}>{pick.place.name}</Text>
             {pick.place.address ? (
-              <Text style={{ color: theme.muted, marginTop: 4, fontFamily: "PixelifySans_400Regular" }}>{pick.place.address}</Text>
+              <Text style={{ color: theme.muted, marginTop: 4, fontFamily: "System" }}>{pick.place.address}</Text>
             ) : null}
             {pick.place.rating != null ? (
-              <Text style={{ color: theme.text, marginTop: 8, fontFamily: "PixelifySans_400Regular" }}>
+              <Text style={{ color: theme.text, marginTop: 8, fontFamily: "System" }}>
                 {pick.place.rating.toFixed(1)}
                 {pick.place.userRatingsTotal ? ` · ${pick.place.userRatingsTotal} reviews` : ""}
               </Text>
@@ -207,6 +207,6 @@ const styles = StyleSheet.create({
   label: { fontFamily: "PixelifySans_600SemiBold", fontSize: 12, textTransform: "uppercase", marginTop: 8 },
   listRow: { gap: 8, paddingVertical: 4 },
   chip: { borderWidth: 2, borderRadius: 2, paddingHorizontal: 12, paddingVertical: 6 },
-  notes: { borderWidth: 2, borderRadius: 2, padding: 12, minHeight: 72, fontFamily: "PixelifySans_400Regular", textAlignVertical: "top" },
+  notes: { borderWidth: 2, borderRadius: 2, padding: 12, minHeight: 72, fontFamily: "System", textAlignVertical: "top" },
   save: { borderRadius: 2, paddingVertical: 14, alignItems: "center", marginTop: 8 },
 });

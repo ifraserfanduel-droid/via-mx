@@ -37,7 +37,7 @@ export default function LoginScreen() {
             Plan trips with your own AI
           </Text>
         </View>
-        <Text style={[styles.body, { color: theme.muted, fontFamily: "PixelifySans_400Regular" }]}>
+        <Text style={[styles.body, { color: theme.muted, fontFamily: "System" }]}>
           Sign in to keep your maps in step across your phone and the web.
         </Text>
         {configured ? (
@@ -46,12 +46,12 @@ export default function LoginScreen() {
             <EmailSignIn onError={setError} />
           </>
         ) : (
-          <Text style={[styles.body, { color: theme.rose, fontFamily: "PixelifySans_400Regular" }]}>
+          <Text style={[styles.body, { color: theme.rose, fontFamily: "System" }]}>
             Add EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_ANON_KEY to apps/mobile/.env (see .env.example).
           </Text>
         )}
         {error ? (
-          <Text style={[styles.error, { color: theme.rose, fontFamily: "PixelifySans_400Regular" }]} accessibilityLiveRegion="polite">
+          <Text style={[styles.error, { color: theme.rose, fontFamily: "System" }]} accessibilityLiveRegion="polite">
             {error}
           </Text>
         ) : null}

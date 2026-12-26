@@ -114,7 +114,7 @@ export function AddPlaceSheet({
                 { borderColor: listId === list.id ? theme.accent : theme.hairline, backgroundColor: listId === list.id ? `${theme.accent}22` : theme.bg },
               ]}
             >
-              <Text style={{ color: theme.text, fontFamily: "PixelifySans_400Regular" }}>{list.name}</Text>
+              <Text style={{ color: theme.text, fontFamily: "System" }}>{list.name}</Text>
             </Pressable>
           ))}
         </ScrollView>
@@ -142,7 +142,7 @@ const styles = StyleSheet.create({
   safe: { flex: 1, padding: 16 },
   header: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 12 },
   title: { fontSize: 18 },
-  input: { borderWidth: 2, borderRadius: 2, padding: 12, fontFamily: "PixelifySans_400Regular", fontSize: 16 },
+  input: { borderWidth: 2, borderRadius: 2, padding: 12, fontFamily: "System", fontSize: 16 },
   searchBtn: { marginTop: 8, borderRadius: 2, paddingVertical: 10, alignItems: "center" },
   label: { marginTop: 16, fontSize: 12, textTransform: "uppercase" },
   listRow: { gap: 8, paddingVertical: 8 },

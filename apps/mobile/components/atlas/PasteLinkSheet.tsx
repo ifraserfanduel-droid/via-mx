@@ -218,7 +218,7 @@ const styles = StyleSheet.create({
   header: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", padding: 16 },
   title: { fontSize: 18 },
   body: { padding: 16, gap: 10, paddingBottom: 40 },
-  input: { borderWidth: 2, borderRadius: 2, padding: 12, fontFamily: "PixelifySans_400Regular", fontSize: 16 },
+  input: { borderWidth: 2, borderRadius: 2, padding: 12, fontFamily: "System", fontSize: 16 },
   btn: { borderRadius: 2, paddingVertical: 12, alignItems: "center" },
   preview: { borderWidth: 2, borderRadius: 2, padding: 12, marginTop: 8 },
   label: { fontFamily: "PixelifySans_600SemiBold", fontSize: 12, textTransform: "uppercase", marginTop: 8 },

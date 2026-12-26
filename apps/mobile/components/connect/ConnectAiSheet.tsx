@@ -29,10 +29,10 @@ export function ConnectAiSheet({
       <SafeAreaView style={[styles.root, { backgroundColor: theme.bg }]}>
         <View style={[styles.header, { borderBottomColor: theme.hairline }]}>
           <Text style={[styles.title, { color: theme.text, fontFamily: "Silkscreen_700Bold" }]}>Connect your AI</Text>
-          <CloseHitTarget onPress={close} textStyle={{ color: theme.muted, fontFamily: "PixelifySans_400Regular", fontSize: 16 }} />
+          <CloseHitTarget onPress={close} textStyle={{ color: theme.muted, fontFamily: "System", fontSize: 16 }} />
         </View>
         <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
-          <Text style={{ color: theme.text, fontFamily: "PixelifySans_400Regular", fontSize: 15, lineHeight: 22 }}>
+          <Text style={{ color: theme.text, fontFamily: "System", fontSize: 15, lineHeight: 22 }}>
             Via-MX does not include an in-app chat. Connect Claude, ChatGPT, or Grok to the Via-MX MCP server, then plan trips and add places from your assistant.
           </Text>
           <Pressable

@@ -122,12 +122,12 @@ export function AiHubSearchesPanel({
       onScrollEndDrag={onScrollEndDrag}
     >
       <View style={styles.leadRow} accessibilityLiveRegion="polite">
-        <Text style={[styles.lead, { color: theme.muted, fontFamily: "PixelifySans_400Regular", flex: 1 }]}>
+        <Text style={[styles.lead, { color: theme.muted, fontFamily: "System", flex: 1 }]}>
           Sends a prefilled chat to {PROVIDER_LABELS[launchTargetProvider]}.
         </Text>
         <AiBrandLogos provider={launchTargetProvider} size={18} color={theme.text} />
       </View>
-      <Text style={[styles.leadHint, { color: theme.muted, fontFamily: "PixelifySans_400Regular" }]}>
+      <Text style={[styles.leadHint, { color: theme.muted, fontFamily: "System" }]}>
         Open the Claude, ChatGPT, Grok, or Gemini tab above to change where searches go.
       </Text>
       <View style={styles.intentGrid}>
@@ -150,7 +150,7 @@ export function AiHubSearchesPanel({
         accessibilityLabel={influencer.label}
       >
         <Text style={{ color: theme.text, fontFamily: "PixelifySans_700Bold", fontSize: 16 }}>{influencer.label}</Text>
-        <Text style={{ color: theme.muted, fontSize: 13, fontFamily: "PixelifySans_400Regular", marginTop: 4 }}>
+        <Text style={{ color: theme.muted, fontSize: 13, fontFamily: "System", marginTop: 4 }}>
           Local recommendations from TikTok, Instagram, YouTube, X & Reddit
         </Text>
       </Pressable>
@@ -159,7 +159,7 @@ export function AiHubSearchesPanel({
         onChangeText={setCustom}
         placeholder={`Ask about ${map.destination || map.title}`}
         placeholderTextColor={theme.muted}
-        style={[styles.input, { color: theme.text, borderColor: theme.hairline, fontFamily: "PixelifySans_400Regular" }]}
+        style={[styles.input, { color: theme.text, borderColor: theme.hairline, fontFamily: "System" }]}
       />
       <Pressable
         disabled={custom.trim().length === 0}
@@ -203,7 +203,7 @@ export function AiHubSearchesPanel({
       </Pressable>
       {historyOpen
         ? events.length === 0
-          ? <Text style={{ color: theme.muted, fontFamily: "PixelifySans_400Regular" }}>No prompts launched yet on this map.</Text>
+          ? <Text style={{ color: theme.muted, fontFamily: "System" }}>No prompts launched yet on this map.</Text>
           : events.map((event) => (
               <View key={event.id} style={[styles.linkRow, { borderColor: theme.hairline }]}>
                 <Text style={{ color: theme.text, fontFamily: "PixelifySans_600SemiBold" }}>{event.summary}</Text>

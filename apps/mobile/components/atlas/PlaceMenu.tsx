@@ -10,13 +10,13 @@ export function PlaceMenu({ menu, onFindMenu }: { menu: SavedMenu | null; onFind
     <View style={styles.wrap}>
       {menu?.text ? (
         <View style={[styles.card, { backgroundColor: theme.map }]}>
-          <Text selectable style={{ color: theme.text, fontFamily: "PixelifySans_400Regular", fontSize: 15, lineHeight: 24 }}>
+          <Text selectable style={{ color: theme.text, fontFamily: "System", fontSize: 15, lineHeight: 24 }}>
             {menu.text}
           </Text>
         </View>
       ) : null}
       {!menu ? (
-        <Text style={{ color: theme.muted, fontFamily: "PixelifySans_400Regular", fontSize: 14 }}>
+        <Text style={{ color: theme.muted, fontFamily: "System", fontSize: 14 }}>
           No menu saved yet. Your AI can look it up and save it here.
         </Text>
       ) : null}
@@ -37,7 +37,7 @@ export function PlaceMenu({ menu, onFindMenu }: { menu: SavedMenu | null; onFind
         </Pressable>
       ) : null}
       {menu ? (
-        <Text style={{ color: theme.muted, fontFamily: "PixelifySans_400Regular", fontSize: 12 }}>
+        <Text style={{ color: theme.muted, fontFamily: "System", fontSize: 12 }}>
           Saved by an AI assistant. Check dishes, prices and allergens with the venue.
         </Text>
       ) : null}

@@ -59,7 +59,7 @@ export function CompositionEditor({
         {shown.map((slice) => (
           <ViaIcon key={slice.key} name={resolveIconKey(slice.key)} size={16} />
         ))}
-        <Text style={{ color: theme.text, fontFamily: "PixelifySans_400Regular", fontSize: 14, flex: 1 }}>
+        <Text style={{ color: theme.text, fontFamily: "System", fontSize: 14, flex: 1 }}>
           {legend || "One icon"}
         </Text>
       </View>
@@ -69,7 +69,7 @@ export function CompositionEditor({
             <View key={slice.key} style={styles.sliceRow}>
               <View style={styles.sliceLabel}>
                 <ViaIcon name={resolveIconKey(slice.key)} size={16} />
-                <Text style={{ color: theme.text, fontFamily: "PixelifySans_400Regular", fontSize: 14 }}>
+                <Text style={{ color: theme.text, fontFamily: "System", fontSize: 14 }}>
                   {sliceCaption(slice.key, place.name)} {slice.weight}/8
                 </Text>
               </View>

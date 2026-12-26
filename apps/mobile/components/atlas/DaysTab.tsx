@@ -77,7 +77,7 @@ export function DaysTab({
       </View>
 
       {snapshot.days.length === 0 ? (
-        <Text style={[styles.empty, { color: theme.muted, fontFamily: "PixelifySans_400Regular" }]}>Add Day 1 to start an itinerary.</Text>
+        <Text style={[styles.empty, { color: theme.muted, fontFamily: "System" }]}>Add Day 1 to start an itinerary.</Text>
       ) : (
         <>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.dayRow}>
@@ -98,7 +98,7 @@ export function DaysTab({
           </ScrollView>
           {active ? (
             <>
-              <Text style={[styles.sub, { color: theme.muted, fontFamily: "PixelifySans_400Regular" }]}>
+              <Text style={[styles.sub, { color: theme.muted, fontFamily: "System" }]}>
                 {active.date ?? "No date"}
                 {active.title ? ` · ${active.title}` : ""}
               </Text>
@@ -110,7 +110,7 @@ export function DaysTab({
                   return (
                     <View key={stop.id} style={[styles.stop, { borderColor: theme.hairline }]}>
                       <Pressable onPress={() => onSelectPlace(place.id)} style={styles.stopTop}>
-                        <Text style={[styles.stopMeta, { color: theme.muted, fontFamily: "PixelifySans_400Regular", fontSize: 12 }]}>
+                        <Text style={[styles.stopMeta, { color: theme.muted, fontFamily: "System", fontSize: 12 }]}>
                           {stop.timeLabel ?? stop.plannedStart ?? "Unscheduled"}
                         </Text>
                         <Text style={[styles.stopName, { color: theme.text, fontFamily: "PixelifySans_600SemiBold" }]}>{place.name}</Text>
@@ -148,7 +148,7 @@ export function DaysTab({
                   );
                 })}
                 {stops.length === 0 ? (
-                  <Text style={[styles.empty, { color: theme.muted, fontFamily: "PixelifySans_400Regular" }]}>No stops on this day.</Text>
+                  <Text style={[styles.empty, { color: theme.muted, fontFamily: "System" }]}>No stops on this day.</Text>
                 ) : null}
               </View>
 
@@ -235,7 +235,7 @@ const styles = StyleSheet.create({
   stopActions: { flexDirection: "row", gap: 16 },
   addForm: { borderRadius: 2, padding: 12, gap: 10, marginTop: 8 },
   placeChip: { borderWidth: 2, borderRadius: 2, paddingHorizontal: 12, paddingVertical: 8, maxWidth: 160 },
-  timeInput: { borderWidth: 2, borderRadius: 2, paddingHorizontal: 10, paddingVertical: 8, fontFamily: "PixelifySans_400Regular" },
+  timeInput: { borderWidth: 2, borderRadius: 2, paddingHorizontal: 10, paddingVertical: 8, fontFamily: "System" },
   primaryBtn: { borderRadius: 2, paddingVertical: 12, alignItems: "center" },
   routeRow: { marginTop: 8 },
   empty: { fontSize: 15, textAlign: "center" },

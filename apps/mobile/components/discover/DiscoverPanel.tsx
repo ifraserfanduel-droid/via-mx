@@ -78,18 +78,18 @@ export function DiscoverPanel({
           }}
           style={[styles.toggle, { backgroundColor: allCities ? theme.accent : theme.map }]}
         >
-          <Text style={{ color: allCities ? theme.accentInk : theme.text, fontFamily: "PixelifySans_400Regular", fontSize: 13 }}>
+          <Text style={{ color: allCities ? theme.accentInk : theme.text, fontFamily: "System", fontSize: 13 }}>
             {allCities ? "All cities" : "This city"}
           </Text>
         </Pressable>
       </View>
-      <Text style={{ color: theme.muted, fontFamily: "PixelifySans_400Regular", fontSize: 14, marginBottom: 12 }}>
+      <Text style={{ color: theme.muted, fontFamily: "System", fontSize: 14, marginBottom: 12 }}>
         Public maps from travelers.
       </Text>
       {error ? <Text style={{ color: theme.rose, marginBottom: 8 }}>{error}</Text> : null}
       {pending ? <ActivityIndicator color={theme.accent} /> : null}
       {!pending && maps.length === 0 && !error ? (
-        <Text style={{ color: theme.muted, fontFamily: "PixelifySans_400Regular" }}>No public maps for this city yet.</Text>
+        <Text style={{ color: theme.muted, fontFamily: "System" }}>No public maps for this city yet.</Text>
       ) : null}
       {maps.map((map) => (
         <View key={map.id} style={[styles.card, { backgroundColor: theme.map }]}>
@@ -97,7 +97,7 @@ export function DiscoverPanel({
             <StoredIcon value={map.coverEmoji} size={20} />
             <Text style={{ color: theme.text, fontFamily: "PixelifySans_600SemiBold", fontSize: 16, flex: 1 }}>{map.title}</Text>
           </View>
-          <Text style={{ color: theme.muted, fontFamily: "PixelifySans_400Regular", fontSize: 13, marginTop: 4 }}>
+          <Text style={{ color: theme.muted, fontFamily: "System", fontSize: 13, marginTop: 4 }}>
             {map.destination || "Anywhere"} · {map.creatorName} · {map.placeCount} places
           </Text>
           <View style={{ flexDirection: "row", gap: 16, marginTop: 10 }}>
@@ -109,7 +109,7 @@ export function DiscoverPanel({
               </Pressable>
             ) : null}
             <Pressable onPress={() => router.push(`/m/${map.slug}`)} accessibilityRole="link">
-              <Text style={{ color: theme.muted, fontFamily: "PixelifySans_400Regular", fontSize: 14, textDecorationLine: "underline" }}>
+              <Text style={{ color: theme.muted, fontFamily: "System", fontSize: 14, textDecorationLine: "underline" }}>
                 Public page
               </Text>
             </Pressable>
@@ -144,7 +144,7 @@ export function DiscoverPanel({
 
 const styles = StyleSheet.create({
   scroll: { padding: 16, paddingBottom: 40 },
-  quiet: { fontFamily: "PixelifySans_400Regular", fontSize: 14, textDecorationLine: "underline" },
+  quiet: { fontFamily: "System", fontSize: 14, textDecorationLine: "underline" },
   filters: { flexDirection: "row", gap: 8, marginBottom: 12, alignItems: "center" },
   input: {
     flex: 1,
@@ -152,7 +152,7 @@ const styles = StyleSheet.create({
     borderRadius: 2,
     paddingHorizontal: 12,
     paddingVertical: 10,
-    fontFamily: "PixelifySans_400Regular",
+    fontFamily: "System",
     fontSize: 16,
   },
   toggle: { borderRadius: 2, paddingHorizontal: 14, paddingVertical: 10 },

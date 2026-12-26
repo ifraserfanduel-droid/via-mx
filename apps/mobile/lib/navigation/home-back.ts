@@ -8,7 +8,7 @@ export type HomeBackInput = {
   peopleOpen: boolean;
   tasteOpen: boolean;
   tripOpen: boolean;
-  mapSwitcherOpen: boolean;
+  mapListOpen: boolean;
   filterSheetOpen: boolean;
   selectedPlaceId: string | null;
   sheetIndex: number;
@@ -28,7 +28,7 @@ export type HomeBackAction =
   | "closePeople"
   | "closeTaste"
   | "closeTrip"
-  | "closeMapSwitcher"
+  | "closeMapList"
   | "closeFilterSheet"
   | "closePlaceCard"
   | "collapseBottomSheet";
@@ -44,7 +44,7 @@ export function planHomeBackPress(input: HomeBackInput): HomeBackResult {
   if (input.peopleOpen) return { handled: true, action: "closePeople" };
   if (input.tasteOpen) return { handled: true, action: "closeTaste" };
   if (input.tripOpen) return { handled: true, action: "closeTrip" };
-  if (input.mapSwitcherOpen) return { handled: true, action: "closeMapSwitcher" };
+  if (input.mapListOpen) return { handled: true, action: "closeMapList" };
   if (input.filterSheetOpen) return { handled: true, action: "closeFilterSheet" };
   if (input.selectedPlaceId) return { handled: true, action: "closePlaceCard" };
   if (input.sheetIndex >= 1) return { handled: true, action: "collapseBottomSheet" };

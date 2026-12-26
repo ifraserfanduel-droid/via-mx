@@ -64,7 +64,7 @@ export function RouteEditor({ draft, onChange }: { draft: RouteDraft; onChange: 
 
   return (
     <View style={styles.wrap}>
-      <Text style={[styles.section, { color: theme.muted, fontFamily: "PixelifySans_400Regular" }]}>Arrival (optional)</Text>
+      <Text style={[styles.section, { color: theme.muted, fontFamily: "System" }]}>Arrival (optional)</Text>
       <TextInput
         value={draft.arrivalPlace}
         onChangeText={(arrivalPlace) => commit({ ...draft, arrivalPlace })}
@@ -123,7 +123,7 @@ export function RouteEditor({ draft, onChange }: { draft: RouteDraft; onChange: 
         </Pressable>
       ) : null}
 
-      <Text style={[styles.section, { color: theme.muted, fontFamily: "PixelifySans_400Regular", marginTop: 8 }]}>Departure</Text>
+      <Text style={[styles.section, { color: theme.muted, fontFamily: "System", marginTop: 8 }]}>Departure</Text>
       <TextInput
         value={draft.departurePlace}
         onChangeText={(departurePlace) => commit({ ...draft, departurePlace, departureTouched: true })}
@@ -184,7 +184,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 10,
     fontSize: 16,
-    fontFamily: "PixelifySans_400Regular",
+    fontFamily: "System",
   },
   stopBlock: { gap: 6, marginTop: 8 },
   addStop: { borderWidth: 2, borderRadius: 2, padding: 12, alignItems: "center", marginTop: 4 },

@@ -30,7 +30,7 @@ export function ChoiceChips({
               accessibilityState={{ selected: on }}
               style={[styles.chip, { backgroundColor: on ? theme.accent : theme.map }]}
             >
-              <Text style={{ color: on ? theme.accentInk : theme.text, fontFamily: "PixelifySans_400Regular", fontSize: 14 }}>{option}</Text>
+              <Text style={{ color: on ? theme.accentInk : theme.text, fontFamily: "System", fontSize: 14 }}>{option}</Text>
             </Pressable>
           );
         })}

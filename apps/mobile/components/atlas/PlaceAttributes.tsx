@@ -84,7 +84,7 @@ export function PricePicker({ value, onChange }: { value: number | null; onChang
             style={[styles.chip, { backgroundColor: active ? theme.accent : theme.map }]}
             accessibilityRole="button"
           >
-            <Text style={{ color: active ? theme.accentInk : theme.text, fontFamily: "PixelifySans_400Regular" }}>{priceMarks(level)}</Text>
+            <Text style={{ color: active ? theme.accentInk : theme.text, fontFamily: "System" }}>{priceMarks(level)}</Text>
           </Pressable>
         );
       })}
@@ -160,5 +160,5 @@ const styles = StyleSheet.create({
   chip: { borderRadius: 2, paddingHorizontal: 12, paddingVertical: 8 },
   tagChip: { borderRadius: 2, paddingHorizontal: 10, paddingVertical: 6, marginRight: 6, marginBottom: 6 },
   customRow: { flexDirection: "row", gap: 8, alignItems: "center", marginTop: 4 },
-  customInput: { flex: 1, borderWidth: 2, borderRadius: 2, paddingHorizontal: 10, paddingVertical: 8, fontFamily: "PixelifySans_400Regular" },
+  customInput: { flex: 1, borderWidth: 2, borderRadius: 2, paddingHorizontal: 10, paddingVertical: 8, fontFamily: "System" },
 });

@@ -43,11 +43,11 @@ export default function PublicMapScreen() {
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: theme.bg }]}>
       {error ? (
-        <Text style={{ color: theme.accent, fontFamily: "PixelifySans_400Regular" }}>{error}</Text>
+        <Text style={{ color: theme.accent, fontFamily: "System" }}>{error}</Text>
       ) : title ? (
         <>
           <Text style={{ fontFamily: "Silkscreen_700Bold", fontSize: 24, color: theme.text }}>{title}</Text>
-          <Text style={{ color: theme.muted, marginTop: 8, fontFamily: "PixelifySans_400Regular" }}>
+          <Text style={{ color: theme.muted, marginTop: 8, fontFamily: "System" }}>
             Public map · open from Discover to browse pins in the app.
           </Text>
           <Pressable onPress={() => router.replace("/home")} style={{ marginTop: 16 }}>

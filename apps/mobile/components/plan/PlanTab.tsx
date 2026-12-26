@@ -113,7 +113,7 @@ export function PlanTab({
   if (snapshot.map.kind !== "trip") {
     return (
       <View style={styles.centered}>
-        <Text style={{ color: theme.muted, fontFamily: "PixelifySans_400Regular" }}>Plans are for trip maps.</Text>
+        <Text style={{ color: theme.muted, fontFamily: "System" }}>Plans are for trip maps.</Text>
       </View>
     );
   }
@@ -123,7 +123,7 @@ export function PlanTab({
       <View style={styles.titleRow}>
         <View style={{ flex: 1 }}>
           <Text style={[styles.heading, { color: theme.text, fontFamily: "Silkscreen_700Bold" }]}>Plan your trip</Text>
-          <Text style={{ color: theme.muted, fontFamily: "PixelifySans_400Regular", fontSize: 14 }}>
+          <Text style={{ color: theme.muted, fontFamily: "System", fontSize: 14 }}>
             {snapshot.map.title} · uses the places saved on this map
           </Text>
         </View>
@@ -819,7 +819,7 @@ const styles = StyleSheet.create({
   setupLabel: { fontSize: 11, fontFamily: "PixelifySans_600SemiBold", letterSpacing: 0.5 },
   spanRow: { flexDirection: "row", gap: 8 },
   spanBtn: { flex: 1, minHeight: 44, borderRadius: 2, alignItems: "center", justifyContent: "center" },
-  input: { borderWidth: 2, borderRadius: 2, paddingHorizontal: 12, paddingVertical: 10, fontFamily: "PixelifySans_400Regular", fontSize: 16 },
+  input: { borderWidth: 2, borderRadius: 2, paddingHorizontal: 12, paddingVertical: 10, fontFamily: "System", fontSize: 16 },
   chipWrap: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   optChip: { borderRadius: 2, paddingHorizontal: 12, paddingVertical: 10 },
   stopCard: { borderWidth: 2, borderRadius: 2, padding: 12 },

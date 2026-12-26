@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { nameCities, placeClusters } from "./saved-cities.ts";
+import { placeBreakdown, nameCities, placeClusters } from "./saved-cities.ts";
 
 const edinburgh = { id: "edi", kind: "hometown" as const, title: "Edinburgh", destination: "Edinburgh", centerLat: 55.95, centerLng: -3.19, tripBrief: {} };
 const italy = {
@@ -33,4 +33,11 @@ test("a place whose city cannot be named is left out", async () => {
 
 test("a city map without a centre keeps its own places", () => {
   assert.deepEqual(placeClusters([{ ...edinburgh, centerLat: 0, centerLng: 0 }], [at("edi", 55.95, -3.19)]), []);
+});
+
+test("a map's breakdown counts each place once and leaves out empty kinds", () => {
+  const point = (...tags: string[]) => ({ mapId: "a", lat: 0, lng: 0, tags });
+  assert.equal(placeBreakdown([point("restaurant", "bar"), point("restaurant"), point("pub"), point("museum")]), "2 restaurants, 1 bar, 1 other");
+  assert.equal(placeBreakdown([point("museum")]), "");
+  assert.equal(placeBreakdown([]), "");
 });

@@ -71,7 +71,7 @@ export function FilterBar({
       </ScrollView>
       {count > 0 ? (
         <View style={styles.summary}>
-          <Text style={{ color: theme.muted, fontFamily: "PixelifySans_400Regular", fontSize: 12 }}>
+          <Text style={{ color: theme.muted, fontFamily: "System", fontSize: 12 }}>
             Showing {shown.length} of {snapshot.places.length}
           </Text>
           <Pressable onPress={() => onChange(emptyFilters)} accessibilityRole="button">

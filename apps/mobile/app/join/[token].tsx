@@ -72,7 +72,7 @@ export default function JoinTripScreen() {
     <SafeAreaView style={[styles.safe, { backgroundColor: theme.bg }]}>
       <ViaMxLogo variant="stacked" height={64} />
       <Text style={[styles.title, { color: theme.text, fontFamily: "Silkscreen_700Bold" }]}>Join this trip</Text>
-      <Text style={{ color: theme.muted, fontFamily: "PixelifySans_400Regular", fontSize: 15, lineHeight: 22 }}>
+      <Text style={{ color: theme.muted, fontFamily: "System", fontSize: 15, lineHeight: 22 }}>
         Accept the invite in Via-MX, or open the web join page if this device cannot read the invite yet.
       </Text>
       <Pressable
@@ -88,7 +88,7 @@ export default function JoinTripScreen() {
           Open web join page
         </Text>
       </Pressable>
-      {error ? <Text style={{ color: theme.accent, fontFamily: "PixelifySans_400Regular" }}>{error}</Text> : null}
+      {error ? <Text style={{ color: theme.accent, fontFamily: "System" }}>{error}</Text> : null}
     </SafeAreaView>
   );
 }

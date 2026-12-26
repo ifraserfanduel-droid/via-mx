@@ -216,6 +216,6 @@ const styles = StyleSheet.create({
   grid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   typeCard: { width: "48%", borderWidth: 2, borderRadius: 2, padding: 12 },
   tasteBox: { borderRadius: 2, padding: 12, marginVertical: 12 },
-  input: { borderWidth: 2, borderRadius: 2, padding: 12, minHeight: 72, textAlignVertical: "top", marginBottom: 12, fontFamily: "PixelifySans_400Regular" },
+  input: { borderWidth: 2, borderRadius: 2, padding: 12, minHeight: 72, textAlignVertical: "top", marginBottom: 12, fontFamily: "System" },
   create: { borderRadius: 2, paddingVertical: 14, alignItems: "center", marginTop: 8 },
 });

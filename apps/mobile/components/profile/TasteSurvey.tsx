@@ -336,7 +336,7 @@ const styles = StyleSheet.create({
     borderRadius: 2,
     paddingHorizontal: 12,
     paddingVertical: 10,
-    fontFamily: "PixelifySans_400Regular",
+    fontFamily: "System",
     fontSize: 16,
   },
   tall: { minHeight: 80, textAlignVertical: "top" },

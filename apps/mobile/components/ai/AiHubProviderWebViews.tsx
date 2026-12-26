@@ -498,6 +498,6 @@ const styles = StyleSheet.create({
     zIndex: 3,
   },
   feedbackTitle: { fontSize: 16, fontFamily: "PixelifySans_600SemiBold", textAlign: "center" },
-  feedbackBody: { fontSize: 14, fontFamily: "PixelifySans_400Regular", textAlign: "center", lineHeight: 20 },
-  loadingLabel: { fontSize: 14, fontFamily: "PixelifySans_400Regular" },
+  feedbackBody: { fontSize: 14, fontFamily: "System", textAlign: "center", lineHeight: 20 },
+  loadingLabel: { fontSize: 14, fontFamily: "System" },
 });

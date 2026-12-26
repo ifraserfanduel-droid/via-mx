@@ -216,12 +216,12 @@ const styles = StyleSheet.create({
   },
   feedbackBody: {
     fontSize: 14,
-    fontFamily: "PixelifySans_400Regular",
+    fontFamily: "System",
     textAlign: "center",
     lineHeight: 20,
   },
   loadingLabel: {
     fontSize: 14,
-    fontFamily: "PixelifySans_400Regular",
+    fontFamily: "System",
   },
 });

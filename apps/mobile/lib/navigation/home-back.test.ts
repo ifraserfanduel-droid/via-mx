@@ -13,7 +13,7 @@ const base = {
   peopleOpen: false,
   tasteOpen: false,
   tripOpen: false,
-  mapSwitcherOpen: false,
+  mapListOpen: false,
   filterSheetOpen: false,
   selectedPlaceId: null,
   sheetIndex: 0,

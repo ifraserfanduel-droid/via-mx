@@ -175,7 +175,7 @@ export function PasteLinkPanel({
 
 const styles = StyleSheet.create({
   box: { borderRadius: 2, padding: 12, gap: 8, marginTop: 8 },
-  input: { borderWidth: 2, borderRadius: 2, padding: 10, fontFamily: "PixelifySans_400Regular", fontSize: 16 },
+  input: { borderWidth: 2, borderRadius: 2, padding: 10, fontFamily: "System", fontSize: 16 },
   btn: { borderRadius: 2, paddingVertical: 12, alignItems: "center" },
   preview: { borderWidth: 2, borderRadius: 2, padding: 10 },
   listRow: { gap: 8, paddingVertical: 8 },

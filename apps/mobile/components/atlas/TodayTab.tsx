@@ -33,7 +33,7 @@ export function TodayTab({
     return (
       <View style={styles.empty}>
         <Text style={[styles.pageTitle, { color: theme.text, fontFamily: "Silkscreen_700Bold" }]}>Today</Text>
-        <Text style={{ color: theme.muted, fontFamily: "PixelifySans_400Regular", marginTop: 8 }}>
+        <Text style={{ color: theme.muted, fontFamily: "System", marginTop: 8 }}>
           This trip has no days yet. Build a plan first.
         </Text>
       </View>
@@ -90,7 +90,7 @@ export function TodayTab({
   return (
     <ScrollView contentContainerStyle={styles.wrap}>
       <Text style={[styles.pageTitle, { color: theme.text, fontFamily: "Silkscreen_700Bold" }]}>{heading}</Text>
-      <Text style={{ color: theme.muted, fontFamily: "PixelifySans_400Regular", fontSize: 14 }}>
+      <Text style={{ color: theme.muted, fontFamily: "System", fontSize: 14 }}>
         Day {day.dayNumber} of {snapshot.days.length}
         {day.title ? ` · ${day.title}` : ""}
       </Text>

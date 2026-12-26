@@ -103,7 +103,7 @@ export function AskAiSheet({
           <Text style={[styles.title, { color: theme.text, fontFamily: "Silkscreen_700Bold" }]}>Ask AI</Text>
           <CloseHitTarget
             onPress={close}
-            textStyle={{ color: theme.muted, fontFamily: "PixelifySans_400Regular", fontSize: 16 }}
+            textStyle={{ color: theme.muted, fontFamily: "System", fontSize: 16 }}
           />
         </View>
         <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
@@ -136,7 +136,7 @@ export function AskAiSheet({
           </View>
           {tab === "ask" ? (
             <>
-              <Text style={{ color: theme.text, fontFamily: "PixelifySans_400Regular", fontSize: 15, lineHeight: 22 }}>
+              <Text style={{ color: theme.text, fontFamily: "System", fontSize: 15, lineHeight: 22 }}>
                 Launch a prefilled chat in your assistant. Via-MX does not call an AI itself.
               </Text>
               {map ? (
@@ -146,7 +146,7 @@ export function AskAiSheet({
                     onChangeText={setCustom}
                     placeholder={`Ask about ${map.destination || map.title}`}
                     placeholderTextColor={theme.muted}
-                    style={[styles.input, { color: theme.text, borderColor: theme.hairline, fontFamily: "PixelifySans_400Regular" }]}
+                    style={[styles.input, { color: theme.text, borderColor: theme.hairline, fontFamily: "System" }]}
                   />
                   <Pressable
                     disabled={custom.trim().length === 0}
@@ -184,7 +184,7 @@ export function AskAiSheet({
                     : null}
                 </>
               ) : (
-                <Text style={{ color: theme.muted, fontFamily: "PixelifySans_400Regular" }}>Open a map to ask about places on it.</Text>
+                <Text style={{ color: theme.muted, fontFamily: "System" }}>Open a map to ask about places on it.</Text>
               )}
             </>
           ) : null}
@@ -192,7 +192,7 @@ export function AskAiSheet({
           {tab === "history" ? (
             <View style={{ gap: 8 }}>
               {events.length === 0 ? (
-                <Text style={{ color: theme.muted, fontFamily: "PixelifySans_400Regular" }}>No prompts launched yet on this map.</Text>
+                <Text style={{ color: theme.muted, fontFamily: "System" }}>No prompts launched yet on this map.</Text>
               ) : (
                 events.map((event) => (
                   <View key={event.id} style={[styles.linkRow, { borderColor: theme.hairline }]}>

@@ -2,7 +2,7 @@ import type { ClientMap } from "@via-mx/shared/domain/types";
 
 import { kmBetween, SAME_CITY_KM } from "./local-map";
 
-export type PlacePoint = { mapId: string; lat: number; lng: number };
+export type PlacePoint = { mapId: string; lat: number; lng: number; tags?: string[] };
 /** A city you have saved places in. `mapId` is the map holding most of them. */
 export type SavedCity = { name: string; mapId: string; count: number; lat: number; lng: number };
 type Cluster = { lat: number; lng: number; points: PlacePoint[] };
@@ -56,4 +56,29 @@ export async function nameCities(
   return [...merged.values()]
     .map(({ name, lat, lng, points }) => ({ name, lat, lng, count: points.length, mapId: busiestMap(points) }))
     .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+}
+
+const PLACE_KINDS = [
+  { tags: ["restaurant"], one: "restaurant", many: "restaurants" },
+  { tags: ["bar", "pub"], one: "bar", many: "bars" },
+  { tags: ["cafe"], one: "cafe", many: "cafes" },
+];
+
+/** What a map holds, such as "16 restaurants, 14 bars, 3 others". Each place is counted once. */
+export function placeBreakdown(points: readonly PlacePoint[]): string {
+  const counts = PLACE_KINDS.map(() => 0);
+  let others = 0;
+  for (const { tags = [] } of points) {
+    const kind = PLACE_KINDS.findIndex((item) => item.tags.some((tag) => tags.includes(tag)));
+    if (kind < 0) others += 1;
+    else counts[kind]! += 1;
+  }
+  if (others === points.length) return "";
+  return [
+    ...PLACE_KINDS.map(({ one, many }, index) => ({ count: counts[index]!, label: counts[index] === 1 ? one : many })),
+    { count: others, label: others === 1 ? "other" : "others" },
+  ]
+    .filter(({ count }) => count > 0)
+    .map(({ count, label }) => `${count} ${label}`)
+    .join(", ");
 }

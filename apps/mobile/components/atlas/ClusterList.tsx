@@ -52,5 +52,5 @@ const styles = StyleSheet.create({
   count: { fontFamily: "System", fontWeight: "700" },
   row: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 52 },
   name: { flex: 1, fontFamily: "PixelifySans_600SemiBold", fontSize: 15 },
-  rating: { fontFamily: "PixelifySans_400Regular", fontSize: 13 },
+  rating: { fontFamily: "System", fontSize: 13 },
 });

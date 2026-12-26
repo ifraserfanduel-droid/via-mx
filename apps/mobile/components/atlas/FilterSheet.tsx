@@ -58,7 +58,7 @@ export function FilterSheet({
             <CloseHitTarget onPress={onClose} textStyle={{ color: theme.muted, fontFamily: "PixelifySans_600SemiBold", fontSize: 16 }} />
           </View>
           <ScrollView contentContainerStyle={styles.scroll}>
-            <Text style={[styles.meta, { color: theme.muted, fontFamily: "PixelifySans_400Regular" }]}>
+            <Text style={[styles.meta, { color: theme.muted, fontFamily: "System" }]}>
               Showing {matchCount} of {total} places. Every selected tag must match.
             </Text>
             <TextInput
@@ -70,7 +70,7 @@ export function FilterSheet({
               placeholder="Search places by name"
               placeholderTextColor={theme.muted}
               accessibilityLabel="Filter places by name"
-              style={[styles.input, { color: theme.text, borderColor: theme.hairline, fontFamily: "PixelifySans_400Regular" }]}
+              style={[styles.input, { color: theme.text, borderColor: theme.hairline, fontFamily: "System" }]}
             />
             {snapshot && snapshot.lists.length > 0 ? (
               <Section label="List" lilac={theme.lilac}>
@@ -173,7 +173,7 @@ function TagLink({ active, onPress, children }: { active: boolean; onPress: () =
       <Text
         style={{
           color: active ? theme.accent : theme.text,
-          fontFamily: active ? "PixelifySans_600SemiBold" : "PixelifySans_400Regular",
+          fontFamily: active ? "PixelifySans_600SemiBold" : "System",
           fontSize: 14,
           textDecorationLine: "underline",
           textDecorationColor: active ? theme.accent : theme.hairline,

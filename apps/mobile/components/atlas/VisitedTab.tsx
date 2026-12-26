@@ -27,8 +27,8 @@ export function VisitedTab({
       </View>
       <View style={styles.progress}>
         <View style={styles.progressRow}>
-          <Text style={[styles.progressLabel, { color: theme.text, fontFamily: "PixelifySans_400Regular" }]}>This map</Text>
-          <Text style={{ color: theme.muted, fontFamily: "PixelifySans_400Regular" }}>
+          <Text style={[styles.progressLabel, { color: theme.text, fontFamily: "System" }]}>This map</Text>
+          <Text style={{ color: theme.muted, fontFamily: "System" }}>
             {visited.length} of {snapshot.places.length}
           </Text>
         </View>
@@ -41,12 +41,12 @@ export function VisitedTab({
         keyExtractor={(item) => item.id}
         contentContainerStyle={styles.list}
         ListEmptyComponent={
-          <Text style={[styles.empty, { color: theme.muted, fontFamily: "PixelifySans_400Regular" }]}>Nothing marked visited on this map yet.</Text>
+          <Text style={[styles.empty, { color: theme.muted, fontFamily: "System" }]}>Nothing marked visited on this map yet.</Text>
         }
         renderItem={({ item }) => (
           <Pressable onPress={() => onSelect(item.id)} style={[styles.row, { borderColor: theme.hairline }]}>
             <Text style={[styles.name, { color: theme.text, fontFamily: "PixelifySans_600SemiBold" }]}>{item.name}</Text>
-            <Text style={{ color: theme.muted, fontFamily: "PixelifySans_400Regular", fontSize: 13 }}>
+            <Text style={{ color: theme.muted, fontFamily: "System", fontSize: 13 }}>
               {item.visitedOn ?? "Date not set"}
               {item.isFavorite ? " · Favorite" : ""}
             </Text>
@@ -61,7 +61,7 @@ function Stat({ label, value }: { label: string; value: string }) {
   const theme = useTheme();
   return (
     <View style={[styles.stat, { borderColor: theme.hairline, backgroundColor: theme.bg }]}>
-      <Text style={[styles.statLabel, { color: theme.muted, fontFamily: "PixelifySans_400Regular" }]}>{label}</Text>
+      <Text style={[styles.statLabel, { color: theme.muted, fontFamily: "System" }]}>{label}</Text>
       <Text style={[styles.statValue, { color: theme.text, fontFamily: "Silkscreen_700Bold" }]}>{value}</Text>
     </View>
   );

@@ -77,14 +77,14 @@ export function EmailSignIn({ onError }: { onError: (message: string | null) => 
 
 const styles = StyleSheet.create({
   stack: { gap: 12 },
-  toggle: { textAlign: "center", fontSize: 14, textDecorationLine: "underline", fontFamily: "PixelifySans_400Regular" },
+  toggle: { textAlign: "center", fontSize: 14, textDecorationLine: "underline", fontFamily: "System" },
   input: {
     borderWidth: 2,
     borderRadius: 2,
     paddingHorizontal: 12,
     paddingVertical: 10,
     fontSize: 16,
-    fontFamily: "PixelifySans_400Regular",
+    fontFamily: "System",
   },
   button: { borderRadius: 2, paddingVertical: 12, alignItems: "center" },
   buttonLabel: { fontSize: 16, fontFamily: "PixelifySans_600SemiBold" },

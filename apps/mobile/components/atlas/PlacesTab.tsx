@@ -177,7 +177,7 @@ export function PlacesTab({
           placeholderTextColor={theme.muted}
           onSubmitEditing={() => void runSearch()}
           returnKeyType="search"
-          style={[styles.input, { borderColor: theme.hairline, color: theme.text, fontFamily: "PixelifySans_400Regular" }]}
+          style={[styles.input, { borderColor: theme.hairline, color: theme.text, fontFamily: "System" }]}
         />
         <Pressable
           onPress={() => void runSearch()}
@@ -263,7 +263,7 @@ export function PlacesTab({
         onChangeText={setListQuery}
         placeholder="Filter saved places"
         placeholderTextColor={theme.muted}
-        style={[styles.input, { borderColor: theme.hairline, color: theme.text, fontFamily: "PixelifySans_400Regular", marginTop: 4 }]}
+        style={[styles.input, { borderColor: theme.hairline, color: theme.text, fontFamily: "System", marginTop: 4 }]}
       />
 
       <View style={styles.listsHead}>
