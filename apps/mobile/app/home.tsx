@@ -90,6 +90,7 @@ export default function HomeScreen() {
   const [dataLoading, setDataLoading] = useState(true);
   const [filters, setFilters] = useState<MapFilters>(emptyFilters);
   const [legendCaptured, setLegendCaptured] = useState(false);
+  const [legendOpen, setLegendOpen] = useState(false);
   const [tab, setTab] = useState<JournalTab>("places");
   const [planDayId, setPlanDayId] = useState("all");
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -478,6 +479,11 @@ export default function HomeScreen() {
     snapSheet(1);
   }
 
+  function closeLegend() {
+    setLegendOpen(false);
+    setLegendCaptured(false);
+  }
+
   function openProfile() {
     setTasteEdit(true);
     setTasteOpen(true);
@@ -756,6 +762,15 @@ export default function HomeScreen() {
             <View style={[styles.recenterTop, { top: 12 + insets.top + WORDMARK_ROW_HEIGHT }]} pointerEvents="box-none">
               <RecenterButton onFit={() => mapRef.current?.fitAll()} onLocate={() => mapRef.current?.locateUser()} />
             </View>
+            {legendOpen && sheetIndex < 1 ? (
+              <Pressable
+                style={[StyleSheet.absoluteFill, styles.legendBackdrop]}
+                onPressIn={closeLegend}
+                onPress={closeLegend}
+                accessibilityRole="button"
+                accessibilityLabel="Close map key"
+              />
+            ) : null}
             <Animated.View style={[styles.legendSlot, mapLegendStyle, sheetIndex >= 1 && styles.hidden]} pointerEvents="box-none">
               <MapLegend
                 places={snapshot!.places}
@@ -763,6 +778,8 @@ export default function HomeScreen() {
                 countryCode={mapEmojiContext(snapshot!.map).countryCode}
                 filters={filters}
                 onChange={setFilters}
+                open={legendOpen}
+                onOpenChange={setLegendOpen}
                 maxPanelHeight={legendScrollMaxHeight}
                 onCaptureChange={setLegendCaptured}
               />
@@ -1283,7 +1300,9 @@ const styles = StyleSheet.create({
     elevation: 0,
   },
   recenterTop: { position: "absolute", right: 12, zIndex: 25 },
-  legendSlot: { position: "absolute", left: 12, zIndex: 25, elevation: 6, maxWidth: "72%" },
+  /** Over the map and its buttons, under the open key: a touch outside the key only closes it. */
+  legendBackdrop: { zIndex: 45 },
+  legendSlot: { position: "absolute", left: 12, zIndex: 46, elevation: 6, maxWidth: "72%" },
   sheetCloseRow: { alignItems: "flex-end", paddingHorizontal: 12, paddingTop: 4, zIndex: 2 },
   sheet: { flex: 1 },
   sheetBody: { paddingBottom: 24 },

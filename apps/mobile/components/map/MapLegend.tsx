@@ -41,6 +41,8 @@ export function MapLegend({
   countryCode,
   filters,
   onChange,
+  open,
+  onOpenChange,
   maxPanelHeight,
   onCaptureChange,
   style,
@@ -50,13 +52,14 @@ export function MapLegend({
   countryCode?: string | null;
   filters: MapFilters;
   onChange: (filters: MapFilters) => void;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
   /** Definite cap for the open list, already inside the map chrome. */
   maxPanelHeight: number;
   /** True while a finger is on the key, so the map underneath ignores that touch. */
   onCaptureChange?: (captured: boolean) => void;
   style?: StyleProp<ViewStyle>;
 }) {
-  const [open, setOpen] = useState(false);
   const [contentHeight, setContentHeight] = useState(0);
   const theme = useTheme();
   const keys = useMemo(() => legendKeys(places, lists, countryCode ?? null), [places, lists, countryCode]);
@@ -90,7 +93,7 @@ export function MapLegend({
 
   function toggleOpen() {
     draggingRef.current = false;
-    setOpen((value) => !value);
+    onOpenChange(!open);
   }
 
   if (keys.length === 0) return null;
