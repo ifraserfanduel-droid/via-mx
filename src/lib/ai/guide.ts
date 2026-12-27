@@ -1,10 +1,15 @@
-import { GROUP_RULE, VEGAN_RULE } from "@/lib/ai/planning-rules";
+import { GROUP_RULE, PIN_MIX_RULE, VEGAN_RULE } from "@/lib/ai/planning-rules";
+import { ICON_GROUPS, PIN_ICONS } from "@/lib/places/taxonomy";
 import { PLAYBOOKS } from "@/lib/ai/playbooks";
 
 const playbookSlugs = PLAYBOOKS.map((playbook) => "`" + playbook.slug + "`").join(", ");
 
 export const AI_GUIDE_URL = "https://via-mx.vercel.app/ai-guide.md";
 export const AI_GUIDE_URI = "via-mx://guide.md";
+
+const iconCatalog = ICON_GROUPS.map(
+  (group) => `${group}: ${PIN_ICONS.filter((icon) => icon.group === group).map((icon) => `\`${icon.id}\``).join(", ")}`,
+).join(". ");
 
 export const VIA_MX_AI_GUIDE_MD = `# Via-MX AI guide
 
@@ -39,9 +44,11 @@ Reading this guide, the profile, and the map is preparation, not an answer. When
 
 Always set both. The icon is the pin people see. Tags are how the map filters. A place can carry a cuisine and still match Restaurant, Bar, or Cocktails. The app draws a painted icon for each slug. Do not send flag emoji.
 
-Icons — Food: \`restaurant\`, \`fine-dining\`, \`steak\`, \`vegan\`, \`seafood\`, \`pizza\`, \`ramen\`, \`tacos\`, \`brunch\`, \`bakery\`, \`dessert\`, \`street-food\`. Drinks: \`cocktail-bar\`, \`wine-bar\`, \`pub\`, \`coffee\`, \`mezcal\`, \`rooftop\`, \`nightlife\`. Places: \`beach\`, \`park\`, \`viewpoint\`, \`museum\`, \`shopping\`, \`spa\`, \`activity\`, \`hidden-gem\`, \`book\`, \`boot\`. Stay: \`hotel\`, \`transit\`. Cuisines, each a dish rather than a flag: \`mexican\`, \`italian\`, \`japanese\`, \`indian\`, \`thai\`, \`spanish\`, \`french\`, \`greek\`, \`korean\`, \`chinese\`, \`vietnamese\`, \`middle-eastern\`, \`turkish\`, \`scottish\`, \`british\`, \`american\`, \`peruvian\`, \`portuguese\`. When a place has a distinct national cuisine, use that slug as \`icon\` even away from home. A Mexican spot in Edinburgh is \`icon: "mexican"\`. At home the map draws a restaurant, or a matching dish such as tacos, so still store the cuisine slug.
+Icons — ${iconCatalog}. When a place has a distinct national cuisine, use that slug as \`icon\` even away from home. A Mexican spot in Edinburgh is \`icon: "mexican"\`. At home the map draws a restaurant, or a matching dish such as tacos, so still store the cuisine slug.
 
 Tags — Dietary: \`vegan\`, \`vegan-options\`, \`vegetarian-options\`, \`vegetarian\`, \`gluten-free\`, \`halal\`, \`pescatarian\`, \`dairy-free\`. A pick for one person also gets \`for-{name}\` via \`for_members\`. Food and drink: \`great-cocktails\`, \`wine-bar\`, \`natural-wine\`, \`craft-beer\`, \`steak\`, \`seafood\`, \`specialty-coffee\`, \`brunch\`, \`tasting-menu\`, \`small-plates\`, \`late-night-food\`, \`bakery\`. Vibe: \`date-night\`, \`lively\`, \`quiet-intimate\`, \`hidden-gem\`, \`group-friendly\`, \`solo-friendly\`, \`local-favourite\`, \`iconic\`. Setting: \`outdoor-seating\`, \`rooftop\`, \`dog-friendly\`, \`walk-in-friendly\`, \`booking-needed\`, \`kid-friendly\`, \`good-for-work\`. Meal time: \`breakfast\`, \`lunch\`, \`dinner\`, \`drinks\`, \`late-night\`. Cuisine: the same slugs as the cuisine icons. Place type: \`restaurant\`, \`bar\`, \`cafe\`, \`pub\`. Custom slugs are allowed. \`price_level\` is 1–4 (£–££££).
+
+${PIN_MIX_RULE}
 
 Examples:
 - Wine bar with great cocktails: \`icon: "wine-bar"\`, \`tags: ["wine-bar", "great-cocktails", "date-night", "drinks"]\`.

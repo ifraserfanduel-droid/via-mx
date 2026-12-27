@@ -158,8 +158,8 @@ function SplitDisc({
   pulse?: boolean;
 }) {
   const count = Math.min(slices.length, MAX_PIN_SECTIONS);
-  const { sections, dividers } = splitLayout(count);
-  const ordered = [...slices].sort((a, b) => b.weight - a.weight).slice(0, sections.length);
+  const ordered = [...slices].sort((a, b) => b.weight - a.weight).slice(0, count);
+  const { sections, dividers } = splitLayout(ordered.map((slice) => slice.weight));
   const families = ordered.map((slice) => iconFamily(resolveIconKey(slice.key)));
   const scale = size / BOX;
   const tile = tileShapes(PIN_TILE);

@@ -131,8 +131,8 @@ function SplitDisc({
   mark: string | null;
 }) {
   const count = Math.min(slices.length, MAX_PIN_SECTIONS);
-  const { sections, dividers } = splitLayout(count);
-  const ordered = [...slices].sort((a, b) => b.weight - a.weight).slice(0, sections.length);
+  const ordered = [...slices].sort((a, b) => b.weight - a.weight).slice(0, count);
+  const { sections, dividers } = splitLayout(ordered.map((slice) => slice.weight));
   const mono = useMonoFamily();
   const splitInk = useIconMode() === "mono" ? mono.ink : SPLIT_INK;
   const familyOf = usePinFamily();

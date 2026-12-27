@@ -7,6 +7,8 @@ import { placePinView } from "@/lib/places/pin-view";
 const SLICE_FILTER_TAG: Record<string, string> = {
   "cocktail-bar": "great-cocktails",
   coffee: "specialty-coffee",
+  family: "kid-friendly",
+  candle: "date-night",
 };
 
 /** The filter-bar tag a legend icon toggles. */

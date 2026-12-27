@@ -12,7 +12,7 @@ export const ICON_FAMILIES = {
 
 export type IconFamily = keyof typeof ICON_FAMILIES;
 
-export type IconGroup = "Food" | "Drinks" | "Places & Activities" | "Stay & Practical" | "Cuisine" | "Interface";
+export type IconGroup = "Food" | "Drinks" | "Places & Activities" | "Stay & Practical" | "Cuisine" | "Occasion" | "Interface";
 
 export interface IconDef {
   id: string;
@@ -36,6 +36,7 @@ export const ICONS = [
   { id: "bakery", label: "Bakery", group: "Food", family: "cup", picker: true },
   { id: "dessert", label: "Dessert", group: "Food", family: "meal", picker: true },
   { id: "street-food", label: "Street food", group: "Food", family: "meal", picker: true },
+  { id: "burger", label: "Burger", group: "Food", family: "meal", picker: true },
   { id: "cocktail-bar", label: "Cocktail bar", group: "Drinks", family: "drink", picker: true },
   { id: "wine-bar", label: "Wine bar", group: "Drinks", family: "drink", picker: true },
   { id: "pub", label: "Pub", group: "Drinks", family: "drink", picker: true },
@@ -43,6 +44,7 @@ export const ICONS = [
   { id: "mezcal", label: "Mezcal", group: "Drinks", family: "drink", picker: true },
   { id: "rooftop", label: "Rooftop", group: "Drinks", family: "night", picker: true },
   { id: "nightlife", label: "Nightlife", group: "Drinks", family: "night", picker: true },
+  { id: "whisky", label: "Whisky", group: "Drinks", family: "drink", picker: true },
   { id: "beach", label: "Beach", group: "Places & Activities", family: "sea", picker: true },
   { id: "park", label: "Park", group: "Places & Activities", family: "plant", picker: true },
   { id: "viewpoint", label: "Viewpoint", group: "Places & Activities", family: "gold", picker: true },
@@ -53,6 +55,28 @@ export const ICONS = [
   { id: "hidden-gem", label: "Hidden gem", group: "Places & Activities", family: "gold", picker: true },
   { id: "book", label: "Bookshop", group: "Places & Activities", family: "place", picker: true },
   { id: "boot", label: "Walk", group: "Places & Activities", family: "place", picker: true },
+  { id: "mountain", label: "Mountain", group: "Places & Activities", family: "place", picker: true },
+  { id: "landmark", label: "Landmark", group: "Places & Activities", family: "place", picker: true },
+  { id: "gallery", label: "Art gallery", group: "Places & Activities", family: "gold", picker: true },
+  { id: "theatre", label: "Theatre", group: "Places & Activities", family: "night", picker: true },
+  { id: "cinema", label: "Cinema", group: "Places & Activities", family: "night", picker: true },
+  { id: "live-music", label: "Live music", group: "Places & Activities", family: "night", picker: true },
+  { id: "church", label: "Church", group: "Places & Activities", family: "place", picker: true },
+  { id: "science", label: "Science centre", group: "Places & Activities", family: "place", picker: true },
+  { id: "festival", label: "Festival", group: "Places & Activities", family: "gold", picker: true },
+  { id: "swimming", label: "Swimming", group: "Places & Activities", family: "sea", picker: true },
+  { id: "sports", label: "Sports", group: "Places & Activities", family: "plant", picker: true },
+  { id: "cycling", label: "Cycling", group: "Places & Activities", family: "plant", picker: true },
+  { id: "boat", label: "Boat trip", group: "Places & Activities", family: "sea", picker: true },
+  { id: "garden", label: "Garden", group: "Places & Activities", family: "plant", picker: true },
+  { id: "sauna", label: "Sauna", group: "Places & Activities", family: "meal", picker: true },
+  { id: "playground", label: "Playground", group: "Places & Activities", family: "gold", picker: true },
+  { id: "animals", label: "Animals", group: "Places & Activities", family: "gold", picker: true },
+  { id: "aquarium", label: "Aquarium", group: "Places & Activities", family: "sea", picker: true },
+  { id: "theme-park", label: "Theme park", group: "Places & Activities", family: "night", picker: true },
+  { id: "arcade", label: "Arcade", group: "Places & Activities", family: "night", picker: true },
+  { id: "workshop", label: "Workshop", group: "Places & Activities", family: "cup", picker: true },
+  { id: "market", label: "Market", group: "Places & Activities", family: "cup", picker: true },
   { id: "hotel", label: "Hotel", group: "Stay & Practical", family: "stay", picker: true },
   { id: "transit", label: "Transit", group: "Stay & Practical", family: "place", picker: true },
   { id: "mexican", label: "Mexican", group: "Cuisine", family: "meal", picker: true },
@@ -73,6 +97,12 @@ export const ICONS = [
   { id: "american", label: "American", group: "Cuisine", family: "meal", picker: true },
   { id: "peruvian", label: "Peruvian", group: "Cuisine", family: "sea", picker: true },
   { id: "portuguese", label: "Portuguese", group: "Cuisine", family: "meal", picker: true },
+  { id: "family", label: "Kids & family", group: "Occasion", family: "gold", picker: true },
+  { id: "candle", label: "Date night", group: "Occasion", family: "gold", picker: true },
+  { id: "rain", label: "Rainy day", group: "Occasion", family: "sea", picker: true },
+  { id: "dog-friendly", label: "Dog-friendly", group: "Occasion", family: "cup", picker: true },
+  { id: "budget", label: "Free or cheap", group: "Occasion", family: "plant", picker: true },
+  { id: "sunset", label: "Sunset", group: "Occasion", family: "gold", picker: true },
   { id: "ai", label: "AI", group: "Interface", family: "gold", picker: false },
   { id: "plane", label: "Arrival", group: "Interface", family: "place", picker: false },
   { id: "home", label: "Home", group: "Interface", family: "stay", picker: false },
@@ -81,16 +111,12 @@ export const ICONS = [
   { id: "city", label: "City", group: "Interface", family: "place", picker: false },
   { id: "route", label: "Route", group: "Interface", family: "place", picker: false },
   { id: "luggage", label: "Trip", group: "Interface", family: "stay", picker: false },
-  { id: "family", label: "Family", group: "Interface", family: "gold", picker: false },
-  { id: "mountain", label: "Mountain", group: "Interface", family: "place", picker: false },
   { id: "weekend", label: "Weekend", group: "Interface", family: "gold", picker: false },
   { id: "wave", label: "Coast", group: "Interface", family: "sea", picker: false },
   { id: "neighborhood", label: "Neighborhood", group: "Interface", family: "stay", picker: false },
   { id: "map", label: "Map", group: "Interface", family: "place", picker: false },
   { id: "calendar", label: "Calendar", group: "Interface", family: "place", picker: false },
-  { id: "rain", label: "Rain", group: "Interface", family: "sea", picker: false },
   { id: "compass", label: "Compass", group: "Interface", family: "place", picker: false },
-  { id: "candle", label: "Candlelight", group: "Interface", family: "gold", picker: false },
   { id: "search", label: "Search", group: "Interface", family: "place", picker: false },
   { id: "walk", label: "Stroll", group: "Interface", family: "place", picker: false },
   { id: "camera", label: "Instagram", group: "Interface", family: "drink", picker: false },
@@ -216,7 +242,7 @@ export function resolveIconKey(value: string | null | undefined, fallback: IconN
   return matchIconKey(value) ?? fallback;
 }
 
-export const PICKER_GROUPS = ["Food", "Drinks", "Places & Activities", "Stay & Practical", "Cuisine"] as const;
+export const PICKER_GROUPS = ["Food", "Drinks", "Places & Activities", "Stay & Practical", "Cuisine", "Occasion"] as const;
 
 export function pickerIcons(group?: (typeof PICKER_GROUPS)[number]): IconDef[] {
   return ICONS.filter((icon) => icon.picker && (group == null || icon.group === group));

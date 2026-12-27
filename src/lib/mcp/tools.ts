@@ -35,6 +35,7 @@ import type { AtlasRepository } from "@/lib/domain/repository";
 import type { ClientMap, PlaceNoteRecord, PlaceRecord, PlaceSearchResult, PlaceSourceRecord, SourceDraft, TasteProfile, TravelMode } from "@/lib/domain/types";
 import { defaultComposition, effectiveComposition } from "@/lib/places/composition";
 import { localizeComposition, mapEmojiContext } from "@/lib/places/locale";
+import { pinMixFrom } from "@/lib/places/pin-mix";
 import { forMembersFromTags } from "@/lib/places/taxonomy";
 import { getGroupPreferences } from "@/lib/profile/group";
 import { listMapEvents, readThreadUrlForUser, recordMcpAction } from "@/lib/ai/activity";
@@ -124,6 +125,14 @@ const sourceInput = z.object({
   title: z.string().optional(),
   snippet: z.string().optional(),
 });
+
+const pinMixInput = z
+  .array(z.object({ key: z.string(), weight: z.number() }))
+  .optional()
+  .describe(
+    "What the pin shows: 1–3 icon slugs whose weights are eighths and add up to 8, each at least 2. Show what the place is and why it was picked, such as museum 4 and family 4 when asked for things to do with kids. Leave it out only when the icon already says both.",
+  );
+const pinReasonInput = z.string().optional().describe("One line on why the pin shows this mix.");
 
 const provenanceInput = z.enum(["own_knowledge", "friend_tip"]).optional();
 
@@ -622,7 +631,7 @@ export function registerViaMxTools(server: McpServer, actor: ToolActor) {
     {
       title: "Add place",
       description:
-        "Save a place onto a list. Pass google_place_id from search_places to copy rating, hours, and coordinates. Always set the best primary icon slug and multi-faceted tags from the AI guide, plus price_level 1–4. Pass sources for each link you used. If this is the traveler's own knowledge, set provenance to own_knowledge. If a friend recommended it, set provenance to friend_tip and friend_name. A place or a note is not saved without one of those.",
+        "Save a place onto a list. Pass google_place_id from search_places to copy rating, hours, and coordinates. Always set the best primary icon slug and multi-faceted tags from the AI guide, plus price_level 1–4, and decide pin_mix from what the traveler asked for. Pass sources for each link you used. If this is the traveler's own knowledge, set provenance to own_knowledge. If a friend recommended it, set provenance to friend_tip and friend_name. A place or a note is not saved without one of those.",
       inputSchema: {
         list_id: z.string(),
         google_place_id: z.string().optional(),
@@ -648,11 +657,14 @@ export function registerViaMxTools(server: McpServer, actor: ToolActor) {
         for_members: z.array(z.string()).optional().describe("Display names this place is mainly for. Stored as for-{name} tags."),
         primary_type: z.string().optional().describe("Google primary type, such as vegan_restaurant."),
         serves_vegetarian_food: z.boolean().optional(),
+        pin_mix: pinMixInput,
+        pin_reason: pinReasonInput,
       },
     },
     async (input) =>
       run(async () => {
         const sources = citedSources(input, [input.research_notes, input.personal_notes].filter(Boolean).join("\n"));
+        const mix = pinMixFrom(input.pin_mix, input.pin_reason);
         const place = await addPlace(repo, userId, {
           listId: input.list_id,
           sources,
@@ -676,13 +688,14 @@ export function registerViaMxTools(server: McpServer, actor: ToolActor) {
           forMembers: input.for_members,
           primaryType: input.primary_type,
           servesVegetarianFood: input.serves_vegetarian_food,
+          composition: mix.composition,
         });
         const list = await repo.getList(place.listId);
         await note("add_place", place.mapId, `Added ${place.name} to ${list?.name ?? "a list"}`, {
           place_id: place.id,
           list_id: place.listId,
         });
-        return place;
+        return mix.problem ? { ...place, pin_mix_problem: mix.problem } : place;
       }),
   );
 
@@ -712,7 +725,7 @@ export function registerViaMxTools(server: McpServer, actor: ToolActor) {
     {
       title: "Bulk add places",
       description:
-        "Save up to 20 places. Each place needs a list_id, either a google_place_id or name, lat, and lng, and sources or a provenance of own_knowledge or friend_tip. Set icon, tags, and price_level on every place.",
+        "Save up to 20 places. Each place needs a list_id, either a google_place_id or name, lat, and lng, and sources or a provenance of own_knowledge or friend_tip. Set icon, tags, and price_level on every place, and decide pin_mix for each one from what the traveler asked for.",
       inputSchema: {
         places: z
           .array(
@@ -741,6 +754,8 @@ export function registerViaMxTools(server: McpServer, actor: ToolActor) {
               for_members: z.array(z.string()).optional(),
               primary_type: z.string().optional(),
               serves_vegetarian_food: z.boolean().optional(),
+              pin_mix: pinMixInput,
+              pin_reason: pinReasonInput,
             }),
           )
           .min(1)
@@ -749,10 +764,12 @@ export function registerViaMxTools(server: McpServer, actor: ToolActor) {
     },
     async (input) =>
       run(async () => {
+        const mixes = input.places.map((place) => pinMixFrom(place.pin_mix, place.pin_reason));
         const places = await bulkAddPlaces(
           repo,
           userId,
-          input.places.map((place) => ({
+          input.places.map((place, index) => ({
+            composition: mixes[index].composition,
             listId: place.list_id,
             sources: citedSources(place, [place.research_notes, place.personal_notes].filter(Boolean).join("\n")),
             googlePlaceId: place.google_place_id,
@@ -785,7 +802,10 @@ export function registerViaMxTools(server: McpServer, actor: ToolActor) {
         await note("bulk_add_places", places[0]?.mapId ?? null, summary, {
           place_ids: places.map((place) => place.id),
         });
-        return places;
+        return places.map((place, index) => {
+          const problem = mixes[index].problem;
+          return problem ? { ...place, pin_mix_problem: problem } : place;
+        });
       }),
   );
 

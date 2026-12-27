@@ -1,4 +1,4 @@
-import { GROUP_RULE, VEGAN_RULE } from "@/lib/ai/planning-rules";
+import { GROUP_RULE, PIN_MIX_RULE, VEGAN_RULE } from "@/lib/ai/planning-rules";
 import { PIN_ICONS, normalizeTags, tagLabel, toPriceLevel } from "@/lib/places/taxonomy";
 
 export type PlaybookScope = "all" | "city" | "trip";
@@ -54,7 +54,7 @@ function standards(): string {
 2. Call \`search_places\` before every \`add_place\` or \`bulk_add_places\`. Save the Google place id, coordinates, address, rating, and hours. Never invent a venue, a star, or a coordinate.
 3. Set one primary \`icon\` slug and every tag that is true. \`price_level\` is 1–4 (£–££££). A cuisine slug can be the icon while \`restaurant\`, \`bar\`, and \`great-cocktails\` stay on the tags.
 4. Write \`research_notes\` in a few practical sentences: why it fits this person, what to order, and whether to book or walk in. Pass \`sources\` for each link, or \`provenance: "own_knowledge"\`, or \`provenance: "friend_tip"\` with \`friend_name\`. A note is not saved without one of those.
-5. When a place is more than one thing, call \`set_place_composition\` with at most 3 slices whose weights are eighths and add up to 8, plus a one-line \`rationale\`. That overrides the suggested mix. A taproom that also serves food is 7 \`pub\` and 1 \`restaurant\`. A fully vegan cuisine is 4 and 4. A national cuisine is the icon slug even at home; the map draws a restaurant or a matching dish when that cuisine is local.`;
+5. ${PIN_MIX_RULE} To change a pin after saving, call \`set_place_composition\` with at most 3 slices whose weights are eighths and add up to 8, plus a one-line \`rationale\`. That overrides the suggested mix. A taproom that also serves food is 7 \`pub\` and 1 \`restaurant\`. A fully vegan cuisine is 4 and 4. A national cuisine is the icon slug even at home; the map draws a restaurant or a matching dish when that cuisine is local.`;
 }
 
 function cuisineIcon(slug: string | undefined) {
@@ -398,7 +398,7 @@ export const PLAYBOOKS: Playbook[] = [
 
 1. Read companions on the taste profile. If they are travelling without children, say so and keep the list short.
 2. Search each kind separately and confirm with \`search_places\`. Prefer hands-on over a gallery that only tolerates children.
-3. Icons: \`icon: "museum"\` for an interactive museum or science centre, \`icon: "park"\` for a park or playground, \`icon: "activity"\` for wildlife, an aquarium, a boat, or a train, \`icon: "restaurant"\` for a meal. A cuisine slug can replace \`restaurant\` when the food is that cuisine.
+3. Icons: \`museum\`, \`science\`, \`playground\`, \`park\`, \`animals\`, \`aquarium\`, \`theme-park\`, \`arcade\`, \`swimming\`, \`boat\`, or \`workshop\`, and \`restaurant\` for a meal. Add \`family\` to the \`pin_mix\`: about half for somewhere made for children, a quarter for somewhere that simply suits them. A cuisine slug can replace \`restaurant\` when the food is that cuisine.
 4. Every save includes the tag \`kid-friendly\`. Add \`iconic\`, \`outdoor-seating\`, \`lunch\`, or \`booking-needed\` when they are true.
 5. Save 5–7. The note should say the age it suits, how long to stay, and why a parent would choose it rather than endure it.`,
         params,

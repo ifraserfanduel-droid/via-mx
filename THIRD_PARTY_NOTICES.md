@@ -80,6 +80,32 @@ Via-MX includes material from the following third-party projects.
 | `play` | U+25B6 ▶ | `2D/svg/emoji_u25b6.svg` |
 | `bird` | U+1F426 🐦 | `2D/svg/emoji_u1f426.svg` |
 | `chat` | U+1F4AC 💬 | `2D/svg/emoji_u1f4ac.svg` |
+| `burger` | U+1F354 🍔 | `2D/svg/emoji_u1f354.svg` |
+| `whisky` | U+1F943 🥃 | `2D/svg/emoji_u1f943.svg` |
+| `landmark` | U+1F3F0 🏰 | `2D/svg/emoji_u1f3f0.svg` |
+| `gallery` | U+1F3A8 🎨 | `2D/svg/emoji_u1f3a8.svg` |
+| `theatre` | U+1F3AD 🎭 | `2D/svg/emoji_u1f3ad.svg` |
+| `cinema` | U+1F3AC 🎬 | `2D/svg/emoji_u1f3ac.svg` |
+| `live-music` | U+1F3B8 🎸 | `2D/svg/emoji_u1f3b8.svg` |
+| `church` | U+26EA ⛪ | `2D/svg/emoji_u26ea.svg` |
+| `science` | U+1F52C 🔬 | `2D/svg/emoji_u1f52c.svg` |
+| `festival` | U+1F3AA 🎪 | `2D/svg/emoji_u1f3aa.svg` |
+| `swimming` | U+1F97D 🥽 | `2D/svg/emoji_u1f97d.svg` |
+| `sports` | U+26BD ⚽ | `2D/svg/emoji_u26bd.svg` |
+| `cycling` | U+1F6B2 🚲 | `2D/svg/emoji_u1f6b2.svg` |
+| `boat` | U+26F5 ⛵ | `2D/svg/emoji_u26f5.svg` |
+| `garden` | U+1F337 🌷 | `2D/svg/emoji_u1f337.svg` |
+| `sauna` | U+2668 ♨️ | `2D/svg/emoji_u2668.svg` |
+| `playground` | U+1F6DD 🛝 | `2D/svg/emoji_u1f6dd.svg` |
+| `animals` | U+1F981 🦁 | `2D/svg/emoji_u1f981.svg` |
+| `aquarium` | U+1F420 🐠 | `2D/svg/emoji_u1f420.svg` |
+| `theme-park` | U+1F3A1 🎡 | `2D/svg/emoji_u1f3a1.svg` |
+| `arcade` | U+1F579 🕹️ | `2D/svg/emoji_u1f579.svg` |
+| `workshop` | U+1F3FA 🏺 | `2D/svg/emoji_u1f3fa.svg` |
+| `market` | U+1F9FA 🧺 | `2D/svg/emoji_u1f9fa.svg` |
+| `dog-friendly` | U+1F436 🐶 | `2D/svg/emoji_u1f436.svg` |
+| `budget` | U+1F3F7 🏷️ | `2D/svg/emoji_u1f3f7.svg` |
+| `sunset` | U+1F305 🌅 | `2D/svg/emoji_u1f305.svg` |
 
 Not derived from Noto artwork:
 

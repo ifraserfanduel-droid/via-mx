@@ -115,6 +115,7 @@ export interface AddPlaceInput {
   servesCocktails?: boolean;
   photoRefs?: PlacePhotoRef[] | null;
   sources?: SourceDraft[] | null;
+  composition?: PlaceComposition | null;
 }
 
 export interface UpdatePlaceInput {
@@ -631,7 +632,7 @@ export async function addPlace(
     isFavorite: false,
     addedBy: ownerId,
     photoRefs: input.photoRefs && input.photoRefs.length > 0 ? input.photoRefs.slice(0, 5) : null,
-    composition: null,
+    composition: input.composition ?? null,
     ...blankPlaceHours(),
     createdAt: stamp,
     updatedAt: stamp,

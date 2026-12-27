@@ -83,7 +83,7 @@ export const FILTER_TAGS: FilterTag[] = [
 
 export const TAG_GROUPS = ["Dietary", "Food & Drink", "Vibe & Occasion", "Setting & Practical", "Meal Time", "Cuisine", "Place Type"] as const;
 
-export const ICON_GROUPS = ["Food", "Drinks", "Places & Activities", "Stay & Practical", "Cuisine"] as const;
+export const ICON_GROUPS = ["Food", "Drinks", "Places & Activities", "Stay & Practical", "Cuisine", "Occasion"] as const;
 
 const iconById = new Map(PIN_ICONS.map((icon) => [icon.id, icon]));
 const tagById = new Map(FILTER_TAGS.map((tag) => [tag.id, tag]));

@@ -10,7 +10,7 @@ export const metadata: Metadata = {
   description: "Contact sheet for the frameless Talavera icon set, beside the emoji each one redraws.",
 };
 
-const GROUPS: IconGroup[] = ["Food", "Drinks", "Places & Activities", "Stay & Practical", "Cuisine", "Interface"];
+const GROUPS: IconGroup[] = ["Food", "Drinks", "Places & Activities", "Stay & Practical", "Cuisine", "Occasion", "Interface"];
 
 /** Sizes the map actually uses: legend 14px, a weight-2 slice of a 56px pin 16px, then 24 and 48. */
 const SIZES = [14, 16, 24, 48] as const;
@@ -94,6 +94,32 @@ const ICON_EMOJI = {
   play: "▶️",
   bird: "🐦",
   chat: "💬",
+  burger: "🍔",
+  whisky: "🥃",
+  landmark: "🏰",
+  gallery: "🎨",
+  theatre: "🎭",
+  cinema: "🎬",
+  "live-music": "🎸",
+  church: "⛪",
+  science: "🔬",
+  festival: "🎪",
+  swimming: "🥽",
+  sports: "⚽",
+  cycling: "🚲",
+  boat: "⛵",
+  garden: "🌷",
+  sauna: "♨️",
+  playground: "🛝",
+  animals: "🦁",
+  aquarium: "🐠",
+  "theme-park": "🎡",
+  arcade: "🕹️",
+  workshop: "🏺",
+  market: "🧺",
+  "dog-friendly": "🐶",
+  budget: "🏷️",
+  sunset: "🌅",
 } as const satisfies Record<IconName, string>;
 
 const POOL: IconName[] = ["pin", "museum", "beach", "coffee"];

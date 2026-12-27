@@ -117,19 +117,30 @@ const TOP_RIGHT = { x: 28, y: 5, width: 23, height: 23, cx: 39.5, cy: 16.5, icon
 const BOTTOM_LEFT = { x: 5, y: 28, width: 23, height: 23, cx: 16.5, cy: 39.5, icon: 14 };
 const BOTTOM_RIGHT = { x: 28, y: 28, width: 23, height: 23, cx: 39.5, cy: 39.5, icon: 14 };
 
+const LEAD = { x: 5, y: 5, width: 28, height: 46, cx: 19, cy: 28, icon: 22 };
+const AFTER_LEAD = { x: 33, y: 5, width: 18, height: 46, cx: 42, cy: 28, icon: 15 };
+
+/** The bigger of two slices gets the wider side from this share of the pin. */
+const LEAD_SHARE = 5 / 8;
+
 /** Most sections a pin can be cut into. */
 export const MAX_PIN_SECTIONS = 4;
 
 /**
- * Straight, pixel-aligned cuts of the pin tile: two halves, a half plus two quarters, or four
+ * Straight, pixel-aligned cuts of the pin tile: two halves, a wide and a narrow side, a half plus two quarters, or four
  * quarters. Sections run biggest first, so give them to slices in descending weight.
  */
-export function splitLayout(count: number): { sections: PinSection[]; dividers: string } {
+export function splitLayout(weights: readonly number[]): { sections: PinSection[]; dividers: string } {
+  const count = weights.length;
   if (count >= 4) {
     return { sections: [TOP_LEFT, TOP_RIGHT, BOTTOM_LEFT, BOTTOM_RIGHT], dividers: "M28 5V51M5 28H51" };
   }
   if (count === 3) {
     return { sections: [LEFT, TOP_RIGHT, BOTTOM_RIGHT], dividers: "M28 5V51M28 28H51" };
+  }
+  const total = weights.reduce((sum, weight) => sum + weight, 0);
+  if (Math.max(...weights) / total >= LEAD_SHARE) {
+    return { sections: [LEAD, AFTER_LEAD], dividers: "M33 5V51" };
   }
   return { sections: [LEFT, RIGHT], dividers: "M28 5V51" };
 }
