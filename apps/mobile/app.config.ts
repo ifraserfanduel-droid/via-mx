@@ -67,11 +67,12 @@ const config: ExpoConfig = {
   icon: "./assets/icon.png",
   ios: {
     supportsTablet: false,
-    buildNumber: "27",
+    buildNumber: "28",
     bundleIdentifier: "com.inactra.viamx",
     usesAppleSignIn: true,
     infoPlist: {
       ITSAppUsesNonExemptEncryption: false,
+      NSPhotoLibraryUsageDescription: "Via-MX only uses your photos if you choose one to attach in an AI chat.",
     },
     privacyManifests: {
       NSPrivacyTracking: false,
