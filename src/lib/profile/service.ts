@@ -208,7 +208,7 @@ export async function saveTaste(actor: Actor, input: SaveTasteInput): Promise<{ 
   const existing = await loadProfile(actor);
   const profile = await persistProfile(actor, {
     homeCity,
-    tasteProfile: normalizeTaste(input.taste),
+    tasteProfile: normalizeTaste({ declinedSuggestions: existing.tasteProfile.declinedSuggestions, ...input.taste }),
     onboardingCompleted: true,
     preferredAi: existing.preferredAi,
     iconMode: existing.iconMode,

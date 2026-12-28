@@ -3,7 +3,7 @@ import { DomainError } from "@/lib/domain/errors";
 export const FREE_MONTHLY_SEARCHES = 50;
 
 /** Ceilings for paid calls the user does not consciously make. Normal use stays well below them. */
-const BACKGROUND_CEILINGS = { autocomplete: 1000, suggestion: 50, enrich: 200 } as const;
+const BACKGROUND_CEILINGS = { autocomplete: 1000, suggestion: 50, enrich: 200, refresh: 200 } as const;
 
 type BackgroundKind = keyof typeof BACKGROUND_CEILINGS;
 type CallKind = "search" | BackgroundKind;

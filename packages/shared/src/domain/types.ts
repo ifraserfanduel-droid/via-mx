@@ -57,6 +57,8 @@ export interface TasteProfile {
   notes: string;
   /** Planning fields this person does not want other trip members' assistants to see. Dietary is always shared. */
   privateFields: string[];
+  /** Taste suggestions they said no to, so they are not asked again. */
+  declinedSuggestions?: string[];
 }
 
 export type TripType = "city" | "beach" | "multi-stop" | "food-wine" | "family" | "adventure" | "weekend";
