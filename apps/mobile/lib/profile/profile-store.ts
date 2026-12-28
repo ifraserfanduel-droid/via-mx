@@ -46,6 +46,12 @@ export async function saveUserProfile(userId: string, profile: UserProfile): Pro
   return saved;
 }
 
+/** The name people on shared trips see. */
+export async function saveDisplayName(userId: string, name: string): Promise<void> {
+  const { error } = await getSupabase().from("profiles").update({ display_name: name }).eq("id", userId);
+  if (error) throw new DomainError("DATABASE", error.message);
+}
+
 export type SaveTasteInput = { homeCity: string; taste: TasteProfile };
 
 export async function savePreferredAi(userId: string, preferredAi: PreferredAi | null): Promise<UserProfile> {

@@ -1,6 +1,10 @@
 import * as Location from "expo-location";
 
+import { withTimeout } from "@/lib/ai/with-timeout";
 import type { CurrentPlace } from "@/lib/maps/local-map";
+
+/** A phone indoors can search for a position forever. */
+const FIND_MS = 12_000;
 
 /** The phone's own name for the city or town at a point. */
 export async function cityNameAt(lat: number, lng: number): Promise<string | null> {
@@ -8,16 +12,20 @@ export async function cityNameAt(lat: number, lng: number): Promise<string | nul
   return address?.city ?? address?.subregion ?? null;
 }
 
-/** Where the person is now. Only shows the permission prompt when `ask` is true. */
-export async function readCurrentPlace(ask: boolean): Promise<CurrentPlace | null> {
+/**
+ * Where the person is now. "always" may show the permission prompt; "if-new" only shows it to
+ * someone who has never answered it, so a refusal is not questioned at every launch.
+ */
+export async function readCurrentPlace(ask: "always" | "if-new"): Promise<CurrentPlace | null> {
   try {
-    const permission = ask
-      ? await Location.requestForegroundPermissionsAsync()
-      : await Location.getForegroundPermissionsAsync();
+    const current = await Location.getForegroundPermissionsAsync();
+    const mayAsk = ask === "always" || current.status === Location.PermissionStatus.UNDETERMINED;
+    const permission = current.granted || !mayAsk ? current : await Location.requestForegroundPermissionsAsync();
     if (!permission.granted) return null;
     const position =
       (await Location.getLastKnownPositionAsync({ maxAge: 10 * 60 * 1000 })) ??
-      (await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }));
+      (await withTimeout(Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }), FIND_MS, null));
+    if (!position) return null;
     const { latitude: lat, longitude: lng } = position.coords;
     return { lat, lng, city: await cityNameAt(lat, lng) };
   } catch {

@@ -41,6 +41,7 @@ import { ConnectAiSheet } from "@/components/connect/ConnectAiSheet";
 import { DiscoverPanel } from "@/components/discover/DiscoverPanel";
 import { MapLegend } from "@/components/map/MapLegend";
 import { RecenterButton } from "@/components/map/RecenterButton";
+import { Onboarding, type SetupAnswers } from "@/components/onboarding/Onboarding";
 import { PlanTab } from "@/components/plan/PlanTab";
 import { TasteSurvey } from "@/components/profile/TasteSurvey";
 import { TripSurvey } from "@/components/profile/TripSurvey";
@@ -56,18 +57,22 @@ import { listOwnedMaps, listPlacePoints, loadAtlasSnapshot, statsForSnapshot } f
 import { createAtlasMutations, type MutationResult } from "@/lib/atlas/mutations";
 import { patchPreferredAi, refreshPlanLegs } from "@/lib/web-api";
 import { ensureHometownMap } from "@/lib/profile/plan-trip";
-import { loadUserProfile, savePreferredAi } from "@/lib/profile/profile-store";
+import { loadUserProfile, saveDisplayName, savePreferredAi, saveTasteProfile } from "@/lib/profile/profile-store";
 import type { AtlasSnapshot, OwnerStats } from "@via-mx/shared/domain/types";
+import { hasAcceptedTerms } from "@/lib/account/terms";
 import { geocodeQuery } from "@/lib/geocode";
 import { cityNameAt, readCurrentPlace } from "@/lib/maps/current-place";
 import { nameCities, placeClusters, type PlacePoint, type SavedCity } from "@/lib/maps/saved-cities";
 import { menuPrompt } from "@/lib/sources/place-menu";
-import { coarsePoint, localMapAt, pickMapId, type CurrentPlace } from "@/lib/maps/local-map";
+import { coarsePoint, kmBetween, localMapAt, pickMapId, SAME_CITY_KM, type CurrentPlace } from "@/lib/maps/local-map";
 import { readDeclinedCity, readLastLocalMap, saveDeclinedCity, saveLastLocalMap } from "@/lib/maps/local-memory";
 import { useAuth } from "@/providers/AuthProvider";
 import { useTheme } from "@/providers/ThemeProvider";
 import { IconModeProvider } from "@/components/icons/paint";
 import { DEFAULT_ICON_MODE } from "@via-mx/shared/icons/mode";
+
+/** Coming back after this long opens the map where you are, like a fresh start. */
+const AWAY_MS = 30 * 60 * 1000;
 
 type JournalTab = "places" | "days" | "plan" | "today" | "visited";
 
@@ -86,6 +91,10 @@ export default function HomeScreen() {
   const [savedCities, setSavedCities] = useState<SavedCity[]>([]);
   const [openCity, setOpenCity] = useState<SavedCity | null>(null);
   const [hereId, setHereId] = useState<string | null>(null);
+  /** Opens this map on the person rather than on its places. */
+  const [hereStart, setHereStart] = useState<{ mapId: string; lat: number; lng: number } | null>(null);
+  const [visit, setVisit] = useState(0);
+  const leftAtRef = useRef<number | null>(null);
   const [snapshot, setSnapshot] = useState<AtlasSnapshot | null>(null);
   const [stats, setStats] = useState<OwnerStats | null>(null);
   const [bootError, setBootError] = useState<string | null>(null);
@@ -101,7 +110,6 @@ export default function HomeScreen() {
   const [peopleOpen, setPeopleOpen] = useState(false);
   const [selectedPersonId, setSelectedPersonId] = useState<string | null>(null);
   const [tasteOpen, setTasteOpen] = useState(false);
-  const [tasteEdit, setTasteEdit] = useState(false);
   const [tripOpen, setTripOpen] = useState(false);
   const [connectOpen, setConnectOpen] = useState(false);
   /** The sheet shows your cities or trips instead of the open map. */
@@ -224,7 +232,6 @@ export default function HomeScreen() {
       lastLocalRef.current ??= lastLocal;
       setProfile(loadedProfile);
       setMaps(loadedMaps);
-      if (!loadedProfile.onboardingCompleted) setTasteOpen(true);
 
       const nextId = pickMapId(loadedMaps, activeMapId, hereRef.current, lastLocalRef.current, todayIso());
       if (!nextId) {
@@ -293,10 +300,17 @@ export default function HomeScreen() {
   // Changes made while the app was in the background were never announced to it.
   useEffect(() => {
     const listener = AppState.addEventListener("change", (state) => {
-      if (state === "active") void catchUp();
+      if (state === "background") leftAtRef.current = Date.now();
+      if (state !== "active") return;
+      void catchUp();
+      if (leftAtRef.current !== null && Date.now() - leftAtRef.current > AWAY_MS && !selectedId) {
+        locatedRef.current = false;
+        setVisit((count) => count + 1);
+      }
+      leftAtRef.current = null;
     });
     return () => listener.remove();
-  }, [catchUp]);
+  }, [catchUp, selectedId]);
 
   // The assistant can still be adding places after its chat is closed.
   const [aiClosedAt, setAiClosedAt] = useState<number | null>(null);
@@ -398,23 +412,29 @@ export default function HomeScreen() {
     ]);
   }
 
-  // Once per visit, and only if location is already allowed: open the map for the city you are in.
+  // Until a new account has a city there is no map to show, so setup takes the whole screen.
+  const needsSetup = profile !== null && (!profile.onboardingCompleted || (maps.length === 0 && !snapshot));
+
+  // Once per visit: open the map where the person is.
   useEffect(() => {
-    if (!user || dataLoading || locatedRef.current || view !== "local" || maps.length === 0) return;
+    if (!user || needsSetup || dataLoading || locatedRef.current || view !== "local" || maps.length === 0) return;
     locatedRef.current = true;
     void (async () => {
-      const here = await readCurrentPlace(false);
+      const here = await readCurrentPlace("if-new");
       if (!here) return;
       hereRef.current = here;
       const found = localMapAt(maps, here);
       setHereId(found);
+      setOpenCity(null);
+      const openId = found ?? activeMapId;
+      if (openId) setHereStart({ mapId: openId, lat: here.lat, lng: here.lng });
       if (found) await selectMap(found, maps);
       else if (here.city && (await readDeclinedCity(user.id)) !== here.city) offerLocalMap(here.city, here);
     })();
-  }, [user, dataLoading, view, maps]);
+  }, [user, needsSetup, dataLoading, view, maps, visit]);
 
   async function openCurrentLocation() {
-    const here = await readCurrentPlace(true);
+    const here = await readCurrentPlace("always");
     if (!here) {
       Alert.alert("Location is off", "Allow location for Via-MX in your phone's settings, or add a city by name.");
       return;
@@ -487,7 +507,6 @@ export default function HomeScreen() {
         break;
       case "closeTaste":
         setTasteOpen(false);
-        setTasteEdit(false);
         break;
       case "closeTrip":
         setTripOpen(false);
@@ -542,7 +561,6 @@ export default function HomeScreen() {
   }
 
   function openProfile() {
-    setTasteEdit(true);
     setTasteOpen(true);
   }
 
@@ -616,6 +634,26 @@ export default function HomeScreen() {
     }
   }
 
+  async function finishSetup({ name, city, point, here, taste }: SetupAnswers) {
+    if (!user || !mutations || !profile) return;
+    // The map keeps the middle of the city, never where the person is standing.
+    const middle = here ? await geocodeQuery(city) : point;
+    const center = middle && kmBetween(middle, point) <= SAME_CITY_KM ? middle : coarsePoint({ ...point, city });
+    const id = await ensureHometownMap(user.id, city, mutations, center);
+    if (name) await saveDisplayName(user.id, name);
+    const saved = profile.onboardingCompleted ? profile : await saveTasteProfile(user.id, { homeCity: city, taste });
+    const loadedMaps = await listOwnedMaps(user.id);
+    // Someone standing in another city is located once the map opens.
+    locatedRef.current = here !== null;
+    hereRef.current = here;
+    if (here) setHereId(id);
+    setOpenCity({ name: city, mapId: id, count: 0, lat: point.lat, lng: point.lng });
+    setView("local");
+    await loadMap(id, loadedMaps.length);
+    setMaps(loadedMaps);
+    setProfile(saved);
+  }
+
   if (!loading && !session) {
     return <Redirect href="/login" />;
   }
@@ -623,12 +661,27 @@ export default function HomeScreen() {
   const iconMode = profile?.iconMode ?? DEFAULT_ICON_MODE;
 
   // Later reloads keep the screen, so the sheet stays where it is.
-  if (loading || (dataLoading && maps.length === 0)) {
+  if (loading || (dataLoading && maps.length === 0 && !profile)) {
     return (
       <IconModeProvider mode={iconMode}>
         <View style={[styles.centered, { backgroundColor: theme.bg }]}>
           <ActivityIndicator color={theme.accent} />
         </View>
+      </IconModeProvider>
+    );
+  }
+
+  if (needsSetup && user) {
+    return (
+      <IconModeProvider mode="coloured">
+        <Onboarding
+          profile={profile}
+          initialName={typeof user.user_metadata.full_name === "string" ? user.user_metadata.full_name : ""}
+          cityOnly={profile.onboardingCompleted}
+          termsAccepted={hasAcceptedTerms(user)}
+          onFinish={finishSetup}
+          onSignOut={() => void signOut()}
+        />
       </IconModeProvider>
     );
   }
@@ -783,7 +836,7 @@ export default function HomeScreen() {
               centerLng={snapshot!.map.centerLng}
               selectedId={selectedId}
               selectedPersonId={selectedPersonId}
-              startAt={openCity?.mapId === snapshot!.map.id ? openCity : null}
+              startAt={[openCity, hereStart].find((start) => start?.mapId === snapshot!.map.id) ?? null}
               draftPin={draftPin}
               tripDays={snapshot!.days}
               tripStops={snapshot!.stops}
@@ -869,7 +922,7 @@ export default function HomeScreen() {
         {view === "local" && !snapshot && !maps.some((map) => map.kind === "hometown") ? (
           <View style={[styles.emptyTrips, { paddingTop: 24 + insets.top }]}>
             <Text style={{ color: theme.muted, fontFamily: "System", textAlign: "center" }}>
-              No cities yet. Start with where you are, or finish your taste profile to add your home city.
+              No cities yet. Start with where you are.
             </Text>
             <Pressable
               onPress={() => void openCurrentLocation()}
@@ -877,9 +930,6 @@ export default function HomeScreen() {
               style={[styles.primaryBtn, { backgroundColor: theme.accent, marginTop: 16 }]}
             >
               <Text style={{ color: theme.accentInk, fontFamily: "PixelifySans_600SemiBold" }}>Use my current location</Text>
-            </Pressable>
-            <Pressable onPress={() => setTasteOpen(true)} style={{ marginTop: 12 }}>
-              <Text style={{ color: theme.accent, fontFamily: "PixelifySans_600SemiBold" }}>Open taste survey</Text>
             </Pressable>
           </View>
         ) : null}
@@ -1292,12 +1342,8 @@ export default function HomeScreen() {
               userId={user.id}
               initialCity={maps.find((map) => map.kind === "hometown")?.destination ?? ""}
               profile={profile ?? emptyProfile()}
-              mode={tasteEdit ? "edit" : "onboarding"}
               onSignOut={() => void signOut()}
-              onClose={() => {
-                setTasteOpen(false);
-                setTasteEdit(false);
-              }}
+              onClose={() => setTasteOpen(false)}
               onSaved={(saved) => void onTasteSaved(saved)}
             />
             <TripSurvey

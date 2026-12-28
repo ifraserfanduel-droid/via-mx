@@ -195,7 +195,7 @@ export const AtlasMap = forwardRef(function AtlasMap({
     void Location.getForegroundPermissionsAsync()
       .then((permission) => setShowsUser(permission.granted))
       .catch(() => undefined);
-  }, []);
+  }, [startAt]);
 
   // Trip stops never fold into a cluster, so the whole route stays readable.
   const stick = useMemo(
