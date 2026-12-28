@@ -14,6 +14,7 @@ import {
   SOURCES_RULE,
   TASTE_SUGGESTION_RULE,
   VEGAN_RULE,
+  PRIVATE_TASTE_RULE,
   WHO_AND_HOW_RULE,
 } from "@/lib/ai/planning-rules";
 import { listPlaybookSummaries } from "@/lib/ai/playbooks";
@@ -59,6 +60,7 @@ export function rulesFor(input: {
     "Carry on in the same turn and always finish with a written reply in the chat.",
     REQUEST_RULE,
     HOURS_RULE,
+    PRIVATE_TASTE_RULE,
     "The taste, dietary list, and dealbreakers below already belong to this request. Apply them without asking the traveler to repeat them, and ask only when something you need is missing.",
   ];
   if (input.kind === "answer" || input.kind === "edit") rules.push(REFRESH_RULE);

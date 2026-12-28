@@ -1,6 +1,7 @@
 import "server-only";
 
 import type { Actor } from "@/lib/auth/context";
+import { withoutCompany } from "@via-mx/shared/ai/via-mx-ask";
 import { withDemoDb } from "@/lib/demo/file-repo";
 import { DomainError } from "@/lib/domain/errors";
 import { isSupabaseConfigured } from "@/lib/env";
@@ -129,7 +130,7 @@ export async function recordPromptLaunch(
     kind: "prompt_launched",
     provider: clip(input.provider, 40),
     summary: clip(input.summary, 240),
-    promptText: clip(input.promptText, 2000),
+    promptText: clip(withoutCompany(input.promptText), 2000),
     toolName: null,
     metadata: {},
     createdAt: new Date().toISOString(),

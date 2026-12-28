@@ -3,7 +3,7 @@ import { test } from "node:test";
 
 import type { ClientMap } from "../domain/types";
 import { customAsk, localInfluencersAsk, viaMxBuiltInSearches } from "./launch.ts";
-import { toggleCompany, withCompany, withSearchLabel } from "./via-mx-ask.ts";
+import { toggleCompany, withCompany, withoutCompany, withSearchLabel } from "./via-mx-ask.ts";
 
 const map = { title: "Edinburgh", destination: null, kind: "hometown", tripBrief: {} } as unknown as ClientMap;
 const trip = { title: "Italy", destination: "Rome", kind: "trip", tripBrief: { stayName: "Hotel Uno" } } as unknown as ClientMap;
@@ -35,6 +35,12 @@ test("who is coming is sent only when it differs from usual", () => {
   assert.equal(withCompany("Ask.", ["As usual"]), "Ask.");
   assert.equal(withCompany("Ask.", ["Just me"]), "Ask. Coming this time: just me.");
   assert.equal(withCompany("Ask.", ["Partner", "Dog"]), "Ask. Coming this time: me and my partner, my dog, nobody else.");
+});
+
+test("who is coming can be removed again for the shared history", () => {
+  for (const coming of [["Just me"], ["Partner"], ["Partner", "Friends", "Kids", "Dog"]]) {
+    assert.equal(withoutCompany(withSearchLabel(withCompany("Ask.", coming), "Eat")), "Ask. Search: Eat.");
+  }
 });
 
 test("as usual and just me stand alone, and the rest combine", () => {

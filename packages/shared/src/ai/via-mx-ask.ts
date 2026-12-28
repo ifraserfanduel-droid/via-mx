@@ -22,6 +22,11 @@ export function withCompany(prompt: string, coming: readonly string[]): string {
   return coming.includes("Just me") ? `${prompt.trimEnd()} Coming this time: just me.` : prompt;
 }
 
+/** Everyone on a shared map can read its AI history, so who came along is removed before a question is stored. */
+export function withoutCompany(prompt: string): string {
+  return prompt.replace(/ Coming this time: (?:just me|me and [a-z, ]+, nobody else)\./g, "");
+}
+
 /** "As usual" and "Just me" stand alone; the rest combine. Nothing chosen means as usual. */
 export function toggleCompany(current: readonly string[], option: string): string[] {
   if (option === AS_USUAL || (current.length === 1 && current[0] === option)) return [AS_USUAL];

@@ -1,3 +1,4 @@
+import { withoutCompany } from "@via-mx/shared/ai/via-mx-ask";
 import { getActorForRequest } from "@/lib/auth/context";
 import { listMapEvents, readThreadUrlForUser, recordPromptLaunch } from "@/lib/ai/activity";
 import { isPreferredAi } from "@/lib/ai/launch";
@@ -34,7 +35,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   const summary =
     typeof body?.summary === "string" && body.summary.trim()
       ? body.summary.trim()
-      : promptText.replace(/\s+/g, " ").slice(0, 140);
+      : withoutCompany(promptText).replace(/\s+/g, " ").slice(0, 140);
   if (!isPreferredAi(provider)) {
     return Response.json({ error: "Choose Claude, ChatGPT, or Grok." }, { status: 400 });
   }
