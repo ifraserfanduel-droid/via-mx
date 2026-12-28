@@ -6,6 +6,7 @@ import {
   buildSourceGuidedAsk,
   primaryIntentSearches,
 } from "./source-guided-ask";
+import { viaMxAsk } from "./via-mx-ask";
 
 export type { PreferredAi };
 
@@ -21,8 +22,6 @@ export interface AiEventJson {
 }
 
 export const PREFERRED_AIS: PreferredAi[] = ["claude", "chatgpt", "grok", "gemini"];
-
-const CLOSER = "Read get_ai_guide and get_user_profile first, then search_places before you pin anything. Do it all in one reply without waiting for me, and finish with a written answer.";
 
 export function isPreferredAi(value: string): value is PreferredAi {
   return value === "claude" || value === "chatgpt" || value === "grok" || value === "gemini";
@@ -42,37 +41,34 @@ export function prefilledChatUrl(provider: PreferredAi, prompt: string): string 
 
 /** Opening text for a free question, so the assistant knows to use the Via-MX connector. */
 export function connectorStarter(map: ClientMap): string {
-  const name = map.title.trim() || "this map";
-  return `Use the Via-MX connector (MCP) with my map "${name}". Read get_ai_guide and get_user_profile first. If I have not added a question, ask me what I would like to know. `;
+  return `${viaMxAsk(map, "if I have not added a question, ask me what I would like to know.")} `;
 }
 
 /** A complete first question, offered as soon as an assistant is connected. It only reads the map. */
 export function firstQuestion(map: ClientMap): string {
-  const name = map.title.trim() || "this map";
-  return `Use the Via-MX connector (MCP) with my map "${name}". Read get_ai_guide and get_user_profile first. Then tell me what is already on the map and suggest three places I would like that are not on it yet. Do not add anything until I say so.`;
+  return viaMxAsk(
+    map,
+    "tell me what is already on the map and suggest three places I would like that are not on it yet. Do not add anything until I say so.",
+  );
 }
 
-/** Trip / city shortcuts that still use playbooks or lighter prompts (not primary food intents). */
+/** Trip / city shortcuts that sit beside the Eat, Drink and similar searches. */
 export function quickAsks(map: ClientMap): { label: string; prompt: string }[] {
-  const name = map.title.trim() || "this map";
-  const place = map.destination?.trim() || name;
-  const opener = `Using my Via-MX map "${name}"`;
+  const place = map.destination?.trim() || map.title.trim() || "this map";
   if (map.kind === "trip") {
     const stay = map.tripBrief.stayName?.trim();
     return [
       {
         label: "Build itinerary",
-        prompt: `${opener}, build a day-by-day itinerary for ${place} with trip days and stops that fit my Taste Profile.\n${CLOSER}`,
+        prompt: viaMxAsk(map, `build a day-by-day itinerary for ${place}.`),
       },
       {
         label: "Local bars",
-        prompt: `${opener}, suggest local bars in ${place} that match my Taste Profile and pin them to a Bars list.\n${CLOSER}`,
+        prompt: viaMxAsk(map, `find local bars in ${place} and add them to a Bars list.`),
       },
       {
         label: "Near my stay",
-        prompt: stay
-          ? `${opener}, suggest walkable spots near ${stay} and pin them on this map.\n${CLOSER}`
-          : `${opener}, suggest walkable spots near where I am staying and pin them on this map.\n${CLOSER}`,
+        prompt: viaMxAsk(map, `find walkable spots near ${stay || "where I am staying"} and add them to the map.`),
       },
     ];
   }
@@ -83,7 +79,7 @@ export function quickAsks(map: ClientMap): { label: string; prompt: string }[] {
     },
     {
       label: "Weekend ideas",
-      prompt: `${opener}, suggest a relaxed weekend of spots in ${place} that match my Taste Profile and pin them on this map.\n${CLOSER}`,
+      prompt: viaMxAsk(map, `find spots for a relaxed weekend in ${place} and add them to the map.`),
     },
   ];
 }

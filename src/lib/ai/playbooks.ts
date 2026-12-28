@@ -1,4 +1,4 @@
-import { GROUP_RULE, PIN_MIX_RULE, VEGAN_RULE } from "@/lib/ai/planning-rules";
+import { GROUP_RULE, MENU_RULE, PIN_MIX_RULE, PLACE_NOTE_RULE, SOURCES_RULE, VEGAN_RULE } from "@/lib/ai/planning-rules";
 import { PIN_ICONS, normalizeTags, tagLabel, toPriceLevel } from "@/lib/places/taxonomy";
 
 export type PlaybookScope = "all" | "city" | "trip";
@@ -50,10 +50,10 @@ function city(params?: PlaybookParams): string {
 function standards(): string {
   return `## How to save a place
 
-1. Call \`get_user_profile\` and \`get_map\` before you add anything. ${GROUP_RULE} ${VEGAN_RULE} Skip a place the map already has.
-2. Call \`search_places\` before every \`add_place\` or \`bulk_add_places\`. Save the Google place id, coordinates, address, rating, and hours. Never invent a venue, a star, or a coordinate.
+1. Call \`start_request\`, or \`get_user_profile\` and \`get_map\` if you do not have it, before you add anything. ${GROUP_RULE} ${VEGAN_RULE} Skip a place the map already has.
+2. Call \`search_places\` before every \`add_place\` or \`bulk_add_places\`. Save the Google place id, coordinates, address, rating, and hours. Never invent a coordinate. ${SOURCES_RULE}
 3. Set one primary \`icon\` slug and every tag that is true. \`price_level\` is 1–4 (£–££££). A cuisine slug can be the icon while \`restaurant\`, \`bar\`, and \`great-cocktails\` stay on the tags.
-4. Write \`research_notes\` in a few practical sentences: why it fits this person, what to order, and whether to book or walk in. Pass \`sources\` for each link, or \`provenance: "own_knowledge"\`, or \`provenance: "friend_tip"\` with \`friend_name\`. A note is not saved without one of those.
+4. ${PLACE_NOTE_RULE} ${MENU_RULE} Pass \`sources\` for each link, or \`provenance: "own_knowledge"\`, or \`provenance: "friend_tip"\` with \`friend_name\`. A note is not saved without one of those.
 5. ${PIN_MIX_RULE} To change a pin after saving, call \`set_place_composition\` with at most 3 slices whose weights are eighths and add up to 8, plus a one-line \`rationale\`. That overrides the suggested mix. A taproom that also serves food is 7 \`pub\` and 1 \`restaurant\`. A fully vegan cuisine is 4 and 4. A national cuisine is the icon slug even at home; the map draws a restaurant or a matching dish when that cuisine is local.`;
 }
 

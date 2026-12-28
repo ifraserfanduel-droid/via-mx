@@ -1,4 +1,5 @@
 import type { ClientMap } from "../domain/types";
+import { viaMxAsk } from "./via-mx-ask";
 
 export type SourceGuidedIntent =
   | "eat"
@@ -17,13 +18,14 @@ export type CityHintKey = "new-york" | "london" | "mexico-city" | "los-angeles" 
 export type IntentSpec = {
   label: string;
   intentPhrase: string;
-  /** Extra nuance shown in parentheses in the Intent section (not appended inline). */
+  /** Extra nuance shown in parentheses. */
   intentDetail?: string;
+  /** Suggested list for the places this search adds. */
   listHint: string;
   iconTags?: string[];
 };
 
-const INTENT_SPECS: Record<SourceGuidedIntent, IntentSpec> = {
+export const INTENT_SPECS: Record<SourceGuidedIntent, IntentSpec> = {
   eat: {
     label: "Eat",
     intentPhrase: "the best places to eat",
@@ -121,6 +123,7 @@ export function sourceGuidanceFor(cityKey: CityHintKey, intent: SourceGuidedInte
       categories: [
         social,
         "Local food writers and neighborhood accounts that focus on this city.",
+        "Only add places backed by a post or video you actually found, and cite it.",
         google,
       ],
       specialists: [],
@@ -200,81 +203,17 @@ export function sourceGuidanceFor(cityKey: CityHintKey, intent: SourceGuidedInte
   return base;
 }
 
-export function mapPlaceContext(map: ClientMap): { mapName: string; destination: string; stay?: string; areaNote: string } {
+export function mapPlaceContext(map: Pick<ClientMap, "title" | "destination">): { mapName: string; destination: string } {
   const mapName = map.title.trim() || "this map";
-  const destination = map.destination?.trim() || mapName;
-  const stay = map.kind === "trip" ? map.tripBrief.stayName?.trim() : undefined;
-  const areaBits = [destination];
-  if (stay) areaBits.push(`near stay: ${stay}`);
-  return {
-    mapName,
-    destination,
-    stay,
-    areaNote: areaBits.join(" · "),
-  };
+  return { mapName, destination: map.destination?.trim() || mapName };
 }
-
-const WORKFLOW = `## What to do
-
-1. Call get_ai_guide, get_user_profile, and get_map on my Via-MX map first. Respect my Taste Profile and dietary needs (${"{{DIETARY}}"}use get_user_profile for specifics). Reading these is only preparation: carry on with the steps below in the same reply, without waiting for me to say go on.
-2. Prefer places that **two or more** trusted source types agree on. When sources conflict, say so in the note and prefer the stronger evidence.
-3. For **every** place you pin: call search_places and verify name, address, and coordinates before add_place or bulk_add_places. Never invent venues, scores, or awards.
-4. Pin to a suitable list (for example "{{LIST}}") with sources on each place: link, creator handle or publication, score or award when applicable, and a short note on what was said.
-5. If a place is already on the map, skip it or add the new source to research_notes — do not duplicate pins.
-6. If you only see a place inside a TikTok/Instagram preview and cannot open the post, you may list it with provenance but mark it **unconfirmed** in research_notes until search_places backs it.
-7. Always finish with a written answer in this chat: a short summary of what you added and why (sources used, any gaps).`;
 
 export function buildSourceGuidedAsk(map: ClientMap, intent: SourceGuidedIntent): string {
   const spec = INTENT_SPECS[intent];
-  const ctx = mapPlaceContext(map);
-  const cityKey = normalizeCityHintKey(ctx.destination, map.title);
-  const guidance = sourceGuidanceFor(cityKey, intent);
-
-  const intentTail = spec.intentDetail ? ` (${spec.intentDetail})` : "";
-  const intentBlock = `## Intent\nFind ${spec.intentPhrase}${intentTail} for someone using Via-MX map "${ctx.mapName}".`;
-
-  const placeBlock = `## Place\nFocus on **${ctx.destination}**${ctx.stay ? ` (staying near **${ctx.stay}** when distance matters)` : ""}. Use the map destination and trip brief — not a generic guidebook city.`;
-
-  const sourceLines = [
-    "## Trusted sources (look up current results)",
-    "Use these source **types** and any **starting hints** below — rankings and winners change; always verify the latest lists and posts.",
-    ...guidance.categories.map((c) => `- ${c}`),
-  ];
-  if (guidance.specialists.length) {
-    sourceLines.push("", "**Starting hints for this city and intent (verify, do not quote from memory):**");
-    sourceLines.push(...guidance.specialists.map((s) => `- ${s}`));
-  }
-
-  const workflow = WORKFLOW.replace("{{LIST}}", spec.listHint).replace(
-    "{{DIETARY}}",
-    "",
-  );
-
-  if (intent === "local-influencers") {
-    sourceLines.push(
-      "",
-      "Only pin places backed by a social source you actually found. Skip anything without a cited post or video.",
-    );
-  }
-
-  if (intent === "hidden-gems") {
-    sourceLines.push(
-      "",
-      `Call get_playbook("hidden-gems", { map_name: "${ctx.mapName}" }) first and follow it for icons, tags (hidden-gem, local-favourite) and note style.`,
-    );
-  }
-
-  return [
-    `Using my Via-MX map "${ctx.mapName}", help me find ${spec.intentPhrase}${intentTail}.`,
-    "",
-    intentBlock,
-    "",
-    placeBlock,
-    "",
-    sourceLines.join("\n"),
-    "",
-    workflow,
-  ].join("\n");
+  const { mapName, destination } = mapPlaceContext(map);
+  const where = destination === mapName ? "" : ` in ${destination}`;
+  const detail = spec.intentDetail ? ` (${spec.intentDetail})` : "";
+  return viaMxAsk(map, `find ${spec.intentPhrase}${where}${detail} and add them to the map.`);
 }
 
 export function primaryIntentSearches(map: ClientMap): { label: string; prompt: string }[] {
@@ -285,52 +224,26 @@ export function primaryIntentSearches(map: ClientMap): { label: string; prompt: 
   }));
 }
 
-const CUSTOM_INTENT_RULES: { pattern: RegExp; intent: SourceGuidedIntent }[] = [
-  { pattern: /\bpizza\b/i, intent: "pizza" },
-  { pattern: /\bburger(s)?\b/i, intent: "burgers" },
-  { pattern: /\btaco(s)?\b/i, intent: "eat" },
-  { pattern: /\bauthentic\b|\blocal food\b|\bwhere locals\b/i, intent: "hidden-gems" },
-  { pattern: /\bdate night\b|\bromantic\b|\banniversary\b/i, intent: "date-night" },
-  { pattern: /\bcoffee\b|\bcaf[eé]\b|\bbaker(y|ies)\b/i, intent: "coffee" },
-  { pattern: /\binfluencer(s)?\b|\btiktok\b|\binstagram\b/i, intent: "local-influencers" },
+/** First match wins, so the narrower intents come before the broad ones. */
+const INTENT_RULES: { pattern: RegExp; intent: SourceGuidedIntent }[] = [
+  { pattern: /\binfluencers?\b|\bcreators?\b|\btiktok\b|\binstagram\b/i, intent: "local-influencers" },
+  { pattern: /\bpizzas?\b|\bpizzerias?\b/i, intent: "pizza" },
+  { pattern: /\bburgers?\b/i, intent: "burgers" },
+  { pattern: /\bdate[- ]nights?\b|\bromantic\b|\banniversary\b/i, intent: "date-night" },
+  { pattern: /\bauthentic\b|\blocal food\b|\bwhere locals\b|\bhidden gems?\b|\btourist trail\b|\blocal favou?rites?\b/i, intent: "hidden-gems" },
+  { pattern: /\bbars?\b|\bpubs?\b|\bcocktails?\b|\bwines?\b|\bdrinks?\b/i, intent: "drink" },
+  { pattern: /\bcoffees?\b|\bcaf[eé]s?(?![\p{L}])|\bbaker(?:y|ies)\b/iu, intent: "coffee" },
+  { pattern: /\bmuseums?\b|\bgaller(?:y|ies)\b|\bsights?\b|\bsightseeing\b|\bactivit(?:y|ies)\b|\bthings to do\b|\bwalks?\b|\bmarkets?\b/i, intent: "things-to-do" },
+  { pattern: /\btacos?\b|\beat(?:ing)?\b|\bfood\b|\brestaurants?\b|\bbreakfast\b|\bbrunch\b|\blunch\b|\bdinner\b/i, intent: "eat" },
 ];
 
 export function inferSourceGuidedIntent(text: string): SourceGuidedIntent | null {
-  const trimmed = text.trim();
-  if (!trimmed) return null;
-  for (const rule of CUSTOM_INTENT_RULES) {
-    if (rule.pattern.test(trimmed)) return rule.intent;
-  }
-  return null;
+  return INTENT_RULES.find((rule) => rule.pattern.test(text))?.intent ?? null;
 }
 
-/** Wrap a free-text ask with place + source guidance when we can infer food intent. */
+/** The person's own words, sent as typed. The server works out how to handle them. */
 export function buildCustomSourceGuidedAsk(map: ClientMap, text: string): string {
   const request = text.trim().replace(/\s+/g, " ");
-  if (/^using my via-mx map/i.test(request)) return request;
-
-  const inferred = inferSourceGuidedIntent(request);
-  if (inferred) {
-    const base = buildSourceGuidedAsk(map, inferred);
-    const sentence = /^[a-z]/.test(request) ? request : request.charAt(0).toLowerCase() + request.slice(1);
-    const tacoExtra = /\btaco(s)?\b/i.test(request)
-      ? `\nPrioritize taquerías and taco specialists for ${mapPlaceContext(map).destination}; include taco-focused creators and local guides.`
-      : "";
-    return `${base}\n\n## My question\n${sentence}${tacoExtra}`;
-  }
-
-  const ctx = mapPlaceContext(map);
-  const cityKey = normalizeCityHintKey(ctx.destination, map.title);
-  const guidance = sourceGuidanceFor(cityKey, "eat");
-  return [
-    `Using my Via-MX map "${ctx.mapName}", ${request.charAt(0).toLowerCase() + request.slice(1)}`,
-    "",
-    `## Place\n${ctx.areaNote}`,
-    "",
-    "## Sources",
-    "Look up current local critics, awards, and creator posts relevant to this question. Verify every pin with search_places.",
-    ...guidance.specialists.slice(0, 2).map((s) => `- ${s}`),
-    "",
-    WORKFLOW.replace("{{LIST}}", "Saved places").replace("{{DIETARY}}", ""),
-  ].join("\n");
+  if (/^us(?:ing my|e the) via-mx (?:map|connector)/i.test(request)) return request;
+  return viaMxAsk(map, request);
 }

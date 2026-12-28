@@ -56,6 +56,7 @@ const expectedTools = [
   "search_places",
   "set_map_sharing",
   "set_place_composition",
+  "start_request",
   "swap_stop_options",
   "update_list",
   "update_map",
@@ -395,7 +396,7 @@ async function main() {
   const museumMd = (await callTool(key, 24, "get_playbook", { slug: "museums-and-culture" })).content[0].text;
   assert(museumMd.includes('icon: "museum"') && museumMd.includes("booking-needed"), "museums playbook");
   const familyMd = (await callTool(key, 25, "get_playbook", { slug: "family-and-kids" })).content[0].text;
-  assert(familyMd.includes("kid-friendly") && familyMd.includes('icon: "activity"'), "family playbook");
+  assert(familyMd.includes("kid-friendly") && familyMd.includes("playground"), "family playbook");
   const routeMd = (await callTool(key, 26, "get_playbook", { slug: "multi-stop-trip", map_name: "Rome → Florence" })).content[0].text;
   assert(routeMd.includes("trip_brief.stops") && routeMd.includes("chronological order"), "multi-stop playbook");
   const ideas = await (await fetch(`${base}/api/places/suggestions?destination=Rome&tripType=city`)).json();
@@ -473,6 +474,27 @@ async function main() {
     ).content[0].text,
   );
   assert(mexican.some((place) => place.icon === "mexican" && place.name === "El Cartel"), "mexican flag place missing");
+  const question = (await callTool(key, 28, "start_request", { request: "is Hendersons open today?", kind: "answer", map_name: "Edinburgh" })).content[0].text;
+  assert(question.includes("hoursToday") && question.includes("Hendersons"), "start_request is missing the hours rule or the map");
+  assert(!question.includes("pin_mix"), "a question should not carry the pinning rules");
+  const search = (await callTool(key, 29, "start_request", { request: "find dinner", kind: "find", map_id: tulumMap.id })).content[0].text;
+  assert(search.includes('"dietary"') && search.includes("more than one member") && search.includes("Menu:"), "start_request find rules are incomplete");
+  const unknown = (await callTool(key, 30, "start_request", { request: "find bars", kind: "find", map_name: "Atlantis" })).content[0].text;
+  assert(unknown.includes("No single map matches") && unknown.includes("Tulum"), "an unknown map should list the maps");
+  const again = vegan.find((place) => place.name === "Hendersons");
+  const repeat = {
+    list_id: again.listId,
+    google_place_id: again.googlePlaceId,
+    research_notes: "Smoke test note.",
+    sources: [{ type: "blog", url: "https://example.com/hendersons", title: "Example" }],
+  };
+  const countPlaces = async () => JSON.parse((await callTool(key, 31, "list_places", { map_id: edinburghMap.id })).content[0].text).length;
+  const before = await countPlaces();
+  const single = JSON.parse((await callTool(key, 32, "add_place", repeat)).content[0].text);
+  const bulk = JSON.parse((await callTool(key, 33, "bulk_add_places", { places: [repeat] })).content[0].text);
+  assert(single.already_on_map && single.id === again.id && bulk[0].already_on_map, "a saved place was not recognised");
+  assert((await countPlaces()) === before, "adding a saved place again made a duplicate pin");
+
   const mapDetails = JSON.parse((await callTool(key, 12, "get_map", { map_id: tulumMap.id })).content[0].text);
   assert(Array.isArray(mapDetails.ai_events), "get_map missing ai_events");
   assert(mapDetails.ai_thread_url === "https://claude.ai/chat/demo", "get_map missing the saved thread");
