@@ -4,7 +4,7 @@ import type { SourceDraft, SourceType } from "@/lib/domain/types";
 import { canonicalSourceUrl } from "@/lib/sources/link";
 
 export const MISSING_SOURCE_MESSAGE =
-  'Pass sources: [{ type, url, author_handle, snippet }] for each link you used. If this is the traveler\'s own knowledge, set provenance to "own_knowledge". If a friend recommended it, set provenance to "friend_tip" and friend_name to their first name. A place or a note is not saved without one of those.';
+  'Pass sources: [{ type, url, author_handle, snippet }] for each link you used. If the Google listing is all you have, pass type "google" with the googleMapsUrl from search_places. If this is the traveler\'s own knowledge, set provenance to "own_knowledge". If a friend recommended it, set provenance to "friend_tip" and friend_name to their first name. A place or a note is not saved without one of those.';
 
 const TYPES: SourceType[] = ["google", "x", "reddit", "instagram", "tiktok", "youtube", "blog", "friend", "ai_client"];
 

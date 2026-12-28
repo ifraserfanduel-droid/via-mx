@@ -29,8 +29,8 @@ test("background calls have their own ceilings and report when they are used up"
     calls.push([limit, kind]);
     return false;
   };
-  for (const kind of ["autocomplete", "suggestion", "enrich"] as const) {
+  for (const kind of ["autocomplete", "suggestion", "enrich", "refresh"] as const) {
     assert.equal(await allowBackgroundCall("user-1", kind, consume), false);
   }
-  assert.deepEqual(calls, [[1000, "autocomplete"], [50, "suggestion"], [200, "enrich"]]);
+  assert.deepEqual(calls, [[1000, "autocomplete"], [50, "suggestion"], [200, "enrich"], [200, "refresh"]]);
 });

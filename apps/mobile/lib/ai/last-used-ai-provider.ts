@@ -1,6 +1,6 @@
 import * as SecureStore from "expo-secure-store";
 
-import { isPreferredAi, type PreferredAi } from "@via-mx/shared/ai/launch";
+import { isOfferedAi, type PreferredAi } from "@via-mx/shared/ai/launch";
 
 import { lastUsedAiProviderStorageKey, logSecureStoreError } from "./secure-store-key";
 
@@ -9,7 +9,7 @@ const STORAGE_KEY = lastUsedAiProviderStorageKey();
 export async function getLastUsedAiProvider(): Promise<PreferredAi> {
   try {
     const raw = await SecureStore.getItemAsync(STORAGE_KEY);
-    if (raw && isPreferredAi(raw)) return raw;
+    if (isOfferedAi(raw)) return raw;
   } catch (error) {
     logSecureStoreError("getItem", STORAGE_KEY, error);
   }

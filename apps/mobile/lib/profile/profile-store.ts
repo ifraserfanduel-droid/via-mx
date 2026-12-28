@@ -65,7 +65,7 @@ export async function saveTasteProfile(userId: string, input: SaveTasteInput): P
   return saveUserProfile(userId, {
     ...existing,
     homeCity,
-    tasteProfile: normalizeTaste(input.taste),
+    tasteProfile: normalizeTaste({ declinedSuggestions: existing.tasteProfile.declinedSuggestions, ...input.taste }),
     onboardingCompleted: true,
   });
 }

@@ -52,8 +52,8 @@ test("the server recognises every button from its short prompt", () => {
 });
 
 test("a save lists only what is missing", () => {
-  const done = { icon: "museum", priceLevel: 1, researchNotes: "Free entry.", tags: ["museum"] };
+  const done = { googlePlaceId: "g", icon: "museum", priceLevel: 1, researchNotes: "Free entry.", tags: ["museum"] };
   assert.deepEqual(stillNeeded(done), []);
   assert.equal(stillNeeded({ ...done, tags: ["restaurant"] }).length, 1);
-  assert.equal(stillNeeded({ icon: null, priceLevel: null, researchNotes: null, tags: ["restaurant"] }).length, 4);
+  assert.equal(stillNeeded({ googlePlaceId: null, icon: null, priceLevel: null, researchNotes: null, tags: ["restaurant"] }).length, 5);
 });

@@ -8,8 +8,10 @@ import {
   MENU_RULE,
   PIN_MIX_RULE,
   PLACE_NOTE_RULE,
+  REFRESH_RULE,
   REQUEST_RULE,
   SOURCES_RULE,
+  TASTE_SUGGESTION_RULE,
   VEGAN_RULE,
 } from "@/lib/ai/planning-rules";
 import { listPlaybookSummaries } from "@/lib/ai/playbooks";
@@ -48,6 +50,7 @@ export function rulesFor(input: {
   shared: boolean;
   canEdit: boolean;
   dietary: readonly string[];
+  suggestsTaste?: boolean;
 }): string {
   const adds = input.kind === "find" || input.kind === "plan" || input.kind === "edit";
   const rules = [
@@ -56,6 +59,7 @@ export function rulesFor(input: {
     HOURS_RULE,
     "The taste, dietary list, and dealbreakers below already belong to this request. Apply them without asking the traveler to repeat them, and ask only when something you need is missing.",
   ];
+  if (input.kind === "answer" || input.kind === "edit") rules.push(REFRESH_RULE);
   if (!input.canEdit) rules.push("The traveler can only view this map. Do not try to change it.");
   if (input.kind === "find" || input.kind === "plan") {
     rules.push(
@@ -66,7 +70,7 @@ export function rulesFor(input: {
   }
   if (adds || input.kind === "log_visit") {
     rules.push(
-      "Call search_places before you add a place, and pass its googlePlaceId. Use an existing list when one fits. Every place and note needs sources, or provenance own_knowledge or friend_tip. When a save returns still_needed, finish those items before you reply.",
+      "Call search_places before you add a place, and pass its googlePlaceId. Use an existing list when one fits. Every place and note needs sources, or provenance own_knowledge or friend_tip. If you found nothing better, the place's googleMapsUrl counts as a source of type google; say in the note that only Google backs it. When a save returns still_needed, finish those items before you reply.",
     );
   }
   if (adds) {
@@ -83,6 +87,7 @@ export function rulesFor(input: {
     rules.push("Call mark_visited with their notes, the date, and is_favorite when they loved it. Check it is the place they mean first.");
   }
   if (adds) rules.push("Close with a short summary: what you added and why, the sources you used, and any gaps.");
+  if (input.suggestsTaste) rules.push(TASTE_SUGGESTION_RULE);
   return rules.join("\n\n");
 }
 
@@ -110,11 +115,12 @@ export function mapDigest(snapshot: Pick<AtlasSnapshot, "lists" | "places">) {
 }
 
 /** What a saved place still lacks. Returned with every save, so the gaps are seen whichever assistant is used. */
-export function stillNeeded(place: Pick<PlaceRecord, "tags" | "priceLevel" | "icon" | "researchNotes">): string[] {
+export function stillNeeded(place: Pick<PlaceRecord, "tags" | "priceLevel" | "icon" | "researchNotes" | "googlePlaceId">): string[] {
   const needs: string[] = [];
+  if (!place.googlePlaceId) needs.push("This pin has no Google match, so its position and hours are unverified. Tell the traveler, or find it with search_places and save that result instead.");
   if (!place.icon) needs.push("Set icon with update_place.");
   if (place.priceLevel == null) needs.push("Set price_level 1–4 with update_place, if you can confirm it.");
   if (!place.researchNotes) needs.push("Add research_notes with update_place: why it fits, what to order, and the typical price per person.");
-  if (servesFood(place)) needs.push('Save the current menu with add_place_note, starting the body with "Menu:". Skip it if you cannot find one.');
+  if (servesFood(place)) needs.push('Call find_menu, then save the menu with add_place_note, starting the body with "Menu:". Skip it if you cannot find one.');
   return needs;
 }

@@ -3,6 +3,7 @@ import "server-only";
 import type { SourceType } from "@/lib/domain/types";
 
 import { canonicalSourceUrl, classifyLink } from "@/lib/sources/link";
+import { followPublicLink } from "@/lib/sources/public-page";
 
 export interface LinkPreview {
   url: string;
@@ -52,20 +53,9 @@ export async function previewLink(raw: string): Promise<LinkPreview> {
 }
 
 async function follow(url: string): Promise<{ finalUrl: string; html: string }> {
-  try {
-    const response = await fetch(url, {
-      redirect: "follow",
-      headers: { "User-Agent": "ViaMX/1.0 (+https://via-mx.vercel.app)", Accept: "text/html,application/json" },
-      signal: AbortSignal.timeout(5000),
-    });
-    const finalUrl = canonicalSourceUrl(response.url) ?? url;
-    const type = response.headers.get("content-type") ?? "";
-    if (!response.ok || !type.includes("html")) return { finalUrl, html: "" };
-    const html = (await response.text()).slice(0, 80_000);
-    return { finalUrl, html };
-  } catch {
-    return { finalUrl: url, html: "" };
-  }
+  const page = await followPublicLink(url);
+  if (!page) return { finalUrl: url, html: "" };
+  return { finalUrl: canonicalSourceUrl(page.url) ?? url, html: page.body.slice(0, 80_000) };
 }
 
 async function oembed(

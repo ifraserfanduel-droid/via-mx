@@ -1,3 +1,4 @@
+import { isOfferedAi } from "@/lib/ai/launch";
 import { parseIconMode } from "@/lib/icons/mode";
 import type { PreferredAi, TasteProfile, TripBrief, TripPoint, TripStop, TripType, UserProfile } from "../domain/types";
 
@@ -70,7 +71,7 @@ export function emptyProfile(): UserProfile {
 }
 
 export function normalizePreferredAi(value: unknown): PreferredAi | null {
-  return value === "claude" || value === "chatgpt" || value === "grok" || value === "gemini" ? value : null;
+  return isOfferedAi(value) ? value : null;
 }
 
 export function emptyTripBrief(): TripBrief {
@@ -102,6 +103,9 @@ function clip(value: unknown, max: number): string {
 export function normalizeTaste(value: unknown): TasteProfile {
   const raw = value && typeof value === "object" ? (value as Record<string, unknown>) : {};
   const dietary = pickStrings(raw.dietary, DIETARY, DIETARY.length);
+  const declinedSuggestions = Array.isArray(raw.declinedSuggestions)
+    ? [...new Set(raw.declinedSuggestions.map((item) => clip(item, 60)).filter(Boolean))].slice(0, 40)
+    : [];
   return {
     dietary: dietary.includes("None") ? ["None"] : dietary,
     foodVibe: pickStrings(raw.foodVibe, FOOD_VIBES, FOOD_VIBES.length),
@@ -114,6 +118,7 @@ export function normalizeTaste(value: unknown): TasteProfile {
     dealbreakers: clip(raw.dealbreakers, 500),
     notes: clip(raw.notes, 500),
     privateFields: pickStrings(raw.privateFields, PRIVATE_FIELDS, PRIVATE_FIELDS.length),
+    ...(declinedSuggestions.length > 0 ? { declinedSuggestions } : {}),
   };
 }
 

@@ -16,15 +16,14 @@ import type {
   TripDayRecord,
 } from "@/lib/domain/types";
 import { lookupExternalPlace, searchPlaces } from "@/lib/google/places";
-import { spendPlaceSearch } from "@/lib/places/allowance";
-import { parseWeekdayHours } from "@/lib/plan/hours";
+import { allowBackgroundCall, spendPlaceSearch } from "@/lib/places/allowance";
+import { CLOSED_TAG, refreshPlaces } from "@/lib/places/refresh";
 import { bestSlot, buildProposal, swapOptions, type PlannerDay, type PlannerPlace, type PlannerSuggestion } from "@/lib/plan/planner";
 import { unionDietary } from "@/lib/profile/model";
 import { badgeForSources, independentSourceCount } from "@/lib/sources/present";
 import { toPriceLevel } from "@/lib/places/taxonomy";
 
 const HOUR = 60 * 60 * 1000;
-const HOURS_TTL = 30 * 24 * HOUR;
 const RATE_LIMIT = 20;
 
 const SLOT_QUERY: Record<StopSlot, string> = {
@@ -50,8 +49,14 @@ export async function createGeneratedProposal(
   if (input.dayId && !bundle.days.some((day) => day.id === input.dayId)) {
     throw new DomainError("NOT_FOUND", "Trip day not found.");
   }
-  await refreshStaleHours(repo, bundle.places);
-  const places = toPlannerPlaces(bundle);
+  await refreshPlaces(repo, bundle.places, {
+    limit: 8,
+    maxAgeDays: 30,
+    lookup: lookupExternalPlace,
+    allow: () => allowBackgroundCall(userId, "refresh"),
+  });
+  const locked = new Set(bundle.stops.filter((stop) => stop.locked).map((stop) => stop.placeId));
+  const places = toPlannerPlaces(bundle).filter((place) => !place.tags.includes(CLOSED_TAG) || locked.has(place.id));
   const days = toPlannerDays(bundle);
   let result = buildProposal({
     days,
@@ -96,12 +101,13 @@ export async function createSwapProposal(
   const current = toPlannerPlaces(bundle).find((item) => item.id === place.id);
   if (!plannerDay || !current) throw new DomainError("NOT_FOUND", "Stop not found.");
   const slot = stop.slot ?? bestSlot(current, stop.timeLabel ?? stop.plannedStart);
+  const swapPlaces = toPlannerPlaces(bundle).filter((item) => !item.tags.includes(CLOSED_TAG));
   let suggestions: PlannerSuggestion[] = [];
   const first = swapOptions({
     day: plannerDay,
     slot,
     current,
-    places: toPlannerPlaces(bundle),
+    places: swapPlaces,
     settings: map.planSettings,
     dietary: bundle.dietary,
   });
@@ -112,7 +118,7 @@ export async function createSwapProposal(
     day: plannerDay,
     slot,
     current,
-    places: toPlannerPlaces(bundle),
+    places: swapPlaces,
     suggestions,
     settings: map.planSettings,
     dietary: bundle.dietary,
@@ -359,32 +365,6 @@ async function dietaryLists(userIds: string[]): Promise<string[][]> {
     }
   }
   return lists;
-}
-
-async function refreshStaleHours(repo: AtlasRepository, places: PlaceRecord[]): Promise<void> {
-  let refreshed = 0;
-  for (const place of places) {
-    if (refreshed >= 8) break;
-    if (!place.googlePlaceId || place.googlePlaceId.startsWith("demo:")) continue;
-    const fetched = place.hoursFetchedAt ? Date.parse(place.hoursFetchedAt) : 0;
-    const stale = !Number.isFinite(fetched) || Date.now() - fetched > HOURS_TTL;
-    if (!stale && place.weekdayHours.length > 0) continue;
-    try {
-      const found = await lookupExternalPlace(place.googlePlaceId);
-      if (!found) continue;
-      const hours = found.weekdayHours ?? [];
-      await repo.patchPlace(place.id, {
-        weekdayHours: hours,
-        openingPeriods: parseWeekdayHours(hours),
-        hoursFetchedAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-      });
-      place.weekdayHours = hours;
-      refreshed += 1;
-    } catch {
-      // Unknown hours stay plannable.
-    }
-  }
 }
 
 async function suggestionsFor(
