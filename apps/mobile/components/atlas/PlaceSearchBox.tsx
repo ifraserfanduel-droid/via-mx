@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
-import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { autocompletePlaces } from "@/lib/google/places";
+import { DictationInput } from "@/components/ui/DictationInput";
 import { useTheme } from "@/providers/ThemeProvider";
 
 export function PlaceSearchBox({
@@ -44,7 +45,8 @@ export function PlaceSearchBox({
 
   return (
     <View style={styles.wrap}>
-      <TextInput
+      <DictationInput
+        search
         value={query}
         onChangeText={(text) => {
           setQuery(text);

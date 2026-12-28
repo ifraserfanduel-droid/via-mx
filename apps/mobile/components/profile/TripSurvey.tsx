@@ -12,7 +12,7 @@ import {
 import { TRIP_TYPE_CARDS } from "@via-mx/shared/trips/route";
 import type { TripType } from "@via-mx/shared/domain/types";
 import { useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
 import { AppModal } from "@/components/ui/AppModal";
 import { ModalScreen } from "@/components/ui/ModalScreen";
@@ -22,6 +22,7 @@ import { freshDraft, RouteEditor, type RouteDraft } from "@/components/profile/R
 import type { PlanTripInput } from "@/lib/profile/plan-trip";
 import { planTripForUser } from "@/lib/profile/plan-trip";
 import { CloseHitTarget } from "@/components/ui/CloseHitTarget";
+import { DictationInput } from "@/components/ui/DictationInput";
 import { useTheme } from "@/providers/ThemeProvider";
 
 export function TripSurvey({
@@ -132,7 +133,7 @@ export function TripSurvey({
                 />
                 <ChoiceChips label="Budget" options={BUDGETS} selected={budget ? [budget] : []} onToggle={setBudget} single />
                 <ChoiceChips label="Pace" options={PACES} selected={pace ? [pace] : []} onToggle={setPace} single />
-                <TextInput
+                <DictationInput
                   value={extraNotes}
                   onChangeText={setExtraNotes}
                   placeholder="Extra notes"
@@ -144,7 +145,7 @@ export function TripSurvey({
             ) : null}
             <ChoiceChips label="Trip vibe" options={TRIP_VIBES} selected={vibes} onToggle={(option) => setVibes((current) => toggleChip(current, option))} />
             <ChoiceChips label="Who is going" options={TRAVEL_PARTIES} selected={party ? [party] : []} onToggle={setParty} single />
-            <TextInput
+            <DictationInput
               value={mustDos}
               onChangeText={setMustDos}
               placeholder="Must-dos and special requests"

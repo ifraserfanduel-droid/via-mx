@@ -396,7 +396,7 @@ export const PLAYBOOKS: Playbook[] = [
         `Find places in ${city(params)} that children genuinely enjoy and parents can enjoy with them: interactive museums, science or discovery centres, parks and playgrounds, wildlife or aquariums, boat or train rides, and relaxed kid-friendly restaurants.`,
         `## Steps
 
-1. Read companions on the taste profile. If they are travelling without children, say so and keep the list short.
+1. Read \`companions\` and \`children\` on the taste profile, and pick for those ages unless the request names others. If they are travelling without children, say so and keep the list short.
 2. Search each kind separately and confirm with \`search_places\`. Prefer hands-on over a gallery that only tolerates children.
 3. Icons: \`museum\`, \`science\`, \`playground\`, \`park\`, \`animals\`, \`aquarium\`, \`theme-park\`, \`arcade\`, \`swimming\`, \`boat\`, or \`workshop\`, and \`restaurant\` for a meal. Add \`family\` to the \`pin_mix\`: about half for somewhere made for children, a quarter for somewhere that simply suits them. A cuisine slug can replace \`restaurant\` when the food is that cuisine.
 4. Every save includes the tag \`kid-friendly\`. Add \`iconic\`, \`outdoor-seating\`, \`lunch\`, or \`booking-needed\` when they are true.

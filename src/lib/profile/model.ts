@@ -10,7 +10,12 @@ export const DIETARY = [
   "Gluten-free",
   "Dairy-free",
   "Halal",
+  "Kosher",
   "Nut allergy",
+  "Shellfish allergy",
+  "Egg-free",
+  "No pork",
+  "No alcohol",
 ] as const;
 
 export const FOOD_VIBES = [
@@ -19,6 +24,16 @@ export const FOOD_VIBES = [
   "Street food",
   "Brunch & bakeries",
   "Late-night eats",
+  "Local classics",
+  "Food markets",
+  "Seafood",
+  "Pizza & pasta",
+  "Steak & BBQ",
+  "Burgers",
+  "Tacos",
+  "Noodles & ramen",
+  "Curry & spice",
+  "Desserts & ice cream",
 ] as const;
 
 export const DRINK_VIBES = [
@@ -27,6 +42,8 @@ export const DRINK_VIBES = [
   "Wine bars",
   "Specialty coffee",
   "Pubs & craft beer",
+  "Whisky bars",
+  "Rooftop bars",
 ] as const;
 
 export const FOOD_AND_DRINK_VIBES = [...FOOD_VIBES, ...DRINK_VIBES] as const;
@@ -34,6 +51,9 @@ export const FOOD_AND_DRINK_VIBES = [...FOOD_VIBES, ...DRINK_VIBES] as const;
 export const BUDGETS = ["$", "$$", "$$$", "Mix"] as const;
 export const PACES = ["Relaxed", "Balanced", "Packed"] as const;
 export const COMPANIONS = ["Solo", "Partner", "Friends", "Family", "Dog-friendly"] as const;
+export const CHILDREN = ["No children", "Baby (0-2)", "Ages 3-6", "Ages 7-12", "Teenagers"] as const;
+export const GETTING_AROUND = ["Walking", "Public transport", "Taxi", "Car", "Bike"] as const;
+export const ACCESS_NEEDS = ["Step-free access", "Short walks", "Pushchair-friendly", "Quiet places"] as const;
 export const TRIP_VIBES = [
   "Beach & relax",
   "Food & drink",
@@ -46,7 +66,7 @@ export const TRIP_VIBES = [
 export const TRAVEL_PARTIES = ["Solo", "Couple", "Friends", "Family"] as const;
 export const TRIP_TYPES = ["city", "beach", "multi-stop", "food-wine", "family", "adventure", "weekend"] as const;
 
-export const INTERESTS = ["Beaches", "Culture", "Nightlife", "Nature", "Shopping", "Wellness", "Adventure"] as const;
+export const INTERESTS = ["Beaches", "Culture", "Nightlife", "Nature", "Shopping", "Wellness", "Adventure", "History", "Live music", "Theatre & shows", "Sport", "Viewpoints", "Theme parks"] as const;
 
 export const PRIVATE_FIELDS = ["notes", "dealbreakers", "mustHaves", "companions"] as const;
 
@@ -58,6 +78,9 @@ export function emptyTaste(): TasteProfile {
     budget: "",
     pace: "",
     companions: [],
+    children: [],
+    gettingAround: [],
+    accessNeeds: [],
     interests: [],
     mustHaves: "",
     dealbreakers: "",
@@ -103,6 +126,7 @@ function clip(value: unknown, max: number): string {
 export function normalizeTaste(value: unknown): TasteProfile {
   const raw = value && typeof value === "object" ? (value as Record<string, unknown>) : {};
   const dietary = pickStrings(raw.dietary, DIETARY, DIETARY.length);
+  const children = pickStrings(raw.children, CHILDREN, CHILDREN.length);
   const declinedSuggestions = Array.isArray(raw.declinedSuggestions)
     ? [...new Set(raw.declinedSuggestions.map((item) => clip(item, 60)).filter(Boolean))].slice(0, 40)
     : [];
@@ -113,6 +137,9 @@ export function normalizeTaste(value: unknown): TasteProfile {
     budget: pickOne(raw.budget, BUDGETS),
     pace: pickOne(raw.pace, PACES),
     companions: pickStrings(raw.companions, COMPANIONS, COMPANIONS.length),
+    children: children.includes("No children") ? ["No children"] : children,
+    gettingAround: pickStrings(raw.gettingAround, GETTING_AROUND, GETTING_AROUND.length),
+    accessNeeds: pickStrings(raw.accessNeeds, ACCESS_NEEDS, ACCESS_NEEDS.length),
     interests: pickStrings(raw.interests, INTERESTS, INTERESTS.length),
     mustHaves: clip(raw.mustHaves, 500),
     dealbreakers: clip(raw.dealbreakers, 500),

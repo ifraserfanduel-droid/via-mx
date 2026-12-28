@@ -1,5 +1,6 @@
 import "server-only";
 
+import { ACCESS_NEEDS, CHILDREN, GETTING_AROUND, INTERESTS } from "@/lib/profile/model";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import * as z from "zod/v4";
 
@@ -345,7 +346,7 @@ export function registerViaMxTools(server: McpServer, actor: ToolActor) {
     {
       title: "Get taste profile",
       description:
-        "Read the signed-in traveler's own taste profile: dietary, food and drink vibes, interests, must-haves, budget, pace, companions, dealbreakers, and notes. For other people on a shared map, call get_group_preferences instead.",
+        "Read the signed-in traveler's own taste profile: dietary, food and drink vibes, interests, must-haves, budget, pace, companions, children's ages, how they get around, access needs, dealbreakers, and notes. For other people on a shared map, call get_group_preferences instead.",
       inputSchema: {},
       annotations: { readOnlyHint: true },
     },
@@ -375,7 +376,10 @@ export function registerViaMxTools(server: McpServer, actor: ToolActor) {
         budget: z.string().optional(),
         pace: z.string().optional(),
         companions: z.array(z.string()).optional(),
-        interests: z.array(z.string()).optional().describe("Beaches, Culture, Nightlife, Nature, Shopping, Wellness, Adventure."),
+        children: z.array(z.string()).optional().describe(`${CHILDREN.join(", ")}.`),
+        getting_around: z.array(z.string()).optional().describe(`${GETTING_AROUND.join(", ")}.`),
+        access_needs: z.array(z.string()).optional().describe(`${ACCESS_NEEDS.join(", ")}. Never shared with the group.`),
+        interests: z.array(z.string()).optional().describe(`${INTERESTS.join(", ")}.`),
         must_haves: z.string().optional(),
         dealbreakers: z.string().optional(),
         notes: z.string().optional(),
@@ -395,6 +399,9 @@ export function registerViaMxTools(server: McpServer, actor: ToolActor) {
         if (input.budget !== undefined) patch.budget = input.budget;
         if (input.pace !== undefined) patch.pace = input.pace;
         if (input.companions !== undefined) patch.companions = input.companions;
+        if (input.children !== undefined) patch.children = input.children;
+        if (input.getting_around !== undefined) patch.gettingAround = input.getting_around;
+        if (input.access_needs !== undefined) patch.accessNeeds = input.access_needs;
         if (input.interests !== undefined) patch.interests = input.interests;
         if (input.must_haves !== undefined) patch.mustHaves = input.must_haves;
         if (input.dealbreakers !== undefined) patch.dealbreakers = input.dealbreakers;
@@ -447,7 +454,7 @@ export function registerViaMxTools(server: McpServer, actor: ToolActor) {
     {
       title: "Get group preferences",
       description:
-        "Planning view for every member of a map. Returns display name and taste profile only (dietary, vibes, interests, must-haves, budget, pace, companions, dealbreakers, notes). Fields a member marked private are omitted. Dietary is always included. The top-level dietary array is the hard union of every member's dietary list and trip_brief.dietaryOverride. None does not cancel another person's diet. Other tastes are soft. Map members only.",
+        "Planning view for every member of a map. Returns display name and taste profile only (dietary, vibes, interests, must-haves, budget, pace, companions, children's ages, getting around, dealbreakers, notes). Fields a member marked private are omitted. Dietary is always included. The top-level dietary array is the hard union of every member's dietary list and trip_brief.dietaryOverride. None does not cancel another person's diet. Other tastes are soft. Map members only.",
       inputSchema: { map_id: z.string().describe("Via-MX map id.") },
       annotations: { readOnlyHint: true },
     },

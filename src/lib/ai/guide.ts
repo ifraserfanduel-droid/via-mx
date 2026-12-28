@@ -9,6 +9,7 @@ import {
   REQUEST_RULE,
   SOURCES_RULE,
   VEGAN_RULE,
+  WHO_AND_HOW_RULE,
 } from "@/lib/ai/planning-rules";
 import { ICON_GROUPS, PIN_ICONS } from "@/lib/places/taxonomy";
 import { PLAYBOOKS } from "@/lib/ai/playbooks";
@@ -45,7 +46,7 @@ ${HOURS_RULE}
 
 ${REFRESH_RULE}
 
-1. Call \`get_user_profile\` first. Learn the home city, dietary requirements, food and drink vibes, interests, must-haves, budget, pace, companions, and dealbreakers.
+1. Call \`get_user_profile\` first. Learn the home city, dietary requirements, food and drink vibes, interests, must-haves, budget, pace, companions, children's ages, how they get around, access needs, and dealbreakers. ${WHO_AND_HOW_RULE}
 2. Call \`list_maps\`, then \`get_map\` for the map you will edit. Read existing places, lists, \`trip_brief\` (trip type, arrival, departure, ordered \`stops\` with dates and stay names, hotel coordinates, trip vibe, must-dos, dietaryOverride), member count, and \`ai_events\` so you continue the recent requests and edits. On a multi-stop trip, follow \`stops\` in chronological order. Reuse a map that already covers that city or trip. Do not create a duplicate. ${GROUP_RULE}
 3. Call \`search_places\` before every \`add_place\`. Use the verified Google place id, coordinates, address, rating, and opening hours. Never invent coordinates or place details. ${SOURCES_RULE}
 4. Group places into lists such as Food, Bars, Coffee, Activities, and Stay. Do not dump everything into one generic list.

@@ -3,7 +3,7 @@ import { test } from "node:test";
 
 import type { ClientMap } from "../domain/types";
 import { customAsk, localInfluencersAsk, viaMxBuiltInSearches } from "./launch.ts";
-import { withSearchLabel } from "./via-mx-ask.ts";
+import { toggleCompany, withCompany, withSearchLabel } from "./via-mx-ask.ts";
 
 const map = { title: "Edinburgh", destination: null, kind: "hometown", tripBrief: {} } as unknown as ClientMap;
 const trip = { title: "Italy", destination: "Rome", kind: "trip", tripBrief: { stayName: "Hotel Uno" } } as unknown as ClientMap;
@@ -29,6 +29,21 @@ test("every built-in search is one short line without instructions", () => {
       assert.doesNotMatch(prompt, /search_places|get_user_profile|get_ai_guide/, label);
     }
   }
+});
+
+test("who is coming is sent only when it differs from usual", () => {
+  assert.equal(withCompany("Ask.", ["As usual"]), "Ask.");
+  assert.equal(withCompany("Ask.", ["Just me"]), "Ask. Coming this time: just me.");
+  assert.equal(withCompany("Ask.", ["Partner", "Dog"]), "Ask. Coming this time: me and my partner, my dog, nobody else.");
+});
+
+test("as usual and just me stand alone, and the rest combine", () => {
+  assert.deepEqual(toggleCompany(["As usual"], "Partner"), ["Partner"]);
+  assert.deepEqual(toggleCompany(["Partner"], "Dog"), ["Partner", "Dog"]);
+  assert.deepEqual(toggleCompany(["Partner", "Dog"], "Dog"), ["Partner"]);
+  assert.deepEqual(toggleCompany(["Partner"], "Partner"), ["As usual"]);
+  assert.deepEqual(toggleCompany(["Partner", "Dog"], "Just me"), ["Just me"]);
+  assert.deepEqual(toggleCompany(["Just me"], "As usual"), ["As usual"]);
 });
 
 test("the search label is one short, plain line", () => {

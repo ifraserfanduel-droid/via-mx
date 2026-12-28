@@ -13,3 +13,13 @@ test("a saved Gemini preference falls back to choosing again, while older apps c
   assert.equal(normalizeProfile({ preferredAi: "gemini" }).preferredAi, null);
   assert.equal(isPreferredAi("gemini"), true);
 });
+
+test("who they travel with and how is kept, and profiles saved before these questions still load", () => {
+  const taste = normalizeProfile({
+    tasteProfile: { children: ["Ages 3-6", "No children"], gettingAround: ["Walking", "Rocket"], accessNeeds: ["Short walks"] },
+  }).tasteProfile;
+  assert.deepEqual(taste.children, ["No children"]);
+  assert.deepEqual(taste.gettingAround, ["Walking"]);
+  assert.deepEqual(taste.accessNeeds, ["Short walks"]);
+  assert.deepEqual(normalizeProfile({ tasteProfile: { dietary: ["Vegan"] } }).tasteProfile.children, []);
+});

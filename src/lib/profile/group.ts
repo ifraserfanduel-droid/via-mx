@@ -29,8 +29,12 @@ function planningTaste(taste: TasteProfile): Record<string, unknown> {
     budget: taste.budget,
     pace: taste.pace,
     interests: taste.interests,
+    gettingAround: taste.gettingAround,
   };
-  if (!hidden.has("companions")) profile.companions = taste.companions;
+  if (!hidden.has("companions")) {
+    profile.companions = taste.companions;
+    profile.children = taste.children;
+  }
   if (!hidden.has("mustHaves")) profile.mustHaves = taste.mustHaves;
   if (!hidden.has("dealbreakers")) profile.dealbreakers = taste.dealbreakers;
   if (!hidden.has("notes")) profile.notes = taste.notes;

@@ -51,6 +51,11 @@ export interface TasteProfile {
   budget: string;
   pace: string;
   companions: string[];
+  /** Ages of the children they travel with. Hidden from the group together with companions. */
+  children: string[];
+  gettingAround: string[];
+  /** Can reveal health information, so other trip members never see it. */
+  accessNeeds: string[];
   interests: string[];
   mustHaves: string;
   dealbreakers: string;

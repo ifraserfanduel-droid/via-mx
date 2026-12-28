@@ -18,8 +18,10 @@ export default function Page() {
         <li>Usage: how many place searches and look-ups you make each month, to apply the free limit.</li>
         <li>Your content: maps, places, lists, notes, itineraries, links you import and visited places.</li>
         <li>
-          Taste profile, if you fill it in: home city, budget, pace, interests, companions and dietary needs. Dietary
-          needs can reveal health or religious information, so only add what you want to.
+          Taste profile, if you fill it in: home city, budget, pace, interests, companions, the age groups of
+          children you travel with, how you get around, access needs and dietary needs. Dietary and access needs can
+          reveal health or religious information, so only add what you want to. Access needs are never shown to other
+          people on a trip.
         </li>
         <li>
           Location: used to centre the map and to open or start a map for the city you are in. On the website, your
@@ -28,6 +30,10 @@ export default function Page() {
           your location in the background.
         </li>
         <li>The version of the terms you agreed to and when.</li>
+        <li>
+          Dictation: if you use the microphone button in the app, Apple or Google turns your speech into text. Via-MX gets
+          the text only, never the recording.
+        </li>
         <li>AI history: the prompts you send from Via-MX, saved conversation links and the AI apps you connect.</li>
         <li>Reports you make and people you block.</li>
       </ul>

@@ -17,6 +17,7 @@ import { StoredIcon, ViaIcon } from "@/components/icons/ViaIcon";
 import { resolveIconKey } from "@via-mx/shared/icons/catalog";
 import { LIST_COLORS } from "@/lib/demo/list-colors";
 import { searchPlaces } from "@/lib/google/places";
+import { DictationInput } from "@/components/ui/DictationInput";
 import { useTheme } from "@/providers/ThemeProvider";
 
 const listOpenMemory = new Map<string, Record<string, boolean>>();
@@ -171,15 +172,18 @@ export function PlacesTab({
   return (
     <Scroll style={styles.flex} contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
       <View style={styles.searchRow}>
-        <TextInput
-          value={query}
-          onChangeText={setQuery}
-          placeholder="Search places to add"
-          placeholderTextColor={theme.muted}
-          onSubmitEditing={() => void runSearch()}
-          returnKeyType="search"
-          style={[styles.input, { borderColor: theme.hairline, color: theme.text, fontFamily: "System" }]}
-        />
+        <View style={styles.flex}>
+          <DictationInput
+            search
+            value={query}
+            onChangeText={setQuery}
+            placeholder="Search places to add"
+            placeholderTextColor={theme.muted}
+            onSubmitEditing={() => void runSearch()}
+            returnKeyType="search"
+            style={[styles.input, { borderColor: theme.hairline, color: theme.text, fontFamily: "System" }]}
+          />
+        </View>
         <Pressable
           onPress={() => void runSearch()}
           disabled={busy || searching || query.trim().length === 0}

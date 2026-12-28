@@ -5,6 +5,8 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ConnectPanel } from "@/components/atlas/dialogs";
 import { IconTile, ViaIcon } from "@/components/icons/icon";
 import { resolveIconKey } from "@/lib/icons/catalog";
+import { AS_USUAL, COMING_THIS_TIME, toggleCompany, withCompany } from "@via-mx/shared/ai/via-mx-ask";
+import { ChoiceChips } from "@/components/atlas/choice-chips";
 import { Button, Modal, controlClass } from "@/components/ui";
 import { openAsk } from "@/components/atlas/open-ask";
 import { customAsk, PREFERRED_AIS, playbookPrompt, type AiEventJson, type PreferredAi } from "@/lib/ai/launch";
@@ -47,6 +49,7 @@ export function AskAi({
   const [savedThread, setSavedThread] = useState<string | null>(null);
   const [draftThread, setDraftThread] = useState("");
   const [custom, setCustom] = useState("");
+  const [coming, setComing] = useState<string[]>([AS_USUAL]);
   const [pending, setPending] = useState<{ prompt: string; summary: string } | null>(null);
   const [cuisineOpen, setCuisineOpen] = useState(false);
   const [presetsOpen, setPresetsOpen] = useState(false);
@@ -139,7 +142,7 @@ export function AskAi({
     openAsk({
       mapId: map.id,
       provider,
-      prompt,
+      prompt: withCompany(prompt, coming),
       summary,
       savedThread: target === "saved" ? savedThread : null,
     });
@@ -225,6 +228,12 @@ export function AskAi({
             {error ? <p className="text-danger">{error}</p> : null}
             {tab === "ask" ? (
               <div className="space-y-4">
+                <ChoiceChips
+                  label="Who's coming this time?"
+                  options={COMING_THIS_TIME}
+                  selected={coming}
+                  onToggle={(option) => setComing((current) => toggleCompany(current, option))}
+                />
                 <form
                   className="space-y-2"
                   onSubmit={(event) => {

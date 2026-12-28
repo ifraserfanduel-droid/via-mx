@@ -14,6 +14,7 @@ import {
   SOURCES_RULE,
   TASTE_SUGGESTION_RULE,
   VEGAN_RULE,
+  WHO_AND_HOW_RULE,
 } from "@/lib/ai/planning-rules";
 import { listPlaybookSummaries } from "@/lib/ai/playbooks";
 import type { AtlasSnapshot, ClientMap, PlaceRecord } from "@/lib/domain/types";
@@ -64,6 +65,7 @@ export function rulesFor(input: {
   if (!input.canEdit) rules.push("The traveler can only view this map. Do not try to change it.");
   if (input.kind === "find" || input.kind === "plan") {
     rules.push(
+      WHO_AND_HOW_RULE,
       SOURCES_RULE,
       sourcesFor(input.request, input.map),
       `If one of these playbooks matches the request, call get_playbook with its slug and follow it: ${listPlaybookSummaries().map((item) => `${item.slug} (${item.title})`).join(", ")}.`,

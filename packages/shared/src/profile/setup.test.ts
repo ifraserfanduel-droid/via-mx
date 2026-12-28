@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { acceptedTerms, CHOICE_ICONS, setupHeading, termsAcceptance } from "./setup";
-import { BUDGETS, COMPANIONS, DIETARY, FOOD_AND_DRINK_VIBES, INTERESTS } from "./model";
+import { BUDGETS, COMPANIONS, DIETARY, FOOD_AND_DRINK_VIBES, GETTING_AROUND, INTERESTS } from "./model";
 
 test("agreeing to the terms is remembered until they change", () => {
   assert.equal(acceptedTerms(termsAcceptance(new Date(0))), true);
@@ -12,7 +12,7 @@ test("agreeing to the terms is remembered until they change", () => {
 });
 
 test("every setup icon belongs to a real choice", () => {
-  const choices: readonly string[] = [...BUDGETS, ...COMPANIONS, ...DIETARY, ...FOOD_AND_DRINK_VIBES, ...INTERESTS];
+  const choices: readonly string[] = [...BUDGETS, ...COMPANIONS, ...DIETARY, ...FOOD_AND_DRINK_VIBES, ...GETTING_AROUND, ...INTERESTS];
   for (const option of Object.keys(CHOICE_ICONS)) assert.ok(choices.includes(option), option);
 });
 

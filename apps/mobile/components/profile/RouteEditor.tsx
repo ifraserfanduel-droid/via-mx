@@ -2,6 +2,7 @@ import type { ClientMap, TripType } from "@via-mx/shared/domain/types";
 import * as Crypto from "expo-crypto";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 
+import { DictationInput } from "@/components/ui/DictationInput";
 import { useTheme } from "@/providers/ThemeProvider";
 
 export interface StopDraft {
@@ -83,7 +84,8 @@ export function RouteEditor({ draft, onChange }: { draft: RouteDraft; onChange: 
       {draft.stops.map((stop, index) => (
         <View key={stop.id} style={styles.stopBlock}>
           <Text style={{ color: theme.text, fontFamily: "PixelifySans_600SemiBold" }}>Stop {index + 1}</Text>
-          <TextInput
+          <DictationInput
+            search
             value={stop.name}
             onChangeText={(name) => updateStop(stop.id, { name })}
             placeholder="City or area"

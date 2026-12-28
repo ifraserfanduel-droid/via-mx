@@ -1,10 +1,13 @@
 import type { UserProfile } from "@via-mx/shared/domain/types";
 import type { IconMode } from "@via-mx/shared/icons/mode";
 import {
+  ACCESS_NEEDS,
   BUDGETS,
+  CHILDREN,
   COMPANIONS,
   DIETARY,
   FOOD_AND_DRINK_VIBES,
+  GETTING_AROUND,
   INTERESTS,
   PACES,
   PRIVATE_FIELDS,
@@ -59,6 +62,9 @@ export function TasteSurvey({
   const [budget, setBudget] = useState(taste.budget);
   const [pace, setPace] = useState(taste.pace);
   const [companions, setCompanions] = useState(taste.companions);
+  const [children, setChildren] = useState(taste.children);
+  const [gettingAround, setGettingAround] = useState(taste.gettingAround);
+  const [accessNeeds, setAccessNeeds] = useState(taste.accessNeeds);
   const [dealbreakers, setDealbreakers] = useState(taste.dealbreakers);
   const [notes, setNotes] = useState(taste.notes);
   const [privateFields, setPrivateFields] = useState(taste.privateFields ?? []);
@@ -90,6 +96,9 @@ export function TasteSurvey({
           budget,
           pace,
           companions,
+          children,
+          gettingAround,
+          accessNeeds,
           interests,
           mustHaves,
           dealbreakers,
@@ -161,6 +170,24 @@ export function TasteSurvey({
             options={COMPANIONS}
             selected={companions}
             onToggle={(option) => setCompanions((current) => toggleChip(current, option))}
+          />
+          <ChoiceChips
+            label="Children"
+            options={CHILDREN}
+            selected={children}
+            onToggle={(option) => setChildren((current) => toggleChip(current, option, "No children"))}
+          />
+          <ChoiceChips
+            label="Getting around"
+            options={GETTING_AROUND}
+            selected={gettingAround}
+            onToggle={(option) => setGettingAround((current) => toggleChip(current, option))}
+          />
+          <ChoiceChips
+            label="Access needs (only your AI sees these)"
+            options={ACCESS_NEEDS}
+            selected={accessNeeds}
+            onToggle={(option) => setAccessNeeds((current) => toggleChip(current, option))}
           />
           <ChoiceChips
             label="Hide from trip members"

@@ -8,15 +8,18 @@ import {
   type AiEventJson,
   type PreferredAi,
 } from "@via-mx/shared/ai/launch";
+import { AS_USUAL, COMING_THIS_TIME, toggleCompany, withCompany } from "@via-mx/shared/ai/via-mx-ask";
 import { resolveIconKey } from "@via-mx/shared/icons/catalog";
 import type { ClientMap } from "@via-mx/shared/domain/types";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { ScrollView } from "react-native-gesture-handler";
 
 import { AiBrandLogos } from "@/components/icons/AiBrandLogos";
 import { IconTile } from "@/components/icons/ViaIcon";
+import { ChoiceChips } from "@/components/profile/ChoiceChips";
 import { fetchAiEvents } from "@/lib/web-api";
+import { DictationInput } from "@/components/ui/DictationInput";
 import { useTheme } from "@/providers/ThemeProvider";
 
 const PROVIDER_LABELS: Record<PreferredAi, string> = {
@@ -35,7 +38,7 @@ function isPullDownFlingAtTop(velocityY: number): boolean {
 export function AiHubSearchesPanel({
   map,
   launchTargetProvider,
-  onLaunch,
+  onLaunch: launch,
   onPullDownAtTop,
 }: {
   map: ClientMap;
@@ -48,6 +51,8 @@ export function AiHubSearchesPanel({
 }) {
   const theme = useTheme();
   const [custom, setCustom] = useState("");
+  const [coming, setComing] = useState<string[]>([AS_USUAL]);
+  const onLaunch: typeof launch = (prompt, summary, typed) => launch(withCompany(prompt, coming), summary, typed);
   const [presetsOpen, setPresetsOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [events, setEvents] = useState<AiEventJson[]>([]);
@@ -130,6 +135,12 @@ export function AiHubSearchesPanel({
       <Text style={[styles.leadHint, { color: theme.muted, fontFamily: "System" }]}>
         Open the Claude, ChatGPT, or Grok tab above to change where searches go.
       </Text>
+      <ChoiceChips
+        label="Who's coming this time?"
+        options={COMING_THIS_TIME}
+        selected={coming}
+        onToggle={(option) => setComing((current) => toggleCompany(current, option))}
+      />
       <View style={styles.intentGrid}>
         {intents.map((item) => (
           <Pressable
@@ -154,7 +165,8 @@ export function AiHubSearchesPanel({
           Local recommendations from TikTok, Instagram, YouTube, X & Reddit
         </Text>
       </Pressable>
-      <TextInput
+      <DictationInput
+        multiline
         value={custom}
         onChangeText={setCustom}
         placeholder={`Ask about ${map.destination || map.title}`}

@@ -28,6 +28,13 @@ const plugins: ExpoConfig["plugins"] = [
   ],
   "expo-dev-client",
   "expo-web-browser",
+  [
+    "expo-speech-recognition",
+    {
+      microphonePermission: "Via-MX listens only while you dictate, to turn what you say into text.",
+      speechRecognitionPermission: "Via-MX turns what you say into text when you dictate a search, a question or a trip.",
+    },
+  ],
   "./plugins/withAndroidReleaseKeepRules",
   "./plugins/withAndroidUploadSigning",
   [
@@ -60,7 +67,7 @@ const config: ExpoConfig = {
   icon: "./assets/icon.png",
   ios: {
     supportsTablet: false,
-    buildNumber: "26",
+    buildNumber: "27",
     bundleIdentifier: "com.inactra.viamx",
     usesAppleSignIn: true,
     infoPlist: {
@@ -85,7 +92,7 @@ const config: ExpoConfig = {
   },
   android: {
     package: "com.inactra.viamx",
-    versionCode: 26,
+    versionCode: 27,
     blockedPermissions: [
       "android.permission.SYSTEM_ALERT_WINDOW",
       "android.permission.READ_EXTERNAL_STORAGE",

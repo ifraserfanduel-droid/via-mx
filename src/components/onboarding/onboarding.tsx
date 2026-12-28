@@ -1,7 +1,7 @@
 "use client";
 
-import { CHOICE_ICONS, setupHeading } from "@via-mx/shared/profile/setup";
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { CHOICE_ICONS, SETUP_STEPS as STEPS, setupHeading } from "@via-mx/shared/profile/setup";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 
 import { ChoiceChips, toggleChip } from "@/components/atlas/choice-chips";
 import { ViaMxLogo } from "@/components/brand/ViaMxLogo";
@@ -10,9 +10,18 @@ import { Button, Field, controlClass } from "@/components/ui";
 import { signOutAction } from "@/lib/actions/auth";
 import { cityAtAction, finishSetupAction, startSetupAction } from "@/lib/actions/profile";
 import type { AtlasBundle, UserProfile } from "@/lib/domain/types";
-import { BUDGETS, COMPANIONS, DIETARY, FOOD_AND_DRINK_VIBES, INTERESTS, splitVibes } from "@/lib/profile/model";
-
-const STEPS = 3;
+import {
+  ACCESS_NEEDS,
+  BUDGETS,
+  CHILDREN,
+  COMPANIONS,
+  DIETARY,
+  FOOD_AND_DRINK_VIBES,
+  GETTING_AROUND,
+  INTERESTS,
+  PACES,
+  splitVibes,
+} from "@/lib/profile/model";
 
 type Point = { lat: number; lng: number };
 
@@ -39,7 +48,6 @@ export function Onboarding({
   const [vibes, setVibes] = useState<string[]>([...profile.tasteProfile.foodVibe, ...profile.tasteProfile.drinkVibe]);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const typed = useRef(false);
 
   const locate = useCallback(async () => {
     const position = await browserPosition();
@@ -47,7 +55,7 @@ export function Onboarding({
     setLocating(false);
     if (!position || !named?.ok || !named.data) return;
     setHere({ ...position, city: named.data });
-    if (!typed.current) setCity(named.data);
+    setCity(named.data);
   }, []);
 
   useEffect(() => {
@@ -55,7 +63,6 @@ export function Onboarding({
     return () => window.clearTimeout(timer);
   }, [locate]);
 
-  const located = here && here.city === city.trim() ? here : null;
   const last = step === STEPS - 1;
   const { title, intro } = setupHeading(step, name.trim().split(/\s+/)[0] ?? "");
 
@@ -77,7 +84,7 @@ export function Onboarding({
         homeCity: city,
         taste: { ...taste, foodVibe: split.foodVibe, drinkVibe: split.drinkVibe },
       });
-      const openAt = located ?? middle;
+      const openAt = here ?? middle;
       if (!saved.ok) setError(saved.error);
       else if (openAt) onFinished(saved.data, { lat: openAt.lat, lng: openAt.lng });
     } catch {
@@ -107,39 +114,28 @@ export function Onboarding({
             <Field label="Your name">
               <input className={controlClass} value={name} maxLength={60} autoComplete="name" placeholder="Shown to people on your trips" onChange={(event) => setName(event.target.value)} />
             </Field>
-            <Field label="Your city">
-              <input
-                className={controlClass}
-                value={city}
-                maxLength={80}
-                placeholder={locating ? "Finding your city…" : "Type your city"}
-                onChange={(event) => {
-                  typed.current = event.target.value.trim().length > 0;
-                  setCity(event.target.value);
-                }}
-              />
-            </Field>
-            <p className="text-sm text-muted" aria-live="polite">
-              {locating
-                ? "Finding your city…"
-                : located
-                  ? `You're in ${located.city}!`
-                  : here
-                    ? ""
-                    : "We couldn't get your location. Type your city instead."}
-            </p>
-            {!locating && !located ? (
-              <Button
-                variant="ghost"
-                onClick={() => {
-                  typed.current = false;
-                  setLocating(true);
-                  void locate();
-                }}
-              >
-                Use my location
-              </Button>
-            ) : null}
+            {locating || here ? (
+              <p className="flex min-h-14 items-center gap-3 bg-paper px-4 font-semibold" aria-live="polite">
+                <ViaIcon name="pin" size={26} />
+                {here && !locating ? `You're in ${here.city}` : "Finding where you are…"}
+              </p>
+            ) : (
+              <div className="space-y-2">
+                <Field label="Your city">
+                  <input className={controlClass} value={city} maxLength={80} placeholder="Type your city" onChange={(event) => setCity(event.target.value)} />
+                </Field>
+                <p className="text-sm text-muted">We couldn&apos;t get your location, so type your city instead.</p>
+                <Button
+                  variant="ghost"
+                  onClick={() => {
+                    setLocating(true);
+                    void locate();
+                  }}
+                >
+                  Use my location
+                </Button>
+              </div>
+            )}
             {termsAccepted ? null : (
               <label className="flex items-start gap-3 text-sm leading-6">
                 <input type="checkbox" className="mt-0.5 h-5 w-5 shrink-0 accent-[var(--accent)]" checked={agreed} onChange={(event) => setAgreed(event.target.checked)} />
@@ -163,13 +159,23 @@ export function Onboarding({
         {step === 2 ? (
           <div className="space-y-5">
             <ChoiceChips label="I'm into" icons={CHOICE_ICONS} options={INTERESTS} selected={taste.interests} onToggle={(option) => setTaste({ ...taste, interests: toggleChip(taste.interests, option) })} />
-            <ChoiceChips label="Usually with" icons={CHOICE_ICONS} options={COMPANIONS} selected={taste.companions} onToggle={(option) => setTaste({ ...taste, companions: toggleChip(taste.companions, option) })} />
             <ChoiceChips label="Budget" options={BUDGETS} selected={taste.budget ? [taste.budget] : []} onToggle={(budget) => setTaste({ ...taste, budget })} />
+            <ChoiceChips label="Pace" options={PACES} selected={taste.pace ? [taste.pace] : []} onToggle={(pace) => setTaste({ ...taste, pace })} />
+          </div>
+        ) : null}
+
+        {step === 3 ? (
+          <div className="space-y-5">
+            <ChoiceChips label="Usually with" icons={CHOICE_ICONS} options={COMPANIONS} selected={taste.companions} onToggle={(option) => setTaste({ ...taste, companions: toggleChip(taste.companions, option) })} />
+            <ChoiceChips label="Any children with you?" options={CHILDREN} selected={taste.children} onToggle={(option) => setTaste({ ...taste, children: toggleChip(taste.children, option, "No children") })} />
+            <ChoiceChips label="Getting around" icons={CHOICE_ICONS} options={GETTING_AROUND} selected={taste.gettingAround} onToggle={(option) => setTaste({ ...taste, gettingAround: toggleChip(taste.gettingAround, option) })} />
+            <ChoiceChips label="Anything to plan around?" options={ACCESS_NEEDS} selected={taste.accessNeeds} onToggle={(option) => setTaste({ ...taste, accessNeeds: toggleChip(taste.accessNeeds, option) })} />
+            <p className="text-sm text-muted">Only your own AI sees this last one, never other people on a trip.</p>
           </div>
         ) : null}
 
         {error ? <p className="text-sm text-danger" role="alert">{error}</p> : null}
-        <button type="submit" disabled={pending || !city.trim() || !agreed} className="h-12 w-full bg-accent font-semibold text-accent-ink disabled:cursor-not-allowed disabled:opacity-50">
+        <button type="submit" disabled={pending || locating || !city.trim() || !agreed} className="h-12 w-full bg-accent font-semibold text-accent-ink disabled:cursor-not-allowed disabled:opacity-50">
           {pending ? "One moment…" : last ? "Open my map" : "Next"}
         </button>
         <div className="flex justify-between">
@@ -178,7 +184,7 @@ export function Onboarding({
           ) : (
             <Button variant="ghost" disabled={pending} onClick={() => setStep(step - 1)}>Back</Button>
           )}
-          {step === 1 ? (
+          {step > 0 && !last ? (
             <Button variant="ghost" disabled={pending} onClick={() => void next(true)}>Skip to my map</Button>
           ) : null}
         </div>
