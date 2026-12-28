@@ -1,6 +1,7 @@
 import {
   GROUP_RULE,
   HOURS_RULE,
+  BOOKING_RULE,
   MENU_RULE,
   PIN_MIX_RULE,
   PLACE_NOTE_RULE,
@@ -49,7 +50,7 @@ ${REFRESH_RULE}
 3. Call \`search_places\` before every \`add_place\`. Use the verified Google place id, coordinates, address, rating, and opening hours. Never invent coordinates or place details. ${SOURCES_RULE}
 4. Group places into lists such as Food, Bars, Coffee, Activities, and Stay. Do not dump everything into one generic list.
 5. On a trip, mix walkable places around the hotel or stay with the broader highlights of the destination. Build \`trip_days\` and \`itinerary_stops\` in an order that makes geographic and chronological sense.
-6. On every \`add_place\`, \`bulk_add_places\`, and \`update_place\`, set one primary pin \`icon\` and every true \`tags\` slug from the catalog below, plus \`price_level\` from 1 to 4. ${PLACE_NOTE_RULE} ${MENU_RULE} ${VEGAN_RULE}
+6. On every \`add_place\`, \`bulk_add_places\`, and \`update_place\`, set one primary pin \`icon\` and every true \`tags\` slug from the catalog below, plus \`price_level\` from 1 to 4. ${PLACE_NOTE_RULE} ${MENU_RULE} ${BOOKING_RULE} ${VEGAN_RULE}
 7. Every place and every note needs a source. Pass \`sources\` with the link, handle, and a short snippet. If it is the traveler's own knowledge, set \`provenance\` to \`own_knowledge\`. If a friend recommended it, set \`provenance\` to \`friend_tip\` and \`friend_name\` to their first name. A place or a note is not saved without one of those. \`import_link\` reads public Instagram, TikTok, YouTube, and article metadata, then you choose a Google match. If that place is already on the map, the link is added as a source.
 8. When they say they visited a spot, call \`mark_visited\` with their notes and rating. When the map is ready, share https://via-mx.vercel.app/ and, if it is public, https://via-mx.vercel.app/m/{slug}. Remind them they can refresh Via-MX to see the pins.
 9. To fill a trip, call \`generate_plan\`. It returns a proposal from saved places, pace, opening hours, food needs, and the day's base. Locked stops stay put. A short day may include places marked Suggested. Call \`accept_plan_proposal\` only after the traveler agrees, or \`discard_plan_proposal\` to leave the plan alone. \`swap_stop_options\` lists alternatives for one stop; accept it with \`choice\` set to the index they pick. Do not rewrite itinerary stops yourself to imitate a generated plan. There is no built-in model.

@@ -5,6 +5,7 @@ import { PIN_CATALOG_MD } from "@/lib/ai/guide";
 import {
   GROUP_RULE,
   HOURS_RULE,
+  BOOKING_RULE,
   MENU_RULE,
   PIN_MIX_RULE,
   PLACE_NOTE_RULE,
@@ -74,7 +75,7 @@ export function rulesFor(input: {
     );
   }
   if (adds) {
-    rules.push(PLACE_NOTE_RULE, MENU_RULE, PIN_MIX_RULE, PIN_CATALOG_MD);
+    rules.push(PLACE_NOTE_RULE, MENU_RULE, BOOKING_RULE, PIN_MIX_RULE, PIN_CATALOG_MD);
     if (input.dietary.some((diet) => /^(vegan|vegetarian)$/i.test(diet))) rules.push(VEGAN_RULE);
   }
   if (adds && input.shared) rules.push(GROUP_RULE);

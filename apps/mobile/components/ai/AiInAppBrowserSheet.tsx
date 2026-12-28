@@ -10,6 +10,8 @@ import {
   HIDE_EMBEDDED_OAUTH_BUTTONS_SCRIPT,
   shouldHideEmbeddedOAuthButtons,
 } from "@/lib/ai/hide-embedded-oauth-buttons";
+import { isOutsideLink, openOutside } from "@/lib/ai/outside-links";
+import { ANY_ORIGIN, staysInWebView } from "@/lib/ai/stays-in-web-view";
 import { useWebViewSheetLoadState } from "@/lib/ai/webview-sheet-load";
 import { useTheme } from "@/providers/ThemeProvider";
 
@@ -147,6 +149,13 @@ export function AiInAppBrowserSheet({
                   nestedScrollEnabled
                   injectedJavaScriptBeforeContentLoaded={oauthInjection ?? ""}
                   injectedJavaScript={oauthInjection ?? ""}
+                  originWhitelist={ANY_ORIGIN}
+                  onShouldStartLoadWithRequest={(load) => {
+                    if (!staysInWebView(load.url)) return false;
+                    if (load.isTopFrame === false || !isOutsideLink(load.url)) return true;
+                    openOutside(load.url);
+                    return false;
+                  }}
                   onLoadStart={webViewHandlers.onLoadStart}
                   onLoadEnd={() => {
                     webViewHandlers.onLoadEnd();

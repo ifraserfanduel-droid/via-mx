@@ -22,6 +22,7 @@ import { PlacePhotos } from "@/components/atlas/PlacePhotos";
 import { PlaceMenu } from "@/components/atlas/PlaceMenu";
 import { PlacePin } from "@/components/atlas/PlacePin";
 import { notesForPlace } from "@/lib/sources/notes-for-place";
+import { isBookingSource, linksForPlace } from "@/lib/sources/place-links";
 import { isMenuNote, isMenuSource, menuForPlace, servesFood } from "@/lib/sources/place-menu";
 import { sourceName, whyAdded } from "@/lib/sources/why-added";
 import { useTheme } from "@/providers/ThemeProvider";
@@ -93,10 +94,13 @@ export function PlaceCard({
   const hours = hoursForToday(place.weekdayHours);
   const reviews = formatReviewCount(place.userRatingsTotal);
   const price = priceLabel(place.priceLevel);
-  const placeSources = sources.filter((source) => source.placeId === place.id && !isMenuSource(source));
+  const placeSources = sources.filter((source) => source.placeId === place.id && !isMenuSource(source) && !isBookingSource(source));
+  const links = linksForPlace(place, sources);
   const menu = menuForPlace(place.id, notes, sources);
   const hasMenuTab = Boolean(menu) || (servesFood(place) && Boolean(onFindMenu));
-  const recorded = notesForPlace(place.id, notes, sources, noteLinks).filter((item) => !isMenuNote(item.note));
+  const recorded = notesForPlace(place.id, notes, sources, noteLinks)
+    .filter((item) => !isMenuNote(item.note))
+    .map((item) => ({ ...item, sources: item.sources.filter((source) => !isBookingSource(source)) }));
   const why = whyAdded(place, recorded, placeSources);
   const otherNotes = recorded.filter((item) => item.note.id !== why?.noteId);
 
@@ -164,6 +168,24 @@ export function PlaceCard({
         >
           <Text style={{ color: theme.accentInk, fontFamily: "PixelifySans_600SemiBold" }}>Directions</Text>
         </Pressable>
+        {links.booking ? (
+          <Pressable
+            onPress={() => void Linking.openURL(links.booking!)}
+            style={[styles.actionBtn, { borderColor: theme.accent }]}
+            accessibilityRole="link"
+          >
+            <Text style={{ color: theme.text, fontFamily: "PixelifySans_600SemiBold" }}>Book</Text>
+          </Pressable>
+        ) : null}
+        {links.website ? (
+          <Pressable
+            onPress={() => void Linking.openURL(links.website!)}
+            style={[styles.actionBtn, { borderColor: theme.accent }]}
+            accessibilityRole="link"
+          >
+            <Text style={{ color: theme.text, fontFamily: "PixelifySans_600SemiBold" }}>Website</Text>
+          </Pressable>
+        ) : null}
         {hasMenuTab ? (
           <Pressable onPress={() => setTab("menu")} style={[styles.actionBtn, { borderColor: theme.accent }]} accessibilityRole="button">
             <Text style={{ color: theme.text, fontFamily: "PixelifySans_600SemiBold" }}>Menu</Text>

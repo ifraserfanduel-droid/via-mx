@@ -5,7 +5,7 @@ import { inferSourceGuidedIntent, INTENT_SPECS, buildSourceGuidedAsk, type Sourc
 
 import type { ClientMap } from "@/lib/domain/types";
 import { VIA_MX_AI_GUIDE_MD } from "./guide";
-import { HOURS_RULE, MENU_RULE, PLACE_NOTE_RULE, REQUEST_RULE, SOURCES_RULE, VEGAN_RULE } from "./planning-rules";
+import { BOOKING_RULE, HOURS_RULE, MENU_RULE, PLACE_NOTE_RULE, REQUEST_RULE, SOURCES_RULE, VEGAN_RULE } from "./planning-rules";
 import { renderPlaybook } from "./playbooks";
 import { pickMap, rulesFor, stillNeeded } from "./request-brief";
 
@@ -31,7 +31,7 @@ test("a question gets the hours rule and none of the pinning rules", () => {
 
 test("a search gets sources, menus and notes, and diet or group rules only when they apply", () => {
   const solo = rulesFor({ ...base, kind: "find" });
-  for (const rule of [SOURCES_RULE, MENU_RULE, PLACE_NOTE_RULE]) assert.ok(solo.includes(rule));
+  for (const rule of [SOURCES_RULE, MENU_RULE, BOOKING_RULE, PLACE_NOTE_RULE]) assert.ok(solo.includes(rule));
   assert.ok(!solo.includes(VEGAN_RULE) && !solo.includes("more than one member"));
   const group = rulesFor({ ...base, kind: "find", shared: true, dietary: ["Vegan"] });
   assert.ok(group.includes(VEGAN_RULE) && group.includes("more than one member"));
@@ -39,8 +39,8 @@ test("a search gets sources, menus and notes, and diet or group rules only when 
 });
 
 test("assistants that only read the guide or a playbook get the same rules", () => {
-  for (const rule of [REQUEST_RULE, HOURS_RULE, SOURCES_RULE, MENU_RULE, PLACE_NOTE_RULE]) assert.ok(VIA_MX_AI_GUIDE_MD.includes(rule));
-  for (const rule of [SOURCES_RULE, MENU_RULE, PLACE_NOTE_RULE]) assert.ok(renderPlaybook("date-night")?.includes(rule));
+  for (const rule of [REQUEST_RULE, HOURS_RULE, SOURCES_RULE, MENU_RULE, BOOKING_RULE, PLACE_NOTE_RULE]) assert.ok(VIA_MX_AI_GUIDE_MD.includes(rule));
+  for (const rule of [SOURCES_RULE, MENU_RULE, BOOKING_RULE, PLACE_NOTE_RULE]) assert.ok(renderPlaybook("date-night")?.includes(rule));
 });
 
 test("the server recognises every button from its short prompt", () => {

@@ -2,6 +2,7 @@ import * as WebBrowser from "expo-web-browser";
 import { Platform } from "react-native";
 
 import { getAndroidAiInAppBrowserOpener } from "@/lib/ai/android-ai-browser-portal";
+import { isOutsideLink, openOutside } from "@/lib/ai/outside-links";
 
 /** Brand AI entry points — always open in browser (not ChatGPT app) for MCP connect. */
 export const CHATGPT_PLUGINS_URL = "https://chatgpt.com/#settings/Connectors";
@@ -19,8 +20,13 @@ export type AiBrowserPlatform = keyof typeof PLATFORM_CONNECT_URL;
  * Open a provider URL in an in-app browser sheet when supported.
  * Android: embedded WebView bottom sheet (~75% default, draggable) inside Via-MX.
  * iOS: expo-web-browser page sheet.
+ * Anything else, such as directions, opens in the phone's browser or its own app.
  */
 export async function openAiInAppBrowser(url: string): Promise<WebBrowser.WebBrowserResult> {
+  if (isOutsideLink(url)) {
+    openOutside(url);
+    return { type: WebBrowser.WebBrowserResultType.OPENED };
+  }
   if (Platform.OS === "android") {
     const embedded = getAndroidAiInAppBrowserOpener();
     if (embedded) {

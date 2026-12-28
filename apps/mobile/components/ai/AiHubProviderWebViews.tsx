@@ -28,6 +28,7 @@ import { rememberConversationUrl } from "@/lib/ai/resolve-conversation-url";
 import { MCP_URL, webAppOrigin } from "@/lib/env-web";
 import { getSupabase } from "@/lib/supabase";
 import { approveConnector } from "@/lib/web-api";
+import { isOutsideLink, openOutside } from "@/lib/ai/outside-links";
 import { ANY_ORIGIN, staysInWebView } from "@/lib/ai/stays-in-web-view";
 import { useTheme } from "@/providers/ThemeProvider";
 
@@ -257,8 +258,28 @@ export function AiHubProviderWebViews({
     return true;
   }, [activeProvider, guideActive, onApproved, onSetupNeeded]);
 
+  /** Sends a tapped link to the phone's browser. A page loading in the background cannot open it. */
+  const sendOutside = useCallback(
+    (provider: PreferredAi, url: string): boolean => {
+      if (!isOutsideLink(url)) return false;
+      if (provider === activeProvider) openOutside(url);
+      return true;
+    },
+    [activeProvider],
+  );
+
+  const steppedBackRef = useRef<Partial<Record<PreferredAi, string>>>({});
   const makeNavChange = useCallback(
     (provider: PreferredAi) => (nav: WebViewNavigation) => {
+      // Android can start loading before shouldLoad answers, so step back off the outside page.
+      if (/^https?:/i.test(nav.url) && sendOutside(provider, nav.url)) {
+        if (steppedBackRef.current[provider] === nav.url) return;
+        steppedBackRef.current[provider] = nav.url;
+        webRefs.current[provider]?.stopLoading();
+        webRefs.current[provider]?.goBack();
+        return;
+      }
+      steppedBackRef.current[provider] = undefined;
       if (shouldHideEmbeddedOAuthButtons(nav.url)) {
         webRefs.current[provider]?.injectJavaScript(HIDE_EMBEDDED_OAUTH_BUTTONS_SCRIPT);
       }
@@ -278,7 +299,7 @@ export function AiHubProviderWebViews({
         settleProvider(provider, "nav");
       }
     },
-    [mapId, onUrlChange, settleProvider, takeOverApproval],
+    [mapId, onUrlChange, sendOutside, settleProvider, takeOverApproval],
   );
 
   const activeLoad = activeProvider ? loadByProvider[activeProvider] : null;
@@ -361,7 +382,7 @@ export function AiHubProviderWebViews({
             }}
             onMessage={(event) => onPageMessage(provider, event)}
             onNavChange={makeNavChange(provider)}
-            shouldLoad={(url) => !takeOverApproval(provider, url)}
+            shouldLoad={(url) => !sendOutside(provider, url) && !takeOverApproval(provider, url)}
             onError={(event: WebViewErrorEvent) => {
               inFlightRef.current[provider] = false;
               setBlockingOverlay((prev) => ({ ...prev, [provider]: false }));
