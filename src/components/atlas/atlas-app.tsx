@@ -26,6 +26,7 @@ import { EditRoute, TripSurvey } from "@/components/atlas/trip-survey";
 import { TripHandoff } from "@/components/atlas/trip-handoff";
 import { RouteBar } from "@/components/atlas/route-bar";
 import { VisitedPanel } from "@/components/atlas/visited-panel";
+import { Onboarding } from "@/components/onboarding/onboarding";
 import { StoredIcon } from "@/components/icons/icon";
 import { applyIconMode } from "@/lib/icons/mode";
 import { MapCanvas } from "@/components/map/map-canvas";
@@ -86,7 +87,10 @@ export function AtlasApp({
   useEffect(() => {
     if (boot.mode === "supabase") applyIconMode(profile.iconMode);
   }, [boot.mode, profile.iconMode]);
-  const [tasteOpen, setTasteOpen] = useState(!boot.profile.onboardingCompleted && !startOnPaste);
+  const [tasteOpen, setTasteOpen] = useState(false);
+  const [needsSetup, setNeedsSetup] = useState(boot.setup !== null && !startOnPaste);
+  /** Where setup ended, so the new map opens on the person. */
+  const [startAt, setStartAt] = useState<{ mapId: string; lat: number; lng: number } | null>(null);
   const [tasteMode, setTasteMode] = useState<"onboarding" | "edit">("onboarding");
   function openProfile(mode: "onboarding" | "edit") {
     setTasteMode(mode);
@@ -433,6 +437,29 @@ export function AtlasApp({
   }, [snapshot, showingPlan, tab, planDayId]);
   const mapRoute = planOverlay && planOverlay.route.line.length >= 2 ? planOverlay.route : tripRoute;
 
+  if (needsSetup && boot.setup) {
+    return (
+      <Onboarding
+        profile={profile}
+        suggestedName={boot.setup.suggestedName}
+        termsAccepted={boot.setup.termsAccepted}
+        onFinished={({ profile: saved, bundle }, openAt) => {
+          setProfile(saved);
+          setNeedsSetup(false);
+          // Someone who followed a link to a trip still opens that trip.
+          if (initialMapId) {
+            setMaps(bundle.maps);
+            setStats(bundle.stats);
+            return;
+          }
+          apply(bundle);
+          setView("local");
+          setStartAt({ mapId: bundle.snapshot.map.id, ...openAt });
+        }}
+      />
+    );
+  }
+
   return (
     <div className="flex h-dvh flex-col" data-demo-key={boot.demoKey ?? ""}>
       {boot.missing.length > 0 ? <SetupBanner missing={boot.missing} mode={boot.mode} /> : null}
@@ -501,7 +528,7 @@ export function AtlasApp({
                   setPersonId(id);
                   setSelectedId(null);
                 }}
-                center={{ lat: snapshot.map.centerLat, lng: snapshot.map.centerLng }}
+                center={startAt?.mapId === snapshot.map.id ? { lat: startAt.lat, lng: startAt.lng } : { lat: snapshot.map.centerLat, lng: snapshot.map.centerLng }}
                 placeQuery={snapshot.map.destination || snapshot.map.title}
                 route={view === "discover" ? null : mapRoute}
                 stopOrders={planOverlay?.badges}

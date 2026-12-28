@@ -2,11 +2,15 @@
 
 import { cookies } from "next/headers";
 
+import { termsAcceptance } from "@via-mx/shared/profile/setup";
+
 import { getActor } from "@/lib/auth/context";
 import { DomainError } from "@/lib/domain/errors";
 import type { AtlasBundle, DiscoverMap, UserProfile } from "@/lib/domain/types";
+import { cityNameAt, geocodeQuery } from "@/lib/google/places";
 import { ICON_MODE_COOKIE, type IconMode } from "@/lib/icons/mode";
 import { discoverMaps, planTrip, saveIconMode, saveTaste, saveTripRoute, type PlanTripInput, type SaveTasteInput } from "@/lib/profile/service";
+import { createClient } from "@/lib/supabase/server";
 import type { ActionResult } from "@/lib/actions/atlas";
 
 async function act<T>(work: (actor: NonNullable<Awaited<ReturnType<typeof getActor>>>) => Promise<T>): Promise<ActionResult<T>> {
@@ -24,6 +28,38 @@ async function act<T>(work: (actor: NonNullable<Awaited<ReturnType<typeof getAct
 
 export async function saveTasteAction(input: SaveTasteInput): Promise<ActionResult<{ profile: UserProfile; bundle: AtlasBundle }>> {
   return act((actor) => saveTaste(actor, input));
+}
+
+/** The city at a browser's position, or null when it cannot be named. */
+export async function cityAtAction(point: { lat: number; lng: number }): Promise<ActionResult<string | null>> {
+  return act(() => cityNameAt(point.lat, point.lng));
+}
+
+/** First setup step: records that the terms were agreed to and checks the city exists. */
+export async function startSetupAction(input: { city: string; agreed: boolean }): Promise<ActionResult<{ lat: number; lng: number }>> {
+  return act(async (actor) => {
+    if (!input.agreed) throw new DomainError("INVALID", "Agree to the terms to continue.");
+    const point = await geocodeQuery(input.city.trim().slice(0, 80));
+    if (!point) throw new DomainError("INVALID", "Couldn't find that city. Check the spelling, or add the country.");
+    if (actor.mode === "supabase") {
+      const { error } = await (await createClient()).auth.updateUser({ data: termsAcceptance(new Date()) });
+      if (error) throw new DomainError("DATABASE", error.message);
+    }
+    return point;
+  });
+}
+
+export async function finishSetupAction(
+  input: SaveTasteInput & { name: string },
+): Promise<ActionResult<{ profile: UserProfile; bundle: AtlasBundle }>> {
+  return act(async (actor) => {
+    const name = input.name.trim().slice(0, 60);
+    if (name && actor.mode === "supabase") {
+      const { error } = await (await createClient()).from("profiles").update({ display_name: name }).eq("id", actor.userId);
+      if (error) throw new DomainError("DATABASE", error.message);
+    }
+    return saveTaste(actor, input);
+  });
 }
 
 export async function planTripAction(input: PlanTripInput): Promise<ActionResult<{ profile: UserProfile; bundle: AtlasBundle }>> {

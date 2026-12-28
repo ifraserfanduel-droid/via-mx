@@ -22,10 +22,12 @@ export default function Page() {
           needs can reveal health or religious information, so only add what you want to.
         </li>
         <li>
-          Location: used to centre the map and to open or start a map for the city you are in. If you share or ping, your position and status note are stored and shown to
+          Location: used to centre the map and to open or start a map for the city you are in. On the website, your
+          position rounded to about 1 km is sent to OpenStreetMap to find the city&apos;s name. If you share or ping, your position and status note are stored and shown to
           the people on that trip until you turn sharing off, leave the trip or delete your account. Via-MX does not track
           your location in the background.
         </li>
+        <li>The version of the terms you agreed to and when.</li>
         <li>AI history: the prompts you send from Via-MX, saved conversation links and the AI apps you connect.</li>
         <li>Reports you make and people you block.</li>
       </ul>

@@ -8,6 +8,7 @@ import {
   splitVibes,
   toggleChip,
 } from "@via-mx/shared/profile/model";
+import { CHOICE_ICONS, setupHeading } from "@via-mx/shared/profile/setup";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -27,7 +28,6 @@ import Animated, { FadeInRight, ReduceMotion } from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { ViaMxLogo } from "@/components/brand/ViaMxLogo";
-import { CHOICE_ICONS } from "@/components/onboarding/choice-icons";
 import { RouteProgress } from "@/components/onboarding/RouteProgress";
 import { ChoiceChips } from "@/components/profile/ChoiceChips";
 import { acceptTerms } from "@/lib/account/terms";
@@ -49,13 +49,6 @@ export type SetupAnswers = {
 
 const STEPS = 3;
 const ENTER = FadeInRight.duration(260).reduceMotion(ReduceMotion.System);
-
-function heading(step: number, firstName: string): { title: string; intro: string } {
-  const comma = firstName ? `, ${firstName}` : "";
-  if (step === 1) return { title: `Hungry${comma}?`, intro: "Tap what you love. Your AI uses it to pick your places." };
-  if (step === 2) return { title: "Your kind of trip", intro: "Last one, then your map. You can change this any time." };
-  return { title: "Let's go!", intro: "Two quick things and your map opens right where you are." };
-}
 
 /** Lets the sign-in screen finish closing before the phone asks about location. */
 const ASK_DELAY_MS = 700;
@@ -165,7 +158,7 @@ export function Onboarding({
 
   const input = [styles.input, { borderColor: theme.hairline, color: theme.text }];
   const label = [styles.label, { color: theme.text }];
-  const { title, intro } = heading(step, name.trim().split(/\s+/)[0] ?? "");
+  const { title, intro } = setupHeading(step, name.trim().split(/\s+/)[0] ?? "");
   const last = step === steps - 1;
   const blocked = busy || !city.trim() || !agreed;
   const openPage = (path: string) => void Linking.openURL(`${webAppOrigin()}/${path}`);

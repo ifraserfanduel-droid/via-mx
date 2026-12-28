@@ -516,4 +516,6 @@ export interface BootPayload {
   snapshot: AtlasSnapshot | null;
   stats: OwnerStats;
   profile: UserProfile;
+  /** Set only for an account that has not finished setup. */
+  setup: { suggestedName: string; termsAccepted: boolean } | null;
 }

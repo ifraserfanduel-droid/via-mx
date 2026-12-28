@@ -2,6 +2,8 @@
 
 import { redirect } from "next/navigation";
 
+import { acceptedTerms } from "@via-mx/shared/profile/setup";
+
 import { getActor, type Actor } from "@/lib/auth/context";
 import { DomainError } from "@/lib/domain/errors";
 import {
@@ -45,6 +47,7 @@ import { loadProfile, preferredMapId } from "@/lib/profile/service";
 import { googleMapId, mapsBrowserKey, missingEnv } from "@/lib/env";
 import { autocompletePlaces, nearbyPlace, previewPlace, searchPlaces, type PlaceSearchInput } from "@/lib/google/places";
 import type { BootPayload } from "@/lib/domain/types";
+import { createClient } from "@/lib/supabase/server";
 
 export type ActionResult<T> = { ok: true; data: T } | { ok: false; error: string };
 
@@ -63,6 +66,16 @@ async function act<T>(work: (actor: Actor) => Promise<T>): Promise<ActionResult<
 
 async function bundle(actor: Actor, mapId: string): Promise<AtlasBundle> {
   return loadBundle(actor.repo, actor.userId, mapId);
+}
+
+async function loadSetup(actor: Actor): Promise<BootPayload["setup"]> {
+  if (actor.mode === "demo") return { suggestedName: "", termsAccepted: true };
+  const { data } = await (await createClient()).auth.getUser();
+  const metadata = data.user?.user_metadata;
+  return {
+    suggestedName: typeof metadata?.full_name === "string" ? metadata.full_name : "",
+    termsAccepted: acceptedTerms(metadata),
+  };
 }
 
 export async function loadBoot(): Promise<BootPayload> {
@@ -85,6 +98,7 @@ export async function loadBoot(): Promise<BootPayload> {
     snapshot,
     stats,
     profile,
+    setup: profile.onboardingCompleted ? null : await loadSetup(actor),
   };
 }
 

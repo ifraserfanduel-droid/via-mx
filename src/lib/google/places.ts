@@ -1,5 +1,6 @@
 import "server-only";
 
+import { everydayCityName, type OsmAddress } from "@/lib/places/city-name";
 import { findDemoPlace, nearestDemoPlace, searchDemoCatalog, toSearchResult } from "@/lib/demo/catalog";
 import { distanceMeters } from "@/lib/domain/text";
 import type { PlacePhotoRef, PlaceSearchResult } from "@/lib/domain/types";
@@ -372,6 +373,28 @@ function knownCity(query: string): { lat: number; lng: number } | null {
   const text = query.toLowerCase();
   const match = KNOWN_CITIES.find((city) => text === city.name || text.startsWith(`${city.name} `) || text.startsWith(`${city.name},`));
   return match ? { lat: match.lat, lng: match.lng } : null;
+}
+
+/** Names the city at a point. The position is rounded to about 1 km before it leaves the server. */
+export async function cityNameAt(lat: number, lng: number): Promise<string | null> {
+  if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return null;
+  try {
+    const url = new URL("https://nominatim.openstreetmap.org/reverse");
+    url.searchParams.set("format", "jsonv2");
+    url.searchParams.set("zoom", "10");
+    url.searchParams.set("accept-language", "en");
+    url.searchParams.set("lat", lat.toFixed(2));
+    url.searchParams.set("lon", lng.toFixed(2));
+    const response = await fetch(url, {
+      headers: { "User-Agent": "Via-MX/1.0", Accept: "application/json" },
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!response.ok) return null;
+    const { address } = (await response.json()) as { address?: OsmAddress };
+    return everydayCityName(address);
+  } catch {
+    return null;
+  }
 }
 
 async function geocodeWithNominatim(query: string): Promise<{ lat: number; lng: number } | null> {
