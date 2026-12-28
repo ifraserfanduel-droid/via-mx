@@ -44,7 +44,7 @@ function get(url: URL): Promise<{ status: number; location: string | null; type:
         const status = response.statusCode ?? 0;
         const type = response.headers["content-type"] ?? "";
         const location = response.headers.location ?? null;
-        if (status >= 300 || !type.includes("html")) {
+        if (status !== 200 || !type.includes("html")) {
           response.destroy();
           resolve({ status, location, type, body: "" });
           return;
@@ -53,8 +53,10 @@ function get(url: URL): Promise<{ status: number; location: string | null; type:
         let size = 0;
         response.on("data", (chunk: Buffer) => {
           size += chunk.length;
-          if (size > MAX_BYTES) response.destroy(new Error("That page is too large."));
-          else chunks.push(chunk);
+          if (size > MAX_BYTES) {
+            resolve({ status, location, type, body: "" });
+            response.destroy();
+          } else chunks.push(chunk);
         });
         response.on("error", reject);
         response.on("end", () => {
@@ -75,8 +77,11 @@ function get(url: URL): Promise<{ status: number; location: string | null; type:
   });
 }
 
-/** Reads one public web page. Returns null when it is private, missing, too large, or slow. */
-export async function readPublicPage(raw: string): Promise<PublicPage | null> {
+/**
+ * Follows a link to where it ends, public addresses only. The body is empty when the site refuses or the page
+ * is not readable, so a short link still gives its real address. Null when it is private or cannot be reached.
+ */
+export async function followPublicLink(raw: string): Promise<PublicPage | null> {
   try {
     let url = new URL(raw);
     for (let hop = 0; hop <= MAX_REDIRECTS; hop += 1) {
@@ -89,11 +94,16 @@ export async function readPublicPage(raw: string): Promise<PublicPage | null> {
         url = new URL(page.location, url);
         continue;
       }
-      if (page.status !== 200) return null;
       return { url: url.href, type: page.type, body: page.body };
     }
     return null;
   } catch {
     return null;
   }
+}
+
+/** Reads one public web page. Returns null when it is private, missing, too large, or slow. */
+export async function readPublicPage(raw: string): Promise<PublicPage | null> {
+  const page = await followPublicLink(raw);
+  return page?.body ? page : null;
 }
