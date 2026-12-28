@@ -31,5 +31,6 @@ test("only food and drink places can ask for a menu", () => {
 test("the request names the saved place so it is not added twice", () => {
   const prompt = menuPrompt({ id: "abc", name: "Pizzarium", address: null }, "Rome");
   assert.match(prompt, /place_id abc/);
-  assert.match(prompt, /add_place_note/);
+  assert.match(prompt, /my map "Rome"/);
+  assert.ok(!prompt.includes("\n"));
 });

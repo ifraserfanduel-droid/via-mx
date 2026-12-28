@@ -427,6 +427,12 @@ export interface PlaceSearchResult {
   priceLevel: string | null;
   weekdayHours: string[];
   openNow: boolean | null;
+  /** Today's hours where the place is, public holidays included. Null when Google does not give them. */
+  hoursToday?: string | null;
+  /** Weekday, date and time where the place is. */
+  localTime?: string | null;
+  /** OPERATIONAL, CLOSED_TEMPORARILY or CLOSED_PERMANENTLY. */
+  businessStatus?: string | null;
   website: string | null;
   phone: string | null;
   googleMapsUrl: string | null;

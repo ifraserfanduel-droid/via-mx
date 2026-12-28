@@ -1,6 +1,10 @@
-import { GROUP_RULE, PIN_MIX_RULE, VEGAN_RULE } from "@/lib/ai/planning-rules";
+import { GROUP_RULE, HOURS_RULE, PIN_MIX_RULE, REQUEST_RULE, VEGAN_RULE } from "@/lib/ai/planning-rules";
 
-export const VIA_MX_INSTRUCTIONS = `You are connected to Via-MX. Before making recommendations or editing maps, call get_ai_guide (or read via-mx://guide.md) and get_user_profile. On a shared map, call get_group_preferences before you add places. Those reads are preparation: when the traveler has already asked for something, carry on in the same turn and always finish with a written reply in the chat.
+export const VIA_MX_INSTRUCTIONS = `You are connected to Via-MX. For every request, call start_request first with the traveler's own words. It returns their taste profile, the right map, the group's needs, and the rules for that kind of request, so they never have to repeat them. If you do not have start_request, call get_ai_guide, get_user_profile, and get_map instead. get_ai_guide (or via-mx://guide.md) is the full manual. Those reads are preparation: when the traveler has already asked for something, carry on in the same turn and always finish with a written reply in the chat.
+
+${REQUEST_RULE}
+
+${HOURS_RULE}
 
 ${GROUP_RULE}
 

@@ -4,6 +4,7 @@ import { findDemoPlace, nearestDemoPlace, searchDemoCatalog, toSearchResult } fr
 import { distanceMeters } from "@/lib/domain/text";
 import type { PlacePhotoRef, PlaceSearchResult } from "@/lib/domain/types";
 import { placesApiKey } from "@/lib/env";
+import { localHours } from "@/lib/google/local-hours";
 import { photoRefsFromJson } from "@/lib/google/photo-refs";
 
 export interface PlaceSearchInput {
@@ -26,7 +27,9 @@ interface GooglePlace {
   userRatingCount?: number;
   priceLevel?: string;
   regularOpeningHours?: { weekdayDescriptions?: string[] };
-  currentOpeningHours?: { openNow?: boolean };
+  currentOpeningHours?: { openNow?: boolean; weekdayDescriptions?: string[] };
+  utcOffsetMinutes?: number;
+  businessStatus?: string;
   googleMapsUri?: string;
   types?: string[];
   primaryType?: string;
@@ -64,6 +67,8 @@ const SEARCH_MASK = [
   "places.priceLevel",
   "places.regularOpeningHours",
   "places.currentOpeningHours",
+  "places.utcOffsetMinutes",
+  "places.businessStatus",
   "places.googleMapsUri",
   "places.types",
   "places.primaryType",
@@ -406,6 +411,8 @@ function mapGooglePlace(place: GooglePlace): PlaceSearchResult | null {
     priceLevel: place.priceLevel ?? null,
     weekdayHours: place.regularOpeningHours?.weekdayDescriptions ?? [],
     openNow: place.currentOpeningHours?.openNow ?? null,
+    ...localHours(place.currentOpeningHours?.weekdayDescriptions, place.utcOffsetMinutes),
+    businessStatus: place.businessStatus ?? null,
     website: place.websiteUri ?? null,
     phone: place.nationalPhoneNumber ?? null,
     googleMapsUrl: place.googleMapsUri ?? null,

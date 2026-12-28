@@ -1,6 +1,6 @@
 import BottomSheet, { BottomSheetHandle } from "@gorhom/bottom-sheet";
 import { connectorStarter, firstQuestion, prefilledChatUrl, PREFERRED_AIS, type PreferredAi } from "@via-mx/shared/ai/launch";
-import { withPickDetails } from "@via-mx/shared/ai/pick-details";
+import { withSearchLabel } from "@via-mx/shared/ai/via-mx-ask";
 import { forVisitedMap } from "@via-mx/shared/ai/visited-map";
 import {
   isPersistableConversationUrl,
@@ -224,7 +224,7 @@ export function AiHubSheet({
   const onLaunchPrompt = useCallback(
     (prompt: string, summary: string, typed = false) => {
       if (!request) return;
-      const safePrompt = withPickDetails(request.visiting ? forVisitedMap(prompt, request.map) : prompt, typed ? "" : summary);
+      const safePrompt = withSearchLabel(request.visiting ? forVisitedMap(prompt, request.map) : prompt, typed ? "" : summary);
       void launchPromptInAiHub({
         mapId: request.mapId,
         provider: launchTargetProvider,
