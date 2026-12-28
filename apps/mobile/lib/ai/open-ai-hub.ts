@@ -1,6 +1,6 @@
 import * as WebBrowser from "expo-web-browser";
 import type { ClientMap, PreferredAi } from "@via-mx/shared/domain/types";
-import { Alert, Platform } from "react-native";
+import { Alert } from "react-native";
 
 import { confirmAiSharing } from "@/lib/ai/ai-consent";
 import { getAndroidAiHubOpener } from "@/lib/ai/ai-hub-portal";
@@ -28,7 +28,7 @@ export async function openAiHubForMap(
     Alert.alert("Ask AI is not ready", "Close Via-MX fully, open it again and retry.");
     return { type: WebBrowser.WebBrowserResultType.CANCEL };
   }
-  if (Platform.OS === "ios" && pending && !(await confirmAiSharing(pending.provider))) {
+  if (pending && !(await confirmAiSharing(pending.provider))) {
     return { type: WebBrowser.WebBrowserResultType.CANCEL };
   }
   return hub({
@@ -53,7 +53,7 @@ export async function launchPromptInAiHub(input: {
   /** Puts the prompt in the saved thread. Returns false when a new chat is needed. */
   continueThread: () => boolean;
 }): Promise<void> {
-  if (Platform.OS === "ios" && !(await confirmAiSharing(input.provider))) return;
+  if (!(await confirmAiSharing(input.provider))) return;
   input.setTab(input.provider);
   if (!input.continueThread()) input.setWebUrl(prefilledChatUrl(input.provider, input.prompt));
   if (!input.summary) return;

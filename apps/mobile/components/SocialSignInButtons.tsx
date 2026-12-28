@@ -3,8 +3,9 @@ import * as AppleAuthentication from "expo-apple-authentication";
 import { useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 
+import { AppleLogo } from "@/components/AppleLogo";
 import { GoogleLogo } from "@/components/GoogleLogo";
-import { signInWithAppleNative, isAppleSignInAvailable } from "@/lib/auth/apple-sign-in";
+import { signInWithApple, usesNativeAppleSignIn } from "@/lib/auth/apple-sign-in";
 import { signInWithGoogleNative } from "@/lib/auth/google-sign-in";
 import { useTheme, useUiTheme } from "@/providers/ThemeProvider";
 
@@ -16,7 +17,7 @@ export function SocialSignInButtons({ onError }: { onError: (message: string | n
   async function run(provider: "google" | "apple") {
     setBusy(provider);
     onError(null);
-    const result = provider === "google" ? await signInWithGoogleNative() : await signInWithAppleNative();
+    const result = provider === "google" ? await signInWithGoogleNative() : await signInWithApple();
     setBusy(null);
     if (!result.ok) onError(result.error);
   }
@@ -35,7 +36,7 @@ export function SocialSignInButtons({ onError }: { onError: (message: string | n
         disabled={disabled}
         onPress={() => void run("google")}
         style={({ pressed }) => [
-          styles.google,
+          styles.social,
           { borderColor: theme.hairline, backgroundColor: theme.bg },
           pressed && !disabled ? styles.pressed : null,
         ]}
@@ -45,13 +46,13 @@ export function SocialSignInButtons({ onError }: { onError: (message: string | n
         ) : (
           <>
             <GoogleLogo size={18} />
-            <Text style={[styles.googleLabel, { color: theme.text, fontFamily: "PixelifySans_600SemiBold" }]}>
+            <Text style={[styles.socialLabel, { color: theme.text, fontFamily: "PixelifySans_600SemiBold" }]}>
               Continue with Google
             </Text>
           </>
         )}
       </Pressable>
-      {isAppleSignInAvailable() ? (
+      {usesNativeAppleSignIn() ? (
         <View pointerEvents={disabled ? "none" : "auto"} style={busy === "apple" ? styles.pressed : null}>
           <AppleAuthentication.AppleAuthenticationButton
             buttonType={AppleAuthentication.AppleAuthenticationButtonType.SIGN_IN}
@@ -61,7 +62,30 @@ export function SocialSignInButtons({ onError }: { onError: (message: string | n
             onPress={() => void run("apple")}
           />
         </View>
-      ) : null}
+      ) : (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Continue with Apple"
+          disabled={disabled}
+          onPress={() => void run("apple")}
+          style={({ pressed }) => [
+            styles.social,
+            { borderColor: theme.hairline, backgroundColor: theme.bg },
+            pressed && !disabled ? styles.pressed : null,
+          ]}
+        >
+          {busy === "apple" ? (
+            <ActivityIndicator color={theme.text} size="small" />
+          ) : (
+            <>
+              <AppleLogo size={18} color={theme.text} />
+              <Text style={[styles.socialLabel, { color: theme.text, fontFamily: "PixelifySans_600SemiBold" }]}>
+                Continue with Apple
+              </Text>
+            </>
+          )}
+        </Pressable>
+      )}
     </View>
   );
 }
@@ -71,7 +95,7 @@ const styles = StyleSheet.create({
     gap: 12,
     width: "100%",
   },
-  google: {
+  social: {
     width: "100%",
     flexDirection: "row",
     alignItems: "center",
@@ -82,7 +106,7 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderRadius: 2,
   },
-  googleLabel: {
+  socialLabel: {
     fontSize: 16,
     fontWeight: "600",
   },

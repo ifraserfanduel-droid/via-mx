@@ -29,6 +29,7 @@ const plugins: ExpoConfig["plugins"] = [
   "expo-dev-client",
   "expo-web-browser",
   "./plugins/withAndroidReleaseKeepRules",
+  "./plugins/withAndroidUploadSigning",
   [
     "expo-location",
     {
@@ -59,7 +60,7 @@ const config: ExpoConfig = {
   icon: "./assets/icon.png",
   ios: {
     supportsTablet: false,
-    buildNumber: "23",
+    buildNumber: "24",
     bundleIdentifier: "com.inactra.viamx",
     usesAppleSignIn: true,
     infoPlist: {
@@ -84,6 +85,7 @@ const config: ExpoConfig = {
   },
   android: {
     package: "com.inactra.viamx",
+    versionCode: 24,
     blockedPermissions: [
       "android.permission.SYSTEM_ALERT_WINDOW",
       "android.permission.READ_EXTERNAL_STORAGE",

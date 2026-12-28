@@ -9,10 +9,16 @@ export async function DELETE(request: Request) {
   if (actor.mode === "demo") {
     return Response.json({ error: "The demo atlas has no account to delete." }, { status: 400 });
   }
-  const body = (await request.json().catch(() => null)) as { appleAuthorizationCode?: unknown } | null;
-  const code = typeof body?.appleAuthorizationCode === "string" ? body.appleAuthorizationCode : null;
+  const body = (await request.json().catch(() => null)) as {
+    appleAuthorizationCode?: unknown;
+    appleRefreshToken?: unknown;
+  } | null;
+  const text = (value: unknown) => (typeof value === "string" && value ? value : null);
   try {
-    await deleteAccount(actor.userId, code);
+    await deleteAccount(actor.userId, {
+      authorizationCode: text(body?.appleAuthorizationCode),
+      refreshToken: text(body?.appleRefreshToken),
+    });
   } catch (error) {
     return collabStatus(error);
   }

@@ -6,7 +6,7 @@ export const metadata: Metadata = { title: "Privacy policy · Via-MX" };
 
 export default function Page() {
   return (
-    <LegalPage title="Privacy policy" updated="22 December 2026">
+    <LegalPage title="Privacy policy" updated="28 December 2026">
       <p>
         Via-MX is a trip map and city guide app, on the web and on phones. This policy says what it keeps about you, why,
         and who else handles it. Contact: <ContactLink />.
@@ -51,9 +51,9 @@ export default function Page() {
 
       <h2>AI providers</h2>
       <p>
-        If you use Claude (Anthropic), ChatGPT (OpenAI), Grok (xAI) or Gemini (Google) with Via-MX, the prompt, including
-        trip details, goes to that provider under its own terms and privacy policy. On iPhone, Via-MX asks you before the
-        first prompt to each one. An AI app you connect to your account can read and change your maps until you
+        If you use Claude (Anthropic), ChatGPT (OpenAI) or Grok (xAI) with Via-MX, the prompt, including trip details,
+        goes to that provider under its own terms and privacy policy. Older versions of the app also offered Gemini
+        (Google). The iPhone and Android apps ask you before the first prompt to each one. An AI app you connect to your account can read and change your maps until you
         disconnect it.
       </p>
 

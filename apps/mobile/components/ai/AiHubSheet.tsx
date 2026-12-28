@@ -330,10 +330,10 @@ export function AiHubSheet({
     });
   }, [loadInProvider, request]);
 
-  // iPhone only pre-fills trip details once the user has agreed to share them with that provider.
+  // Trip details are only pre-filled once the user has agreed to share them with that provider.
   const [sharingAllowed, setSharingAllowed] = useState<PreferredAi | null>(null);
   useEffect(() => {
-    if (Platform.OS !== "ios" || !activeProvider) return;
+    if (!activeProvider) return;
     let cancelled = false;
     void hasAiConsent(activeProvider).then((allowed) => {
       if (!cancelled) setSharingAllowed(allowed ? activeProvider : null);
@@ -347,7 +347,7 @@ export function AiHubSheet({
     if (!activeProvider || !request) return null;
     const prompt = pendingPrompt[activeProvider];
     if (prompt) return { ...prompt, onlyIfEmpty: false, timeout: PROMPT_FILL_TIMEOUT_MS };
-    if (Platform.OS === "ios" && sharingAllowed !== activeProvider) return null;
+    if (sharingAllowed !== activeProvider) return null;
     const source = webSources[activeProvider];
     if (!source || starterDone[activeProvider] || isPrefilledLaunchUrl(source)) return null;
     // The opening text asks for the Via-MX connector, so it only helps once that is connected.

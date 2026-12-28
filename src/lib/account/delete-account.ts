@@ -1,6 +1,6 @@
 import "server-only";
 
-import { appleKeyConfig, revokeAppleAccess } from "@/lib/account/apple-revoke";
+import { APPLE_WEB_CLIENT_ID, appleKeyConfig, revokeAppleAccess, revokeAppleRefreshToken } from "@/lib/account/apple-revoke";
 import { DomainError } from "@/lib/domain/errors";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -8,17 +8,24 @@ import { createAdminClient } from "@/lib/supabase/admin";
  * Permanently deletes a user. Every user-owned table cascades from auth.users,
  * including hosted maps and their places.
  */
-export async function deleteAccount(userId: string, appleAuthorizationCode: string | null): Promise<void> {
+export async function deleteAccount(
+  userId: string,
+  apple: { authorizationCode: string | null; refreshToken: string | null },
+): Promise<void> {
   const admin = createAdminClient();
-  if (appleAuthorizationCode) {
+  if (apple.authorizationCode || apple.refreshToken) {
     const { data, error } = await admin.auth.admin.getUserById(userId);
     if (error || !data.user) throw new DomainError("NOT_FOUND", "Account not found.");
     const identity = data.user.identities?.find((item) => item.provider === "apple");
     if (identity) {
       const config = appleKeyConfig();
       if (!config) throw new DomainError("APPLE", "Account deletion is not available right now.");
-      const expectedSubject = String(identity.identity_data?.sub ?? identity.id);
-      await revokeAppleAccess({ authorizationCode: appleAuthorizationCode, expectedSubject }, config);
+      if (apple.authorizationCode) {
+        const expectedSubject = String(identity.identity_data?.sub ?? identity.id);
+        await revokeAppleAccess({ authorizationCode: apple.authorizationCode, expectedSubject }, config);
+      } else if (apple.refreshToken) {
+        await revokeAppleRefreshToken(apple.refreshToken, { ...config, clientId: APPLE_WEB_CLIENT_ID });
+      }
     }
   }
   const { error } = await admin.auth.admin.deleteUser(userId);

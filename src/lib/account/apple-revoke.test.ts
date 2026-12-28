@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { generateKeyPairSync, verify } from "node:crypto";
 import { test } from "node:test";
 
-import { appleClientSecret, appleKeyConfig, revokeAppleAccess } from "./apple-revoke";
+import { appleClientSecret, appleKeyConfig, revokeAppleAccess, revokeAppleRefreshToken } from "./apple-revoke";
 
 const { privateKey, publicKey } = generateKeyPairSync("ec", { namedCurve: "P-256" });
 const config = {
@@ -63,4 +63,12 @@ test("fails when Apple rejects the revocation", async () => {
 
 test("key config is absent until all values are set", () => {
   assert.equal(appleKeyConfig({ APPLE_TEAM_ID: "T", APPLE_KEY_ID: "K" }), null);
+});
+
+test("revokes a web sign-in with the ID it was issued to", async () => {
+  const apple = fakeApple("user-1");
+  await revokeAppleRefreshToken("web-token", { ...config, clientId: "com.example.web" }, apple.fetcher);
+  assert.equal(apple.calls.length, 1);
+  assert.equal(apple.calls[0].body.get("client_id"), "com.example.web");
+  assert.equal(apple.calls[0].body.get("token"), "web-token");
 });

@@ -1,10 +1,12 @@
 import * as AppleAuthentication from "expo-apple-authentication";
 import { Platform } from "react-native";
 
+import { openAppleWebSession } from "@/lib/auth/apple-web-session";
 import { appleSignInNonce } from "@/lib/auth/nonce";
 import { getSupabase } from "@/lib/supabase";
 
-export function isAppleSignInAvailable(): boolean {
+/** iPhone uses Apple's own sheet; Android uses Apple's web page. */
+export function usesNativeAppleSignIn(): boolean {
   return Platform.OS === "ios";
 }
 
@@ -23,10 +25,22 @@ async function saveAppleName(fullName: AppleAuthentication.AppleAuthenticationFu
   await supabase.from("profiles").update({ display_name: name }).eq("id", data.user.id).eq("display_name", defaultName);
 }
 
-export async function signInWithAppleNative(): Promise<{ ok: true } | { ok: false; error: string }> {
-  if (!isAppleSignInAvailable()) {
-    return { ok: false, error: "Sign in with Apple is only available on iOS." };
+async function signInWithAppleWeb(): Promise<{ ok: true } | { ok: false; error: string }> {
+  try {
+    const session = await openAppleWebSession();
+    if (!session) return { ok: false, error: "Sign in was cancelled." };
+    const { error } = await getSupabase().auth.setSession({
+      access_token: session.access_token,
+      refresh_token: session.refresh_token,
+    });
+    return error ? { ok: false, error: error.message } : { ok: true };
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : "Apple sign-in failed." };
   }
+}
+
+export async function signInWithApple(): Promise<{ ok: true } | { ok: false; error: string }> {
+  if (!usesNativeAppleSignIn()) return signInWithAppleWeb();
   try {
     const available = await AppleAuthentication.isAvailableAsync();
     if (!available) {

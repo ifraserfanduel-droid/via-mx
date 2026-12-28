@@ -170,9 +170,12 @@ export async function placeLookup<T>(body: Record<string, unknown>) {
   return apiJson<T>("/api/places/lookup", { method: "POST", body: JSON.stringify(body) });
 }
 
-export async function deleteAccountRequest(appleAuthorizationCode: string | null) {
+/** iPhone sends a one-time code; Android sends the token from Apple's web sign-in. */
+export type AppleConfirmation = { appleAuthorizationCode?: string; appleRefreshToken?: string };
+
+export async function deleteAccountRequest(confirmation: AppleConfirmation) {
   return apiJson<{ ok: true }>("/api/account", {
     method: "DELETE",
-    body: JSON.stringify({ appleAuthorizationCode }),
+    body: JSON.stringify(confirmation),
   });
 }

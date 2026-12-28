@@ -54,6 +54,23 @@ function postForm(fetcher: typeof fetch, path: string, fields: Record<string, st
   });
 }
 
+/** Apple's ID for sign-in on the web and Android. Tokens can only be revoked by the ID they were issued to. */
+export const APPLE_WEB_CLIENT_ID = "com.inactra.viamx.web";
+
+export async function revokeAppleRefreshToken(
+  refreshToken: string,
+  config: AppleKeyConfig,
+  fetcher: typeof fetch = fetch,
+): Promise<void> {
+  const revoked = await postForm(fetcher, "/auth/revoke", {
+    client_id: config.clientId,
+    client_secret: appleClientSecret(config),
+    token: refreshToken,
+    token_type_hint: "refresh_token",
+  });
+  if (!revoked.ok) throw new DomainError("APPLE", "Apple could not remove access. Please try again.");
+}
+
 /**
  * Exchanges a fresh authorization code and revokes the resulting token, so no
  * Apple token has to be stored between sign-in and account deletion.
@@ -76,10 +93,5 @@ export async function revokeAppleAccess(
   if (subjectOf(tokens.id_token) !== input.expectedSubject) {
     throw new DomainError("FORBIDDEN", "Confirm with the same Apple ID you use for this account.");
   }
-  const revoked = await postForm(fetcher, "/auth/revoke", {
-    ...credentials,
-    token: tokens.refresh_token,
-    token_type_hint: "refresh_token",
-  });
-  if (!revoked.ok) throw new DomainError("APPLE", "Apple could not remove access. Please try again.");
+  await revokeAppleRefreshToken(tokens.refresh_token, config, fetcher);
 }
