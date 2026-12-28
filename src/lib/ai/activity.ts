@@ -50,7 +50,7 @@ function clip(value: string, max: number): string {
 export function parsePreferredAi(value: unknown): PreferredAi | null {
   if (value == null || value === "") return null;
   if (typeof value === "string" && isPreferredAi(value)) return value;
-  throw new DomainError("INVALID", "Choose Claude, ChatGPT, Grok, or Gemini.");
+  throw new DomainError("INVALID", "Choose Claude, ChatGPT, or Grok.");
 }
 
 export function parseThreadUrl(value: unknown): string | null {

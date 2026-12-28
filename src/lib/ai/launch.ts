@@ -10,6 +10,7 @@ export {
   buildSourceGuidedAsk,
   primaryIntentSearches,
   isPreferredAi,
+  isOfferedAi,
   type AiEventJson,
   type PreferredAi,
 } from "@via-mx/shared/ai/launch";

@@ -8,7 +8,7 @@ import { PLATFORM_LABEL } from "@/lib/ai/platforms";
 import type { ClientMap } from "@/lib/domain/types";
 import { routePoints } from "@/lib/trips/route";
 
-const PROVIDERS: PreferredAi[] = PREFERRED_AIS;
+const PROVIDERS = PREFERRED_AIS;
 
 export function TripHandoff({
   map,

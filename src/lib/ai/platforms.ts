@@ -2,7 +2,7 @@ import { CHATGPT_PLUGINS_URL } from "@/lib/ai/open-external";
 
 export type AiPlatformId = "chatgpt" | "claude" | "grok" | "gemini" | "other";
 
-export const PLATFORM_ORDER: AiPlatformId[] = ["chatgpt", "claude", "grok", "gemini", "other"];
+export const PLATFORM_ORDER: AiPlatformId[] = ["chatgpt", "claude", "grok", "other"];
 
 export const PLATFORM_LABEL: Record<AiPlatformId, string> = {
   chatgpt: "ChatGPT",
@@ -47,7 +47,6 @@ export function guessPlatform(clientName: string): AiPlatformId | null {
   if (name.includes("claude")) return "claude";
   if (name.includes("chatgpt") || name.includes("openai")) return "chatgpt";
   if (name.includes("grok") || name.includes("xai")) return "grok";
-  if (name.includes("gemini")) return "gemini";
   return null;
 }
 

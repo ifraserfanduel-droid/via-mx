@@ -20,7 +20,7 @@ Your AI plans it. Around everyone going.
 
 Tell Via-MX what you love to eat, see and avoid. Then use your own AI to research and build your trip, and save the best finds to a map. Invite friends and plan it together.
 
-- Bring your own AI: ask Claude, ChatGPT, Grok or Gemini about your trip
+- Bring your own AI: ask Claude, ChatGPT or Grok about your trip
 - Connect your AI so it can read your map and add places to it
 - On shared trips, a connected AI can see everyone's dietary needs and dealbreakers
 - Save places into lists, with notes and where you heard about them

@@ -1,8 +1,8 @@
 import type { PreferredAi } from "@/lib/ai/launch";
 
-const icons = ["/ai/openai.svg", "/ai/anthropic.svg", "/ai/xai.svg", "/ai/gemini.svg"] as const;
+const icons = ["/ai/openai.svg", "/ai/anthropic.svg", "/ai/xai.svg"];
 
-const providerIcon: Record<PreferredAi, (typeof icons)[number]> = {
+const providerIcon: Record<PreferredAi, string> = {
   chatgpt: "/ai/openai.svg",
   claude: "/ai/anthropic.svg",
   grok: "/ai/xai.svg",

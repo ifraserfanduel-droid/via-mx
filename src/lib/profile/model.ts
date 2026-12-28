@@ -1,3 +1,4 @@
+import { isOfferedAi } from "@/lib/ai/launch";
 import { parseIconMode } from "@/lib/icons/mode";
 import type { PreferredAi, TasteProfile, TripBrief, TripPoint, TripStop, TripType, UserProfile } from "../domain/types";
 
@@ -70,7 +71,7 @@ export function emptyProfile(): UserProfile {
 }
 
 export function normalizePreferredAi(value: unknown): PreferredAi | null {
-  return value === "claude" || value === "chatgpt" || value === "grok" || value === "gemini" ? value : null;
+  return isOfferedAi(value) ? value : null;
 }
 
 export function emptyTripBrief(): TripBrief {

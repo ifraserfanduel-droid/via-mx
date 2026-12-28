@@ -21,7 +21,18 @@ export interface AiEventJson {
   created_at: string;
 }
 
-export const PREFERRED_AIS: PreferredAi[] = ["claude", "chatgpt", "grok", "gemini"];
+/**
+ * The assistants people can choose. Gemini is left out because it only lets US accounts connect Via-MX, on its
+ * website, and without that it cannot see or change a map. To bring it back, add it here, to PLATFORM_ORDER and
+ * guessPlatform (src/lib/ai/platforms.ts), and to the web logos.
+ */
+export const PREFERRED_AIS: readonly PreferredAi[] = ["claude", "chatgpt", "grok"];
+
+export function isOfferedAi(value: unknown): value is PreferredAi {
+  return PREFERRED_AIS.some((provider) => provider === value);
+}
+
+/** Any assistant the server accepts. Includes Gemini, which app versions already installed still send. */
 
 export function isPreferredAi(value: string): value is PreferredAi {
   return value === "claude" || value === "chatgpt" || value === "grok" || value === "gemini";

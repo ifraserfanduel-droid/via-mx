@@ -13,7 +13,7 @@ import { PLATFORM_LABEL, guessPlatform } from "@/lib/ai/platforms";
 import type { ClientMap, UserProfile } from "@/lib/domain/types";
 import { PIN_ICONS } from "@/lib/places/taxonomy";
 
-const PROVIDERS: PreferredAi[] = PREFERRED_AIS;
+const PROVIDERS = PREFERRED_AIS;
 
 type AskTab = "ask" | "history";
 
