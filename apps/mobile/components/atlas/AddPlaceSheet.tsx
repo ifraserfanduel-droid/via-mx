@@ -3,6 +3,7 @@ import { useCallback, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 
 import { AppModal } from "@/components/ui/AppModal";
+import { ModalScreen } from "@/components/ui/ModalScreen";
 
 import { searchPlaces } from "@/lib/google/places";
 import { CloseHitTarget } from "@/components/ui/CloseHitTarget";
@@ -78,7 +79,7 @@ export function AddPlaceSheet({
 
   return (
     <AppModal visible={visible} animationType="slide" presentationStyle="pageSheet" onClose={onClose}>
-      <View style={[styles.safe, { backgroundColor: theme.bg }]}>
+      <ModalScreen style={{ paddingHorizontal: 16, paddingBottom: 16, backgroundColor: theme.bg }}>
         <View style={styles.header}>
           <CloseHitTarget onPress={onClose} textStyle={{ color: theme.muted, fontFamily: "PixelifySans_600SemiBold", fontSize: 16 }} />
           <Text style={[styles.title, { fontFamily: "Silkscreen_700Bold", color: theme.text }]}>Add place</Text>
@@ -133,13 +134,12 @@ export function AddPlaceSheet({
             </Pressable>
           ))}
         </ScrollView>
-      </View>
+      </ModalScreen>
     </AppModal>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, padding: 16 },
   header: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 12 },
   title: { fontSize: 18 },
   input: { borderWidth: 2, borderRadius: 2, padding: 12, fontFamily: "System", fontSize: 16 },

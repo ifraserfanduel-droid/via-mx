@@ -16,6 +16,7 @@ export async function openAiHubForMap(
   options?: {
     onPreferredAi?: (provider: PreferredAi) => void;
     visiting?: boolean;
+    connect?: PreferredAi;
     pendingLaunch?: { provider: PreferredAi; prompt: string; summary: string };
   },
 ): Promise<WebBrowser.WebBrowserResult> {
@@ -35,10 +36,11 @@ export async function openAiHubForMap(
     mapId: map.id,
     map: options?.visiting ? visitedMapForPrompts(map) : map,
     visiting: options?.visiting,
-    initialTab: pending ? pending.provider : "via",
-    initialProvider: pending?.provider ?? "claude",
+    initialTab: pending?.provider ?? options?.connect ?? "via",
+    initialProvider: pending?.provider ?? options?.connect ?? "claude",
     initialUrl: pending ? prefilledChatUrl(pending.provider, pending.prompt) : providerHomeUrl("claude"),
     pendingLaunch: pending,
+    connect: options?.connect,
     onPreferredAi: options?.onPreferredAi,
   });
 }

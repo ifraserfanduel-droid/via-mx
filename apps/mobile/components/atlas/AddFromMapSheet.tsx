@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 
 import { AppModal } from "@/components/ui/AppModal";
+import { ModalScreen } from "@/components/ui/ModalScreen";
 
 import { HeardFrom, emptyHeard, heardSource } from "@/components/atlas/HeardFrom";
 import { nearbyPlace } from "@/lib/google/places";
@@ -96,7 +97,7 @@ export function AddFromMapSheet({
 
   return (
     <AppModal visible={visible} animationType="slide" presentationStyle="pageSheet" onClose={onClose}>
-      <View style={[styles.safe, { backgroundColor: theme.bg }]}>
+      <ModalScreen style={{ backgroundColor: theme.bg }}>
         <View style={styles.header}>
           <CloseHitTarget
             onPress={onClose}
@@ -180,7 +181,7 @@ export function AddFromMapSheet({
             </Pressable>
           </ScrollView>
         )}
-      </View>
+      </ModalScreen>
     </AppModal>
   );
 }
@@ -199,7 +200,6 @@ export async function resolveMapPick(point: { lat: number; lng: number }): Promi
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1 },
   header: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", padding: 16 },
   title: { fontSize: 18 },
   center: { padding: 32, alignItems: "center" },

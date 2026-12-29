@@ -36,6 +36,7 @@ import { resolveConversationUrl } from "@/lib/ai/resolve-conversation-url";
 import { launchRoute, SETUP_URL, type SetupStep } from "@/lib/ai/page-assistant";
 import type { Connections } from "@/lib/ai/connected-clients";
 import { fetchConnections } from "@/lib/ai/connection-status";
+import { useKeyboardHeight } from "@/lib/use-keyboard-height";
 import { postAiPromptLaunch } from "@/lib/web-api";
 import { useTheme } from "@/providers/ThemeProvider";
 
@@ -43,6 +44,8 @@ import { useTheme } from "@/providers/ThemeProvider";
 const SHEET_HANDLE_CHROME_OFFSET = 24;
 /** Hub opens at 75% height; no 50% stop so pan-down-to-close does not park mid-sheet. */
 const AI_HUB_DEFAULT_SNAP_INDEX = 0;
+/** Used while typing, so the page keeps as much room as possible above the keyboard. */
+const AI_HUB_TYPING_SNAP_INDEX = 1;
 const AI_TAB_LABELS: Record<PreferredAi, string> = {
   claude: "Claude",
   chatgpt: "ChatGPT",
@@ -81,6 +84,7 @@ export function AiHubSheet({
   const { height: windowHeight } = useWindowDimensions();
   const sheetRef = useRef<BottomSheet>(null);
   const hubTabRef = useRef<AiHubTab>("via");
+  const snapIndexRef = useRef(AI_HUB_DEFAULT_SNAP_INDEX);
   const visible = Boolean(request);
 
   const [hubTab, setHubTab] = useState<AiHubTab>("via");
@@ -115,7 +119,26 @@ export function AiHubSheet({
     [windowHeight],
   );
 
-  const bodyHeight = Math.max(160, snapPoints[snapIndex] - handleHeight);
+  const keyboardHeight = useKeyboardHeight();
+  const typing = visible && keyboardHeight > 0;
+  const bodyHeight = Math.max(
+    160,
+    snapPoints[typing ? AI_HUB_TYPING_SNAP_INDEX : snapIndex] - handleHeight - (typing ? keyboardHeight : 0),
+  );
+
+  useEffect(() => {
+    snapIndexRef.current = snapIndex;
+  }, [snapIndex]);
+  const snapBeforeTyping = useRef<number | null>(null);
+  useEffect(() => {
+    if (typing) {
+      snapBeforeTyping.current ??= snapIndexRef.current;
+      sheetRef.current?.snapToIndex(AI_HUB_TYPING_SNAP_INDEX);
+    } else if (snapBeforeTyping.current !== null) {
+      sheetRef.current?.snapToIndex(snapBeforeTyping.current);
+      snapBeforeTyping.current = null;
+    }
+  }, [typing]);
 
   const activeProvider = providerFromHubTab(hubTab);
 
@@ -139,7 +162,7 @@ export function AiHubSheet({
     setPendingPrompt({});
     setStarterDone({});
     setSetupStep({});
-    setGuiding({});
+    setGuiding(request?.connect ? { [request.connect]: true } : {});
     setSkipped({});
     setFinishing(null);
     setConnected(null);
@@ -154,9 +177,9 @@ export function AiHubSheet({
     setHubTab(request.initialTab);
     void (async () => {
       const lastUsed = await getLastUsedAiProvider();
-      const target = request.pendingLaunch?.provider ?? lastUsed;
-      setLaunchTargetProvider(target);
-      if (request.pendingLaunch) await setLastUsedAiProvider(target);
+      const chosen = request.pendingLaunch?.provider ?? request.connect;
+      setLaunchTargetProvider(chosen ?? lastUsed);
+      if (chosen) await setLastUsedAiProvider(chosen);
     })();
     setWebSources({});
     setProviderLoad(INITIAL_PROVIDER_LOAD);
@@ -390,6 +413,7 @@ export function AiHubSheet({
         provider={activeProvider}
         step={barStep}
         guiding={activeGuiding}
+        compact={typing}
         onStart={() => setGuiding((prev) => ({ ...prev, [activeProvider]: true }))}
         onOpenSetup={() => loadInProvider(activeProvider, SETUP_URL[activeProvider])}
         onSkip={() => {
@@ -516,6 +540,7 @@ export function AiHubSheet({
                 mapId={request.mapId}
                 activeProvider={activeProvider}
                 bodyHeight={pageHeight}
+                typing={typing}
                 sources={webSources}
                 loadByProvider={providerLoad}
                 onLoadByProviderChange={setProviderLoad}

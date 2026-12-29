@@ -21,6 +21,7 @@ import {
   guideScript,
   NO_PASSKEYS_SCRIPT,
   parsePageMessage,
+  REVEAL_FIELD_SCRIPT,
   type FillJob,
   type SetupStep,
 } from "@/lib/ai/page-assistant";
@@ -68,6 +69,7 @@ export function AiHubProviderWebViews({
   mapId,
   activeProvider,
   bodyHeight,
+  typing,
   sources,
   loadByProvider,
   onLoadByProviderChange,
@@ -85,6 +87,8 @@ export function AiHubProviderWebViews({
   mapId: string;
   activeProvider: PreferredAi | null;
   bodyHeight: number;
+  /** The keyboard is open. */
+  typing: boolean;
   sources: Partial<Record<PreferredAi, string>>;
   loadByProvider: ProviderLoadState;
   onLoadByProviderChange: (
@@ -186,6 +190,11 @@ export function AiHubProviderWebViews({
   useEffect(() => {
     runAssistant();
   }, [runAssistant]);
+
+  // The page has just shrunk to fit above the keyboard, which can leave the field out of sight.
+  useEffect(() => {
+    if (typing && activeProvider) webRefs.current[activeProvider]?.injectJavaScript(REVEAL_FIELD_SCRIPT);
+  }, [activeProvider, bodyHeight, typing]);
 
   const handledConfirmsRef = useRef(linkConfirms);
   useEffect(() => {

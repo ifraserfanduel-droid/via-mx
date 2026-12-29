@@ -484,6 +484,20 @@ export const NO_PASSKEYS_SCRIPT = `
 true;
 `;
 
+/** Once the page has resized, centres the field being typed in unless it and the button below it already show. */
+export const REVEAL_FIELD_SCRIPT = `
+(function () {
+  function reveal() {
+    var el = document.activeElement;
+    if (!el || !(/^(INPUT|TEXTAREA)$/.test(el.tagName) || el.isContentEditable)) return;
+    var r = el.getBoundingClientRect();
+    if (r.top < 56 || r.bottom > innerHeight - 72) el.scrollIntoView({ block: "center" });
+  }
+  [150, 450].forEach(function (wait) { setTimeout(reveal, wait); });
+})();
+true;
+`;
+
 export type FillJob = { id: string; text: string; onlyIfEmpty: boolean; timeout: number };
 
 export function fillScript(provider: PreferredAi, job: FillJob): string {

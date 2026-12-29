@@ -19,7 +19,6 @@ import {
   BackHandler,
   KeyboardAvoidingView,
   Linking,
-  Platform,
   Pressable,
   ScrollView,
   type ScrollViewInstance,
@@ -40,6 +39,7 @@ import { webAppOrigin } from "@/lib/env-web";
 import { geocodeQuery } from "@/lib/geocode";
 import { readCurrentPlace } from "@/lib/maps/current-place";
 import type { CurrentPlace } from "@/lib/maps/local-map";
+import { useRevealFocusedField } from "@/lib/use-reveal-focused-field";
 import { useTheme } from "@/providers/ThemeProvider";
 
 export type SetupAnswers = {
@@ -89,6 +89,7 @@ export function Onboarding({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const scrollRef = useRef<ScrollViewInstance>(null);
+  const { onScroll, reveal } = useRevealFocusedField(scrollRef);
 
   const locate = useCallback(async () => {
     setLocating(true);
@@ -161,8 +162,8 @@ export function Onboarding({
 
   return (
     <SafeAreaView style={[styles.flex, { backgroundColor: theme.bg }]}>
-      <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-        <ScrollView ref={scrollRef} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <KeyboardAvoidingView style={styles.flex} behavior="padding">
+        <ScrollView ref={scrollRef} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" onScroll={onScroll} scrollEventThrottle={16}>
           <View style={styles.brand}>
             <ViaMxLogo variant="horizontal" height={32} />
           </View>
@@ -183,6 +184,7 @@ export function Onboarding({
                     <TextInput
                       value={name}
                       onChangeText={setName}
+                      onFocus={reveal}
                       maxLength={60}
                       autoComplete="name"
                       placeholder="Shown to people on your trips"
@@ -205,6 +207,7 @@ export function Onboarding({
                     <TextInput
                       value={city}
                       onChangeText={setCity}
+                      onFocus={reveal}
                       maxLength={80}
                       placeholder="Type your city"
                       placeholderTextColor={theme.muted}

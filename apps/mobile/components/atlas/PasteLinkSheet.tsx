@@ -3,6 +3,7 @@ import { useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 
 import { AppModal } from "@/components/ui/AppModal";
+import { ModalScreen } from "@/components/ui/ModalScreen";
 
 import { commitImportedLink, previewImportedLink } from "@/lib/web-api";
 import { CloseHitTarget } from "@/components/ui/CloseHitTarget";
@@ -111,7 +112,7 @@ export function PasteLinkSheet({
 
   return (
     <AppModal visible={visible} animationType="slide" presentationStyle="pageSheet" onClose={dismiss}>
-      <View style={[styles.safe, { backgroundColor: theme.bg }]}>
+      <ModalScreen style={{ backgroundColor: theme.bg }}>
         <View style={styles.header}>
           <CloseHitTarget
             onPress={() => {
@@ -208,13 +209,12 @@ export function PasteLinkSheet({
             </View>
           ) : null}
         </ScrollView>
-      </View>
+      </ModalScreen>
     </AppModal>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1 },
   header: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", padding: 16 },
   title: { fontSize: 18 },
   body: { padding: 16, gap: 10, paddingBottom: 40 },

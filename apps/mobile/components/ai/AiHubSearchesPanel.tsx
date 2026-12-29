@@ -11,8 +11,8 @@ import {
 import { AS_USUAL, COMING_THIS_TIME, toggleCompany, withCompany } from "@via-mx/shared/ai/via-mx-ask";
 import { resolveIconKey } from "@via-mx/shared/icons/catalog";
 import type { ClientMap } from "@via-mx/shared/domain/types";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { useCallback, useEffect, useRef, useState, type ComponentRef } from "react";
+import { Platform, Pressable, StyleSheet, Text, View, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
 import { ScrollView } from "react-native-gesture-handler";
 
 import { AiBrandLogos } from "@/components/icons/AiBrandLogos";
@@ -20,6 +20,7 @@ import { IconTile } from "@/components/icons/ViaIcon";
 import { ChoiceChips } from "@/components/profile/ChoiceChips";
 import { fetchAiEvents } from "@/lib/web-api";
 import { DictationInput } from "@/components/ui/DictationInput";
+import { useRevealFocusedField } from "@/lib/use-reveal-focused-field";
 import { useTheme } from "@/providers/ThemeProvider";
 
 const PROVIDER_LABELS: Record<PreferredAi, string> = {
@@ -81,11 +82,14 @@ export function AiHubSearchesPanel({
     pullArmedRef.current = scrollAtTopRef.current;
   }, []);
 
-  const onScroll = useCallback((event: { nativeEvent: { contentOffset: { y: number } } }) => {
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const { onScroll: trackOffset, reveal } = useRevealFocusedField(scrollRef);
+  const onScroll = useCallback((event: NativeSyntheticEvent<NativeScrollEvent>) => {
+    trackOffset(event);
     const y = event.nativeEvent.contentOffset.y;
     scrollAtTopRef.current = y <= 4;
     if (y > 4) pullArmedRef.current = false;
-  }, []);
+  }, [trackOffset]);
 
   const onScrollEndDrag = useCallback(
     (event: { nativeEvent: { contentOffset: { y: number }; velocity?: { y: number } } }) => {
@@ -116,6 +120,7 @@ export function AiHubSearchesPanel({
   return (
     <View style={styles.scrollWrap} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
     <ScrollView
+      ref={scrollRef}
       style={styles.scroll}
       contentContainerStyle={styles.body}
       keyboardShouldPersistTaps="handled"
@@ -169,6 +174,7 @@ export function AiHubSearchesPanel({
         multiline
         value={custom}
         onChangeText={setCustom}
+        onFocus={reveal}
         placeholder={`Ask about ${map.destination || map.title}`}
         placeholderTextColor={theme.muted}
         style={[styles.input, { color: theme.text, borderColor: theme.hairline, fontFamily: "System" }]}

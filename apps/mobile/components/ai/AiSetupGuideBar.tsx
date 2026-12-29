@@ -12,9 +12,7 @@ type BarStep = SetupStep | "finishing" | "ready" | "website";
 
 const STAGES = ["Sign in", "Add", "Connect", "Ready"] as const;
 
-function stageOf(step: BarStep, guiding: boolean): number {
-  // A pop-up before setup starts says nothing about being signed in yet.
-  if (step === "blocked" && !guiding) return 0;
+function stageOf(step: BarStep): number {
   if (step === "login" || step === "email") return 0;
   if (step === "finish" || step === "finishing") return 2;
   if (step === "ready") return 3;
@@ -51,6 +49,7 @@ export function AiSetupGuideBar({
   name,
   step,
   guiding,
+  compact,
   onStart,
   onOpenSetup,
   onSkip,
@@ -62,6 +61,8 @@ export function AiSetupGuideBar({
   name: string;
   step: BarStep;
   guiding: boolean;
+  /** Shows only the four steps, to leave room for the page while typing. */
+  compact: boolean;
   onStart: () => void;
   onOpenSetup: () => void;
   onSkip: () => void;
@@ -71,7 +72,10 @@ export function AiSetupGuideBar({
 }) {
   const theme = useTheme();
   const [copied, setCopied] = useState(false);
-  const stage = stageOf(step, guiding);
+  const [lastStage, setLastStage] = useState(0);
+  // A pop-up on the page says nothing about progress, so the last known stage stays.
+  const stage = step === "blocked" ? lastStage : stageOf(step);
+  if (stage !== lastStage) setLastStage(stage);
   const signingIn = step === "login" || step === "email" || step === "blocked";
 
   const primary =
@@ -112,32 +116,36 @@ export function AiSetupGuideBar({
           ))}
         </View>
       )}
-      <Text accessibilityLiveRegion="polite" style={[styles.message, { color: theme.text }]}>
-        {message(step, name, provider, guiding)}
-      </Text>
-      <View style={styles.actions}>
-        {primary ? (
-          <Pressable
-            onPress={primary.onPress}
-            accessibilityRole="button"
-            style={[styles.button, { backgroundColor: theme.accent, borderColor: theme.accent }]}
-          >
-            <Text style={[styles.buttonLabel, { color: theme.accentInk }]}>{primary.label}</Text>
-          </Pressable>
-        ) : null}
-        {canCopy ? (
-          <Pressable
-            onPress={() => void Clipboard.setStringAsync(MCP_URL).then(() => setCopied(true))}
-            accessibilityRole="button"
-            style={[styles.button, { borderColor: theme.hairline }]}
-          >
-            <Text style={[styles.buttonLabel, { color: theme.text }]}>{copied ? "Copied" : "Copy link"}</Text>
-          </Pressable>
-        ) : null}
-        <Pressable onPress={onSkip} accessibilityRole="button" style={[styles.button, { borderColor: theme.hairline }]}>
-          <Text style={[styles.buttonLabel, { color: theme.text }]}>{step === "ready" || step === "website" ? "Close" : "Not now"}</Text>
-        </Pressable>
-      </View>
+      {compact ? null : (
+        <>
+          <Text accessibilityLiveRegion="polite" style={[styles.message, { color: theme.text }]}>
+            {message(step, name, provider, guiding)}
+          </Text>
+          <View style={styles.actions}>
+            {primary ? (
+              <Pressable
+                onPress={primary.onPress}
+                accessibilityRole="button"
+                style={[styles.button, { backgroundColor: theme.accent, borderColor: theme.accent }]}
+              >
+                <Text style={[styles.buttonLabel, { color: theme.accentInk }]}>{primary.label}</Text>
+              </Pressable>
+            ) : null}
+            {canCopy ? (
+              <Pressable
+                onPress={() => void Clipboard.setStringAsync(MCP_URL).then(() => setCopied(true))}
+                accessibilityRole="button"
+                style={[styles.button, { borderColor: theme.hairline }]}
+              >
+                <Text style={[styles.buttonLabel, { color: theme.text }]}>{copied ? "Copied" : "Copy link"}</Text>
+              </Pressable>
+            ) : null}
+            <Pressable onPress={onSkip} accessibilityRole="button" style={[styles.button, { borderColor: theme.hairline }]}>
+              <Text style={[styles.buttonLabel, { color: theme.text }]}>{step === "ready" || step === "website" ? "Close" : "Not now"}</Text>
+            </Pressable>
+          </View>
+        </>
+      )}
     </View>
   );
 }

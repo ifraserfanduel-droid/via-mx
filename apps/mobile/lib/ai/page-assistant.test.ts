@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { canFillPage, canGuidePage, fillScript, guideScript, launchRoute, parsePageMessage } from "./page-assistant.ts";
+import { canFillPage, canGuidePage, fillScript, guideScript, launchRoute, parsePageMessage, REVEAL_FIELD_SCRIPT } from "./page-assistant.ts";
 
 test("searches continue the saved thread", () => {
   assert.equal(launchRoute({ onThread: true, hasThread: true }), "fill-open-thread");
@@ -25,6 +25,7 @@ test("page scripts are valid JavaScript with awkward text", () => {
   assert.doesNotThrow(() => new Function(fillScript("claude", { id: "a", text, onlyIfEmpty: true, timeout: 1 })));
   assert.doesNotThrow(() => new Function(guideScript({ provider: "claude", url: "https://example.com/api/mcp", active: true })));
   assert.doesNotThrow(() => new Function(guideScript(null)));
+  assert.doesNotThrow(() => new Function(REVEAL_FIELD_SCRIPT));
 });
 
 test("prompt text only goes to the provider's own chat site", () => {

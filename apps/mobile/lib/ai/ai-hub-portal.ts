@@ -15,6 +15,8 @@ export type AiHubOpenRequest = {
   initialProvider: PreferredAi;
   initialUrl: string;
   pendingLaunch?: { provider: PreferredAi; prompt: string; summary: string };
+  /** Opens straight into the step-by-step guide for connecting this assistant. */
+  connect?: PreferredAi;
   onPreferredAi?: (provider: PreferredAi) => void;
 };
 

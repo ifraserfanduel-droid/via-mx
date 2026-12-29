@@ -1,6 +1,7 @@
 import BottomSheet, { BottomSheetScrollView } from "@gorhom/bottom-sheet";
 import { LIST_COLORS } from "@/lib/demo/list-colors";
 import { type PreferredAi } from "@via-mx/shared/ai/launch";
+import { fetchConnections } from "@/lib/ai/connection-status";
 import { openAiHubForMap } from "@/lib/ai/open-ai-hub";
 import { emptyFilters, visiblePlaces, type MapFilters } from "@via-mx/shared/domain/filters";
 import type { ClientMap, PlaceRecord, UserProfile } from "@via-mx/shared/domain/types";
@@ -652,6 +653,8 @@ export default function HomeScreen() {
     await loadMap(id, loadedMaps.length);
     setMaps(loadedMaps);
     setProfile(saved);
+    const connections = await fetchConnections().catch(() => null);
+    if (Object.keys(connections ?? {}).length === 0) setConnectOpen(true);
   }
 
   if (!loading && !session) {
@@ -1367,7 +1370,14 @@ export default function HomeScreen() {
           </>
         ) : null}
 
-        <ConnectAiSheet visible={connectOpen} onClose={() => setConnectOpen(false)} onRefresh={() => void reloadSnapshot()} />
+        <ConnectAiSheet
+          visible={connectOpen}
+          onClose={() => setConnectOpen(false)}
+          onPick={(provider) => {
+            applyPreferredAi(provider);
+            void askAi({ connect: provider });
+          }}
+        />
         </View>
       </GestureHandlerRootView>
     </IconModeProvider>
