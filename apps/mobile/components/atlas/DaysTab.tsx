@@ -2,6 +2,7 @@ import type { AtlasSnapshot, ItineraryStopRecord, PlanTravelMode } from "@via-mx
 import { googleDirectionsUrl, googlePlaceDirectionsUrl, type TravelMode } from "@via-mx/shared/maps/route";
 import { useState } from "react";
 import { Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { ScrollView as SwipeRow } from "react-native-gesture-handler";
 
 import { openAiInAppBrowser } from "@/lib/ai/in-app-browser";
 import { useTheme } from "@/providers/ThemeProvider";
@@ -80,7 +81,7 @@ export function DaysTab({
         <Text style={[styles.empty, { color: theme.muted, fontFamily: "System" }]}>Add Day 1 to start an itinerary.</Text>
       ) : (
         <>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.dayRow}>
+          <SwipeRow horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.dayRow}>
             {snapshot.days.map((day) => {
               const selected = day.id === active?.id;
               return (
@@ -95,7 +96,7 @@ export function DaysTab({
                 </Pressable>
               );
             })}
-          </ScrollView>
+          </SwipeRow>
           {active ? (
             <>
               <Text style={[styles.sub, { color: theme.muted, fontFamily: "System" }]}>
@@ -154,7 +155,7 @@ export function DaysTab({
 
               <View style={[styles.addForm, { backgroundColor: theme.map }]}>
                 <Text style={{ color: theme.text, fontFamily: "PixelifySans_600SemiBold" }}>Add a saved place</Text>
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.dayRow}>
+                <SwipeRow horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.dayRow}>
                   {snapshot.places.map((place) => (
                     <Pressable
                       key={place.id}
@@ -166,7 +167,7 @@ export function DaysTab({
                       </Text>
                     </Pressable>
                   ))}
-                </ScrollView>
+                </SwipeRow>
                 <TextInput
                   value={timeLabel}
                   onChangeText={setTimeLabel}
@@ -187,7 +188,7 @@ export function DaysTab({
               </View>
 
               <View style={styles.routeRow}>
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.dayRow}>
+                <SwipeRow horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.dayRow}>
                   {MODES.map((option) => {
                     const selected = routeMode === option;
                     return (
@@ -200,7 +201,7 @@ export function DaysTab({
                       </Pressable>
                     );
                   })}
-                </ScrollView>
+                </SwipeRow>
                 <Pressable disabled={stops.length === 0} onPress={() => void openDayDirections()} style={{ marginTop: 8 }}>
                   <Text style={{ color: theme.accent, fontFamily: "PixelifySans_600SemiBold" }}>Open route in Google Maps</Text>
                 </Pressable>

@@ -2,7 +2,8 @@ import { useState } from "react";
 import { activeFilterCount, emptyFilters, visiblePlaces, type MapFilters, type RecentPlaceIds } from "@via-mx/shared/domain/filters";
 import type { AtlasSnapshot } from "@via-mx/shared/domain/types";
 import { QUICK_FILTER_TAGS } from "@via-mx/shared/places/filter-tags";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import { ScrollView } from "react-native-gesture-handler";
 import Svg, { Circle, Path } from "react-native-svg";
 
 import type { ThemeTokens } from "@via-mx/shared/theme/tokens";

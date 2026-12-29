@@ -7,7 +7,8 @@ import { toPriceLevel } from "@via-mx/shared/places/taxonomy";
 import { presentSlices } from "@via-mx/shared/icons/present";
 import { BottomSheetScrollView } from "@gorhom/bottom-sheet";
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { ScrollView as SwipeRow } from "react-native-gesture-handler";
 
 import { EmptyFilterAsk } from "@/components/atlas/EmptyFilterAsk";
 import { HeardFrom, emptyHeard, heardSource } from "@/components/atlas/HeardFrom";
@@ -196,7 +197,7 @@ export function PlacesTab({
       {results.length > 0 ? (
         <View style={[styles.panel, { borderColor: theme.hairline }]}>
           <Text style={[styles.label, { color: theme.muted }]}>Add to</Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.listRow}>
+          <SwipeRow horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.listRow}>
             {snapshot.lists.map((list) => (
               <Pressable
                 key={list.id}
@@ -207,7 +208,7 @@ export function PlacesTab({
                 <Text style={{ color: theme.text, marginLeft: 4 }}>{list.name}</Text>
               </Pressable>
             ))}
-          </ScrollView>
+          </SwipeRow>
           <Pressable onPress={() => setExtrasOpen((v) => !v)} style={{ marginVertical: 8 }}>
             <Text style={{ color: theme.text, fontFamily: "PixelifySans_600SemiBold" }}>Pin, tags, and price</Text>
           </Pressable>

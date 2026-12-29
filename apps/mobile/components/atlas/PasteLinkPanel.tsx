@@ -1,6 +1,7 @@
 import type { AtlasSnapshot, PlaceSearchResult } from "@via-mx/shared/domain/types";
 import { useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { ScrollView as SwipeRow } from "react-native-gesture-handler";
 
 import { commitImportedLink, previewImportedLink } from "@/lib/web-api";
 import { useTheme } from "@/providers/ThemeProvider";
@@ -134,7 +135,7 @@ export function PasteLinkPanel({
             </Pressable>
           ) : (
             <>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.listRow}>
+              <SwipeRow horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.listRow}>
                 {snapshot.lists.map((list) => (
                   <Pressable
                     key={list.id}
@@ -144,7 +145,7 @@ export function PasteLinkPanel({
                     <Text style={{ color: theme.text }}>{list.name}</Text>
                   </Pressable>
                 ))}
-              </ScrollView>
+              </SwipeRow>
               {matches.length > 0
                 ? matches.map((match) => (
                     <Pressable

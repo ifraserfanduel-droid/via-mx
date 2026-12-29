@@ -19,6 +19,8 @@ import {
   TextInput,
   View,
 } from "react-native";
+// Sideways rows need this one: the plain ScrollView loses their swipes to the bottom sheet on Android.
+import { ScrollView as SwipeRow } from "react-native-gesture-handler";
 
 import { PasteLinkPanel } from "@/components/atlas/PasteLinkPanel";
 import { modeLabel } from "@/lib/plan/estimate";
@@ -151,7 +153,7 @@ export function PlanTab({
 
       {days.length > 0 ? (
         <>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.dayChips}>
+          <SwipeRow horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.dayChips}>
             {days.map((day, index) => {
               const style = dayStyle(index);
               const selected = active?.id === day.id;
@@ -186,7 +188,7 @@ export function PlanTab({
             >
               <Text style={{ color: planDayId === "all" ? theme.accentInk : theme.text, fontSize: 14 }}>All days</Text>
             </Pressable>
-          </ScrollView>
+          </SwipeRow>
 
           {active ? (
             <DayTimeline
@@ -598,7 +600,7 @@ function DayTimeline({
                   <Text style={{ color: theme.muted, fontSize: 12 }}>Move to day</Text>
                 </Pressable>
                 {moveDayFor === stop.id ? (
-                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, marginTop: 6 }}>
+                  <SwipeRow horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, marginTop: 6 }}>
                     {[...snapshot.days]
                       .sort((a, b) => a.dayNumber - b.dayNumber)
                       .map((item, itemIndex) => (
@@ -641,7 +643,7 @@ function DayTimeline({
                           </Text>
                         </Pressable>
                       ))}
-                  </ScrollView>
+                  </SwipeRow>
                 ) : null}
               </View>
             ) : null}
@@ -651,7 +653,7 @@ function DayTimeline({
       {canEdit ? (
         <View style={{ gap: 8 }}>
           <Text style={{ color: theme.muted, fontSize: 13 }}>Add a saved place</Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+          <SwipeRow horizontal showsHorizontalScrollIndicator={false}>
             <View style={{ flexDirection: "row", gap: 8 }}>
               {snapshot.places.map((place) => (
                 <Pressable
@@ -663,7 +665,7 @@ function DayTimeline({
                 </Pressable>
               ))}
             </View>
-          </ScrollView>
+          </SwipeRow>
           <Pressable
             disabled={busy || !adding}
             onPress={() => {

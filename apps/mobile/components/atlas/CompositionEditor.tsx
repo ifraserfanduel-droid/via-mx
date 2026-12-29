@@ -9,7 +9,8 @@ import { PIN_ICONS, iconLabel } from "@via-mx/shared/places/taxonomy";
 import { resolveIconKey } from "@via-mx/shared/icons/catalog";
 import type { PlaceRecord } from "@via-mx/shared/domain/types";
 import { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import { ScrollView as SwipeRow } from "react-native-gesture-handler";
 
 import { ViaIcon } from "@/components/icons/ViaIcon";
 import { useTheme } from "@/providers/ThemeProvider";
@@ -92,7 +93,7 @@ export function CompositionEditor({
             </View>
           ))}
           {picking ? (
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.pickRow}>
+            <SwipeRow horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.pickRow}>
               {PIN_ICONS.filter((icon) => !slices.some((slice) => slice.key === icon.id)).map((icon) => (
                 <Pressable
                   key={icon.id}
@@ -107,7 +108,7 @@ export function CompositionEditor({
                   <Text style={{ color: theme.text, fontSize: 12 }}>{icon.label}</Text>
                 </Pressable>
               ))}
-            </ScrollView>
+            </SwipeRow>
           ) : (
             <Pressable
               disabled={busy || slices.length >= 3}

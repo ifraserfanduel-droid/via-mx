@@ -12,7 +12,8 @@ import type {
 import { mapEmojiContext } from "@via-mx/shared/places/locale";
 import { tagLabel } from "@via-mx/shared/places/taxonomy";
 import { useState } from "react";
-import { Alert, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Alert, Linking, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { ScrollView } from "react-native-gesture-handler";
 
 import { CompositionEditor } from "@/components/atlas/CompositionEditor";
 import { HeardFrom, emptyHeard, heardSource } from "@/components/atlas/HeardFrom";
@@ -160,41 +161,33 @@ export function PlaceCard({
         {price ? <Text style={{ color: theme.muted }}>{` · ${price}`}</Text> : null}
       </Text>
       {hours ? <Text style={{ color: theme.text, fontFamily: "System", fontSize: 14 }}>{hours}</Text> : null}
-      <View style={styles.actions}>
-        <Pressable
+      <View style={styles.linkRow}>
+        <LinkButton
+          label="Directions"
+          role="link"
           onPress={() => void Linking.openURL(googlePlaceUrl(place))}
-          style={[styles.actionBtn, { backgroundColor: theme.accent, borderColor: theme.accent }]}
-          accessibilityRole="link"
-        >
-          <Text style={{ color: theme.accentInk, fontFamily: "PixelifySans_600SemiBold" }}>Directions</Text>
-        </Pressable>
+          color={theme.accentInk}
+          borderColor={theme.accent}
+          backgroundColor={theme.accent}
+        />
         {links.booking ? (
-          <Pressable
-            onPress={() => void Linking.openURL(links.booking!)}
-            style={[styles.actionBtn, { borderColor: theme.accent }]}
-            accessibilityRole="link"
-          >
-            <Text style={{ color: theme.text, fontFamily: "PixelifySans_600SemiBold" }}>Book</Text>
-          </Pressable>
+          <LinkButton label="Book" role="link" onPress={() => void Linking.openURL(links.booking!)} color={theme.text} borderColor={theme.accent} />
         ) : null}
         {links.website ? (
-          <Pressable
-            onPress={() => void Linking.openURL(links.website!)}
-            style={[styles.actionBtn, { borderColor: theme.accent }]}
-            accessibilityRole="link"
-          >
-            <Text style={{ color: theme.text, fontFamily: "PixelifySans_600SemiBold" }}>Website</Text>
-          </Pressable>
+          <LinkButton label="Website" role="link" onPress={() => void Linking.openURL(links.website!)} color={theme.text} borderColor={theme.accent} />
         ) : null}
         {hasMenuTab ? (
-          <Pressable onPress={() => setTab("menu")} style={[styles.actionBtn, { borderColor: theme.accent }]} accessibilityRole="button">
-            <Text style={{ color: theme.text, fontFamily: "PixelifySans_600SemiBold" }}>Menu</Text>
-          </Pressable>
+          <LinkButton label="Menu" role="button" onPress={() => setTab("menu")} color={theme.text} borderColor={theme.accent} />
         ) : null}
         {onShowOnMap ? (
-          <Pressable onPress={onShowOnMap} style={[styles.actionBtn, { borderColor: theme.hairline }]} accessibilityRole="button">
-            <Text style={{ color: theme.text, fontFamily: "PixelifySans_600SemiBold" }}>Show on map</Text>
-          </Pressable>
+          <LinkButton
+            label={links.booking && links.website && hasMenuTab ? "Map" : "Show on map"}
+            accessibilityLabel="Show on map"
+            role="button"
+            onPress={onShowOnMap}
+            color={theme.text}
+            borderColor={theme.hairline}
+          />
         ) : null}
       </View>
       <PlacePhotos place={place} />
@@ -402,7 +395,41 @@ export function PlaceCard({
   );
 }
 
+/** One of the row of links under the rating. They share one line, so text shrinks before it wraps. */
+function LinkButton({
+  label,
+  accessibilityLabel = label,
+  role,
+  onPress,
+  color,
+  borderColor,
+  backgroundColor = "transparent",
+}: {
+  label: string;
+  accessibilityLabel?: string;
+  role: "link" | "button";
+  onPress: () => void;
+  color: string;
+  borderColor: string;
+  backgroundColor?: string;
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      style={[styles.actionBtn, styles.linkBtn, { borderColor, backgroundColor }]}
+      accessibilityRole={role}
+      accessibilityLabel={accessibilityLabel}
+    >
+      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color, fontFamily: "PixelifySans_600SemiBold", width: "100%", textAlign: "center" }}>
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
+  linkRow: { flexDirection: "row", gap: 6 },
+  linkBtn: { flexGrow: 1, flexShrink: 1, paddingHorizontal: 6 },
   scroll: { padding: 16, gap: 12, paddingBottom: 40 },
   header: { flexDirection: "row", alignItems: "flex-start", gap: 12 },
   headerText: { flex: 1, minWidth: 0 },
