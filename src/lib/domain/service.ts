@@ -291,7 +291,20 @@ export async function loadBundle(
 }
 
 async function snapshotFor(repo: AtlasRepository, map: MapRecord): Promise<AtlasSnapshot> {
-  const [lists, places, days, stops, sources, notes, noteLinks, legs, pendingProposal] = await Promise.all([
+  const [content, legs, pendingProposal] = await Promise.all([
+    mapContent(repo, map),
+    repo.legsForMap(map.id),
+    repo.pendingProposal(map.id),
+  ]);
+  return { ...content, legs, pendingProposal };
+}
+
+/** Everything but route legs and the draft plan, which signed-out visitors may not read. */
+async function mapContent(
+  repo: AtlasRepository,
+  map: MapRecord,
+): Promise<Omit<AtlasSnapshot, "legs" | "pendingProposal">> {
+  const [lists, places, days, stops, sources, notes, noteLinks] = await Promise.all([
     repo.listsForMap(map.id),
     repo.placesForMap(map.id),
     repo.daysForMap(map.id),
@@ -299,8 +312,6 @@ async function snapshotFor(repo: AtlasRepository, map: MapRecord): Promise<Atlas
     repo.sourcesForMap(map.id),
     repo.notesForMap(map.id),
     repo.noteLinksForMap(map.id),
-    repo.legsForMap(map.id),
-    repo.pendingProposal(map.id),
   ]);
   return {
     map: toClientMap(map),
@@ -311,15 +322,13 @@ async function snapshotFor(repo: AtlasRepository, map: MapRecord): Promise<Atlas
     sources,
     notes,
     noteLinks,
-    legs,
-    pendingProposal,
   };
 }
 
 export async function loadPublicAtlas(repo: AtlasRepository, slug: string): Promise<PublicAtlas | null> {
   const map = await repo.getMapBySlug(slug);
   if (!map?.isPublic) return null;
-  const snapshot = await snapshotFor(repo, map);
+  const snapshot = await mapContent(repo, map);
   const places =
     map.shareScope === "visited" ? snapshot.places.filter((place) => place.visited) : snapshot.places;
   const visibleIds = new Set(places.map((place) => place.id));
