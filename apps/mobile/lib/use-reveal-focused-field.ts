@@ -15,7 +15,7 @@ export function useRevealFocusedField(scrollRef: RefObject<unknown>) {
   const offset = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
-  const reveal = useCallback(() => {
+  const scrollToField = useCallback((toTop: boolean) => {
     clearTimeout(timer.current);
     timer.current = setTimeout(() => {
       const scroll = scrollRef.current as Scrollable | null;
@@ -25,13 +25,16 @@ export function useRevealFocusedField(scrollRef: RefObject<unknown>) {
         field.measureInWindow((_fx, fieldTop, _fw, fieldHeight) => {
           const tooHigh = fieldTop < top + ABOVE;
           const tooLow = fieldTop + fieldHeight > top + height - BELOW;
-          if (tooHigh || tooLow) {
+          if (toTop || tooHigh || tooLow) {
             scroll.scrollTo({ y: Math.max(0, offset.current + fieldTop - top - ABOVE), animated: true });
           }
         });
       });
     }, SETTLE_MS);
   }, [scrollRef]);
+  const reveal = useCallback(() => scrollToField(false), [scrollToField]);
+  /** Moves the field to the top, leaving room for the choices listed under it. */
+  const revealAtTop = useCallback(() => scrollToField(true), [scrollToField]);
 
   useEffect(() => {
     const shown = Keyboard.addListener("keyboardDidShow", reveal);
@@ -45,5 +48,5 @@ export function useRevealFocusedField(scrollRef: RefObject<unknown>) {
     offset.current = event.nativeEvent.contentOffset.y;
   }, []);
 
-  return { onScroll, reveal };
+  return { onScroll, reveal, revealAtTop };
 }

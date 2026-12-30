@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { canFillPage, canGuidePage, fillScript, guideScript, launchRoute, parsePageMessage, REVEAL_FIELD_SCRIPT } from "./page-assistant.ts";
+import { canFillPage, canGuidePage, fillScript, guideScript, launchRoute, loginEmail, parsePageMessage, REVEAL_FIELD_SCRIPT } from "./page-assistant.ts";
 
 test("searches continue the saved thread", () => {
   assert.equal(launchRoute({ onThread: true, hasThread: true }), "fill-open-thread");
@@ -50,4 +50,10 @@ test("the guide also covers sign-in pages and Via-MX itself, nothing else", () =
   assert.equal(canGuidePage("claude", "https://via-mx.vercel.app/login", mcp), true);
   assert.equal(canGuidePage("claude", "https://accounts.google.com/signin", mcp), false);
   assert.equal(canGuidePage("claude", "https://www.anthropic.com/legal", mcp), false);
+});
+
+test("a hidden Apple address is never offered on a log-in page", () => {
+  assert.equal(loginEmail("sam@example.com"), "sam@example.com");
+  assert.equal(loginEmail("abc123@privaterelay.appleid.com"), null);
+  assert.equal(loginEmail(undefined), null);
 });

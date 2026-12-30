@@ -1,10 +1,10 @@
 import { getActorForRequest } from "@/lib/auth/context";
 import { collabStatus } from "@/lib/collab/service";
-import { autocompletePlaces, lookupExternalPlace, nearbyPlace, searchPlaces } from "@/lib/google/places";
+import { autocompletePlaces, cityCentre, lookupExternalPlace, nearbyPlace, searchPlaces } from "@/lib/google/places";
 import { allowBackgroundCall, spendPlaceSearch } from "@/lib/places/allowance";
 
 interface LookupBody {
-  kind?: "autocomplete" | "search" | "details" | "nearby";
+  kind?: "autocomplete" | "search" | "details" | "nearby" | "cities" | "city";
   query?: string;
   placeId?: string;
   lat?: number;
@@ -29,6 +29,14 @@ export async function POST(request: Request) {
     if (body?.kind === "autocomplete") {
       const allowed = await allowBackgroundCall(actor.userId, "autocomplete");
       return Response.json({ suggestions: allowed ? await autocompletePlaces({ input: query, lat, lng }) : [] });
+    }
+    if (body?.kind === "cities") {
+      const allowed = await allowBackgroundCall(actor.userId, "autocomplete");
+      return Response.json({ suggestions: allowed ? await autocompletePlaces({ input: query, citiesOnly: true }) : [] });
+    }
+    if (body?.kind === "city" && body.placeId) {
+      const allowed = await allowBackgroundCall(actor.userId, "autocomplete");
+      return Response.json({ centre: allowed ? await cityCentre(body.placeId) : null });
     }
     if (body?.kind === "search" && query) {
       await spendPlaceSearch(actor.userId);

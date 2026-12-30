@@ -33,7 +33,7 @@ function message(step: BarStep, name: string, provider: PreferredAi, guiding: bo
   if (step === "ready") return `${name} is connected to your maps. If a switch is highlighted, turn it on first.`;
   if (step === "finishing") return `Finishing the connection with ${name}…`;
   if (step === "blocked") return `${name} is showing a pop-up. Close or answer it, then we carry on.`;
-  if (step === "login") return `Sign in to ${name} with your email. Google, Apple and passkeys do not work inside apps.`;
+  if (step === "login") return `Sign in to ${name} with your email. Joined with Google? Use that Gmail address. Google, Apple and passkey buttons do not work inside apps.`;
   if (step === "email") return `Open the email from ${name} on this phone and tap the link. It gives you a code: type it here.`;
   if (!guiding) return `Connect ${name} so it can use your maps.`;
   if (step === "go") return `Opening the ${name} page where you add Via-MX.`;

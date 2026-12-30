@@ -204,14 +204,16 @@ const INSTALL_SCRIPT = `
         { duration: 700, iterations: Infinity, direction: "alternate", easing: "steps(3)" });
     }
   }
-  var stacked = null;
+  var stacked = null, raisedFor = null;
   /** Keeps the guide above pop-ups, including ones the browser draws over every z-index. */
-  function raise() {
+  function raise(target) {
     var open = all(DIALOGS);
     var key = open.length ? open[open.length - 1] : document.body;
     var last = document.documentElement.lastElementChild === root;
-    if (stacked === key && last) return;
+    // A notice can be drawn over the page without being a dialog, so come forward for each new target too.
+    if (stacked === key && raisedFor === target && last) return;
     stacked = key;
+    raisedFor = target;
     document.documentElement.appendChild(root);
     if (!root.showPopover) return;
     root.setAttribute("popover", "manual");
@@ -255,7 +257,7 @@ const INSTALL_SCRIPT = `
       r = el.getBoundingClientRect();
     }
     root.style.display = "block";
-    raise();
+    raise(el);
     ring.style.left = Math.max(2, r.left - 6) + "px";
     ring.style.top = r.top - 6 + "px";
     ring.style.width = Math.min(innerWidth - 4, r.width + 12) + "px";
@@ -288,6 +290,8 @@ const INSTALL_SCRIPT = `
   var SUBMIT = /^(add|connect|create|save|continue|next|submit|done)( as)?( an?)?( (custom )?(connector|server|plugin|app|mcp( server)?))?$/i;
   // Held here, not on the field: sites redraw the field, and the confirmation must survive that.
   var linkOk = false;
+  // Offered once per page, so clearing it to type another address works.
+  var emailOffered = false;
   var SENT = /check your (e-?mail|inbox)|(sent|emailed) (you )?(a |an )?([a-z-]+ )?(link|code)|(link|code) (was )?sent to|verification code|enter (the |your )?code|click the link/i;
   /** After the email address is sent, the next step is in the user's inbox, not on a log-in button. */
   function waitingForEmail() {
@@ -370,7 +374,9 @@ const INSTALL_SCRIPT = `
     if (screen) return screen;
     if (loggedOut()) {
       var email = all('input[type="email"],input[name="email"],input[name="username"],input[autocomplete="email"]')[0];
-      return { name: "login", el: email || clickable(LOGIN), text: email ? "Log in with your email" : "Log in here" };
+      if (guide.active && guide.email && email && !email.value && !emailOffered) { emailOffered = true; setValue(email, guide.email); }
+      var offered = !!email && !!guide.email && email.value === guide.email;
+      return { name: "login", el: email || clickable(LOGIN), text: offered ? "Check your email, then continue" : email ? "Log in with your email" : "Log in here" };
     }
     if (!onSetupPage()) return { name: "go", el: null, text: "" };
     var dialog = topDialog();
@@ -405,15 +411,30 @@ const INSTALL_SCRIPT = `
     if (dialog && !OURS.test(dialog.innerText)) return blocked(dialog);
     return { name: "add", el: null, text: "" };
   }
+  /** The way out of whatever is really on top of the target: a cookie notice can cover the log-in box itself. */
+  function wayOut(target) {
+    for (var node = onTopOf(target); node && node !== document.documentElement; node = node.parentElement) {
+      var hit = all(CLICKABLE, node).filter(function (el) {
+        var r = el.getBoundingClientRect();
+        var shown = r.right > 0 && r.left < innerWidth && r.bottom > 0 && r.top < innerHeight;
+        return shown && (DISMISS.test(label(el)) || DISMISS.test(compact(el.getAttribute("aria-label"))));
+      })[0];
+      if (hit) return hit;
+    }
+    return null;
+  }
   /** Points at the way out of a pop-up. The user closes it: it may be asking for consent. */
-  function blocked(scope) {
-    var close = clickable(DISMISS, scope);
+  function blocked(scope, target) {
+    var close = (target && wayOut(target)) || clickable(DISMISS, scope);
     return { name: "blocked", el: close, text: "Close this first" };
   }
   /** True when a pop-up such as a cookie notice sits on top of the target. */
-  function covered(el) {
+  function onTopOf(el) {
     var r = el.getBoundingClientRect();
-    var top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+  }
+  function covered(el) {
+    var top = onTopOf(el);
     return !!top && !(root && root.contains(top)) && !el.contains(top) && !top.contains(el) && !(el.labels && Array.prototype.some.call(el.labels, function (l) { return l.contains(top); }));
   }
   var taps = 0, ready = null, readyAt = 0;
@@ -430,7 +451,7 @@ const INSTALL_SCRIPT = `
     if (!guide || !allowed(guide.hosts)) return;
     var now = step();
     var signingIn = now.name === "login" || now.name === "email";
-    if (now.el && (guide.active || signingIn) && covered(now.el)) now = blocked(topDialog());
+    if (now.el && (guide.active || signingIn) && covered(now.el)) now = blocked(topDialog(), now.el);
     if (now.name !== lastStep) { lastStep = now.name; post({ type: "viamx-step", step: now.name }); }
     point(guide.active || signingIn || now.name === "blocked" ? now.el : null, now.text, now.name === "check");
     if (guide.active && now.tap && now.el) autoTap(now.el);
@@ -509,8 +530,15 @@ export function confirmScript(): string {
   return callAssistant("confirm()");
 }
 
+const APPLE_HIDDEN_EMAIL = /@privaterelay\.appleid\.com$/i;
+
+/** The address to offer on an assistant's log-in page. Apple's hidden ones belong to Via-MX alone. */
+export function loginEmail(email: string | null | undefined): string | null {
+  return email && !APPLE_HIDDEN_EMAIL.test(email) ? email : null;
+}
+
 /** `active` draws the full walkthrough; otherwise only the log-in highlight shows. */
-export function guideScript(guide: { provider: PreferredAi; url: string; active: boolean; connected?: boolean } | null): string {
+export function guideScript(guide: { provider: PreferredAi; url: string; active: boolean; connected?: boolean; email?: string | null } | null): string {
   return callAssistant(`guide(${JSON.stringify(
     guide ? { ...guide, name: CONNECTOR_NAME, hosts: guideHosts(guide.provider, guide.url) } : null,
   )})`);

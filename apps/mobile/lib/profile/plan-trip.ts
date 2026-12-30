@@ -7,6 +7,7 @@ import { routeTitle, tripTypeEmoji } from "@via-mx/shared/trips/route";
 import * as Crypto from "expo-crypto";
 
 import { geocodeQuery } from "@/lib/geocode";
+import { findCityMap, fullCityName } from "@/lib/maps/city-choice";
 import { buildNewList, buildNewPlace } from "@via-mx/shared/domain/atlas-mutations";
 import { insertList, insertMap, insertPlace, patchMap, touchMapUpdated } from "@/lib/atlas/writes";
 import { loadAtlasSnapshot } from "@/lib/atlas/load-atlas";
@@ -248,25 +249,20 @@ export async function planTripForUser(
   return loadAtlasSnapshot(id);
 }
 
-function sameCity(value: string | null, city: string): boolean {
-  return (value ?? "").trim().toLowerCase() === city.trim().toLowerCase();
-}
-
 export async function ensureHometownMap(
   ownerId: string,
   city: string,
   mutations: CreateMapMutations,
   center?: { lat: number; lng: number },
+  region = "",
 ): Promise<string> {
   const maps = await import("@/lib/atlas/load-atlas").then((m) => m.listOwnedMaps(ownerId));
-  const existing = maps.find(
-    (map) => map.kind === "hometown" && (sameCity(map.destination, city) || sameCity(map.title, city)),
-  );
+  const existing = findCityMap(maps, city, center);
   if (existing) return existing.id;
   const created = await mutations.createMap({
     title: city,
     kind: "hometown",
-    destination: city,
+    destination: fullCityName(city, region),
     coverEmoji: "neighborhood",
     centerLat: center?.lat,
     centerLng: center?.lng,

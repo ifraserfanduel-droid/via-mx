@@ -31,6 +31,17 @@ export async function autocompletePlaces(input: {
   return suggestions;
 }
 
+/** Towns and cities matching a name, each with its region and country. */
+export async function searchCities(name: string): Promise<PlaceSuggestion[]> {
+  const { suggestions } = await placeLookup<{ suggestions: PlaceSuggestion[] }>({ kind: "cities", query: name });
+  return suggestions;
+}
+
+export async function cityCentre(placeId: string): Promise<{ lat: number; lng: number } | null> {
+  const { centre } = await placeLookup<{ centre: { lat: number; lng: number } | null }>({ kind: "city", placeId });
+  return centre;
+}
+
 export async function searchPlaces(input: PlaceSearchInput): Promise<PlaceSearchResult[]> {
   const { results } = await placeLookup<{ results: PlaceSearchResult[] }>({ kind: "search", ...input });
   return results;

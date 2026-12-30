@@ -30,6 +30,7 @@ import {
 import Animated, { FadeInRight, ReduceMotion } from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { CitySearchBox } from "@/components/atlas/CitySearchBox";
 import { ViaMxLogo } from "@/components/brand/ViaMxLogo";
 import { ViaIcon } from "@/components/icons/ViaIcon";
 import { RouteProgress } from "@/components/onboarding/RouteProgress";
@@ -37,6 +38,7 @@ import { ChoiceChips } from "@/components/profile/ChoiceChips";
 import { acceptTerms } from "@/lib/account/terms";
 import { webAppOrigin } from "@/lib/env-web";
 import { geocodeQuery } from "@/lib/geocode";
+import { fullCityName, type CityChoice } from "@/lib/maps/city-choice";
 import { readCurrentPlace } from "@/lib/maps/current-place";
 import type { CurrentPlace } from "@/lib/maps/local-map";
 import { useRevealFocusedField } from "@/lib/use-reveal-focused-field";
@@ -45,6 +47,8 @@ import { useTheme } from "@/providers/ThemeProvider";
 export type SetupAnswers = {
   name: string;
   city: string;
+  /** Which of the cities with that name, when it was picked from the search. */
+  region: string;
   /** Where the first map opens. */
   point: { lat: number; lng: number };
   /** Set when the city came from the phone's location. */
@@ -79,6 +83,7 @@ export function Onboarding({
   const [step, setStep] = useState(0);
   const [name, setName] = useState(initialName);
   const [city, setCity] = useState(profile.homeCity ?? "");
+  const [choice, setChoice] = useState<CityChoice | null>(null);
   const [here, setHere] = useState<CurrentPlace | null>(null);
   const [point, setPoint] = useState<{ lat: number; lng: number } | null>(null);
   const [locating, setLocating] = useState(true);
@@ -89,7 +94,7 @@ export function Onboarding({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const scrollRef = useRef<ScrollViewInstance>(null);
-  const { onScroll, reveal } = useRevealFocusedField(scrollRef);
+  const { onScroll, reveal, revealAtTop } = useRevealFocusedField(scrollRef);
 
   const locate = useCallback(async () => {
     setLocating(true);
@@ -124,6 +129,7 @@ export function Onboarding({
     await onFinish({
       name: name.trim(),
       city: city.trim(),
+      region: here ? "" : (choice?.region ?? ""),
       point: at,
       here,
       taste: { ...taste, foodVibe: split.foodVibe, drinkVibe: split.drinkVibe },
@@ -136,7 +142,7 @@ export function Onboarding({
     try {
       let at = point;
       if (step === 0) {
-        at = here ?? (await geocodeQuery(city));
+        at = here ?? choice ?? (await geocodeQuery(city));
         if (!at) {
           setError("Couldn't find that city. Check the spelling, or add the country.");
           return;
@@ -194,28 +200,45 @@ export function Onboarding({
                     />
                   </View>
                 )}
-                {locating || here ? (
+                {locating || here || city ? (
                   <View style={[styles.place, { backgroundColor: theme.map }]} accessibilityLiveRegion="polite">
                     {locating ? <ActivityIndicator color={theme.accent} /> : <ViaIcon name="pin" size={26} />}
                     <Text style={[styles.placeText, { color: theme.text }]}>
-                      {here && !locating ? `You're in ${here.city}` : "Finding where you are…"}
+                      {locating
+                        ? "Finding where you are…"
+                        : here
+                          ? `You're in ${here.city}`
+                          : fullCityName(city, choice?.region ?? "")}
                     </Text>
+                    {!locating && !here ? (
+                      <Pressable
+                        onPress={() => {
+                          setCity("");
+                          setChoice(null);
+                        }}
+                        accessibilityRole="button"
+                        accessibilityLabel="Change city"
+                        hitSlop={12}
+                      >
+                        <Text style={[styles.linkText, { color: theme.accent }]}>Change</Text>
+                      </Pressable>
+                    ) : null}
                   </View>
                 ) : (
                   <View>
                     <Text style={label}>Your city</Text>
-                    <TextInput
-                      value={city}
-                      onChangeText={setCity}
+                    <CitySearchBox
+                      label="Search for your city"
                       onFocus={reveal}
-                      maxLength={80}
-                      placeholder="Type your city"
-                      placeholderTextColor={theme.muted}
-                      accessibilityLabel="Your city"
-                      style={input}
+                      onResults={revealAtTop}
+                      onChoose={(picked) => {
+                        setError(null);
+                        setChoice(picked);
+                        setCity(picked.name);
+                      }}
                     />
                     <Text style={[styles.hintText, { color: theme.muted }]}>
-                      We couldn’t get your location, so type your city instead.
+                      We couldn’t get your location, so search for your city instead.
                     </Text>
                     <Pressable onPress={() => void locate()} accessibilityRole="button" style={styles.link}>
                       <Text style={[styles.linkText, { color: theme.accent }]}>Use my location</Text>

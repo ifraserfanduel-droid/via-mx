@@ -1,11 +1,12 @@
 import type { ClientMap } from "@via-mx/shared/domain/types";
 import { BottomSheetScrollView } from "@gorhom/bottom-sheet";
-import { useState } from "react";
-import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 
+import { CitySearchBox } from "@/components/atlas/CitySearchBox";
 import { StoredIcon } from "@/components/icons/ViaIcon";
 import { todayIso } from "@via-mx/shared/domain/text";
 
+import { regionOf, type CityChoice } from "@/lib/maps/city-choice";
 import { sortTrips, tripStatus, type TripStatus } from "@/lib/maps/map-groups";
 import { placeBreakdown, type PlacePoint, type SavedCity } from "@/lib/maps/saved-cities";
 import { useTheme } from "@/providers/ThemeProvider";
@@ -27,7 +28,7 @@ export function MapList({
   onSelectCity,
   onSelect,
   onUseLocation,
-  onAddPlace,
+  onAddCity,
   onNewTrip,
 }: {
   kind: "cities" | "trips";
@@ -42,18 +43,11 @@ export function MapList({
   onSelectCity: (city: SavedCity) => void;
   onSelect: (mapId: string) => void;
   onUseLocation: () => void;
-  onAddPlace: (name: string) => void;
+  onAddCity: (city: CityChoice) => void;
   onNewTrip: () => void;
 }) {
   const theme = useTheme();
-  const [placeName, setPlaceName] = useState("");
   const pointsOn = (mapId: string) => points?.filter((point) => point.mapId === mapId) ?? null;
-  const addPlace = () => {
-    const name = placeName.trim();
-    if (!name) return;
-    setPlaceName("");
-    onAddPlace(name);
-  };
   const today = todayIso();
   const cities = maps
     .filter((map) => map.kind === "hometown")
@@ -62,6 +56,8 @@ export function MapList({
 
   const citySection = (
     <View key="cities" style={styles.group}>
+      {/* First in the list, so the choices stay above the keyboard. */}
+      <CitySearchBox label="Add a city or town" onChoose={onAddCity} />
       {cities.map((map) => (
         <MapRow
           key={map.id}
@@ -89,22 +85,6 @@ export function MapList({
           >
             <Text style={{ color: theme.accent, fontFamily: "PixelifySans_600SemiBold" }}>Go to where I am now</Text>
           </Pressable>
-          <View style={styles.addRow}>
-            <TextInput
-              value={placeName}
-              onChangeText={setPlaceName}
-              onSubmitEditing={addPlace}
-              placeholder="Add a city or town"
-              placeholderTextColor={theme.muted}
-              returnKeyType="done"
-              maxLength={60}
-              accessibilityLabel="Add a city or town"
-              style={[styles.input, { color: theme.text, borderColor: theme.hairline, fontFamily: "System" }]}
-            />
-            <Pressable onPress={addPlace} accessibilityRole="button" style={[styles.add, { backgroundColor: theme.accent }]}>
-              <Text style={{ color: theme.accentInk, fontFamily: "PixelifySans_600SemiBold" }}>Add</Text>
-            </Pressable>
-          </View>
     </View>
   );
 
@@ -141,7 +121,7 @@ export function MapList({
   );
 
   return (
-    <BottomSheetScrollView contentContainerStyle={styles.list} keyboardShouldPersistTaps="handled">
+    <BottomSheetScrollView contentContainerStyle={styles.list} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
       <Text accessibilityRole="header" style={[styles.title, { color: theme.text, fontFamily: "Silkscreen_700Bold" }]}>
         {kind === "trips" ? "Your trips" : "Your cities"}
       </Text>
@@ -176,7 +156,7 @@ function MapRow({
     <ListRow
       icon={map.coverEmoji}
       title={map.title}
-      detail={points ? placeBreakdown(points) : ""}
+      detail={[regionOf(map), points ? placeBreakdown(points) : ""].filter(Boolean).join(" · ")}
       note={note}
       count={points?.length ?? null}
       current={current}
@@ -239,8 +219,5 @@ const styles = StyleSheet.create({
     borderRadius: 2,
     padding: 12,
   },
-  addRow: { flexDirection: "row", gap: 8 },
-  input: { flex: 1, borderWidth: 2, borderRadius: 2, paddingHorizontal: 12, paddingVertical: 10 },
-  add: { borderRadius: 2, paddingHorizontal: 16, justifyContent: "center" },
   newTrip: { borderRadius: 2, paddingVertical: 12, alignItems: "center" },
 });

@@ -394,10 +394,10 @@ export default function HomeScreen() {
     };
   }, [mapsKey, mapListOpen]);
 
-  async function startLocalMap(city: string, center: { lat: number; lng: number }) {
+  async function startLocalMap(city: string, center: { lat: number; lng: number }, region = "") {
     if (!user || !mutations) return;
     try {
-      const id = await ensureHometownMap(user.id, city, mutations, center);
+      const id = await ensureHometownMap(user.id, city, mutations, center, region);
       const loadedMaps = await listOwnedMaps(user.id);
       setMaps(loadedMaps);
       await selectMap(id, loadedMaps);
@@ -446,15 +446,6 @@ export default function HomeScreen() {
     if (found) await selectMap(found, maps);
     else if (here.city) offerLocalMap(here.city, here);
     else Alert.alert("Couldn't name this place", "Add it by name instead.");
-  }
-
-  async function addLocalPlace(name: string) {
-    const point = await geocodeQuery(name);
-    if (!point) {
-      Alert.alert("Couldn't find that place", "Check the spelling or add the country.");
-      return;
-    }
-    await startLocalMap(name.trim(), point);
   }
 
   const journalTab: JournalTab =
@@ -635,12 +626,12 @@ export default function HomeScreen() {
     }
   }
 
-  async function finishSetup({ name, city, point, here, taste }: SetupAnswers) {
+  async function finishSetup({ name, city, region, point, here, taste }: SetupAnswers) {
     if (!user || !mutations || !profile) return;
     // The map keeps the middle of the city, never where the person is standing.
     const middle = here ? await geocodeQuery(city) : point;
     const center = middle && kmBetween(middle, point) <= SAME_CITY_KM ? middle : coarsePoint({ ...point, city });
-    const id = await ensureHometownMap(user.id, city, mutations, center);
+    const id = await ensureHometownMap(user.id, city, mutations, center, region);
     if (name) await saveDisplayName(user.id, name);
     const saved = profile.onboardingCompleted ? profile : await saveTasteProfile(user.id, { homeCity: city, taste });
     const loadedMaps = await listOwnedMaps(user.id);
@@ -1008,7 +999,7 @@ export default function HomeScreen() {
                   void selectMap(id, maps);
                 }}
                 onUseLocation={() => void openCurrentLocation()}
-                onAddPlace={(name) => void addLocalPlace(name)}
+                onAddCity={({ name, region, lat, lng }) => void startLocalMap(name, { lat, lng }, region)}
                 onNewTrip={() => setTripOpen(true)}
               />
             </View>

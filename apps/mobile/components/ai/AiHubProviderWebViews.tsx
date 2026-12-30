@@ -19,6 +19,7 @@ import {
   confirmScript,
   fillScript,
   guideScript,
+  loginEmail,
   NO_PASSKEYS_SCRIPT,
   parsePageMessage,
   REVEAL_FIELD_SCRIPT,
@@ -174,6 +175,12 @@ export function AiHubProviderWebViews({
 
   const guideActive = guide?.active ?? null;
   const guideConnected = guide?.connected ?? false;
+  const [email, setEmail] = useState<string | null>(null);
+  useEffect(() => {
+    void getSupabase()
+      .auth.getSession()
+      .then(({ data }) => setEmail(loginEmail(data.session?.user.email)));
+  }, [guideActive]);
   const runAssistant = useCallback(() => {
     if (!activeProvider || !settledRef.current[activeProvider]) return;
     const web = webRefs.current[activeProvider];
@@ -183,9 +190,9 @@ export function AiHubProviderWebViews({
     }
     if (!canGuidePage(activeProvider, pageUrl, MCP_URL)) return;
     web?.injectJavaScript(
-      guideScript(guideActive === null ? null : { provider: activeProvider, url: MCP_URL, active: guideActive, connected: guideConnected }),
+      guideScript(guideActive === null ? null : { provider: activeProvider, url: MCP_URL, active: guideActive, connected: guideConnected, email }),
     );
-  }, [activeProvider, fillJob, guideActive, guideConnected]);
+  }, [activeProvider, email, fillJob, guideActive, guideConnected]);
 
   useEffect(() => {
     runAssistant();

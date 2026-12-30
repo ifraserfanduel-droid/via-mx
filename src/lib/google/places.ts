@@ -154,6 +154,8 @@ export async function autocompletePlaces(input: {
   input: string;
   lat?: number;
   lng?: number;
+  /** Towns and cities anywhere, instead of places to visit nearby. */
+  citiesOnly?: boolean;
 }): Promise<PlaceSuggestion[]> {
   const text = input.input.trim();
   if (text.length < 2) return [];
@@ -171,6 +173,7 @@ export async function autocompletePlaces(input: {
     }));
   }
   const body: Record<string, unknown> = { input: text };
+  if (input.citiesOnly) body.includedPrimaryTypes = ["(cities)"];
   if (input.lat != null && input.lng != null) {
     body.locationBias = {
       circle: {
@@ -211,6 +214,20 @@ export async function autocompletePlaces(input: {
     if (suggestions.length >= 6) break;
   }
   return suggestions;
+}
+
+/** The middle of a city picked from the suggestions. */
+export async function cityCentre(googlePlaceId: string): Promise<{ lat: number; lng: number } | null> {
+  const key = placesApiKey();
+  if (!key) return null;
+  const response = await fetch(`https://places.googleapis.com/v1/places/${encodeURIComponent(googlePlaceId)}`, {
+    headers: placesHeaders(key, "location"),
+    signal: AbortSignal.timeout(8000),
+  });
+  if (!response.ok) return null;
+  const { location } = (await response.json()) as GooglePlace;
+  if (location?.latitude == null || location.longitude == null) return null;
+  return { lat: location.latitude, lng: location.longitude };
 }
 
 export async function nearbyPlace(lat: number, lng: number): Promise<PlacePreview> {
