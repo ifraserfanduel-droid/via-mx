@@ -310,7 +310,28 @@ export async function resolvePublicMapIdBySlug(slug: string): Promise<string | n
     .eq("is_public", true)
     .maybeSingle();
   if (error) throw new Error(error.message);
-  return data?.id ? String(data.id) : null;
+  if (data?.id) return String(data.id);
+  return (await loadSharedVersion(slug))?.map.id ?? null;
+}
+
+/** A version someone shared of a private map, found by its id or link name. */
+async function loadSharedVersion(key: string): Promise<AtlasSnapshot | null> {
+  const { data, error } = await getSupabase().rpc("shared_map", { share_key: key });
+  if (error) throw new Error(error.message);
+  if (!data) return null;
+  const found = data as { map: Row; places: Row[]; lists: Row[] };
+  return {
+    map: mapFromRow(found.map),
+    lists: found.lists.map(listFromRow),
+    places: found.places.map(placeFromRow),
+    days: [],
+    stops: [],
+    sources: [],
+    notes: [],
+    noteLinks: [],
+    legs: [],
+    pendingProposal: null,
+  };
 }
 
 /** This person's own questions to an assistant about a map, and the places it saved for them. */
@@ -336,7 +357,11 @@ export async function loadAtlasSnapshot(mapId: string): Promise<AtlasSnapshot> {
   const supabase = getSupabase();
   const { data: mapRow, error: mapError } = await supabase.from("maps").select("*").eq("id", mapId).maybeSingle();
   if (mapError) throw new Error(mapError.message);
-  if (!mapRow) throw new Error("Map not found.");
+  if (!mapRow) {
+    const shared = await loadSharedVersion(mapId);
+    if (shared) return shared;
+    throw new Error("Map not found.");
+  }
 
   const clientMap = mapFromRow(mapRow as Row);
 

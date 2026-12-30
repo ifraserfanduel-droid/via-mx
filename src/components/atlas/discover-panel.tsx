@@ -26,7 +26,8 @@ export function DiscoverPanel({ homeCity }: { homeCity: string | null }) {
         return;
       }
       setError(null);
-      setMaps(result.data);
+      // Your own are managed on the city or trip they came from.
+      setMaps(result.data.filter((map) => !map.isMine));
     });
     return () => {
       cancel = true;
@@ -58,7 +59,7 @@ export function DiscoverPanel({ homeCity }: { homeCity: string | null }) {
           {allCities ? "All cities" : "This city"}
         </Button>
       </div>
-      <p className="text-sm text-muted">Public maps from travelers. Following friends and creators can sit on top of this list later.</p>
+      <p className="text-sm text-muted">Public maps from travelers.</p>
       {error ? <p className="text-sm text-danger">{error}</p> : null}
       {pending ? <p className="text-sm text-muted">Looking for shared maps…</p> : null}
       {!pending && maps.length === 0 && !error ? <p className="text-sm text-muted">No public maps for this city yet.</p> : null}

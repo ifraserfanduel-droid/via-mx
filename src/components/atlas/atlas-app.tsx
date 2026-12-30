@@ -1,5 +1,6 @@
 "use client";
 
+import { suggestShareTitle, type MapShare, type ShareDraft } from "@via-mx/shared/domain/shares";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 
 import { AskAi } from "@/components/atlas/ask-ai";
@@ -18,7 +19,9 @@ import { initials } from "@/lib/collab/model";
 import { AddFromMap, type MapPick } from "@/components/atlas/add-from-map";
 import { PlaceCard } from "@/components/atlas/place-card";
 import { PlaceSearchBox } from "@/components/atlas/place-search-box";
+import { MyShares } from "@/components/atlas/my-shares";
 import { PlacesPanel } from "@/components/atlas/places-panel";
+import { ShareDialog } from "@/components/atlas/share-dialog";
 import { PlanPanel } from "@/components/atlas/plan-panel";
 import { TodayPanel } from "@/components/atlas/today-panel";
 import { TasteSurvey } from "@/components/atlas/taste-survey";
@@ -89,6 +92,8 @@ export function AtlasApp({
   }
   const [tab, setTab] = useState<Tab>("places");
   const [planDayId, setPlanDayId] = useState("");
+  const [sharing, setSharing] = useState<{ draft: ShareDraft; updatedAt: string | null } | null>(null);
+  const [sharesKey, setSharesKey] = useState(0);
   const [dialog, setDialog] = useState<Dialog>(startOnPaste ? "connect" : null);
   const [view, setView] = useState<AtlasView>("local");
   const [profile, setProfile] = useState<UserProfile>(boot.profile);
@@ -405,6 +410,26 @@ export function AtlasApp({
   const shown = atlas ? visiblePlaces(atlas, filters) : [];
 
   /** Choosing New or a search also moves the map to its places. */
+  function startShare(placeIds: string[], listId?: string) {
+    if (!snapshot) return;
+    setSharing({
+      updatedAt: null,
+      draft: {
+        id: null,
+        mapId: snapshot.map.id,
+        title: suggestShareTitle(snapshot.map.title, listId ? { ...filters, listId } : filters, snapshot.lists, searches),
+        isPublic: true,
+        inDiscover: true,
+        includeNotes: false,
+        placeIds,
+      },
+    });
+  }
+
+  function editShare(share: MapShare) {
+    setSharing({ draft: share, updatedAt: share.updatedAt });
+  }
+
   function changeFilters(next: MapFilters) {
     setFilters(next);
     const choseNew = next.onlyNew && !filters.onlyNew;
@@ -517,6 +542,9 @@ export function AtlasApp({
             onOpenMap={openMap}
             onCommit={commit}
             onDialog={setDialog}
+            onShare={collab.role === "owner" ? startShare : undefined}
+            onEditShare={editShare}
+            sharesKey={sharesKey}
             onEditRoute={() => setRouteOpen(true)}
             onShowOnMap={showOnMap}
             viewer={viewer}
@@ -677,6 +705,9 @@ export function AtlasApp({
                 onOpenMap={openMap}
                 onCommit={commit}
                 onDialog={setDialog}
+                onShare={collab.role === "owner" ? startShare : undefined}
+                onEditShare={editShare}
+                sharesKey={sharesKey}
                 onEditRoute={() => setRouteOpen(true)}
                 onShowOnMap={showOnMap}
                 viewer={viewer}
@@ -720,6 +751,17 @@ export function AtlasApp({
           ) : null}
         </div>
       </div>
+      {sharing && snapshot?.map.id === sharing.draft.mapId ? (
+        <ShareDialog
+          key={sharing.draft.id ?? "new"}
+          start={sharing.draft}
+          updatedAt={sharing.updatedAt}
+          places={snapshot.places}
+          lists={snapshot.lists}
+          onClose={() => setSharing(null)}
+          onChanged={() => setSharesKey((key) => key + 1)}
+        />
+      ) : null}
       {dialog === "share" && snapshot ? (
         <PeopleSheet
           map={snapshot.map}
@@ -728,7 +770,7 @@ export function AtlasApp({
           role={collab.role}
           mode={collab.mode}
           note={collab.note}
-          status={collab.status}
+          status={collab.status ?? error}
           busy={collab.busy}
           pending={pending}
           onClose={() => setDialog(null)}
@@ -871,6 +913,9 @@ function Journal({
   onOpenMap,
   onCommit,
   onDialog,
+  onShare,
+  onEditShare,
+  sharesKey,
   onEditRoute,
   onShowOnMap,
   viewer,
@@ -909,6 +954,9 @@ function Journal({
   onOpenMap: (id: string) => void;
   onCommit: (result: Promise<ActionResult<AtlasBundle | null>>) => void;
   onDialog: (dialog: Dialog) => void;
+  onShare?: (placeIds: string[], listId?: string) => void;
+  onEditShare: (share: MapShare) => void;
+  sharesKey: number;
   onEditRoute: () => void;
   onShowOnMap: (placeId: string) => void;
   viewer: { lat: number; lng: number } | null;
@@ -947,7 +995,7 @@ function Journal({
         <div className="flex flex-wrap items-center gap-4 border-b border-line pb-2">
           {(["local", "trips", "discover"] as const).map((item) => (
             <NavTab key={item} active={view === item} onClick={() => onView(item)}>
-              {item === "local" ? "Local" : item === "trips" ? "Trips" : "Discover"}
+              {item === "local" ? "Cities" : item === "trips" ? "Trips" : "Discover"}
             </NavTab>
           ))}
           <button type="button" className="link-btn text-rose text-sm" onClick={onProfile}>
@@ -1007,6 +1055,9 @@ function Journal({
       {canAdd && snapshot && view !== "discover" && onChoosePlace && !pick ? (
         <PlaceSearchBox
           center={{ lat: snapshot.map.centerLat, lng: snapshot.map.centerLng }}
+          places={snapshot.places}
+          lists={snapshot.lists}
+          onSelect={onSelect}
           onChoose={onChoosePlace}
         />
       ) : null}
@@ -1098,6 +1149,8 @@ function Journal({
                 pending={pending}
                 onSelect={onSelect}
                 onCommit={onCommit}
+                onShare={onShare}
+                shared={onShare ? <MyShares key={sharesKey} mapId={snapshot.map.id} mapTitle={snapshot.map.title} onEdit={onEditShare} /> : null}
                 authors={authors}
               />
             ) : null}

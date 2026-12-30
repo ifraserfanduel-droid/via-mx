@@ -49,7 +49,7 @@ function strings(value: unknown): string[] {
   return Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
 }
 
-function mapFromRow(row: Row): MapRecord {
+export function mapFromRow(row: Row): MapRecord {
   return {
     id: String(row.id),
     ownerId: String(row.owner_id),
@@ -73,7 +73,7 @@ function mapFromRow(row: Row): MapRecord {
   };
 }
 
-function listFromRow(row: Row): ListRecord {
+export function listFromRow(row: Row): ListRecord {
   return {
     id: String(row.id),
     mapId: String(row.map_id),
@@ -86,7 +86,7 @@ function listFromRow(row: Row): ListRecord {
   };
 }
 
-function placeFromRow(row: Row): PlaceRecord {
+export function placeFromRow(row: Row): PlaceRecord {
   return {
     id: String(row.id),
     mapId: String(row.map_id),

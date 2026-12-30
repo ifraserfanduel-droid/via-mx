@@ -160,8 +160,11 @@ export function PeopleSheet({
 }) {
   const [inviteRole, setInviteRole] = useState<InviteRole>("editor");
   const [copied, setCopied] = useState<"invite" | "public" | null>(null);
-  const [isPublic, setIsPublic] = useState(map.isPublic);
-  const [scope, setScope] = useState<ShareScope>(map.shareScope);
+  const { isPublic, shareScope: scope } = map;
+  const saveSharing = (nextPublic: boolean, nextScope: ShareScope) => {
+    setCopied(null);
+    onCommit(shareMapAction(map.id, nextPublic, nextScope));
+  };
   const invite = invites.find((item) => item.role === inviteRole) ?? null;
   const origin = typeof window === "undefined" ? "" : window.location.origin;
   const inviteUrl = invite ? `${origin}${invite.path}` : "";
@@ -294,34 +297,35 @@ export function PeopleSheet({
             <h3 className="font-medium">Public read-only link</h3>
             <label className="flex items-center justify-between gap-3 text-sm">
               <span>Public page</span>
-              <input type="checkbox" checked={isPublic} onChange={(event) => setIsPublic(event.target.checked)} />
+              <input type="checkbox" data-public-page checked={isPublic} disabled={pending} onChange={(event) => saveSharing(event.target.checked, scope)} />
             </label>
             <fieldset className="space-y-2 text-sm">
               <legend className="mb-1 font-medium">Who can see places</legend>
               <label className="flex gap-2">
-                <input type="radio" name="public-scope" checked={scope === "all"} onChange={() => setScope("all")} />
+                <input type="radio" name="public-scope" checked={scope === "all"} disabled={pending} onChange={() => saveSharing(isPublic, "all")} />
                 All places on this map
               </label>
               <label className="flex gap-2">
-                <input type="radio" name="public-scope" checked={scope === "visited"} onChange={() => setScope("visited")} />
+                <input type="radio" name="public-scope" checked={scope === "visited"} disabled={pending} onChange={() => saveSharing(isPublic, "visited")} />
                 Only places marked visited
               </label>
             </fieldset>
-            <p className="break-all rounded-xl bg-paper px-3 py-2 text-sm">{publicUrl}</p>
-            <div className="flex flex-wrap gap-2">
-              <Button disabled={pending} onClick={() => onCommit(shareMapAction(map.id, isPublic, scope))}>
-                Save sharing
-              </Button>
-              <Button
-                variant="line"
-                onClick={async () => {
-                  await navigator.clipboard.writeText(publicUrl);
-                  setCopied("public");
-                }}
-              >
-                {copied === "public" ? "Copied" : "Copy link"}
-              </Button>
-            </div>
+            {isPublic ? (
+              <>
+                <p data-public-link className="break-all rounded-xl bg-paper px-3 py-2 text-sm">{publicUrl}</p>
+                <Button
+                  variant="line"
+                  onClick={async () => {
+                    await navigator.clipboard.writeText(publicUrl);
+                    setCopied("public");
+                  }}
+                >
+                  {copied === "public" ? "Copied" : "Copy link"}
+                </Button>
+              </>
+            ) : (
+              <p className="text-sm text-muted">Turn this on to get a link anyone can open.</p>
+            )}
           </section>
         ) : null}
         {status ? <p className="text-sm text-danger">{status}</p> : null}

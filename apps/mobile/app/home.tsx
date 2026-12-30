@@ -1,3 +1,4 @@
+import { suggestShareTitle, type MapShare, type ShareDraft } from "@via-mx/shared/domain/shares";
 import BottomSheet, { BottomSheetScrollView } from "@gorhom/bottom-sheet";
 import { LIST_COLORS } from "@/lib/demo/list-colors";
 import { type PreferredAi } from "@via-mx/shared/ai/launch";
@@ -37,6 +38,8 @@ import { PeopleButton, PeopleSheet } from "@/components/atlas/PeopleSheet";
 import { PersonCard } from "@/components/atlas/PersonCard";
 import { PlaceCard } from "@/components/atlas/PlaceCard";
 import { PlacesTab } from "@/components/atlas/PlacesTab";
+import { MyShares } from "@/components/atlas/MyShares";
+import { ShareSheet } from "@/components/atlas/ShareSheet";
 import { VisitedTab } from "@/components/atlas/VisitedTab";
 import { ConnectAiSheet } from "@/components/connect/ConnectAiSheet";
 import { DiscoverPanel } from "@/components/discover/DiscoverPanel";
@@ -181,6 +184,10 @@ export default function HomeScreen() {
     () => (user ? createAtlasMutations(user.id, () => snapshot) : null),
     [user, snapshot],
   );
+
+  const [sharing, setSharing] = useState<{ draft: ShareDraft; updatedAt: string | null } | null>(null);
+  const [sharesKey, setSharesKey] = useState(0);
+  const [searching, setSearching] = useState(false);
 
   const loadMap = useCallback(async (id: string, mapCount: number) => {
     const loaded = await loadAtlasSnapshot(id);
@@ -564,6 +571,26 @@ export default function HomeScreen() {
     snapSheet(1);
   }
 
+  function startShare(placeIds: string[], listId?: string) {
+    if (!snapshot) return;
+    setSharing({
+      updatedAt: null,
+      draft: {
+        id: null,
+        mapId: snapshot.map.id,
+        title: suggestShareTitle(snapshot.map.title, listId ? { ...filters, listId } : filters, snapshot.lists, searches),
+        isPublic: true,
+        inDiscover: true,
+        includeNotes: false,
+        placeIds,
+      },
+    });
+  }
+
+  function editShare(share: MapShare) {
+    setSharing({ draft: share, updatedAt: share.updatedAt });
+  }
+
   function openPlaceFromSearch(placeId: string) {
     setSelectedId(null);
     setSelectedPersonId(null);
@@ -766,10 +793,14 @@ export default function HomeScreen() {
         onJournalTab={(id) => setTab(id)}
         onPeople={() => setPeopleOpen(true)}
         onShowList={() => openMenu(snapshot.map.kind === "trip" ? "trips" : "local")}
-        onDeleteMap={() => {
-          if (!mutations || !user) return;
-          void applyMutation(mutations.deleteMap(snapshot.map.id));
-        }}
+        onDeleteMap={
+          collab.role === "owner"
+            ? () => {
+                if (!mutations || !user) return;
+                void applyMutation(mutations.deleteMap(snapshot.map.id));
+              }
+            : undefined
+        }
         sheetFull={sheetIndex >= 1}
         deleting={mutating}
       />
@@ -1086,12 +1117,16 @@ export default function HomeScreen() {
             ) : journalTab === "places" ? (
               <View style={styles.sheet}>
                 {sheetCloseBar}
-                {sheetMenu}
-                {sheetBodyHeader}
-                {sheetFilterHeader}
+                {searching ? null : sheetMenu}
+                {searching ? null : sheetBodyHeader}
+                {searching ? null : sheetFilterHeader}
                 <PlaceSearchBox
                   center={{ lat: snapshot!.map.centerLat, lng: snapshot!.map.centerLng }}
+                  places={snapshot!.places}
+                  lists={snapshot!.lists}
+                  onSelect={selectPlace}
                   onChoose={openPlaceFromSearch}
+                  onActive={setSearching}
                 />
                 <PlacesTab
                   key={snapshot!.map.id}
@@ -1099,6 +1134,7 @@ export default function HomeScreen() {
                   filters={filters}
                   preferredAi={profile?.preferredAi ?? null}
                   busy={mutating}
+                  canEdit={canEdit}
                   onSelect={selectPlace}
                   onCreateList={(input) =>
                     void applyMutation(
@@ -1119,20 +1155,11 @@ export default function HomeScreen() {
                       pendingLaunch: { provider, prompt, summary },
                     });
                   }}
-                  onAddFromSearch={(input) =>
-                    void applyMutation(
-                      mutations!.addPlace({
-                        listId: input.listId,
-                        name: input.name,
-                        lat: input.lat,
-                        lng: input.lng,
-                        address: input.address,
-                        googlePlaceId: input.googlePlaceId,
-                        icon: input.icon,
-                        tags: input.tags,
-                        priceLevel: input.priceLevel,
-                      }),
-                    )
+                  onShare={collab.role === "owner" ? startShare : undefined}
+                  shared={
+                    collab.role === "owner" ? (
+                      <MyShares key={sharesKey} mapId={snapshot!.map.id} mapTitle={snapshot!.map.title} onEdit={editShare} />
+                    ) : null
                   }
                 />
               </View>
@@ -1140,12 +1167,16 @@ export default function HomeScreen() {
               <>
                 {sheetCloseBar}
                 <BottomSheetScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.sheetBody}>
-                {sheetMenu}
-                {sheetBodyHeader}
-                {sheetFilterHeader}
+                {searching ? null : sheetMenu}
+                {searching ? null : sheetBodyHeader}
+                {searching ? null : sheetFilterHeader}
                 <PlaceSearchBox
                   center={{ lat: snapshot!.map.centerLat, lng: snapshot!.map.centerLng }}
+                  places={snapshot!.places}
+                  lists={snapshot!.lists}
+                  onSelect={selectPlace}
                   onChoose={openPlaceFromSearch}
+                  onActive={setSearching}
                 />
                 {journalTab === "days" ? (
                   <DaysTab
@@ -1308,6 +1339,17 @@ export default function HomeScreen() {
           </>
         ) : null}
 
+        {sharing && snapshot?.map.id === sharing.draft.mapId ? (
+          <ShareSheet
+            key={sharing.draft.id ?? "new"}
+            start={sharing.draft}
+            updatedAt={sharing.updatedAt}
+            places={snapshot.places}
+            lists={snapshot.lists}
+            onClose={() => setSharing(null)}
+            onChanged={() => setSharesKey((key) => key + 1)}
+          />
+        ) : null}
         <PeopleSheet
           visible={peopleOpen}
           mapId={mapId}
@@ -1317,7 +1359,7 @@ export default function HomeScreen() {
           members={collab.members}
           mode={collab.mode}
           note={collab.note}
-          status={collab.status}
+          status={collab.status ?? mutationError}
           busy={collab.busy}
           shareBusy={mutating}
           onClose={() => setPeopleOpen(false)}

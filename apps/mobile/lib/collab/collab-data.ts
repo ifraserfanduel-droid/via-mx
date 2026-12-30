@@ -100,7 +100,8 @@ export async function listTripPeople(
   const supabase = getSupabase();
   const { data: mapRow, error: mapError } = await supabase.from("maps").select("owner_id, created_at").eq("id", mapId).maybeSingle();
   if (mapError) throw new Error(mapError.message);
-  if (!mapRow) throw new Error("Map not found.");
+  // A shared version of someone's private map: visitors can look, and nobody is listed.
+  if (!mapRow) return { role: "viewer", members: [] };
 
   const ownerId = String(mapRow.owner_id);
   const createdAt = String(mapRow.created_at);

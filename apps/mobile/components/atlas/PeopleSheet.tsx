@@ -139,8 +139,8 @@ export function PeopleSheet({
   const [copied, setCopied] = useState(false);
   const [publicCopied, setPublicCopied] = useState(false);
   const [blocked, setBlocked] = useState<Set<string>>(new Set());
-  const [isPublic, setIsPublic] = useState(map?.isPublic ?? false);
-  const [scope, setScope] = useState<ShareScope>(map?.shareScope ?? "all");
+  const isPublic = map?.isPublic ?? false;
+  const scope = map?.shareScope ?? "all";
   const invite = invites.find((item) => item.role === inviteRole) ?? null;
   const inviteUrl = invite ? `${webAppOrigin()}${invite.path}` : "";
   const publicUrl = map ? `${webAppOrigin()}/m/${map.slug}` : "";
@@ -171,15 +171,6 @@ export function PeopleSheet({
       await refreshBlocks();
     });
   }
-
-  useEffect(() => {
-    if (!visible || !map) return;
-    const timer = setTimeout(() => {
-      setIsPublic(map.isPublic);
-      setScope(map.shareScope);
-    }, 0);
-    return () => clearTimeout(timer);
-  }, [visible, map]);
 
   useEffect(() => {
     if (!visible || !mapId || role !== "owner") return;
@@ -418,13 +409,18 @@ export function PeopleSheet({
                 Public read-only link
               </Text>
               <Pressable
-                onPress={() => setIsPublic((v) => !v)}
+                onPress={() => {
+                  setPublicCopied(false);
+                  onShareSave(!isPublic, scope);
+                }}
+                disabled={shareBusy || busy}
                 style={styles.publicToggle}
                 accessibilityRole="switch"
-                accessibilityState={{ checked: isPublic }}
+                accessibilityLabel="Public page"
+                accessibilityState={{ checked: isPublic, busy: shareBusy }}
               >
                 <Text style={{ color: theme.text, fontFamily: "System" }}>Public page</Text>
-                <Text style={{ color: theme.muted }}>{isPublic ? "On" : "Off"}</Text>
+                <Text style={{ color: theme.muted }}>{shareBusy ? "Saving…" : isPublic ? "On" : "Off"}</Text>
               </Pressable>
               <Text style={{ color: theme.muted, fontFamily: "PixelifySans_600SemiBold", fontSize: 13, marginTop: 8 }}>Who can see places</Text>
               {(
@@ -433,29 +429,31 @@ export function PeopleSheet({
                   ["visited", "Only places marked visited"],
                 ] as const
               ).map(([id, label]) => (
-                <Pressable key={id} onPress={() => setScope(id)} style={styles.scopeRow}>
+                <Pressable key={id} disabled={shareBusy || busy} onPress={() => onShareSave(isPublic, id)} style={styles.scopeRow}>
                   <Text style={{ color: scope === id ? theme.accent : theme.muted }}>{scope === id ? "●" : "○"}</Text>
                   <Text style={{ color: theme.text, fontFamily: "System", flex: 1 }}>{label}</Text>
                 </Pressable>
               ))}
-              <Text selectable style={{ color: theme.text, fontFamily: "System", fontSize: 13, marginTop: 8 }}>
-                {publicUrl}
-              </Text>
-              <View style={styles.modeRow}>
-                <Pressable
-                  disabled={shareBusy || busy}
-                  onPress={() => onShareSave(isPublic, scope)}
-                  style={[styles.brandBtn, { backgroundColor: theme.accent, opacity: shareBusy || busy ? 0.5 : 1 }]}
-                >
-                  <Text style={{ color: theme.accentInk, fontFamily: "PixelifySans_600SemiBold" }}>Save sharing</Text>
-                </Pressable>
-                <Pressable
-                  onPress={() => void Clipboard.setStringAsync(publicUrl).then(() => setPublicCopied(true))}
-                  style={[styles.pingOutline, { borderColor: theme.hairline }]}
-                >
-                  <Text style={{ color: theme.text, fontFamily: "PixelifySans_600SemiBold" }}>{publicCopied ? "Copied" : "Copy link"}</Text>
-                </Pressable>
-              </View>
+              {isPublic ? (
+                <>
+                  <Text selectable style={{ color: theme.text, fontFamily: "System", fontSize: 13, marginTop: 8 }}>
+                    {publicUrl}
+                  </Text>
+                  <View style={styles.modeRow}>
+                    <Pressable
+                      onPress={() => void Clipboard.setStringAsync(publicUrl).then(() => setPublicCopied(true))}
+                      style={[styles.pingOutline, { borderColor: theme.hairline }]}
+                      accessibilityRole="button"
+                    >
+                      <Text style={{ color: theme.text, fontFamily: "PixelifySans_600SemiBold" }}>{publicCopied ? "Copied" : "Copy link"}</Text>
+                    </Pressable>
+                  </View>
+                </>
+              ) : (
+                <Text style={{ color: theme.muted, fontFamily: "System", fontSize: 13, marginTop: 8 }}>
+                  Turn this on to get a link anyone can open.
+                </Text>
+              )}
             </View>
           ) : null}
 

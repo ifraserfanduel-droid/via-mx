@@ -51,7 +51,7 @@ function missingColumn(error: { message?: string } | null): boolean {
     message.includes("taste_profile") ||
     message.includes("trip_brief") ||
     message.includes("home_city") ||
-    message.includes("discover_maps") ||
+    message.includes("discover_shared") ||
     message.includes("preferred_ai") ||
     message.includes("icon_mode")
   );
@@ -440,14 +440,16 @@ export async function discoverMaps(actor: Actor, city: string | null): Promise<D
           creatorName: actor.displayName ?? "Demo traveler",
           placeCount: db.places.filter((place) => place.mapId === map.id && (map.shareScope === "all" || place.visited)).length,
           createdAt: map.createdAt,
+          isVersion: false,
+          isMine: true,
         }));
     });
   }
   const supabase = await createClient();
-  const { data, error } = await supabase.rpc("discover_maps", { city: query });
+  const { data, error } = await supabase.rpc("discover_shared", { city: query });
   if (error) {
     if (missingColumn(error)) {
-      throw new DomainError("DATABASE", "Apply supabase/migrations/20261213110000_taste_profile_and_trip_brief.sql before opening Discover.");
+      throw new DomainError("DATABASE", "Apply supabase/migrations/20261229120000_map_shares.sql before opening Discover.");
     }
     throw new DomainError("DATABASE", error.message);
   }
@@ -460,6 +462,8 @@ export async function discoverMaps(actor: Actor, city: string | null): Promise<D
     creatorName: typeof row.creator_name === "string" ? row.creator_name : "Traveler",
     placeCount: typeof row.place_count === "number" ? row.place_count : Number(row.place_count ?? 0),
     createdAt: String(row.created_at),
+    isVersion: row.is_version === true,
+    isMine: row.is_mine === true,
   }));
 }
 

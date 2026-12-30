@@ -8,6 +8,7 @@
     "./domain/types": "./src/domain/types.ts",
     "./domain/filters": "./src/domain/filters.ts",
     "./domain/searches": "./src/domain/searches.ts",
+    "./domain/shares": "./src/domain/shares.ts",
     "./domain/wheel": "./src/domain/wheel.ts",
     "./domain/new-places": "./src/domain/new-places.ts",
     "./domain/errors": "./src/domain/errors.ts",

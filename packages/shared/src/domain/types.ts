@@ -122,6 +122,9 @@ export interface DiscoverMap {
   creatorName: string;
   placeCount: number;
   createdAt: string;
+  /** A hand-picked version of a private map, not a whole map. */
+  isVersion: boolean;
+  isMine: boolean;
 }
 
 export interface MapRecord {

@@ -1,15 +1,12 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 
 import { EmptyFilterAsk } from "@/components/atlas/empty-filter-ask";
-import { HeardFrom, emptyHeard, heardSource, type HeardFromValue } from "@/components/atlas/heard-from";
-import { ListEmojiPicker, PinIconPicker, PricePicker, TagPicker } from "@/components/atlas/place-attributes";
+import { ListEmojiPicker } from "@/components/atlas/place-attributes";
 import { Button, controlClass } from "@/components/ui";
 import {
-  addPlaceAction,
   createListAction,
-  searchPlacesAction,
   updateListAction,
   type ActionResult,
 } from "@/lib/actions/atlas";
@@ -17,11 +14,10 @@ import { StoredIcon } from "@/components/icons/icon";
 import { SliceIcons } from "@/components/icons/slice-icons";
 import { LIST_COLORS } from "@/lib/demo/constants";
 import { activeFilterCount, visiblePlaces, type FilterContext, type MapFilters } from "@/lib/domain/filters";
-import type { AtlasBundle, AtlasSnapshot, ListRecord, PlaceRecord, PlaceSearchResult } from "@/lib/domain/types";
+import type { AtlasBundle, AtlasSnapshot, ListRecord, PlaceRecord } from "@/lib/domain/types";
 import type { PreferredAi } from "@/lib/ai/launch";
 import { mapEmojiContext } from "@/lib/places/locale";
 import { placePinView } from "@/lib/places/pin-view";
-import { toPriceLevel } from "@/lib/places/taxonomy";
 
 export function PlacesPanel({
   snapshot,
@@ -30,6 +26,8 @@ export function PlacesPanel({
   pending,
   onSelect,
   onCommit,
+  onShare,
+  shared,
   authors = {},
 }: {
   snapshot: AtlasSnapshot & FilterContext;
@@ -38,30 +36,22 @@ export function PlacesPanel({
   pending: boolean;
   onSelect: (id: string) => void;
   onCommit: (result: Promise<ActionResult<AtlasBundle>>) => void;
+  /** Set for the map's owner: starts a shared version from the places on show. */
+  onShare?: (placeIds: string[], listId?: string) => void;
+  /** The versions already shared from this map. */
+  shared?: ReactNode;
   authors?: Record<string, string>;
 }) {
-  const [query, setQuery] = useState("");
-  const [results, setResults] = useState<PlaceSearchResult[]>([]);
-  const [notice, setNotice] = useState<string | null>(null);
-  const [searching, setSearching] = useState(false);
-  const [listId, setListId] = useState(filters.listId ?? snapshot.lists[0]?.id ?? "");
+  const [menuOpen, setMenuOpen] = useState(false);
   const [creating, setCreating] = useState(false);
   const [name, setName] = useState("");
   const [emoji, setEmoji] = useState("tacos");
   const [color, setColor] = useState<string>(LIST_COLORS[0].value);
-  const [searchError, setSearchError] = useState<string | null>(null);
-  const [draftIcon, setDraftIcon] = useState<string | null>(null);
-  const [heard, setHeard] = useState<HeardFromValue>(emptyHeard);
-  const [nudge, setNudge] = useState(false);
-  const [draftTags, setDraftTags] = useState<string[]>([]);
-  const [draftPrice, setDraftPrice] = useState<number | null>(null);
   const [editingListId, setEditingListId] = useState<string | null>(null);
   const shown = visiblePlaces(snapshot, filters);
-  const needle = query.trim().toLowerCase();
-  const listed = needle ? shown.filter((place) => place.name.toLowerCase().includes(needle)) : shown;
-  const filtering = activeFilterCount(filters) > 0 || needle.length > 0;
+  const filtering = activeFilterCount(filters) > 0;
   const filterSig = filtering
-    ? `${filters.listId ?? ""}|${filters.visit}|${filters.dayId ?? ""}|${filters.price ?? ""}|${filters.query}|${filters.onlyNew}|${filters.searches.join(",")}|${filters.tags.join(",")}|${needle}`
+    ? `${filters.listId ?? ""}|${filters.visit}|${filters.dayId ?? ""}|${filters.price ?? ""}|${filters.query}|${filters.onlyNew}|${filters.searches.join(",")}|${filters.tags.join(",")}`
     : "";
   const [overrideSig, setOverrideSig] = useState(filterSig);
   const [overrides, setOverrides] = useState<Record<string, boolean>>({});
@@ -80,7 +70,7 @@ export function PlacesPanel({
   const preference = storedOpen ?? defaultListOpen(snapshot.lists);
 
   function matchesFor(listId: string) {
-    return listed.filter((place) => place.listId === listId).length;
+    return shown.filter((place) => place.listId === listId).length;
   }
 
   function isOpen(listId: string, matches: number) {
@@ -108,134 +98,56 @@ export function PlacesPanel({
 
   const allOpen = snapshot.lists.length > 0 && snapshot.lists.every((list) => isOpen(list.id, matchesFor(list.id)));
 
-  async function search() {
-    setSearching(true);
-    setSearchError(null);
-    const result = await searchPlacesAction({
-      query,
-      lat: snapshot.map.centerLat || undefined,
-      lng: snapshot.map.centerLng || undefined,
-      maxResults: 6,
-    });
-    setSearching(false);
-    if (!result.ok) {
-      setSearchError(result.error);
-      return;
-    }
-    setResults(result.data.results);
-    setNotice(result.data.notice ?? null);
-  }
-
   return (
     <div className="space-y-4 p-4">
-      <form
-        className="flex gap-2"
-        onSubmit={(event) => {
-          event.preventDefault();
-          void search();
-        }}
-      >
-        <input
-          className={controlClass}
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          placeholder="Search places to add"
-          aria-label="Search places"
-        />
-        <Button type="submit" disabled={pending || searching || query.trim().length === 0}>
-          {searching ? "..." : "Search"}
-        </Button>
-      </form>
-      {searchError ? <p className="text-sm text-danger">{searchError}</p> : null}
-      {notice ? <p className="text-xs text-muted">{notice}</p> : null}
-      {results.length > 0 ? (
-        <div className="space-y-2 rounded-2xl border border-line p-3">
-          <label className="block text-xs font-medium uppercase tracking-wide text-muted">
-            Add to
-            <select className={`${controlClass} mt-1`} value={listId} onChange={(event) => setListId(event.target.value)}>
-              {snapshot.lists.map((list) => (
-                <option key={list.id} value={list.id}>
-                  <StoredIcon value={list.emoji} size={16} /> {list.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <details className="rounded-2xl bg-paper px-3 py-2">
-            <summary className="cursor-pointer text-sm font-medium">Pin, tags, and price</summary>
-            <div className="mt-3 space-y-3">
-              <PinIconPicker selectedId={draftIcon} onSelect={setDraftIcon} />
-              <TagPicker tags={draftTags} onChange={setDraftTags} />
-              <PricePicker value={draftPrice} onChange={setDraftPrice} />
-            </div>
-          </details>
-          <HeardFrom value={heard} onChange={setHeard} nudge={nudge} />
-          <ul className="space-y-2">
-            {results.map((place) => (
-              <li key={place.googlePlaceId} className="flex items-start justify-between gap-3">
-                <div>
-                  <p className="text-sm font-medium">{place.name}</p>
-                  <p className="text-xs text-muted">
-                    {place.rating != null ? place.rating.toFixed(1) : "No rating"}
-                    {place.address ? ` · ${place.address}` : ""}
-                  </p>
-                </div>
-                <Button
-                  variant="line"
-                  className="h-9 px-3"
-                  disabled={pending || !listId}
-                  onClick={() => {
-                    const source = heardSource(heard);
-                    if (!source && !nudge) {
-                      setNudge(true);
-                      return;
-                    }
-                    onCommit(
-                      addPlaceAction(snapshot.map.id, {
-                        listId,
-                        googlePlaceId: place.googlePlaceId,
-                        name: place.name,
-                        address: place.address,
-                        lat: place.lat,
-                        lng: place.lng,
-                        rating: place.rating,
-                        userRatingsTotal: place.userRatingsTotal,
-                        priceLevel: draftPrice ?? toPriceLevel(place.priceLevel),
-                        icon: draftIcon,
-                        tags: draftTags.length > 0 ? draftTags : place.types,
-                        weekdayHours: place.weekdayHours,
-                        openNow: place.openNow,
-                        website: place.website,
-                        phone: place.phone,
-                        googleMapsUrl: place.googleMapsUrl,
-                        sources: source ? [source] : undefined,
-                      }),
-                    );
-                  }}
-                >
-                  Add
-                </Button>
-              </li>
-            ))}
-          </ul>
-        </div>
-      ) : null}
-
       {shown.length === 0 && activeFilterCount(filters) > 0 ? (
         <EmptyFilterAsk mapId={snapshot.map.id} mapName={snapshot.map.title} filters={filters} preferredAi={preferredAi} />
       ) : null}
       <div className="flex items-center justify-between gap-3">
-        <h3 className="font-serif text-xl">Lists</h3>
-        <div className="flex items-center gap-3">
+        {onShare && shown.length > 0 ? (
+          <Button variant="solid" data-share-places onClick={() => onShare(shown.map((place) => place.id))}>
+            {!filtering ? "Share full map" : shown.length === 1 ? "Share this place" : `Share these ${shown.length} places`}
+          </Button>
+        ) : (
+            <span />
+        )}
+        <button
+          type="button"
+          data-list-options
+          className="min-h-11 min-w-11 border border-line font-semibold"
+          aria-label="List options"
+          aria-expanded={menuOpen}
+          onClick={() => setMenuOpen((value) => !value)}
+        >
+          ···
+        </button>
+      </div>
+      {menuOpen ? (
+        <div className="flex flex-wrap gap-2">
           {snapshot.lists.length > 0 ? (
-            <button type="button" data-lists-toggle-all className="text-xs font-semibold text-sea" onClick={() => setEvery(!allOpen)}>
+            <Button
+              variant="solid"
+              data-lists-toggle-all
+              onClick={() => {
+                setEvery(!allOpen);
+                setMenuOpen(false);
+              }}
+            >
               {allOpen ? "Collapse all" : "Expand all"}
-            </button>
+            </Button>
           ) : null}
-          <Button variant="ghost" className="h-9" onClick={() => setCreating((value) => !value)}>
-            {creating ? "Close" : "New list"}
+          <Button
+            variant="solid"
+            onClick={() => {
+              setCreating((value) => !value);
+              setMenuOpen(false);
+            }}
+          >
+            {creating ? "Cancel new list" : "New list"}
           </Button>
         </div>
-      </div>
+      ) : null}
+      {shared}
       {creating ? (
         <form
           className="space-y-3 rounded-2xl bg-paper p-3"
@@ -266,7 +178,7 @@ export function PlacesPanel({
       ) : null}
 
       {snapshot.lists.map((list) => {
-        const places = listed.filter((place) => place.listId === list.id);
+        const places = shown.filter((place) => place.listId === list.id);
         const total = snapshot.places.filter((place) => place.listId === list.id).length;
         const open = isOpen(list.id, places.length);
         const dimmed = filtering && places.length === 0;
@@ -316,6 +228,11 @@ export function PlacesPanel({
               style={{ gridTemplateRows: open ? "1fr" : "0fr" }}
             >
               <div className="overflow-hidden" inert={open ? undefined : true}>
+                {onShare && places.length > 0 ? (
+                  <Button data-share-list={list.name} aria-label={`Share ${list.name}`} className="text-sm" onClick={() => onShare(places.map((place) => place.id), list.id)}>
+                    Share this list
+                  </Button>
+                ) : null}
                 <ul className="mt-1">
                   {places.map((place) => (
                     <li key={place.id}>

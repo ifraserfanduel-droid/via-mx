@@ -11,15 +11,17 @@ async function currentUserId(): Promise<string> {
   return id;
 }
 
-async function report(target: { mapId?: string; userId?: string }, reason: ReportReason): Promise<void> {
+type ReportTarget = { mapId?: string; shareId?: string; userId?: string };
+
+async function report(target: ReportTarget, reason: ReportReason): Promise<void> {
   const { error } = await getSupabase()
     .from("content_reports")
-    .insert({ reporter_id: await currentUserId(), map_id: target.mapId ?? null, target_user_id: target.userId ?? null, reason });
+    .insert({ reporter_id: await currentUserId(), map_id: target.mapId ?? null, share_id: target.shareId ?? null, target_user_id: target.userId ?? null, reason });
   if (error) throw new Error(error.message);
 }
 
 /** Asks for a reason, sends the report and confirms it. */
-export function promptReport(target: { mapId?: string; userId?: string }, subject: string): void {
+export function promptReport(target: ReportTarget, subject: string): void {
   const send = (reason: ReportReason) =>
     void report(target, reason).then(
       () => Alert.alert("Report sent", "Thank you. We review reports within 24 hours."),

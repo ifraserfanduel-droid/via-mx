@@ -42,7 +42,8 @@ export function DiscoverPanel({
         if (cancel) return;
         setPending(false);
         setError(null);
-        setMaps(rows);
+        // Your own are managed on the city or trip they came from.
+        setMaps(rows.filter((map) => !map.isMine));
       },
       (reason) => {
         if (cancel) return;
@@ -113,7 +114,7 @@ export function DiscoverPanel({
                 Public page
               </Text>
             </Pressable>
-            <Pressable onPress={() => promptReport({ mapId: map.id }, "this map")} accessibilityRole="button">
+            <Pressable onPress={() => promptReport(map.isVersion ? { shareId: map.id } : { mapId: map.id }, "this map")} accessibilityRole="button">
               <Text style={[styles.quiet, { color: theme.muted }]}>Report</Text>
             </Pressable>
             <Pressable

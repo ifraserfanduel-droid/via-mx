@@ -1,24 +1,20 @@
 import { type PreferredAi } from "@via-mx/shared/ai/launch";
 import { activeFilterCount, visiblePlaces, type MapFilters, type FilterContext } from "@via-mx/shared/domain/filters";
-import type { AtlasSnapshot, PlaceRecord, PlaceSearchResult } from "@via-mx/shared/domain/types";
+import type { AtlasSnapshot, PlaceRecord } from "@via-mx/shared/domain/types";
 import { mapEmojiContext } from "@via-mx/shared/places/locale";
 import { placePinView } from "@via-mx/shared/places/pin-view";
-import { toPriceLevel } from "@via-mx/shared/places/taxonomy";
 import { presentSlices } from "@via-mx/shared/icons/present";
 import { BottomSheetScrollView } from "@gorhom/bottom-sheet";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
-import { ScrollView as SwipeRow } from "react-native-gesture-handler";
 
 import { EmptyFilterAsk } from "@/components/atlas/EmptyFilterAsk";
-import { HeardFrom, emptyHeard, heardSource } from "@/components/atlas/HeardFrom";
-import { ListEmojiPicker, PinIconPicker, PricePicker, TagPicker } from "@/components/atlas/PlaceAttributes";
+import { ListEmojiPicker } from "@/components/atlas/PlaceAttributes";
 import { NewTag } from "@/components/atlas/PlacePin";
+import { MenuIcon } from "@/components/shell/menu-icons";
 import { StoredIcon, ViaIcon } from "@/components/icons/ViaIcon";
 import { resolveIconKey } from "@via-mx/shared/icons/catalog";
 import { LIST_COLORS } from "@/lib/demo/list-colors";
-import { searchPlaces } from "@/lib/google/places";
-import { DictationInput } from "@/components/ui/DictationInput";
 import { useTheme } from "@/providers/ThemeProvider";
 
 const listOpenMemory = new Map<string, Record<string, boolean>>();
@@ -40,69 +36,48 @@ function writeListOpen(mapId: string, value: Record<string, boolean>) {
   listOpenMemory.set(mapId, value);
 }
 
-export type AddFromSearchInput = {
-  listId: string;
-  googlePlaceId: string;
-  name: string;
-  address: string | null;
-  lat: number;
-  lng: number;
-  rating?: number | null;
-  userRatingsTotal?: number | null;
-  priceLevel?: number | null;
-  icon?: string | null;
-  tags?: string[];
-};
-
 export function PlacesTab({
   snapshot,
   filters,
   preferredAi,
   busy,
   onSelect,
+  canEdit,
   onCreateList,
   onUpdateList,
   onAskAi,
-  onAddFromSearch,
+  onShare,
+  shared,
 }: {
   snapshot: AtlasSnapshot & FilterContext;
   filters: MapFilters;
   preferredAi?: PreferredAi | null;
   busy?: boolean;
   onSelect: (id: string) => void;
+  canEdit: boolean;
   onCreateList: (input: { name: string; emoji: string; color: string }) => void;
   onUpdateList: (listId: string, patch: { emoji?: string; name?: string; color?: string }) => void;
   onAskAi: (prompt: string, summary: string) => void;
-  onAddFromSearch: (input: AddFromSearchInput) => void;
+  /** Set for the map's owner: starts a shared version from the places on show. */
+  onShare?: (placeIds: string[], listId?: string) => void;
+  /** The versions already shared from this map. */
+  shared?: ReactNode;
 }) {
   const theme = useTheme();
   const Scroll = BottomSheetScrollView;
-  const [query, setQuery] = useState("");
-  const [listQuery, setListQuery] = useState("");
-  const [results, setResults] = useState<PlaceSearchResult[]>([]);
-  const [searching, setSearching] = useState(false);
-  const [searchError, setSearchError] = useState<string | null>(null);
-  const [listId, setListId] = useState(filters.listId ?? snapshot.lists[0]?.id ?? "");
+  const [menuOpen, setMenuOpen] = useState(false);
   const [creating, setCreating] = useState(false);
   const [name, setName] = useState("");
   const [emoji, setEmoji] = useState("tacos");
   const [color, setColor] = useState<string>(LIST_COLORS[0]!.value);
-  const [draftIcon, setDraftIcon] = useState<string | null>(null);
-  const [draftTags, setDraftTags] = useState<string[]>([]);
-  const [draftPrice, setDraftPrice] = useState<number | null>(null);
-  const [heard, setHeard] = useState(emptyHeard);
-  const [nudge, setNudge] = useState(false);
   const [editingListId, setEditingListId] = useState<string | null>(null);
-  const [extrasOpen, setExtrasOpen] = useState(false);
   const [preference, setPreference] = useState(() => readListOpen(snapshot.map.id, snapshot.lists));
   const [overrides, setOverrides] = useState<Record<string, boolean>>({});
 
   const shown = visiblePlaces(snapshot, filters);
-  const needle = listQuery.trim().toLowerCase();
-  const listed = needle ? shown.filter((place) => place.name.toLowerCase().includes(needle)) : shown;
-  const filtering = activeFilterCount(filters) > 0 || needle.length > 0;
+  const filtering = activeFilterCount(filters) > 0;
   const filterSig = filtering
-    ? `${filters.listId ?? ""}|${filters.visit}|${filters.dayId ?? ""}|${filters.price ?? ""}|${filters.query}|${filters.onlyNew}|${filters.searches.join(",")}|${filters.tags.join(",")}|${needle}`
+    ? `${filters.listId ?? ""}|${filters.visit}|${filters.dayId ?? ""}|${filters.price ?? ""}|${filters.query}|${filters.onlyNew}|${filters.searches.join(",")}|${filters.tags.join(",")}`
     : "";
 
   useEffect(() => {
@@ -118,7 +93,7 @@ export function PlacesTab({
   }, [snapshot.map.id, snapshot.lists]);
 
   function matchesFor(id: string) {
-    return listed.filter((place) => place.listId === id).length;
+    return shown.filter((place) => place.listId === id).length;
   }
 
   function isOpen(id: string, matches: number) {
@@ -147,146 +122,63 @@ export function PlacesTab({
 
   const allOpen = snapshot.lists.length > 0 && snapshot.lists.every((list) => isOpen(list.id, matchesFor(list.id)));
 
-  async function runSearch() {
-    const text = query.trim();
-    if (!text) return;
-    setSearching(true);
-    setSearchError(null);
-    try {
-      const rows = await searchPlaces({
-        query: text,
-        lat: snapshot.map.centerLat || undefined,
-        lng: snapshot.map.centerLng || undefined,
-        maxResults: 6,
-      });
-      setResults(rows);
-    } catch (err) {
-      setSearchError(err instanceof Error ? err.message : "Search failed.");
-      setResults([]);
-    } finally {
-      setSearching(false);
-    }
-  }
-
   const countryCode = mapEmojiContext(snapshot.map).countryCode;
 
   return (
     <Scroll style={styles.flex} contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
-      <View style={styles.searchRow}>
-        <View style={styles.flex}>
-          <DictationInput
-            search
-            value={query}
-            onChangeText={setQuery}
-            placeholder="Search places to add"
-            placeholderTextColor={theme.muted}
-            onSubmitEditing={() => void runSearch()}
-            returnKeyType="search"
-            style={[styles.input, { borderColor: theme.hairline, color: theme.text, fontFamily: "System" }]}
-          />
-        </View>
-        <Pressable
-          onPress={() => void runSearch()}
-          disabled={busy || searching || query.trim().length === 0}
-          style={[styles.searchBtn, { backgroundColor: theme.accent, opacity: busy || searching || query.trim().length === 0 ? 0.5 : 1 }]}
-        >
-          <Text style={{ color: theme.accentInk, fontFamily: "PixelifySans_600SemiBold" }}>{searching ? "…" : "Search"}</Text>
-        </Pressable>
-      </View>
-      {searchError ? <Text style={{ color: theme.accent, fontSize: 13 }}>{searchError}</Text> : null}
-      {results.length > 0 ? (
-        <View style={[styles.panel, { borderColor: theme.hairline }]}>
-          <Text style={[styles.label, { color: theme.muted }]}>Add to</Text>
-          <SwipeRow horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.listRow}>
-            {snapshot.lists.map((list) => (
-              <Pressable
-                key={list.id}
-                onPress={() => setListId(list.id)}
-                style={[styles.listChip, { borderColor: listId === list.id ? theme.accent : theme.hairline }]}
-              >
-                <StoredIcon value={list.emoji} size={16} />
-                <Text style={{ color: theme.text, marginLeft: 4 }}>{list.name}</Text>
-              </Pressable>
-            ))}
-          </SwipeRow>
-          <Pressable onPress={() => setExtrasOpen((v) => !v)} style={{ marginVertical: 8 }}>
-            <Text style={{ color: theme.text, fontFamily: "PixelifySans_600SemiBold" }}>Pin, tags, and price</Text>
-          </Pressable>
-          {extrasOpen ? (
-            <View style={{ gap: 10, marginBottom: 8 }}>
-              <PinIconPicker selectedId={draftIcon} onSelect={setDraftIcon} />
-              <TagPicker tags={draftTags} onChange={setDraftTags} />
-              <PricePicker value={draftPrice} onChange={setDraftPrice} />
-            </View>
-          ) : null}
-          <HeardFrom value={heard} onChange={setHeard} nudge={nudge} />
-          {results.map((place) => (
-            <View key={place.googlePlaceId} style={styles.resultRow}>
-              <View style={{ flex: 1 }}>
-                <Text style={{ color: theme.text, fontFamily: "PixelifySans_600SemiBold" }}>{place.name}</Text>
-                <Text style={{ color: theme.muted, fontSize: 12 }}>
-                  {place.rating != null ? place.rating.toFixed(1) : "No rating"}
-                  {place.address ? ` · ${place.address}` : ""}
-                </Text>
-              </View>
-              <Pressable
-                disabled={busy || !listId}
-                onPress={() => {
-                  const source = heardSource(heard);
-                  if (!source && !nudge) {
-                    setNudge(true);
-                    return;
-                  }
-                  onAddFromSearch({
-                    listId,
-                    googlePlaceId: place.googlePlaceId,
-                    name: place.name,
-                    address: place.address,
-                    lat: place.lat,
-                    lng: place.lng,
-                    rating: place.rating,
-                    userRatingsTotal: place.userRatingsTotal,
-                    priceLevel: draftPrice ?? toPriceLevel(place.priceLevel),
-                    icon: draftIcon,
-                    tags: draftTags.length > 0 ? draftTags : place.types,
-                  });
-                }}
-                style={[styles.addBtn, { borderColor: theme.hairline }]}
-              >
-                <Text style={{ color: theme.text, fontFamily: "PixelifySans_600SemiBold" }}>Add</Text>
-              </Pressable>
-            </View>
-          ))}
-        </View>
-      ) : null}
-
       {shown.length === 0 && activeFilterCount(filters) > 0 ? (
         <EmptyFilterAsk mapName={snapshot.map.title} filters={filters} preferredAi={preferredAi ?? null} onAskAi={onAskAi} />
       ) : null}
 
-      <TextInput
-        value={listQuery}
-        onChangeText={setListQuery}
-        placeholder="Filter saved places"
-        placeholderTextColor={theme.muted}
-        style={[styles.input, { borderColor: theme.hairline, color: theme.text, fontFamily: "System", marginTop: 4 }]}
-      />
-
       <View style={styles.listsHead}>
-        <Text style={[styles.listsTitle, { color: theme.text, fontFamily: "Silkscreen_700Bold" }]}>Lists</Text>
-        <View style={styles.listsActions}>
+        {onShare && shown.length > 0 ? (
+          <Pressable onPress={() => onShare(shown.map((place) => place.id))} accessibilityRole="button" style={[styles.shareButton, { backgroundColor: theme.accent }]}>
+            <MenuIcon name="share" color={theme.accentInk} />
+            <Text style={{ color: theme.accentInk, fontFamily: "PixelifySans_600SemiBold", fontSize: 15 }}>{shareLabel(filtering, shown.length)}</Text>
+          </Pressable>
+        ) : (
+            <View />
+        )}
+        <Pressable
+          onPress={() => setMenuOpen((v) => !v)}
+          accessibilityRole="button"
+          accessibilityLabel="List options"
+          accessibilityState={{ expanded: menuOpen }}
+          style={[styles.menuButton, { borderColor: theme.hairline }]}
+        >
+          <Text style={{ color: theme.text, fontFamily: "PixelifySans_600SemiBold", fontSize: 16 }}>···</Text>
+        </Pressable>
+      </View>
+      {menuOpen ? (
+        <View style={styles.menuRow}>
           {snapshot.lists.length > 0 ? (
-            <Pressable onPress={() => setEvery(!allOpen)}>
-              <Text style={{ color: theme.accent, fontFamily: "PixelifySans_600SemiBold", fontSize: 12 }}>
-                {allOpen ? "Collapse all" : "Expand all"}
-              </Text>
+            <Pressable
+              onPress={() => {
+                setEvery(!allOpen);
+                setMenuOpen(false);
+              }}
+              accessibilityRole="button"
+              style={[styles.menuItem, { borderColor: theme.hairline }]}
+            >
+              <Text style={{ color: theme.text, fontFamily: "PixelifySans_600SemiBold" }}>{allOpen ? "Collapse all" : "Expand all"}</Text>
             </Pressable>
           ) : null}
-          <Pressable onPress={() => setCreating((v) => !v)}>
-            <Text style={{ color: theme.accent, fontFamily: "PixelifySans_600SemiBold", fontSize: 14 }}>{creating ? "Close" : "New list"}</Text>
-          </Pressable>
+          {canEdit ? (
+            <Pressable
+              onPress={() => {
+                setCreating((v) => !v);
+                setMenuOpen(false);
+              }}
+              accessibilityRole="button"
+              style={[styles.menuItem, { borderColor: theme.hairline }]}
+            >
+              <Text style={{ color: theme.text, fontFamily: "PixelifySans_600SemiBold" }}>{creating ? "Cancel new list" : "New list"}</Text>
+            </Pressable>
+          ) : null}
         </View>
-      </View>
+      ) : null}
+
+      {shared}
 
       {creating ? (
         <View style={[styles.newList, { backgroundColor: theme.map }]}>
@@ -325,7 +217,7 @@ export function PlacesTab({
       {busy ? <ActivityIndicator color={theme.accent} style={{ marginVertical: 8 }} /> : null}
 
       {snapshot.lists.map((list) => {
-        const places = listed.filter((place) => place.listId === list.id);
+        const places = shown.filter((place) => place.listId === list.id);
         const total = snapshot.places.filter((place) => place.listId === list.id).length;
         const open = isOpen(list.id, places.length);
         const dimmed = filtering && places.length === 0;
@@ -341,9 +233,11 @@ export function PlacesTab({
                 <Text style={{ color: theme.muted, fontSize: 13 }}>{filtering ? `${places.length}/${total}` : total}</Text>
                 <Text style={{ color: theme.muted, marginLeft: 4 }}>{open ? "▾" : "▸"}</Text>
               </Pressable>
-              <Pressable onPress={() => setEditingListId(editingListId === list.id ? null : list.id)}>
-                <Text style={{ color: theme.accent, fontSize: 12, fontFamily: "PixelifySans_600SemiBold" }}>Icon</Text>
-              </Pressable>
+              {canEdit ? (
+                <Pressable onPress={() => setEditingListId(editingListId === list.id ? null : list.id)}>
+                  <Text style={{ color: theme.accent, fontSize: 12, fontFamily: "PixelifySans_600SemiBold" }}>Icon</Text>
+                </Pressable>
+              ) : null}
             </View>
             {editingListId === list.id ? (
               <View style={[styles.newList, { backgroundColor: theme.map, marginTop: 8 }]}>
@@ -355,6 +249,16 @@ export function PlacesTab({
             ) : null}
             {open ? (
               <View style={styles.placeList}>
+                {onShare && places.length > 0 ? (
+                  <Pressable
+                    onPress={() => onShare(places.map((place) => place.id), list.id)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Share ${list.name}`}
+                    style={styles.headAction}
+                  >
+                    <Text style={{ color: theme.accent, fontFamily: "PixelifySans_600SemiBold", fontSize: 13 }}>Share this list</Text>
+                  </Pressable>
+                ) : null}
                 {places.map((place) => (
                   <ListPlaceRow key={place.id} place={place} isNew={snapshot.newIds.has(place.id)} list={list} countryCode={countryCode ?? null} onPress={() => onSelect(place.id)} />
                 ))}
@@ -370,6 +274,11 @@ export function PlacesTab({
       })}
     </Scroll>
   );
+}
+
+function shareLabel(filtering: boolean, count: number): string {
+  if (!filtering) return "Share full map";
+  return count === 1 ? "Share this place" : `Share these ${count} places`;
 }
 
 function ListPlaceRow({
@@ -412,18 +321,14 @@ function ListPlaceRow({
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   scroll: { padding: 16, paddingBottom: 40, gap: 10 },
-  searchRow: { flexDirection: "row", gap: 8, alignItems: "center" },
   input: { flex: 1, borderWidth: 2, borderRadius: 2, paddingHorizontal: 12, paddingVertical: 10, fontSize: 16 },
   searchBtn: { borderRadius: 2, paddingHorizontal: 14, paddingVertical: 10 },
-  panel: { borderWidth: 2, borderRadius: 2, padding: 12, gap: 6 },
-  label: { fontSize: 11, textTransform: "uppercase", fontFamily: "PixelifySans_600SemiBold" },
-  listRow: { gap: 8, paddingVertical: 4 },
-  listChip: { flexDirection: "row", alignItems: "center", borderWidth: 2, borderRadius: 2, paddingHorizontal: 10, paddingVertical: 6 },
-  resultRow: { flexDirection: "row", gap: 8, alignItems: "flex-start", marginTop: 8 },
-  addBtn: { borderWidth: 2, borderRadius: 2, paddingHorizontal: 12, paddingVertical: 8 },
   listsHead: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginTop: 8 },
-  listsTitle: { fontSize: 20 },
-  listsActions: { flexDirection: "row", gap: 16, alignItems: "center" },
+  shareButton: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: 8, borderRadius: 2, paddingHorizontal: 14 },
+  headAction: { minHeight: 44, justifyContent: "center" },
+  menuButton: { minWidth: 44, minHeight: 44, borderWidth: 2, borderRadius: 2, alignItems: "center", justifyContent: "center" },
+  menuRow: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  menuItem: { minHeight: 44, borderWidth: 2, borderRadius: 2, paddingHorizontal: 12, justifyContent: "center" },
   newList: { borderRadius: 2, padding: 12, gap: 10 },
   colorRow: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   colorDot: { width: 32, height: 32, borderRadius: 2, borderWidth: 2 },
