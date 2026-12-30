@@ -2,6 +2,7 @@ import "server-only";
 
 import type { Actor } from "@/lib/auth/context";
 import { withoutCompany } from "@via-mx/shared/ai/via-mx-ask";
+import type { SearchEvent } from "@via-mx/shared/domain/searches";
 import { withDemoDb } from "@/lib/demo/file-repo";
 import { DomainError } from "@/lib/domain/errors";
 import { isSupabaseConfigured } from "@/lib/env";
@@ -190,6 +191,39 @@ export async function listMapEvents(userId: string, mapId: string, limit: number
     console.error("AI activity read failed", error);
     return [];
   }
+}
+
+const SEARCH_TOOLS = ["add_place", "bulk_add_places", "add_place_source"];
+const SEARCH_EVENT_LIMIT = 500;
+
+/** One person's questions about a map and what was saved for them, without the question text. */
+export async function listSearchEvents(userId: string, mapId: string): Promise<SearchEvent[]> {
+  if (!isSupabaseConfigured()) {
+    return withDemoDb((db) =>
+      db.aiEvents
+        .filter((event) => event.userId === userId && event.mapId === mapId)
+        .filter((event) => event.kind === "prompt_launched" || SEARCH_TOOLS.includes(event.toolName ?? ""))
+        .map(({ kind, toolName, metadata, createdAt }) => ({ kind, toolName, metadata, createdAt })),
+    );
+  }
+  const { data, error } = await createAdminClient()
+    .from("ai_events")
+    .select("kind, tool_name, metadata, created_at")
+    .eq("user_id", userId)
+    .eq("map_id", mapId)
+    .or(`kind.eq.prompt_launched,tool_name.in.(${SEARCH_TOOLS.join(",")})`)
+    .order("created_at", { ascending: false })
+    .limit(SEARCH_EVENT_LIMIT);
+  if (error) {
+    console.error("Search history read failed", error);
+    return [];
+  }
+  return (data ?? []).map((row) => ({
+    kind: String(row.kind),
+    toolName: typeof row.tool_name === "string" ? row.tool_name : null,
+    metadata: row.metadata && typeof row.metadata === "object" ? (row.metadata as Record<string, unknown>) : null,
+    createdAt: String(row.created_at),
+  }));
 }
 
 export async function readThreadUrlForUser(userId: string, mapId: string): Promise<string | null> {

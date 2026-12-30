@@ -1,5 +1,5 @@
 import { type PreferredAi } from "@via-mx/shared/ai/launch";
-import { activeFilterCount, visiblePlaces, type MapFilters, type RecentPlaceIds } from "@via-mx/shared/domain/filters";
+import { activeFilterCount, visiblePlaces, type MapFilters, type FilterContext } from "@via-mx/shared/domain/filters";
 import type { AtlasSnapshot, PlaceRecord, PlaceSearchResult } from "@via-mx/shared/domain/types";
 import { mapEmojiContext } from "@via-mx/shared/places/locale";
 import { placePinView } from "@via-mx/shared/places/pin-view";
@@ -65,7 +65,7 @@ export function PlacesTab({
   onAskAi,
   onAddFromSearch,
 }: {
-  snapshot: AtlasSnapshot & { recentIds: RecentPlaceIds };
+  snapshot: AtlasSnapshot & FilterContext;
   filters: MapFilters;
   preferredAi?: PreferredAi | null;
   busy?: boolean;
@@ -102,7 +102,7 @@ export function PlacesTab({
   const listed = needle ? shown.filter((place) => place.name.toLowerCase().includes(needle)) : shown;
   const filtering = activeFilterCount(filters) > 0 || needle.length > 0;
   const filterSig = filtering
-    ? `${filters.listId ?? ""}|${filters.visit}|${filters.dayId ?? ""}|${filters.price ?? ""}|${filters.query}|${filters.recent ?? ""}|${filters.tags.join(",")}|${needle}`
+    ? `${filters.listId ?? ""}|${filters.visit}|${filters.dayId ?? ""}|${filters.price ?? ""}|${filters.query}|${filters.onlyNew}|${filters.searches.join(",")}|${filters.tags.join(",")}|${needle}`
     : "";
 
   useEffect(() => {
@@ -356,7 +356,7 @@ export function PlacesTab({
             {open ? (
               <View style={styles.placeList}>
                 {places.map((place) => (
-                  <ListPlaceRow key={place.id} place={place} isNew={snapshot.recentIds.new.has(place.id)} list={list} countryCode={countryCode ?? null} onPress={() => onSelect(place.id)} />
+                  <ListPlaceRow key={place.id} place={place} isNew={snapshot.newIds.has(place.id)} list={list} countryCode={countryCode ?? null} onPress={() => onSelect(place.id)} />
                 ))}
                 {places.length === 0 ? (
                   <Text style={{ color: theme.muted, fontSize: 12, paddingVertical: 4 }}>

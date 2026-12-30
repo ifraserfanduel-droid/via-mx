@@ -67,7 +67,7 @@ const config: ExpoConfig = {
   icon: "./assets/icon.png",
   ios: {
     supportsTablet: false,
-    buildNumber: "31",
+    buildNumber: "32",
     bundleIdentifier: "com.inactra.viamx",
     usesAppleSignIn: true,
     infoPlist: {
@@ -93,7 +93,7 @@ const config: ExpoConfig = {
   },
   android: {
     package: "com.inactra.viamx",
-    versionCode: 31,
+    versionCode: 32,
     blockedPermissions: [
       "android.permission.SYSTEM_ALERT_WINDOW",
       "android.permission.READ_EXTERNAL_STORAGE",

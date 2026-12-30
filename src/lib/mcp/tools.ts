@@ -1,5 +1,6 @@
 import "server-only";
 
+import { cleanSearchTitle } from "@via-mx/shared/domain/searches";
 import { ACCESS_NEEDS, CHILDREN, GETTING_AROUND, INTERESTS } from "@/lib/profile/model";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import * as z from "zod/v4";
@@ -138,6 +139,12 @@ const pinMixInput = z
   .optional()
   .describe(
     "What the pin shows: 1–3 icon slugs whose weights are eighths and add up to 8, each at least 2. Show what the place is and why it was picked, such as museum 4 and family 4 when asked for things to do with kids. Leave it out only when the icon already says both.",
+  );
+const searchTitleInput = z
+  .string()
+  .optional()
+  .describe(
+    "2–4 words naming what the traveler asked for, such as Leith saunas. The same title for everything saved for one request. It becomes a filter button others on the map can read, so no names, ages, diet, health, or access needs.",
   );
 const pinReasonInput = z.string().optional().describe("One line on why the pin shows this mix.");
 
@@ -783,6 +790,7 @@ export function registerViaMxTools(server: McpServer, actor: ToolActor) {
         "Save a place onto a list. Pass google_place_id from search_places to copy rating, hours, and coordinates. Always set the best primary icon slug and multi-faceted tags from the AI guide, plus price_level 1–4, and decide pin_mix from what the traveler asked for. Pass sources for each link you used. If this is the traveler's own knowledge, set provenance to own_knowledge. If a friend recommended it, set provenance to friend_tip and friend_name. A place or a note is not saved without one of those. A place already on the map is not duplicated: the new source and note are added to it. Finish anything returned in still_needed.",
       inputSchema: {
         list_id: z.string(),
+        search_title: searchTitleInput,
         google_place_id: z.string().optional(),
         name: z.string().optional(),
         address: z.string().optional(),
@@ -840,14 +848,17 @@ export function registerViaMxTools(server: McpServer, actor: ToolActor) {
           composition: mix.composition,
         });
         const { place } = saved;
+        const searchTitle = cleanSearchTitle(input.search_title);
+        const search = searchTitle ? { search_title: searchTitle } : {};
         if (saved.isNew) {
           const list = await repo.getList(place.listId);
           await note("add_place", place.mapId, `Added ${place.name} to ${list?.name ?? "a list"}`, {
             place_id: place.id,
             list_id: place.listId,
+            ...search,
           });
         } else {
-          await note("add_place_source", place.mapId, `Added a source to ${place.name}`, { place_id: place.id });
+          await note("add_place_source", place.mapId, `Added a source to ${place.name}`, { place_id: place.id, ...search });
         }
         return presentSaved(saved, mix.problem);
       }),
@@ -881,6 +892,7 @@ export function registerViaMxTools(server: McpServer, actor: ToolActor) {
       description:
         "Save up to 20 places. Each place needs a list_id, either a google_place_id or name, lat, and lng, and sources or a provenance of own_knowledge or friend_tip. Set icon, tags, and price_level on every place, and decide pin_mix for each one from what the traveler asked for. A place already on the map gets the new source and note instead of a second pin. Finish anything returned in still_needed.",
       inputSchema: {
+        search_title: searchTitleInput,
         places: z
           .array(
             z.object({
@@ -947,13 +959,24 @@ export function registerViaMxTools(server: McpServer, actor: ToolActor) {
         const saved: Awaited<ReturnType<typeof savePlace>>[] = [];
         for (const draft of drafts) saved.push(await savePlace(draft));
         const places = saved.filter((item) => item.isNew).map((item) => item.place);
+        const found = saved.filter((item) => !item.isNew).map((item) => item.place);
+        const searchTitle = cleanSearchTitle(input.search_title);
         const list = places[0] ? await repo.getList(places[0].listId) : null;
         const summary =
           places.length === 1
             ? `Added ${places[0]?.name ?? "a place"} to ${list?.name ?? "a list"}`
             : `Added ${places.length} places${list ? ` to ${list.name}` : ""}`;
         if (places.length > 0) {
-          await note("bulk_add_places", places[0].mapId, summary, { place_ids: places.map((place) => place.id) });
+          await note("bulk_add_places", places[0].mapId, summary, {
+            place_ids: places.map((place) => place.id),
+            ...(searchTitle ? { search_title: searchTitle, found_ids: found.map((place) => place.id) } : {}),
+          });
+        } else if (searchTitle && found.length > 0) {
+          await note("bulk_add_places", found[0].mapId, `Found ${found.length} saved ${found.length === 1 ? "place" : "places"}`, {
+            place_ids: [],
+            search_title: searchTitle,
+            found_ids: found.map((place) => place.id),
+          });
         }
         return saved.map((item, index) => presentSaved(item, mixes[index].problem));
       }),

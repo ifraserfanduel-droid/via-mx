@@ -16,7 +16,7 @@ import {
 import { StoredIcon } from "@/components/icons/icon";
 import { SliceIcons } from "@/components/icons/slice-icons";
 import { LIST_COLORS } from "@/lib/demo/constants";
-import { activeFilterCount, visiblePlaces, type MapFilters } from "@/lib/domain/filters";
+import { activeFilterCount, visiblePlaces, type FilterContext, type MapFilters } from "@/lib/domain/filters";
 import type { AtlasBundle, AtlasSnapshot, ListRecord, PlaceRecord, PlaceSearchResult } from "@/lib/domain/types";
 import type { PreferredAi } from "@/lib/ai/launch";
 import { mapEmojiContext } from "@/lib/places/locale";
@@ -32,7 +32,7 @@ export function PlacesPanel({
   onCommit,
   authors = {},
 }: {
-  snapshot: AtlasSnapshot;
+  snapshot: AtlasSnapshot & FilterContext;
   filters: MapFilters;
   preferredAi: PreferredAi | null;
   pending: boolean;
@@ -61,7 +61,7 @@ export function PlacesPanel({
   const listed = needle ? shown.filter((place) => place.name.toLowerCase().includes(needle)) : shown;
   const filtering = activeFilterCount(filters) > 0 || needle.length > 0;
   const filterSig = filtering
-    ? `${filters.listId ?? ""}|${filters.visit}|${filters.dayId ?? ""}|${filters.price ?? ""}|${filters.query}|${filters.tags.join(",")}|${needle}`
+    ? `${filters.listId ?? ""}|${filters.visit}|${filters.dayId ?? ""}|${filters.price ?? ""}|${filters.query}|${filters.onlyNew}|${filters.searches.join(",")}|${filters.tags.join(",")}|${needle}`
     : "";
   const [overrideSig, setOverrideSig] = useState(filterSig);
   const [overrides, setOverrides] = useState<Record<string, boolean>>({});
@@ -323,6 +323,7 @@ export function PlacesPanel({
                         <span>
                           <span className="block text-sm font-medium">
                             {rowMark(place, list, snapshot.map)} {place.name}
+                            {snapshot.newIds.has(place.id) ? <span className="ml-1.5 text-xs font-semibold text-rose">New</span> : null}
                           </span>
                           <span className="block text-xs text-muted">
                             {place.visited ? "Visited" : "Not yet"}

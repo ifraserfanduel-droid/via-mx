@@ -50,7 +50,7 @@ import { ViaMxLogo } from "@/components/brand/ViaMxLogo";
 import { CloseHitTarget } from "@/components/ui/CloseHitTarget";
 import { SheetMenu, type AtlasView } from "@/components/shell/SheetMenu";
 import { useTripCollab } from "@/hooks/useTripCollab";
-import { useLatestAsk } from "@/lib/maps/use-latest-ask";
+import { useSearches } from "@/lib/maps/use-searches";
 import { useNewPlaces } from "@/lib/maps/use-new-places";
 import { subscribeMapChanges } from "@/lib/collab/realtime";
 import { lookupPlace } from "@/lib/google/places";
@@ -185,7 +185,7 @@ export default function HomeScreen() {
   const loadMap = useCallback(async (id: string, mapCount: number) => {
     const loaded = await loadAtlasSnapshot(id);
     setSnapshot(loaded);
-    setFilters((current) => (current.recent ? { ...current, recent: null } : current));
+    setFilters((current) => (current.onlyNew || current.searches.length > 0 ? { ...current, onlyNew: false, searches: [] } : current));
     setStats(statsForSnapshot(loaded, mapCount));
     setActiveMapId(id);
   }, []);
@@ -279,11 +279,11 @@ export default function HomeScreen() {
   }, [mapId, reloadSnapshot]);
 
   const newIds = useNewPlaces(snapshot?.places ?? NO_PLACES, selectedId);
-  const askIds = useLatestAsk(snapshot?.map.id ?? null, snapshot?.places);
+  const searches = useSearches(snapshot, user?.id ?? null);
   // The place you are looking at stays in the New filter until you close it.
   const atlas = useMemo(
-    () => (snapshot ? { ...snapshot, recentIds: { new: selectedId ? new Set([...newIds, selectedId]) : newIds, ask: askIds } } : null),
-    [snapshot, newIds, askIds, selectedId],
+    () => (snapshot ? { ...snapshot, newIds: selectedId ? new Set([...newIds, selectedId]) : newIds, searches } : null),
+    [snapshot, newIds, searches, selectedId],
   );
 
   /** Loads the open map again, leaving the screen as it is when the phone is offline. */
@@ -710,7 +710,9 @@ export default function HomeScreen() {
 
   function changeFilters(next: MapFilters) {
     setFilters(next);
-    if (!atlas || !next.recent || next.recent === filters.recent) return;
+    const choseNew = next.onlyNew && !filters.onlyNew;
+    const choseSearch = next.searches.length > 0 && next.searches !== filters.searches;
+    if (!atlas || !(choseNew || choseSearch)) return;
     const matches = visiblePlaces(atlas, next);
     if (matches.length > 0) mapRef.current?.fitPlaces(matches);
   }
@@ -740,6 +742,7 @@ export default function HomeScreen() {
       onChange={changeFilters}
       filterSheetOpen={filterSheetOpen}
       onFilterSheetOpenChange={setFilterSheetOpen}
+      onAskAi={() => void askAi({ visiting: visitingMap })}
     />
   ) : null;
 
@@ -888,8 +891,9 @@ export default function HomeScreen() {
                 places={snapshot!.places}
                 lists={snapshot!.lists}
                 countryCode={mapEmojiContext(snapshot!.map).countryCode}
+                searches={searches}
                 filters={filters}
-                onChange={setFilters}
+                onChange={changeFilters}
                 open={legendOpen}
                 onOpenChange={setLegendOpen}
                 maxPanelHeight={legendScrollMaxHeight}

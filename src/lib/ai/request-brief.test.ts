@@ -32,6 +32,7 @@ test("a question gets the hours rule and none of the pinning rules", () => {
 test("a search gets sources, menus and notes, and diet or group rules only when they apply", () => {
   const solo = rulesFor({ ...base, kind: "find" });
   for (const rule of [SOURCES_RULE, MENU_RULE, BOOKING_RULE, PLACE_NOTE_RULE]) assert.ok(solo.includes(rule));
+  assert.ok(solo.includes("search_title") && VIA_MX_AI_GUIDE_MD.includes("search_title"));
   assert.ok(!solo.includes(VEGAN_RULE) && !solo.includes("more than one member"));
   const group = rulesFor({ ...base, kind: "find", shared: true, dietary: ["Vegan"] });
   assert.ok(group.includes(VEGAN_RULE) && group.includes("more than one member"));

@@ -1,5 +1,6 @@
 "use client";
 
+import type { SearchGroup } from "@via-mx/shared/domain/searches";
 import { useEffect, useRef, useState } from "react";
 
 import { MapLegend, mapLegendSlotClass } from "@/components/map/map-legend";
@@ -35,6 +36,7 @@ export function FallbackMap({
   quietId = null,
   stopOrders = {},
   legendPlaces,
+  searches,
   filters,
   onFiltersChange,
 }: {
@@ -58,6 +60,7 @@ export function FallbackMap({
   quietId?: string | null;
   stopOrders?: Record<string, { n: number; color: string }>;
   legendPlaces?: PlaceRecord[];
+  searches?: readonly SearchGroup[];
   filters?: MapFilters;
   onFiltersChange?: (filters: MapFilters) => void;
 }) {
@@ -358,6 +361,7 @@ export function FallbackMap({
         </div>
         <MapLegend
           places={legendPlaces ?? places}
+          searches={searches}
           lists={lists}
           countryCode={countryCode}
           filters={filters}

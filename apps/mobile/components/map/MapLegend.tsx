@@ -4,11 +4,12 @@ import {
   legendFilterActive,
   legendFilterCount,
   legendFilterTag,
+  legendKeys,
   toggleLegendFilter,
+  toggleSearch,
   type MapFilters,
 } from "@via-mx/shared/domain/filters";
-import { presentSlices } from "@via-mx/shared/icons/present";
-import { placePinView } from "@via-mx/shared/places/pin-view";
+import type { SearchGroup } from "@via-mx/shared/domain/searches";
 import type { ListRecord, PlaceRecord } from "@via-mx/shared/domain/types";
 import { Platform, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
 import { ScrollView } from "react-native-gesture-handler";
@@ -21,24 +22,11 @@ import { pixelPress } from "@/lib/ui/pixel-press";
 import { useTheme } from "@/providers/ThemeProvider";
 
 
-function legendKeys(places: PlaceRecord[], lists: ListRecord[], countryCode: string | null): string[] {
-  const counts = new Map<string, number>();
-  for (const place of places) {
-    const list = lists.find((item) => item.id === place.listId) ?? null;
-    const view = placePinView(place, list, { countryCode });
-    for (const slice of presentSlices(view.slices)) {
-      counts.set(slice.key, (counts.get(slice.key) ?? 0) + slice.weight);
-    }
-  }
-  return [...counts.entries()]
-    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-    .map(([key]) => key);
-}
-
 export function MapLegend({
   places,
   lists,
   countryCode,
+  searches,
   filters,
   onChange,
   open,
@@ -50,6 +38,8 @@ export function MapLegend({
   places: PlaceRecord[];
   lists: ListRecord[];
   countryCode?: string | null;
+  /** What the traveler has asked an assistant for, shown before the icons. */
+  searches: readonly SearchGroup[];
   filters: MapFilters;
   onChange: (filters: MapFilters) => void;
   open: boolean;
@@ -63,9 +53,14 @@ export function MapLegend({
   const [contentHeight, setContentHeight] = useState(0);
   const theme = useTheme();
   const keys = useMemo(() => legendKeys(places, lists, countryCode ?? null), [places, lists, countryCode]);
-  const count = legendFilterCount(filters, keys);
+  const iconCount = legendFilterCount(filters, keys);
+  const count = iconCount + filters.searches.length;
+  const [iconsExpanded, setIconsExpanded] = useState(false);
+  const hasSearches = searches.length > 0;
+  const showIcons = !hasSearches || iconsExpanded;
   const scrollMaxHeight = Math.max(48, maxPanelHeight);
-  const estimatedContentHeight = keys.length * 48 + (count > 0 ? 44 : 0);
+  const rows = (hasSearches ? searches.length + 1 : 0) + (showIcons ? keys.length : 0);
+  const estimatedContentHeight = rows * 48 + (hasSearches ? 28 : 0) + (count > 0 ? 44 : 0);
   const scrollHeight = legendScrollViewportHeight(contentHeight || estimatedContentHeight, scrollMaxHeight);
 
   const draggingRef = useRef(false);
@@ -103,7 +98,7 @@ export function MapLegend({
       {/* In the layout, not absolute: Android sends scrolls outside the parent's bounds to the map. */}
       {open ? (
         <View
-          style={[styles.panel, { backgroundColor: theme.surface, borderWidth: 2, borderColor: theme.text }]}
+          style={[styles.panel, hasSearches && styles.searchPanel, { backgroundColor: theme.surface, borderWidth: 2, borderColor: theme.text }]}
           pointerEvents="auto"
           collapsable={false}
           onTouchStart={captureLegendTouch}
@@ -129,7 +124,41 @@ export function MapLegend({
               setContentHeight((current) => (current === next ? current : next));
             }}
           >
-            {keys.map((key) => {
+            {hasSearches ? (
+              <>
+                <Text style={[styles.heading, { color: theme.text }]}>Your searches</Text>
+                {searches.map((search) => {
+                  const active = filters.searches.includes(search.id);
+                  const color = active ? theme.accentInk : theme.text;
+                  return (
+                    <Pressable
+                      key={search.id}
+                      onPress={() => onChange(toggleSearch(filters, search.id))}
+                      collapsable={false}
+                      style={[styles.row, { borderColor: theme.text, backgroundColor: active ? theme.accent : theme.surface }]}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: active }}
+                    >
+                      <Text style={[styles.rowLabel, styles.searchLabel, { color }]}>{search.label}</Text>
+                      <Text style={[styles.searchCount, { color }]}>{search.placeIds.length}</Text>
+                    </Pressable>
+                  );
+                })}
+                <Pressable
+                  onPress={() => setIconsExpanded((value) => !value)}
+                  collapsable={false}
+                  style={styles.iconsToggle}
+                  accessibilityRole="button"
+                  accessibilityState={{ expanded: iconsExpanded }}
+                >
+                  <Text style={[styles.rowLabel, styles.searchLabel, { color: theme.text }]}>
+                    Icons{iconCount > 0 ? ` · ${iconCount}` : ""}
+                  </Text>
+                  <Text style={{ color: theme.text, fontSize: 14 }}>{iconsExpanded ? "▲" : "▼"}</Text>
+                </Pressable>
+              </>
+            ) : null}
+            {(showIcons ? keys : []).map((key) => {
               const active = legendFilterActive(filters, key);
               const name = resolveIconKey(key);
               const label = iconLabel(name);
@@ -151,7 +180,7 @@ export function MapLegend({
             })}
             {count > 0 ? (
               <Pressable
-                onPress={() => onChange(clearLegendFilters(filters, keys))}
+                onPress={() => onChange({ ...clearLegendFilters(filters, keys), searches: [] })}
                 collapsable={false}
                 style={styles.clearRow}
                 accessibilityRole="button"
@@ -228,6 +257,8 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 2, height: 2 },
     elevation: 6,
   },
+  // A set width: names that stretch inside a box sized by its contents leave the height wrong.
+  searchPanel: { width: 236 },
   scrollContent: { flexGrow: 0 },
   row: {
     minHeight: 44,
@@ -239,6 +270,10 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     marginBottom: 4,
   },
+  heading: { fontFamily: "PixelifySans_600SemiBold", fontSize: 12, paddingHorizontal: 4, paddingBottom: 6 },
+  searchLabel: { flex: 1, fontFamily: "PixelifySans_600SemiBold" },
+  searchCount: { fontFamily: "System", fontSize: 14, fontWeight: "700" },
+  iconsToggle: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 10 },
   rowLabel: { fontSize: 14, flexShrink: 1 },
   clearRow: { minHeight: 44, alignItems: "center", justifyContent: "center" },
 });

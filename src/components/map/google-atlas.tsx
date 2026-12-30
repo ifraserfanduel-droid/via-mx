@@ -1,5 +1,6 @@
 "use client";
 
+import type { SearchGroup } from "@via-mx/shared/domain/searches";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { APIProvider, AdvancedMarker, Map as GoogleMap, useMap } from "@vis.gl/react-google-maps";
 
@@ -39,6 +40,7 @@ export function GoogleAtlas({
   draft = null,
   quietId = null,
   legendPlaces,
+  searches,
   filters,
   onFiltersChange,
 }: {
@@ -64,6 +66,7 @@ export function GoogleAtlas({
   draft?: { lat: number; lng: number } | null;
   quietId?: string | null;
   legendPlaces?: PlaceRecord[];
+  searches?: readonly SearchGroup[];
   filters?: MapFilters;
   onFiltersChange?: (filters: MapFilters) => void;
 }) {
@@ -98,7 +101,7 @@ export function GoogleAtlas({
         }}
         style={{ width: "100%", height: "100%" }}
       >
-        <FitAndFollow places={places} selectedId={selectedId} center={center} placeQuery={placeQuery} route={route} cameraKey={cameraKey} focus={focus} quietId={quietId} />
+        <FitAndFollow places={places} selectedId={selectedId} center={center} placeQuery={placeQuery} route={route} cameraKey={cameraKey} focus={focus} quietId={quietId} placesOnly={Boolean(filters?.onlyNew || filters?.searches.length)} />
         <HoldToDrop onPickPoint={onPickPoint} />
         <div className={`absolute right-3 z-30 ${layout === "app" ? "top-[7.75rem]" : "top-[10.75rem]"}`}>
           <MapRecenter places={places} route={route} />
@@ -153,6 +156,7 @@ export function GoogleAtlas({
       <div className={mapLegendSlotClass(layout)}>
         <MapLegend
           places={legendPlaces ?? places}
+          searches={searches}
           lists={lists}
           countryCode={countryCode}
           filters={filters}
@@ -287,6 +291,7 @@ function FitAndFollow({
   cameraKey,
   focus,
   quietId,
+  placesOnly,
 }: {
   places: PlaceRecord[];
   selectedId: string | null;
@@ -296,6 +301,7 @@ function FitAndFollow({
   cameraKey: string;
   focus: MapPlaceFocus | null;
   quietId: string | null;
+  placesOnly: boolean;
 }) {
   const map = useMap();
   const placesRef = useRef(places);
@@ -307,6 +313,7 @@ function FitAndFollow({
   const moveGeneration = useRef(0);
   const fittedFor = useRef<string | null>(null);
   const selectedRef = useRef(selectedId);
+  const placesOnlyRef = useRef(false);
   const seenSelected = useRef(selectedId);
   const seenPlaceFocus = useRef<number | null>(null);
   useEffect(() => {
@@ -315,7 +322,8 @@ function FitAndFollow({
     centerRef.current = center;
     queryRef.current = placeQuery;
     selectedRef.current = selectedId;
-  }, [places, route, center, placeQuery, selectedId]);
+    placesOnlyRef.current = placesOnly;
+  }, [places, route, center, placeQuery, selectedId, placesOnly]);
   const seenFocus = useRef<string | null>(route ? route.focusKey : null);
   const focusKey = route ? route.focusKey : null;
 
@@ -343,7 +351,8 @@ function FitAndFollow({
     if (!map || fittedFor.current === cameraKey || userHasInteracted.current) return;
     const currentPlaces = placesRef.current;
     const currentRoute = routeRef.current;
-    const points = pinPoints(currentPlaces, currentRoute);
+    // A chosen search zooms to its own places, not the whole trip route.
+    const points = pinPoints(currentPlaces, placesOnlyRef.current ? null : currentRoute);
     if (points.length > 0) {
       moveToPoints(map, points, true, moving, 13, moveGeneration);
       fittedFor.current = cameraKey;

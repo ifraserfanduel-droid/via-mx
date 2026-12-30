@@ -21,7 +21,7 @@ import type {
   TripDayRecord,
 } from "@via-mx/shared/domain/types";
 
-import type { AskEvent } from "@/lib/maps/latest-ask";
+import type { SearchEvent } from "@via-mx/shared/domain/searches";
 import { getSupabase } from "@/lib/supabase";
 
 type Row = Record<string, unknown>;
@@ -313,14 +313,16 @@ export async function resolvePublicMapIdBySlug(slug: string): Promise<string | n
   return data?.id ? String(data.id) : null;
 }
 
-/** The latest questions to an assistant about this map, and what it did. */
-export async function loadAskEvents(mapId: string): Promise<AskEvent[]> {
+/** This person's own questions to an assistant about a map, and the places it saved for them. */
+export async function loadSearchEvents(mapId: string, userId: string): Promise<SearchEvent[]> {
   const { data, error } = await getSupabase()
     .from("ai_events")
     .select("kind, tool_name, metadata, created_at")
     .eq("map_id", mapId)
+    .eq("user_id", userId)
+    .or("kind.eq.prompt_launched,tool_name.in.(add_place,bulk_add_places,add_place_source)")
     .order("created_at", { ascending: false })
-    .limit(200);
+    .limit(500);
   if (error) throw new Error(error.message);
   return ((data ?? []) as Row[]).map((row) => ({
     kind: String(row.kind),

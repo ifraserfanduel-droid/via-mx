@@ -45,7 +45,9 @@ import {
   type ActionResult,
 } from "@/lib/actions/atlas";
 import { signOutAction } from "@/lib/actions/auth";
-import { emptyFilters, visiblePlaces, type MapFilters } from "@/lib/domain/filters";
+import { emptyFilters, visiblePlaces, type FilterContext, type MapFilters } from "@/lib/domain/filters";
+import { useNewPlaces } from "@/lib/maps/use-new-places";
+import { useSearches } from "@/lib/maps/use-searches";
 import { guessPlatform, type AiPlatformId } from "@/lib/ai/platforms";
 import { subscribeMapChanges } from "@/lib/collab/realtime";
 import type { CollabMember } from "@/lib/collab/model";
@@ -78,6 +80,13 @@ export function AtlasApp({
   const [stats, setStats] = useState(boot.stats);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [filters, setFilters] = useState<MapFilters>(emptyFilters);
+  /** Goes up each time the map should move to the filtered places. */
+  const [fitCount, setFitCount] = useState(0);
+  const [filteredMapId, setFilteredMapId] = useState(snapshot?.map.id);
+  if (filteredMapId !== snapshot?.map.id) {
+    setFilteredMapId(snapshot?.map.id);
+    setFilters(emptyFilters);
+  }
   const [tab, setTab] = useState<Tab>("places");
   const [planDayId, setPlanDayId] = useState("");
   const [dialog, setDialog] = useState<Dialog>(startOnPaste ? "connect" : null);
@@ -390,7 +399,18 @@ export function AtlasApp({
   }, [snapshot, boot.mapsKey]);
 
   const selected = snapshot?.places.find((place) => place.id === selectedId) ?? null;
-  const shown = snapshot ? visiblePlaces(snapshot, filters) : [];
+  const newIds = useNewPlaces(snapshot?.places ?? NO_PLACES, selectedId);
+  const searches = useSearches(snapshot, activityTick);
+  const atlas = useMemo(() => (snapshot ? { ...snapshot, newIds, searches } : null), [snapshot, newIds, searches]);
+  const shown = atlas ? visiblePlaces(atlas, filters) : [];
+
+  /** Choosing New or a search also moves the map to its places. */
+  function changeFilters(next: MapFilters) {
+    setFilters(next);
+    const choseNew = next.onlyNew && !filters.onlyNew;
+    const choseSearch = next.searches.length > 0 && next.searches !== filters.searches;
+    if (atlas && (choseNew || choseSearch) && visiblePlaces(atlas, next).length > 0) setFitCount((value) => value + 1);
+  }
 
   const tripRoute = useMemo<MapRoute | null>(() => {
     if (!snapshot || !hasTripRoute(snapshot.map)) return null;
@@ -468,7 +488,7 @@ export function AtlasApp({
           <Journal
             boot={boot}
             maps={maps}
-            snapshot={snapshot}
+            snapshot={atlas}
             authors={authors}
             members={collab.members}
             stats={stats}
@@ -490,7 +510,8 @@ export function AtlasApp({
             error={error}
             pending={pending}
             onTab={setTab}
-            onFilter={setFilters}
+            onFilter={changeFilters}
+            onAskAi={() => setAskOpen(true)}
             onSelect={selectPlace}
             onBack={() => setSelectedId(null)}
             onOpenMap={openMap}
@@ -518,7 +539,8 @@ export function AtlasApp({
                 places={shown}
                 legendPlaces={snapshot.places}
                 filters={filters}
-                onFiltersChange={setFilters}
+                searches={searches}
+                onFiltersChange={changeFilters}
                 lists={snapshot.lists}
                 selectedId={selectedId}
                 onSelect={selectPlace}
@@ -532,7 +554,7 @@ export function AtlasApp({
                 placeQuery={snapshot.map.destination || snapshot.map.title}
                 route={view === "discover" ? null : mapRoute}
                 stopOrders={planOverlay?.badges}
-                cameraKey={snapshot.map.id}
+                cameraKey={`${snapshot.map.id}:${fitCount}`}
                 focus={mapFocus}
                 countryCode={mapEmojiContext(snapshot.map).countryCode}
                 pois={mapPois}
@@ -615,7 +637,7 @@ export function AtlasApp({
                   ) : null}
                   {snapshot && view !== "discover" ? (
                     <div className="border-b border-line">
-                      <FilterBar snapshot={snapshot} filters={filters} onChange={setFilters} />
+                      <FilterBar snapshot={atlas ?? { ...snapshot, newIds, searches }} filters={filters} onChange={changeFilters} onAskAi={() => setAskOpen(true)} onExpand={() => setSheet("full")} />
                     </div>
                   ) : null}
                 </div>
@@ -626,7 +648,7 @@ export function AtlasApp({
               <Journal
                 boot={boot}
                 maps={maps}
-                snapshot={snapshot}
+                snapshot={atlas}
                 authors={authors}
                 members={collab.members}
                 stats={stats}
@@ -648,7 +670,8 @@ export function AtlasApp({
                 error={error}
                 pending={pending}
                 onTab={setTab}
-                onFilter={setFilters}
+                onFilter={changeFilters}
+            onAskAi={() => setAskOpen(true)}
                 onSelect={selectPlace}
                 onBack={() => setSelectedId(null)}
                 onOpenMap={openMap}
@@ -820,6 +843,8 @@ export function AtlasApp({
   );
 }
 
+const NO_PLACES: PlaceRecord[] = [];
+
 function Journal({
   boot,
   maps,
@@ -840,6 +865,7 @@ function Journal({
   pending,
   onTab,
   onFilter,
+  onAskAi,
   onSelect,
   onBack,
   onOpenMap,
@@ -860,7 +886,7 @@ function Journal({
 }: {
   boot: BootPayload;
   maps: ClientMap[];
-  snapshot: AtlasSnapshot | null;
+  snapshot: (AtlasSnapshot & FilterContext) | null;
   authors: Record<string, string>;
   members: CollabMember[];
   stats: OwnerStats;
@@ -877,6 +903,7 @@ function Journal({
   pending: boolean;
   onTab: (tab: Tab) => void;
   onFilter: (filters: MapFilters) => void;
+  onAskAi: () => void;
   onSelect: (id: string) => void;
   onBack: () => void;
   onOpenMap: (id: string) => void;
@@ -915,7 +942,7 @@ function Journal({
           </div>
         )}
         {!compact && snapshot && view !== "discover" ? (
-          <FilterBar snapshot={snapshot} filters={filters} onChange={onFilter} />
+          <FilterBar snapshot={snapshot} filters={filters} onChange={onFilter} onAskAi={onAskAi} />
         ) : null}
         <div className="flex flex-wrap items-center gap-4 border-b border-line pb-2">
           {(["local", "trips", "discover"] as const).map((item) => (

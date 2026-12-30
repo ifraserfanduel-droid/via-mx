@@ -1,7 +1,10 @@
+import { iconLabel, matchIconKey, type IconName } from "../icons/catalog";
 import { presentSlices } from "../icons/present";
 import { mapEmojiContext } from "../places/locale";
 import { placePinView } from "../places/pin-view";
-import type { AtlasSnapshot, PlaceRecord } from "./types";
+import { tagLabel } from "../places/taxonomy";
+import type { SearchGroup } from "./searches";
+import type { AtlasSnapshot, ListRecord, PlaceRecord } from "./types";
 
 /** Legend icons that are stored under a different filter-tag id. */
 const SLICE_FILTER_TAG: Record<string, string> = {
@@ -14,6 +17,13 @@ const SLICE_FILTER_TAG: Record<string, string> = {
 /** The filter-bar tag a legend icon toggles. */
 export function legendFilterTag(iconKey: string): string {
   return SLICE_FILTER_TAG[iconKey] ?? iconKey;
+}
+
+/** The icon and name to show for a chosen filter tag, matching the button that turned it on. */
+export function filterTagView(tag: string): { icon: IconName | null; label: string } {
+  const sliceKey = Object.keys(SLICE_FILTER_TAG).find((key) => SLICE_FILTER_TAG[key] === tag);
+  const icon = matchIconKey(sliceKey ?? tag);
+  return { icon, label: icon ? iconLabel(icon) : tagLabel(tag) };
 }
 
 export function legendFilterActive(filters: MapFilters, iconKey: string): boolean {
@@ -42,14 +52,37 @@ export interface MapFilters {
   tags: string[];
   price: number | null;
   query: string;
-  /** Only places not opened yet, or only those from the latest question to an assistant. */
-  recent: RecentFilter | null;
+  /** Only places not opened yet. */
+  onlyNew: boolean;
+  /** Ids of the assistant searches to show. A place from any of them matches. */
+  searches: string[];
 }
 
-export type RecentFilter = "new" | "ask";
+/** What the New and search filters look places up in. */
+export interface FilterContext {
+  newIds: ReadonlySet<string>;
+  searches: readonly SearchGroup[];
+}
 
-/** The places each recent filter keeps. */
-export type RecentPlaceIds = Record<RecentFilter, ReadonlySet<string>>;
+export function toggleSearch(filters: MapFilters, id: string): MapFilters {
+  const searches = filters.searches.includes(id) ? filters.searches.filter((item) => item !== id) : [...filters.searches, id];
+  return { ...filters, searches };
+}
+
+/** The icons drawn on a map's pins, most used first. */
+export function legendKeys(places: readonly PlaceRecord[], lists: readonly ListRecord[], countryCode: string | null): string[] {
+  const listById = new Map(lists.map((list) => [list.id, list]));
+  const counts = new Map<string, number>();
+  for (const place of places) {
+    const view = placePinView(place, listById.get(place.listId) ?? null, { countryCode });
+    for (const slice of presentSlices(view.slices)) {
+      counts.set(slice.key, (counts.get(slice.key) ?? 0) + slice.weight);
+    }
+  }
+  return [...counts.entries()]
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .map(([key]) => key);
+}
 
 export const emptyFilters: MapFilters = {
   listId: null,
@@ -58,7 +91,8 @@ export const emptyFilters: MapFilters = {
   tags: [],
   price: null,
   query: "",
-  recent: null,
+  onlyNew: false,
+  searches: [],
 };
 
 export function activeFilterCount(filters: MapFilters): number {
@@ -69,20 +103,26 @@ export function activeFilterCount(filters: MapFilters): number {
     (filters.listId ? 1 : 0) +
     (filters.dayId ? 1 : 0) +
     (filters.query.trim() ? 1 : 0) +
-    (filters.recent ? 1 : 0)
+    (filters.onlyNew ? 1 : 0) +
+    filters.searches.length
   );
 }
 
-type FilterSnapshot = Pick<AtlasSnapshot, "places" | "stops"> & Partial<Pick<AtlasSnapshot, "lists" | "map">> & { recentIds?: RecentPlaceIds };
+type FilterSnapshot = Pick<AtlasSnapshot, "places" | "stops"> & Partial<Pick<AtlasSnapshot, "lists" | "map">> & Partial<FilterContext>;
 
 export function visiblePlaces(snapshot: FilterSnapshot, filters: MapFilters): PlaceRecord[] {
   const dayPlaceIds = filters.dayId
     ? new Set(snapshot.stops.filter((stop) => stop.dayId === filters.dayId).map((stop) => stop.placeId))
     : null;
   const query = filters.query.trim().toLowerCase();
+  const searchPlaceIds =
+    filters.searches.length > 0
+      ? new Set((snapshot.searches ?? []).filter((search) => filters.searches.includes(search.id)).flatMap((search) => search.placeIds))
+      : null;
   const countryCode = snapshot.map ? mapEmojiContext(snapshot.map).countryCode : null;
   return snapshot.places.filter((place) => {
-    if (filters.recent && !snapshot.recentIds?.[filters.recent].has(place.id)) return false;
+    if (filters.onlyNew && !snapshot.newIds?.has(place.id)) return false;
+    if (searchPlaceIds && !searchPlaceIds.has(place.id)) return false;
     if (filters.listId && place.listId !== filters.listId) return false;
     if (filters.visit === "visited" && !place.visited) return false;
     if (filters.visit === "unvisited" && place.visited) return false;

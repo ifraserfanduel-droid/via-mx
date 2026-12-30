@@ -11,6 +11,7 @@ import {
   PLACE_NOTE_RULE,
   REFRESH_RULE,
   REQUEST_RULE,
+  SEARCH_TITLE_RULE,
   SOURCES_RULE,
   TASTE_SUGGESTION_RULE,
   VEGAN_RULE,
@@ -79,7 +80,7 @@ export function rulesFor(input: {
     );
   }
   if (adds) {
-    rules.push(PLACE_NOTE_RULE, MENU_RULE, BOOKING_RULE, PIN_MIX_RULE, PIN_CATALOG_MD);
+    rules.push(SEARCH_TITLE_RULE, PLACE_NOTE_RULE, MENU_RULE, BOOKING_RULE, PIN_MIX_RULE, PIN_CATALOG_MD);
     if (input.dietary.some((diet) => /^(vegan|vegetarian)$/i.test(diet))) rules.push(VEGAN_RULE);
   }
   if (adds && input.shared) rules.push(GROUP_RULE);

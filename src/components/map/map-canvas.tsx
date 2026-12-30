@@ -1,5 +1,6 @@
 "use client";
 
+import type { SearchGroup } from "@via-mx/shared/domain/searches";
 import dynamic from "next/dynamic";
 
 import { FallbackMap } from "@/components/map/fallback-map";
@@ -39,6 +40,7 @@ export function MapCanvas({
   draft = null,
   quietId = null,
   legendPlaces,
+  searches,
   filters,
   onFiltersChange,
 }: {
@@ -66,6 +68,7 @@ export function MapCanvas({
   quietId?: string | null;
   /** Unfiltered places, so the key stays available after a filter hides pins. */
   legendPlaces?: PlaceRecord[];
+  searches?: readonly SearchGroup[];
   filters?: MapFilters;
   onFiltersChange?: (filters: MapFilters) => void;
 }) {
@@ -92,6 +95,7 @@ export function MapCanvas({
         draft={draft}
         quietId={quietId}
         legendPlaces={legendPlaces}
+        searches={searches}
         filters={filters}
         onFiltersChange={onFiltersChange}
       />
@@ -119,6 +123,7 @@ export function MapCanvas({
       draft={draft}
       quietId={quietId}
       legendPlaces={legendPlaces}
+      searches={searches}
       filters={filters}
       onFiltersChange={onFiltersChange}
     />
@@ -149,6 +154,7 @@ export function MapCanvas({
         draft={draft}
         quietId={quietId}
         legendPlaces={legendPlaces}
+        searches={searches}
         filters={filters}
         onFiltersChange={onFiltersChange}
       />

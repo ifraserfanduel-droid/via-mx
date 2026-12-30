@@ -1,20 +1,21 @@
 "use client";
 
-import { useEffect, useSyncExternalStore } from "react";
+import type { SearchGroup } from "@via-mx/shared/domain/searches";
+import { useEffect, useState, useSyncExternalStore } from "react";
 
 import { IconTile, ViaIcon } from "@/components/icons/icon";
 import { iconLabel, resolveIconKey } from "@/lib/icons/catalog";
-import { presentSlices } from "@/lib/icons/present";
 import {
   clearLegendFilters,
   emptyFilters,
   legendFilterActive,
   legendFilterCount,
   legendFilterTag,
+  legendKeys,
   toggleLegendFilter,
+  toggleSearch,
   type MapFilters,
 } from "@/lib/domain/filters";
-import { placePinView } from "@/lib/places/pin-view";
 import type { ListRecord, PlaceRecord } from "@/lib/domain/types";
 
 const OPEN_KEY = "via-mx:map-legend-open";
@@ -54,18 +55,28 @@ export function MapLegend({
   places,
   lists,
   countryCode,
+  searches = [],
   filters = emptyFilters,
   onFiltersChange,
 }: {
   places: PlaceRecord[];
   lists: ListRecord[];
   countryCode?: string | null;
+  /** The viewer's own searches, shown before the icons. Public maps leave this out. */
+  searches?: readonly SearchGroup[];
   filters?: MapFilters;
   onFiltersChange?: (filters: MapFilters) => void;
 }) {
   const keys = legendKeys(places, lists, countryCode ?? null);
   const open = useSyncExternalStore(subscribeLegendOpen, readLegendOpen, () => false);
-  const count = legendFilterCount(filters, keys);
+  const iconCount = legendFilterCount(filters, keys);
+  const count = iconCount + filters.searches.length;
+  const [iconsExpanded, setIconsExpanded] = useState(false);
+  const hasSearches = searches.length > 0;
+  const rowClass = (active: boolean) =>
+    `inline-flex min-h-11 shrink-0 items-center gap-2 self-stretch rounded-xl border px-2.5 text-left text-sm font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
+      active ? "border-accent bg-accent text-accent-ink" : "border-ink bg-card text-ink"
+    }`;
 
   useEffect(() => {
     if (!open) return;
@@ -110,7 +121,35 @@ export function MapLegend({
           onWheel={(event) => event.stopPropagation()}
           onTouchMove={(event) => event.stopPropagation()}
         >
-          {keys.map((key) => {
+          {hasSearches ? (
+            <>
+              <p className="px-1 text-xs font-semibold text-ink">Your searches</p>
+              {searches.map((search) => (
+                <button
+                  key={search.id}
+                  type="button"
+                  aria-pressed={filters.searches.includes(search.id)}
+                  data-legend-search={search.id}
+                  className={rowClass(filters.searches.includes(search.id))}
+                  onClick={() => onFiltersChange?.(toggleSearch(filters, search.id))}
+                >
+                  <span className="min-w-0 flex-1">{search.label}</span>
+                  <span className="font-semibold">{search.placeIds.length}</span>
+                </button>
+              ))}
+              <button
+                type="button"
+                data-legend-icons-toggle
+                aria-expanded={iconsExpanded}
+                className="inline-flex min-h-11 shrink-0 items-center justify-between self-stretch rounded-xl px-2.5 text-sm font-semibold text-ink"
+                onClick={() => setIconsExpanded((value) => !value)}
+              >
+                Icons{iconCount > 0 ? ` · ${iconCount}` : ""}
+                <span aria-hidden>{iconsExpanded ? "▲" : "▼"}</span>
+              </button>
+            </>
+          ) : null}
+          {(!hasSearches || iconsExpanded ? keys : []).map((key) => {
             const name = resolveIconKey(key);
             const label = iconLabel(name);
             const active = legendFilterActive(filters, key);
@@ -122,9 +161,7 @@ export function MapLegend({
                 aria-pressed={active}
                 data-legend-filter={tag}
                 data-legend-icon={key}
-                className={`inline-flex min-h-11 items-center gap-2 self-stretch whitespace-nowrap rounded-xl border px-2.5 text-left text-sm font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
-                  active ? "border-accent bg-accent text-accent-ink" : "border-ink bg-card text-ink"
-                }`}
+                className={`${rowClass(active)} whitespace-nowrap`}
                 onClick={() => onFiltersChange?.(toggleLegendFilter(filters, key))}
               >
                 <IconTile name={name} size={18} />
@@ -137,7 +174,7 @@ export function MapLegend({
               type="button"
               data-clear-legend
               className="inline-flex min-h-11 items-center justify-center self-stretch rounded-xl px-2.5 text-sm font-semibold text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
-              onClick={() => onFiltersChange?.(clearLegendFilters(filters, keys))}
+              onClick={() => onFiltersChange?.({ ...clearLegendFilters(filters, keys), searches: [] })}
             >
               Clear
             </button>
@@ -146,18 +183,4 @@ export function MapLegend({
       ) : null}
     </div>
   );
-}
-
-function legendKeys(places: PlaceRecord[], lists: ListRecord[], countryCode: string | null): string[] {
-  const listById = new Map(lists.map((list) => [list.id, list]));
-  const counts = new Map<string, number>();
-  for (const place of places) {
-    const view = placePinView(place, listById.get(place.listId), { countryCode });
-    for (const slice of presentSlices(view.slices)) {
-      counts.set(slice.key, (counts.get(slice.key) ?? 0) + slice.weight);
-    }
-  }
-  return [...counts.entries()]
-    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-    .map(([key]) => key);
 }

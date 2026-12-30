@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 
 import type { PlaceRecord } from "@via-mx/shared/domain/types";
 
-import { isNewPlace, seenKey } from "@/lib/maps/new-places";
+import { isNewPlace, seenKey } from "@via-mx/shared/domain/new-places";
 
 const STORE_KEY = "viamx.seen-places";
 const MAX_REMEMBERED = 150;

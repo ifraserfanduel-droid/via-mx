@@ -1,21 +1,26 @@
 "use client";
 
-import { useState, useSyncExternalStore, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 
-import { StoredIcon, ViaIcon } from "@/components/icons/icon";
+import { IconWheel } from "@/components/atlas/icon-wheel";
+import { IconTile, StoredIcon, ViaIcon } from "@/components/icons/icon";
 import { Button, Modal, controlClass } from "@/components/ui";
-import { activeFilterCount, emptyFilters, visiblePlaces, type MapFilters } from "@/lib/domain/filters";
 import {
-  DEFAULT_QUICK_FILTER_IDS,
-  QUICK_FILTER_LIMIT,
-  getQuickFilterIdsServerSnapshot,
-  getQuickFilterIdsSnapshot,
-  quickFilterLabel,
-  subscribeQuickFilterIds,
-  writeQuickFilterIds,
-} from "@/lib/domain/quick-filters";
+  activeFilterCount,
+  emptyFilters,
+  filterTagView,
+  legendFilterActive,
+  legendFilterTag,
+  legendKeys,
+  toggleLegendFilter,
+  toggleSearch,
+  visiblePlaces,
+  type FilterContext,
+  type MapFilters,
+} from "@/lib/domain/filters";
 import type { AtlasSnapshot } from "@/lib/domain/types";
-import { matchIconKey } from "@/lib/icons/catalog";
+import { iconLabel, matchIconKey, resolveIconKey } from "@/lib/icons/catalog";
+import { mapEmojiContext } from "@/lib/places/locale";
 import { FILTER_TAGS, TAG_GROUPS, priceMarks } from "@/lib/places/taxonomy";
 
 const groupLabel: Record<(typeof TAG_GROUPS)[number], string> = {
@@ -32,18 +37,25 @@ export function FilterBar({
   snapshot,
   filters,
   onChange,
+  onAskAi,
+  onExpand,
 }: {
-  snapshot: AtlasSnapshot;
+  snapshot: AtlasSnapshot & FilterContext;
   filters: MapFilters;
   onChange: (filters: MapFilters) => void;
+  /** Offered in place of the searches until there are some. */
+  onAskAi: () => void;
+  /** Called when the icons open, so a lowered panel can make room for them. */
+  onExpand?: () => void;
 }) {
   const [open, setOpen] = useState(false);
-  const [editQuick, setEditQuick] = useState(false);
-  const quickIds = useSyncExternalStore(subscribeQuickFilterIds, getQuickFilterIdsSnapshot, getQuickFilterIdsServerSnapshot);
-  const [draftQuickIds, setDraftQuickIds] = useState<string[]>([...DEFAULT_QUICK_FILTER_IDS]);
+  const [iconsOpen, setIconsOpen] = useState(false);
   const [sheetQuery, setSheetQuery] = useState("");
   const shown = visiblePlaces(snapshot, filters);
   const count = activeFilterCount(filters);
+  const newCount = snapshot.places.filter((place) => snapshot.newIds.has(place.id)).length;
+  const otherCount = count - filters.searches.length - (filters.onlyNew ? 1 : 0);
+  const icons = iconsOpen ? legendKeys(snapshot.places, snapshot.lists, mapEmojiContext(snapshot.map).countryCode) : [];
   const needle = sheetQuery.trim().toLowerCase();
 
   function toggleTag(tag: string) {
@@ -51,47 +63,101 @@ export function FilterBar({
     onChange({ ...filters, tags });
   }
 
+  const chosen = filters.tags.length > 0 ? (
+    <div data-chosen-icons className="flex flex-wrap gap-1.5 px-3 pb-2">
+      {filters.tags.map((tag) => {
+        const { icon, label } = filterTagView(tag);
+        return (
+          <button key={tag} type="button" aria-label={`${label}, remove`} className={chipClass(true)} onClick={() => toggleTag(tag)}>
+            {icon ? <IconTile name={icon} size={16} /> : null}
+            {label} <span aria-hidden>×</span>
+          </button>
+        );
+      })}
+    </div>
+  ) : null;
+
   return (
     <>
       <div data-filter-summary>
         <div className="flex gap-1.5 overflow-x-auto px-3 py-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          <button type="button" data-open-filters className={chipClass(count > 0)} onClick={() => setOpen(true)}>
-            <SlidersIcon />
-            Filter{count > 0 ? ` · ${count}` : ""}
-          </button>
-          {quickIds.map((id) => (
-            <button
-              key={id}
-              type="button"
-              data-active-filter={filters.tags.includes(id) ? id : undefined}
-              data-quick-filter={id}
-              className={chipClass(filters.tags.includes(id))}
-              onClick={() => toggleTag(id)}
-            >
-              {quickFilterLabel(id)}
-            </button>
-          ))}
           <button
             type="button"
-            data-quick-filter="unvisited"
-            data-active-filter={filters.visit === "unvisited" ? "unvisited" : undefined}
-            className={chipClass(filters.visit === "unvisited")}
-            onClick={() => onChange({ ...filters, visit: filters.visit === "unvisited" ? "all" : "unvisited" })}
-          >
-            Unvisited
-          </button>
-          <button
-            type="button"
-            data-edit-quick-filters
-            className={chipClass(false)}
+            data-toggle-icons
+            aria-expanded={iconsOpen}
+            aria-label={otherCount > 0 ? `Icons and filters, ${otherCount} on` : "Icons and filters"}
+            className={chipClass(otherCount > 0)}
             onClick={() => {
-              setDraftQuickIds(quickIds);
-              setEditQuick(true);
+              if (!iconsOpen) onExpand?.();
+              setIconsOpen(!iconsOpen);
             }}
           >
-            Edit
+            <SlidersIcon />
+            {otherCount > 0 ? otherCount : null}
+            <Chevron up={iconsOpen} />
           </button>
+          {newCount > 0 || filters.onlyNew ? (
+            <button
+              type="button"
+              data-new-filter
+              aria-pressed={filters.onlyNew}
+              className={chipClass(filters.onlyNew)}
+              onClick={() => onChange({ ...filters, onlyNew: !filters.onlyNew })}
+            >
+              New <span className="font-normal">{newCount}</span>
+            </button>
+          ) : null}
+          {snapshot.searches.map((search) => (
+            <button
+              key={search.id}
+              type="button"
+              data-search-filter={search.id}
+              aria-pressed={filters.searches.includes(search.id)}
+              className={chipClass(filters.searches.includes(search.id))}
+              onClick={() => onChange(toggleSearch(filters, search.id))}
+            >
+              {search.label} <span className="font-normal">{search.placeIds.length}</span>
+            </button>
+          ))}
+          {snapshot.searches.length === 0 ? (
+            <button type="button" className={chipClass(false)} onClick={onAskAi}>
+              Ask AI to find places
+            </button>
+          ) : null}
         </div>
+        {iconsOpen ? (
+          <div data-icon-filters className="space-y-2 px-3 pb-2">
+            {icons.length > 0 ? (
+              <>
+                <p className="text-xs font-semibold uppercase tracking-wide text-lilac">Icons on this map</p>
+                <IconWheel>
+                  {icons.map((key) => {
+                    const name = resolveIconKey(key);
+                    const active = legendFilterActive(filters, key);
+                    return (
+                      <button
+                        key={key}
+                        type="button"
+                        aria-pressed={active}
+                        data-icon-filter={legendFilterTag(key)}
+                        className={chipClass(active)}
+                        onClick={() => onChange(toggleLegendFilter(filters, key))}
+                      >
+                        <IconTile name={name} size={16} />
+                        {iconLabel(name)}
+                      </button>
+                    );
+                  })}
+                </IconWheel>
+              </>
+            ) : null}
+            {chosen}
+            <button type="button" data-open-filters className="link-btn text-xs text-rose" onClick={() => setOpen(true)}>
+              More filters: price, visited, lists{snapshot.map.kind === "trip" ? ", days" : ""}
+            </button>
+          </div>
+        ) : null}
+        {iconsOpen ? null : chosen}
         {count > 0 ? (
           <div className="flex items-center justify-between px-3 pb-2 text-xs">
             <span data-match-count className="text-muted">
@@ -107,59 +173,6 @@ export function FilterBar({
           </span>
         )}
       </div>
-      {editQuick ? (
-        <Modal title="Quick filters" onClose={() => setEditQuick(false)}>
-          <div className="flex max-h-[min(70dvh,32rem)] flex-col" data-quick-filter-editor>
-            <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain pb-3 [touch-action:pan-y]">
-              <p className="text-sm text-muted">
-                Choose up to {QUICK_FILTER_LIMIT} tags for the pill row. Unvisited stays on the row.
-              </p>
-              {TAG_GROUPS.map((group) => {
-                const tags = FILTER_TAGS.filter((tag) => tag.group === group);
-                return (
-                  <section key={group}>
-                    <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-lilac">{groupLabel[group]}</p>
-                    <div className="flex flex-wrap gap-3">
-                      {tags.map((tag) => {
-                        const active = draftQuickIds.includes(tag.id);
-                        const blocked = !active && draftQuickIds.length >= QUICK_FILTER_LIMIT;
-                        return (
-                          <TagButton
-                            key={tag.id}
-                            active={active}
-                            onClick={() => {
-                              if (blocked) return;
-                              setDraftQuickIds((current) =>
-                                current.includes(tag.id) ? current.filter((id) => id !== tag.id) : [...current, tag.id],
-                              );
-                            }}
-                          >
-                            {quickFilterLabel(tag.id)}
-                          </TagButton>
-                        );
-                      })}
-                    </div>
-                  </section>
-                );
-              })}
-            </div>
-            <div className="flex shrink-0 flex-wrap justify-end gap-4 border-t border-line pt-3">
-              <Button
-                type="button"
-                onClick={() => {
-                  writeQuickFilterIds(draftQuickIds);
-                  setEditQuick(false);
-                }}
-              >
-                Save
-              </Button>
-              <Button type="button" variant="ghost" onClick={() => setDraftQuickIds([...DEFAULT_QUICK_FILTER_IDS])}>
-                Reset defaults
-              </Button>
-            </div>
-          </div>
-        </Modal>
-      ) : null}
       {open ? (
         <Modal title="Filters" onClose={() => setOpen(false)}>
           <div className="space-y-4">
@@ -277,6 +290,14 @@ function chipClass(active: boolean) {
   return `inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold ${
     active ? "border-accent bg-accent text-accent-ink" : "border-ink bg-card text-ink"
   }`;
+}
+
+function Chevron({ up }: { up: boolean }) {
+  return (
+    <svg width="10" height="10" viewBox="0 0 10 10" fill="none" aria-hidden="true">
+      <path d={up ? "M1 7l4-4 4 4" : "M1 3l4 4 4-4"} stroke="currentColor" strokeWidth="2" />
+    </svg>
+  );
 }
 
 function SlidersIcon() {

@@ -1,22 +1,29 @@
-import { useState } from "react";
-import { activeFilterCount, emptyFilters, visiblePlaces, type MapFilters, type RecentPlaceIds } from "@via-mx/shared/domain/filters";
+import { useState, type ReactNode } from "react";
+import {
+  activeFilterCount,
+  emptyFilters,
+  filterTagView,
+  legendFilterActive,
+  legendKeys,
+  toggleLegendFilter,
+  toggleSearch,
+  visiblePlaces,
+  type FilterContext,
+  type MapFilters,
+} from "@via-mx/shared/domain/filters";
 import type { AtlasSnapshot } from "@via-mx/shared/domain/types";
-import { QUICK_FILTER_TAGS } from "@via-mx/shared/places/filter-tags";
+import { iconLabel, resolveIconKey } from "@via-mx/shared/icons/catalog";
+import { mapEmojiContext } from "@via-mx/shared/places/locale";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { ScrollView } from "react-native-gesture-handler";
 import Svg, { Circle, Path } from "react-native-svg";
 
-import type { ThemeTokens } from "@via-mx/shared/theme/tokens";
-
 import { FilterSheet } from "@/components/atlas/FilterSheet";
 import { NEW_BLUE } from "@/components/atlas/PlacePin";
+import { IconWheel } from "@/components/atlas/IconWheel";
+import { IconTile } from "@/components/icons/ViaIcon";
 import { pixelPress } from "@/lib/ui/pixel-press";
 import { useTheme } from "@/providers/ThemeProvider";
-
-const RECENT_FILTERS = [
-  { id: "new", label: "New" },
-  { id: "ask", label: "Latest ask" },
-] as const;
 
 export function FilterBar({
   snapshot,
@@ -24,80 +31,113 @@ export function FilterBar({
   onChange,
   filterSheetOpen,
   onFilterSheetOpenChange,
+  onAskAi,
 }: {
-  snapshot: AtlasSnapshot & { recentIds: RecentPlaceIds };
+  snapshot: AtlasSnapshot & FilterContext;
   filters: MapFilters;
   onChange: (filters: MapFilters) => void;
   /** When set, filter sheet open state is controlled by the parent (for Android back). */
   filterSheetOpen?: boolean;
   onFilterSheetOpenChange?: (open: boolean) => void;
+  /** Offered in place of the searches until there are some. */
+  onAskAi: () => void;
 }) {
   const [internalOpen, setInternalOpen] = useState(false);
   const open = filterSheetOpen ?? internalOpen;
   const setOpen = onFilterSheetOpenChange ?? setInternalOpen;
   const shown = visiblePlaces(snapshot, filters);
   const count = activeFilterCount(filters);
+  const [iconsOpen, setIconsOpen] = useState(false);
   const theme = useTheme();
+  const newCount = snapshot.places.filter((place) => snapshot.newIds.has(place.id)).length;
+  const otherCount = count - filters.searches.length - (filters.onlyNew ? 1 : 0);
+  const icons = iconsOpen ? legendKeys(snapshot.places, snapshot.lists, mapEmojiContext(snapshot.map).countryCode) : [];
 
-  function toggleTag(tag: string) {
-    const tags = filters.tags.includes(tag) ? filters.tags.filter((item) => item !== tag) : [...filters.tags, tag];
-    onChange({ ...filters, tags });
-  }
+  const chosen = filters.tags.length > 0 ? (
+    <View style={styles.chosen}>
+      {filters.tags.map((tag) => {
+        const { icon, label } = filterTagView(tag);
+        return (
+          <Chip
+            key={tag}
+            active
+            accessibilityLabel={`${label}, remove`}
+            onPress={() => onChange({ ...filters, tags: filters.tags.filter((item) => item !== tag) })}
+          >
+            {(color) => (
+              <>
+                {icon ? <IconTile name={icon} size={16} /> : null}
+                <ChipText color={color}>{`${label} ×`}</ChipText>
+              </>
+            )}
+          </Chip>
+        );
+      })}
+    </View>
+  ) : null;
 
   return (
     <View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
-        <Pressable onPress={() => setOpen(true)} accessibilityRole="button" style={({ pressed }) => [styles.chip, chipStyle(count > 0, theme), pixelPress(pressed, 1)]}>
-          <SlidersIcon color={count > 0 ? theme.accentInk : theme.text} />
-          <Text style={[styles.chipLabel, { color: count > 0 ? theme.accentInk : theme.text, fontFamily: "PixelifySans_600SemiBold" }]}>
-            Filter{count > 0 ? ` · ${count}` : ""}
-          </Text>
-        </Pressable>
-        {RECENT_FILTERS.map(({ id, label }) => {
-          const active = filters.recent === id;
-          const total = snapshot.places.filter((place) => snapshot.recentIds[id].has(place.id)).length;
-          if (total === 0 && !active) return null;
-          return (
-            <Pressable
-              key={id}
-              onPress={() => onChange({ ...filters, recent: active ? null : id })}
-              accessibilityRole="button"
-              accessibilityState={{ selected: active }}
-              style={({ pressed }) => [
-                styles.chip,
-                { borderColor: NEW_BLUE, backgroundColor: active ? NEW_BLUE : theme.surface },
-                pixelPress(pressed, 1),
-              ]}
-            >
-              <Text style={[styles.chipLabel, { color: active ? "#fff" : theme.text, fontFamily: "PixelifySans_600SemiBold" }]}>
-                {label} <Text style={styles.chipCount}>{total}</Text>
-              </Text>
-            </Pressable>
-          );
-        })}
-        {QUICK_FILTER_TAGS.map((tag) => {
-          const active = filters.tags.includes(tag.id);
-          return (
-            <Pressable key={tag.id} onPress={() => toggleTag(tag.id)} accessibilityRole="button" style={({ pressed }) => [styles.chip, chipStyle(active, theme), pixelPress(pressed, 1)]}>
-              <Text style={[styles.chipLabel, { color: active ? theme.accentInk : theme.text, fontFamily: "PixelifySans_600SemiBold" }]}>{tag.label}</Text>
-            </Pressable>
-          );
-        })}
-        <Pressable
-          onPress={() => onChange({ ...filters, visit: filters.visit === "unvisited" ? "all" : "unvisited" })}
-          accessibilityRole="button"
-          style={({ pressed }) => [styles.chip, chipStyle(filters.visit === "unvisited", theme), pixelPress(pressed, 1)]}
+        <Chip
+          active={otherCount > 0}
+          onPress={() => setIconsOpen((value) => !value)}
+          expanded={iconsOpen}
+          accessibilityLabel={otherCount > 0 ? `Icons and filters, ${otherCount} on` : "Icons and filters"}
         >
-          <Text
-            style={[
-              styles.chipLabel,
-              { color: filters.visit === "unvisited" ? theme.accentInk : theme.text, fontFamily: "PixelifySans_600SemiBold" },
-            ]}
-          >
-            Unvisited
-          </Text>
-        </Pressable>
+          {(color) => (
+            <>
+              <SlidersIcon color={color} />
+              {otherCount > 0 ? <ChipText color={color}>{String(otherCount)}</ChipText> : null}
+              <Chevron color={color} up={iconsOpen} />
+            </>
+          )}
+        </Chip>
+        {newCount > 0 || filters.onlyNew ? (
+          <Chip active={filters.onlyNew} tint={NEW_BLUE} onPress={() => onChange({ ...filters, onlyNew: !filters.onlyNew })}>
+            {(color) => <ChipText color={color} total={newCount}>New</ChipText>}
+          </Chip>
+        ) : null}
+        {snapshot.searches.map((search) => (
+          <Chip key={search.id} active={filters.searches.includes(search.id)} onPress={() => onChange(toggleSearch(filters, search.id))}>
+            {(color) => <ChipText color={color} total={search.placeIds.length}>{search.label}</ChipText>}
+          </Chip>
+        ))}
+        {snapshot.searches.length === 0 ? (
+          <Chip active={false} onPress={onAskAi}>{(color) => <ChipText color={color}>Ask AI to find places</ChipText>}</Chip>
+        ) : null}
       </ScrollView>
+      {iconsOpen ? (
+        <View style={styles.icons}>
+          {icons.length > 0 ? (
+            <>
+              <Text style={[styles.iconsTitle, { color: theme.lilac }]}>Icons on this map</Text>
+              <IconWheel>
+                {icons.map((key) => {
+                  const name = resolveIconKey(key);
+                  return (
+                    <Chip key={key} active={legendFilterActive(filters, key)} onPress={() => onChange(toggleLegendFilter(filters, key))}>
+                      {(color) => (
+                        <>
+                          <IconTile name={name} size={16} />
+                          <ChipText color={color}>{iconLabel(name)}</ChipText>
+                        </>
+                      )}
+                    </Chip>
+                  );
+                })}
+              </IconWheel>
+            </>
+          ) : null}
+          {chosen}
+          <Pressable onPress={() => setOpen(true)} accessibilityRole="button" hitSlop={8} style={styles.more}>
+            <Text style={{ color: theme.accent, fontFamily: "PixelifySans_600SemiBold", fontSize: 13 }}>
+              More filters: price, visited, lists{snapshot.map.kind === "trip" ? ", days" : ""}
+            </Text>
+          </Pressable>
+        </View>
+      ) : null}
+      {iconsOpen ? null : chosen}
       {count > 0 ? (
         <View style={styles.summary}>
           <Text style={{ color: theme.muted, fontFamily: "System", fontSize: 12 }}>
@@ -120,8 +160,56 @@ export function FilterBar({
   );
 }
 
-function chipStyle(active: boolean, theme: ThemeTokens) {
-  return { borderColor: theme.text, backgroundColor: active ? theme.accent : theme.surface };
+function Chip({
+  active,
+  tint,
+  onPress,
+  expanded,
+  accessibilityLabel,
+  children,
+}: {
+  active: boolean;
+  /** Border and selected colour, when it is not the usual one. */
+  tint?: string;
+  onPress: () => void;
+  expanded?: boolean;
+  accessibilityLabel?: string;
+  children: (color: string) => ReactNode;
+}) {
+  const theme = useTheme();
+  const color = active ? (tint ? "#fff" : theme.accentInk) : theme.text;
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      accessibilityState={{ selected: active, expanded }}
+      style={({ pressed }) => [
+        styles.chip,
+        { borderColor: tint ?? theme.text, backgroundColor: active ? (tint ?? theme.accent) : theme.surface },
+        pixelPress(pressed, 1),
+      ]}
+    >
+      {children(color)}
+    </Pressable>
+  );
+}
+
+function ChipText({ color, total, children }: { color: string; total?: number; children: string }) {
+  return (
+    <Text numberOfLines={1} style={[styles.chipLabel, { color, fontFamily: "PixelifySans_600SemiBold" }]}>
+      {children}
+      {total === undefined ? null : <Text style={styles.chipCount}> {total}</Text>}
+    </Text>
+  );
+}
+
+function Chevron({ color, up }: { color: string; up: boolean }) {
+  return (
+    <Svg width={10} height={10} viewBox="0 0 10 10" fill="none">
+      <Path d={up ? "M1 7l4-4 4 4" : "M1 3l4 4 4-4"} stroke={color} strokeWidth={2} />
+    </Svg>
+  );
 }
 
 function SlidersIcon({ color }: { color: string }) {
@@ -148,6 +236,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
   },
   chipLabel: { fontSize: 12 },
+  icons: { paddingBottom: 8, gap: 6 },
+  iconsTitle: { paddingHorizontal: 12, fontFamily: "PixelifySans_600SemiBold", fontSize: 12, letterSpacing: 1, textTransform: "uppercase" },
+  chosen: { flexDirection: "row", flexWrap: "wrap", gap: 6, paddingHorizontal: 12, paddingBottom: 8 },
+  more: { alignSelf: "flex-start", marginHorizontal: 12, paddingVertical: 6 },
   chipCount: { fontFamily: "System", fontWeight: "700" },
   summary: {
     flexDirection: "row",
