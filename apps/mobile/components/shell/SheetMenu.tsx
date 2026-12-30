@@ -15,10 +15,13 @@ const OPTIONS: { id: AtlasView; label: string; icon: MenuIconName }[] = [
 /** The main menu, always the first row of the sheet. */
 export function SheetMenu({
   value,
+  inside = false,
   onChange,
   onProfile,
 }: {
   value: AtlasView;
+  /** One city or trip is open, so its tab is outlined rather than filled. */
+  inside?: boolean;
   onChange: (view: AtlasView) => void;
   onProfile: () => void;
 }) {
@@ -29,24 +32,28 @@ export function SheetMenu({
   ];
   return (
     <View style={styles.row}>
-      {items.map(({ label, icon, active, onPress }) => (
-        <Pressable
-          key={label}
-          onPress={onPress}
-          accessibilityRole="button"
-          accessibilityState={{ selected: active }}
-          style={({ pressed }) => [
-            styles.item,
-            { borderColor: active ? theme.accent : theme.text, backgroundColor: active ? theme.accent : theme.surface },
-            pixelPress(pressed, 1),
-          ]}
-        >
-          <MenuIcon name={icon} color={active ? theme.accentInk : theme.text} />
-          <Text style={[styles.label, { color: active ? theme.accentInk : theme.text }]} numberOfLines={1} adjustsFontSizeToFit>
-            {label}
-          </Text>
-        </Pressable>
-      ))}
+      {items.map(({ label, icon, active, onPress }) => {
+        const filled = active && !inside;
+        const ink = filled ? theme.accentInk : active ? theme.accent : theme.text;
+        return (
+          <Pressable
+            key={label}
+            onPress={onPress}
+            accessibilityRole="button"
+            accessibilityState={{ selected: active }}
+            style={({ pressed }) => [
+              styles.item,
+              { borderColor: active ? theme.accent : theme.text, backgroundColor: filled ? theme.accent : theme.surface },
+              pixelPress(pressed, 1),
+            ]}
+          >
+            <MenuIcon name={icon} color={ink} />
+            <Text style={[styles.label, { color: ink }]} numberOfLines={1} adjustsFontSizeToFit>
+              {label}
+            </Text>
+          </Pressable>
+        );
+      })}
     </View>
   );
 }

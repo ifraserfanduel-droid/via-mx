@@ -1,5 +1,6 @@
 import type { ClientMap } from "@via-mx/shared/domain/types";
 import { BottomSheetScrollView } from "@gorhom/bottom-sheet";
+import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { CitySearchBox } from "@/components/atlas/CitySearchBox";
@@ -9,6 +10,7 @@ import { todayIso } from "@via-mx/shared/domain/text";
 import { regionOf, type CityChoice } from "@/lib/maps/city-choice";
 import { sortTrips, tripStatus, type TripStatus } from "@/lib/maps/map-groups";
 import { placeBreakdown, type PlacePoint, type SavedCity } from "@/lib/maps/saved-cities";
+import { pixelPress } from "@/lib/ui/pixel-press";
 import { useTheme } from "@/providers/ThemeProvider";
 
 const TRIP_SECTIONS: { status: TripStatus; label: string }[] = [
@@ -23,6 +25,7 @@ export function MapList({
   maps,
   points,
   currentId,
+  openingId,
   hereId = null,
   savedCities = [],
   onSelectCity,
@@ -36,6 +39,8 @@ export function MapList({
   /** Every saved place, or null until they have loaded. */
   points: PlacePoint[] | null;
   currentId: string | null;
+  /** The map that was picked and is still loading. */
+  openingId: string | null;
   /** The city map for where the person is now. */
   hereId?: string | null;
   /** Places saved somewhere without a city map of its own. */
@@ -47,6 +52,12 @@ export function MapList({
   onNewTrip: () => void;
 }) {
   const theme = useTheme();
+  const [pickedKey, setPickedKey] = useState<string | null>(null);
+  const isOpening = (key: string) => openingId !== null && pickedKey === key;
+  const pick = (key: string, open: () => void) => () => {
+    setPickedKey(key);
+    open();
+  };
   const pointsOn = (mapId: string) => points?.filter((point) => point.mapId === mapId) ?? null;
   const today = todayIso();
   const cities = maps
@@ -64,18 +75,20 @@ export function MapList({
           map={map}
           points={pointsOn(map.id)}
           note={map.id === hereId ? "You're here" : null}
-          current={map.id === currentId}
-          onPress={() => onSelect(map.id)}
+          current={openingId === null && map.id === currentId}
+          opening={isOpening(map.id)}
+          onPress={pick(map.id, () => onSelect(map.id))}
         />
       ))}
       {savedCities.map((city) => (
         <ListRow
           key={`${city.mapId}-${city.name}`}
+          opening={isOpening(`${city.mapId}-${city.name}`)}
           icon="neighborhood"
           title={city.name}
           detail={`On ${maps.find((map) => map.id === city.mapId)?.title ?? "your map"}`}
           count={city.count}
-          onPress={() => onSelectCity(city)}
+          onPress={pick(`${city.mapId}-${city.name}`, () => onSelectCity(city))}
         />
       ))}
           <Pressable
@@ -102,8 +115,9 @@ export function MapList({
                 map={map}
                 points={pointsOn(map.id)}
                 note={tripDates(map) || "No dates yet"}
-                current={map.id === currentId}
-                onPress={() => onSelect(map.id)}
+                current={openingId === null && map.id === currentId}
+                opening={isOpening(map.id)}
+                onPress={pick(map.id, () => onSelect(map.id))}
               />
             ))}
           </View>
@@ -144,12 +158,14 @@ function MapRow({
   points,
   note,
   current,
+  opening,
   onPress,
 }: {
   map: ClientMap;
   points: PlacePoint[] | null;
   note: string | null;
   current: boolean;
+  opening: boolean;
   onPress: () => void;
 }) {
   return (
@@ -160,6 +176,7 @@ function MapRow({
       note={note}
       count={points?.length ?? null}
       current={current}
+      opening={opening}
       onPress={onPress}
     />
   );
@@ -172,6 +189,7 @@ function ListRow({
   note = null,
   count,
   current = false,
+  opening = false,
   onPress,
 }: {
   icon: string;
@@ -180,25 +198,37 @@ function ListRow({
   note?: string | null;
   count: number | null;
   current?: boolean;
+  opening?: boolean;
   onPress: () => void;
 }) {
   const theme = useTheme();
+  const ink = opening ? theme.accentInk : theme.text;
+  const quiet = opening ? theme.accentInk : theme.muted;
+  const line = opening ? "Opening..." : note;
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      style={[styles.row, { borderColor: current ? theme.accent : theme.hairline, backgroundColor: theme.surface }]}
+      accessibilityState={{ selected: current || opening, busy: opening }}
+      style={({ pressed }) => [
+        styles.row,
+        {
+          borderColor: current || opening ? theme.accent : theme.hairline,
+          backgroundColor: opening ? theme.accent : theme.surface,
+        },
+        pixelPress(pressed, 1),
+      ]}
     >
       <StoredIcon value={icon} size={28} />
       <View style={{ flex: 1 }}>
-        <Text style={{ color: theme.text, fontFamily: "PixelifySans_600SemiBold", fontSize: 18 }}>{title}</Text>
-        {detail ? <Text style={{ color: theme.muted, fontSize: 14, marginTop: 2 }}>{detail}</Text> : null}
-        {note ? <Text style={{ color: theme.accent, fontSize: 14, marginTop: 2 }}>{note}</Text> : null}
+        <Text style={{ color: ink, fontFamily: "PixelifySans_600SemiBold", fontSize: 18 }}>{title}</Text>
+        {detail ? <Text style={{ color: quiet, fontSize: 14, marginTop: 2 }}>{detail}</Text> : null}
+        {line ? <Text style={{ color: opening ? ink : theme.accent, fontSize: 14, marginTop: 2 }}>{line}</Text> : null}
       </View>
       {count === null ? null : (
         <View style={styles.count}>
-          <Text style={{ color: theme.text, fontSize: 24, fontWeight: "700" }}>{count}</Text>
-          <Text style={{ color: theme.muted, fontSize: 13 }}>{count === 1 ? "place" : "places"}</Text>
+          <Text style={{ color: ink, fontSize: 24, fontWeight: "700" }}>{count}</Text>
+          <Text style={{ color: quiet, fontSize: 13 }}>{count === 1 ? "place" : "places"}</Text>
         </View>
       )}
     </Pressable>

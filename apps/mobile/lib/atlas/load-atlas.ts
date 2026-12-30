@@ -353,70 +353,58 @@ export async function loadSearchEvents(mapId: string, userId: string): Promise<S
   }));
 }
 
+/** Everything on a map, asked for all at once so it opens after one wait rather than six. */
 export async function loadAtlasSnapshot(mapId: string): Promise<AtlasSnapshot> {
   const supabase = getSupabase();
-  const { data: mapRow, error: mapError } = await supabase.from("maps").select("*").eq("id", mapId).maybeSingle();
-  if (mapError) throw new Error(mapError.message);
-  if (!mapRow) {
+  const [mapRes, listsRes, placesRes, daysRes, stopsRes, sourcesRes, notesRes, linksRes, proposalRes] = await Promise.all([
+    supabase.from("maps").select("*").eq("id", mapId).maybeSingle(),
+    supabase.from("lists").select("*").eq("map_id", mapId),
+    supabase.from("places").select("*").eq("map_id", mapId),
+    supabase.from("trip_days").select("*").eq("map_id", mapId),
+    supabase.from("itinerary_stops").select("*, trip_days!inner(map_id)").eq("trip_days.map_id", mapId),
+    supabase.from("place_sources").select("*").eq("map_id", mapId),
+    supabase.from("place_notes").select("*, places!inner(map_id)").eq("places.map_id", mapId),
+    supabase
+      .from("note_sources")
+      .select("*, place_notes!inner(places!inner(map_id))")
+      .eq("place_notes.places.map_id", mapId),
+    supabase
+      .from("plan_proposals")
+      .select("*")
+      .eq("map_id", mapId)
+      .eq("status", "pending")
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle(),
+  ]);
+  if (mapRes.error) throw new Error(mapRes.error.message);
+  if (!mapRes.data) {
     const shared = await loadSharedVersion(mapId);
     if (shared) return shared;
     throw new Error("Map not found.");
   }
-
-  const clientMap = mapFromRow(mapRow as Row);
-
-  const [listsRes, placesRes, daysRes] = await Promise.all([
-    supabase.from("lists").select("*").eq("map_id", mapId),
-    supabase.from("places").select("*").eq("map_id", mapId),
-    supabase.from("trip_days").select("*").eq("map_id", mapId),
-  ]);
   if (listsRes.error) throw new Error(listsRes.error.message);
   if (placesRes.error) throw new Error(placesRes.error.message);
   if (daysRes.error) throw new Error(daysRes.error.message);
+  if (sourcesRes.error) throw new Error(sourcesRes.error.message);
 
-  const days = ((daysRes.data ?? []) as Row[]).map(dayFromRow).sort((a, b) => a.dayNumber - b.dayNumber);
-  const dayIds = days.map((day) => day.id);
-  let stops: ItineraryStopRecord[] = [];
-  if (dayIds.length > 0) {
-    const stopsRes = await supabase.from("itinerary_stops").select("*").in("day_id", dayIds);
-    if (stopsRes.error) throw new Error(stopsRes.error.message);
-    stops = ((stopsRes.data ?? []) as Row[]).map(stopFromRow).sort((a, b) => a.sortOrder - b.sortOrder);
-  }
-
+  const clientMap = mapFromRow(mapRes.data as Row);
   const lists = ((listsRes.data ?? []) as Row[]).map(listFromRow).sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name));
   const places = ((placesRes.data ?? []) as Row[]).map(placeFromRow);
-  const placeIds = places.map((place) => place.id);
-
-  const [sourcesRes, notesRes] = await Promise.all([
-    supabase.from("place_sources").select("*").eq("map_id", mapId),
-    placeIds.length > 0
-      ? supabase.from("place_notes").select("*").in("place_id", placeIds)
-      : Promise.resolve({ data: [] as Row[], error: null }),
-  ]);
-  if (sourcesRes.error) throw new Error(sourcesRes.error.message);
-  if (notesRes.error) throw new Error(notesRes.error.message);
-
+  const days = ((daysRes.data ?? []) as Row[]).map(dayFromRow).sort((a, b) => a.dayNumber - b.dayNumber);
   const sources = ((sourcesRes.data ?? []) as Row[]).map(sourceFromRow);
-  const notes = ((notesRes.data ?? []) as Row[]).map(noteFromRow);
-  let noteLinks: NoteSourceLink[] = [];
-  const noteIds = notes.map((note) => note.id);
-  if (noteIds.length > 0) {
-    const linksRes = await supabase.from("note_sources").select("*").in("note_id", noteIds);
-    if (linksRes.error) throw new Error(linksRes.error.message);
-    noteLinks = ((linksRes.data ?? []) as Row[]).map((row) => ({
-      noteId: String(row.note_id),
-      sourceId: String(row.source_id),
-    }));
-  }
 
-  const proposalRes = await supabase
-    .from("plan_proposals")
-    .select("*")
-    .eq("map_id", mapId)
-    .eq("status", "pending")
-    .order("created_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
+  // A signed-out visitor may be refused these, which only matters when there is something to show.
+  if (stopsRes.error && days.length > 0) throw new Error(stopsRes.error.message);
+  if (notesRes.error && places.length > 0) throw new Error(notesRes.error.message);
+  const stops = ((stopsRes.data ?? []) as Row[]).map(stopFromRow).sort((a, b) => a.sortOrder - b.sortOrder);
+  const notes = ((notesRes.data ?? []) as Row[]).map(noteFromRow);
+  if (linksRes.error && notes.length > 0) throw new Error(linksRes.error.message);
+  const noteLinks: NoteSourceLink[] = ((linksRes.data ?? []) as Row[]).map((row) => ({
+    noteId: String(row.note_id),
+    sourceId: String(row.source_id),
+  }));
+
   if (proposalRes.error && !proposalRes.error.message.includes("plan_proposals")) {
     throw new Error(proposalRes.error.message);
   }

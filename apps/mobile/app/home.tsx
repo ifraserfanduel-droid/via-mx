@@ -89,6 +89,8 @@ export default function HomeScreen() {
   const [maps, setMaps] = useState<ClientMap[]>([]);
   const [view, setView] = useState<AtlasView>("local");
   const [activeMapId, setActiveMapId] = useState<string | null>(null);
+  /** The same id for `refresh` to read, so opening a map does not load everything again. */
+  const activeMapIdRef = useRef<string | null>(null);
   const hereRef = useRef<CurrentPlace | null>(null);
   const lastLocalRef = useRef<string | null>(null);
   const locatedRef = useRef(false);
@@ -100,6 +102,11 @@ export default function HomeScreen() {
   const [visit, setVisit] = useState(0);
   const leftAtRef = useRef<number | null>(null);
   const [snapshot, setSnapshot] = useState<AtlasSnapshot | null>(null);
+  /** Maps opened since signing in, so going back to one shows it straight away. */
+  const openedRef = useRef(new Map<string, AtlasSnapshot>());
+  /** The map picked from the list that is still loading. */
+  const [openingId, setOpeningId] = useState<string | null>(null);
+  const openingRef = useRef<string | null>(null);
   const [stats, setStats] = useState<OwnerStats | null>(null);
   const [bootError, setBootError] = useState<string | null>(null);
   const [dataLoading, setDataLoading] = useState(true);
@@ -189,13 +196,27 @@ export default function HomeScreen() {
   const [sharesKey, setSharesKey] = useState(0);
   const [searching, setSearching] = useState(false);
 
-  const loadMap = useCallback(async (id: string, mapCount: number) => {
-    const loaded = await loadAtlasSnapshot(id);
+  useEffect(() => {
+    if (snapshot) openedRef.current.set(snapshot.map.id, snapshot);
+  }, [snapshot]);
+
+  useEffect(() => {
+    const opened = openedRef.current;
+    return () => opened.clear();
+  }, [user?.id]);
+
+  const showMap = useCallback((loaded: AtlasSnapshot, mapCount: number) => {
     setSnapshot(loaded);
     setFilters((current) => (current.onlyNew || current.searches.length > 0 ? { ...current, onlyNew: false, searches: [] } : current));
     setStats(statsForSnapshot(loaded, mapCount));
-    setActiveMapId(id);
+    activeMapIdRef.current = loaded.map.id;
+    setActiveMapId(loaded.map.id);
   }, []);
+
+  const loadMap = useCallback(
+    async (id: string, mapCount: number) => showMap(await loadAtlasSnapshot(id), mapCount),
+    [showMap],
+  );
 
   const applyPreferredAi = useCallback(
     (next: PreferredAi) => {
@@ -241,9 +262,10 @@ export default function HomeScreen() {
       setProfile(loadedProfile);
       setMaps(loadedMaps);
 
-      const nextId = pickMapId(loadedMaps, activeMapId, hereRef.current, lastLocalRef.current, todayIso());
+      const nextId = pickMapId(loadedMaps, activeMapIdRef.current, hereRef.current, lastLocalRef.current, todayIso());
       if (!nextId) {
         setSnapshot(null);
+        activeMapIdRef.current = null;
         setActiveMapId(null);
         setStats({ maps: loadedMaps.length, cities: 0, places: 0, visited: 0, favorites: 0 });
         return;
@@ -254,7 +276,7 @@ export default function HomeScreen() {
     } finally {
       setDataLoading(false);
     }
-  }, [user, activeMapId, loadMap]);
+  }, [user, loadMap]);
 
   useEffect(() => {
     if (!user) return;
@@ -354,6 +376,8 @@ export default function HomeScreen() {
         await loadMap(id, maps.length);
         setView("discover");
         snapSheet(1);
+        // A trip just joined is not in the list yet.
+        setMaps(await listOwnedMaps(user.id));
       } catch (error) {
         setMutationError(error instanceof Error ? error.message : "Could not open this map.");
       }
@@ -369,17 +393,34 @@ export default function HomeScreen() {
   const selectMap = useCallback(
     async (id: string, list: ClientMap[]) => {
       const map = list.find((item) => item.id === id);
-      setActiveMapId(id);
+      const opened = openedRef.current.get(id);
+      openingRef.current = id;
       if (map) setView(map.kind === "trip" ? "trips" : "local");
       setSelectedId(null);
+      if (opened) {
+        setOpeningId(null);
+        showMap(opened, list.length);
+        setMapListOpen(false);
+      } else {
+        setOpeningId(id);
+      }
       try {
-        await loadMap(id, list.length);
+        const loaded = await loadAtlasSnapshot(id);
+        if (opened) {
+          setSnapshot((current) => (current?.map.id === id ? loaded : current));
+          return;
+        }
+        // Another choice was made while this one loaded.
+        if (openingRef.current !== id) return;
+        showMap(loaded, list.length);
         setMapListOpen(false);
       } catch (error) {
+        if (opened || openingRef.current !== id) return;
         setMutationError(error instanceof Error ? error.message : "Could not open this map.");
       }
+      setOpeningId(null);
     },
-    [loadMap],
+    [showMap],
   );
 
   // A place saved outside your city maps adds its city to the list.
@@ -547,6 +588,8 @@ export default function HomeScreen() {
   }
 
   function openMenu(next: AtlasView) {
+    openingRef.current = null;
+    setOpeningId(null);
     setSelectedId(null);
     setSelectedPersonId(null);
     setView(next);
@@ -808,7 +851,7 @@ export default function HomeScreen() {
 
   const mapView: AtlasView = snapshot?.map.kind === "trip" ? "trips" : "local";
   const menuView = mapListOpen || view === "discover" || !snapshot ? view : mapView;
-  const sheetMenu = <SheetMenu value={menuView} onChange={openMenu} onProfile={openProfile} />;
+  const sheetMenu = <SheetMenu value={menuView} inside={!mapListOpen && view !== "discover" && snapshot !== null} onChange={openMenu} onProfile={openProfile} />;
 
   const sharedMap = (collab.members.length > 1) || (snapshot?.map.memberCount ?? 1) > 1;
 
@@ -1023,6 +1066,7 @@ export default function HomeScreen() {
                 maps={maps}
                 points={placePoints}
                 currentId={snapshot?.map.id ?? null}
+                openingId={openingId}
                 hereId={hereId}
                 savedCities={savedCities}
                 onSelectCity={(city) => {
@@ -1398,6 +1442,7 @@ export default function HomeScreen() {
                   setView("trips");
                   setMapListOpen(false);
                   setSnapshot(next);
+                  activeMapIdRef.current = next.map.id;
                   setActiveMapId(next.map.id);
                   setStats(statsForSnapshot(next, loadedMaps.length));
                   setTab("plan");
