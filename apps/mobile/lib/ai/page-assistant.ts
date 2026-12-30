@@ -537,9 +537,15 @@ export function loginEmail(email: string | null | undefined): string | null {
   return email && !APPLE_HIDDEN_EMAIL.test(email) ? email : null;
 }
 
-/** `active` draws the full walkthrough; otherwise only the log-in highlight shows. */
+/**
+ * `active` draws the full walkthrough; otherwise only the log-in highlight shows.
+ * The email is handed over only during that walkthrough, and only once the page itself confirms it is an expected site.
+ */
 export function guideScript(guide: { provider: PreferredAi; url: string; active: boolean; connected?: boolean; email?: string | null } | null): string {
-  return callAssistant(`guide(${JSON.stringify(
-    guide ? { ...guide, name: CONNECTOR_NAME, hosts: guideHosts(guide.provider, guide.url) } : null,
-  )})`);
+  if (!guide) return callAssistant("guide(null)");
+  const { email, ...rest } = guide;
+  const hosts = guideHosts(guide.provider, guide.url);
+  const offered = guide.active && !guide.connected ? (email ?? null) : null;
+  const call = callAssistant(`guide(${JSON.stringify({ ...rest, email: offered, name: CONNECTOR_NAME, hosts })})`);
+  return `if (${JSON.stringify(hosts)}.indexOf(location.hostname.replace(/^www\\./, "")) !== -1) {\n${call}\n}\ntrue;`;
 }

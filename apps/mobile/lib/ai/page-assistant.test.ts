@@ -57,3 +57,22 @@ test("a hidden Apple address is never offered on a log-in page", () => {
   assert.equal(loginEmail("abc123@privaterelay.appleid.com"), null);
   assert.equal(loginEmail(undefined), null);
 });
+
+test("the email reaches a page only during setup, and only on an expected site", () => {
+  const url = "https://via-mx.vercel.app/api/mcp";
+  const email = "sam@example.com";
+  const setup = { provider: "claude", url, active: true, email } as const;
+  assert.ok(guideScript(setup).includes(email));
+  assert.ok(!guideScript({ ...setup, active: false }).includes(email));
+  assert.ok(!guideScript({ ...setup, connected: true }).includes(email));
+
+  const received = (hostname: string) => {
+    const calls: { email: string | null }[] = [];
+    const page = { __viamx: { guide: (next: { email: string | null }) => calls.push(next) } };
+    new Function("window", "location", guideScript(setup))(page, { hostname });
+    return calls.map((next) => next.email);
+  };
+  assert.deepEqual(received("claude.ai"), [email]);
+  assert.deepEqual(received("www.claude.ai"), [email]);
+  assert.deepEqual(received("claude.ai.example.com"), []);
+});
