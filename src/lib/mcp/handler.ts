@@ -34,6 +34,12 @@ function jsonError(status: number, message: string): Response {
   );
 }
 
+async function asksForToolList(request: Request): Promise<boolean> {
+  if (request.method !== "POST") return false;
+  const body: unknown = await request.clone().json().catch(() => null);
+  return (Array.isArray(body) ? body : [body]).some((message) => message?.method === "tools/list");
+}
+
 export async function handleMcp(request: Request): Promise<Response> {
   if (request.method === "OPTIONS") {
     return new Response(null, { status: 204, headers: corsHeaders });
@@ -48,7 +54,8 @@ export async function handleMcp(request: Request): Promise<Response> {
   if (!actor) return jsonError(401, "Invalid or revoked access token.");
 
   const server = new McpServer({ name: "via-mx", version: "0.1.0" }, { instructions: VIA_MX_INSTRUCTIONS });
-  registerViaMxTools(server, actor);
+  const retired = registerViaMxTools(server, actor);
+  if (await asksForToolList(request)) for (const tool of retired) tool.disable();
   registerViaMxPrompts(server);
   registerViaMxResources(server);
   const transport = new WebStandardStreamableHTTPServerTransport({

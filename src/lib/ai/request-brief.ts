@@ -62,7 +62,7 @@ export function rulesFor(input: {
     REQUEST_RULE,
     HOURS_RULE,
     PRIVATE_TASTE_RULE,
-    "The taste, dietary list, and dealbreakers below already belong to this request. Apply them without asking the traveler to repeat them, and ask only when something you need is missing.",
+    "The taste, dietary list, and dealbreakers below already belong to this request. Apply them without asking the traveler to repeat them, and ask only when something you need is missing. `kept_back` names details left out because this kind of request rarely needs them. If the answer truly depends on one, call get_user_profile with that field.",
   ];
   if (input.kind === "answer" || input.kind === "edit") rules.push(REFRESH_RULE);
   if (!input.canEdit) rules.push("The traveler can only view this map. Do not try to change it.");
