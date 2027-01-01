@@ -86,8 +86,8 @@ function regionForPlaces(places: PlaceRecord[], centerLat: number, centerLng: nu
   return {
     latitude: (minLat + maxLat) / 2,
     longitude: (minLng + maxLng) / 2,
-    latitudeDelta: Math.max(0.02, (maxLat - minLat) * 1.4 || 0.08),
-    longitudeDelta: Math.max(0.02, (maxLng - minLng) * 1.4 || 0.08),
+    latitudeDelta: Math.min(150, Math.max(0.02, (maxLat - minLat) * 1.4 || 0.08)),
+    longitudeDelta: Math.min(350, Math.max(0.02, (maxLng - minLng) * 1.4 || 0.08)),
   };
 }
 

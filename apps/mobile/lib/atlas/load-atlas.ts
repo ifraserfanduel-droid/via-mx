@@ -1,3 +1,7 @@
+import { personNoteFromRow, withPersonNotes, type PersonNote } from "@via-mx/shared/domain/place-notes";
+import { gatherEverywhere } from "@via-mx/shared/domain/filing";
+import { savedNearTrip, withTripPlaces, type LinkedTripPlace, type SavedPlace } from "@via-mx/shared/domain/trip-places";
+
 import { ownMapsFilter } from "@/lib/maps/local-map";
 import type { PlacePoint } from "@/lib/maps/saved-cities";
 import type {
@@ -156,6 +160,7 @@ function mapFromRow(row: Row): ClientMap {
     countryCode: text(row.country_code),
     tripBrief: (row.trip_brief as ClientMap["tripBrief"]) ?? {},
     planSettings: (row.plan_settings as ClientMap["planSettings"]) ?? {},
+    isEverywhere: bool(row.is_everywhere),
     createdAt: String(row.created_at),
     updatedAt: String(row.updated_at),
   };
@@ -256,30 +261,100 @@ export async function listOwnedMaps(userId: string): Promise<ClientMap[]> {
   const supabase = getSupabase();
   const { data: memberships, error: membershipError } = await supabase
     .from("map_members")
-    .select("map_id")
+    .select("map_id, role")
     .eq("user_id", userId);
   if (membershipError) throw new Error(membershipError.message);
   const sharedIds = (memberships ?? []).map((row) => String(row.map_id));
+  const roles = new Map((memberships ?? []).map((row) => [String(row.map_id), row.role]));
   const { data, error } = await supabase
     .from("maps")
     .select("*")
     .or(ownMapsFilter(userId, sharedIds))
     .order("updated_at", { ascending: false });
   if (error) throw new Error(error.message);
-  return ((data ?? []) as Row[]).map((row) => mapFromRow(row));
+  return ((data ?? []) as Row[]).map((row) => ({
+    ...mapFromRow(row),
+    accessRole: row.owner_id === userId ? "owner" : roles.get(String(row.id)) === "editor" ? "editor" : "viewer",
+  }));
 }
 
 /** Where and what every saved place on these maps is, for listing cities and what each one holds. */
 export async function listPlacePoints(mapIds: string[]): Promise<PlacePoint[]> {
   if (mapIds.length === 0) return [];
-  const { data, error } = await getSupabase().from("places").select("map_id, lat, lng, tags").in("map_id", mapIds).order("id");
-  if (error) throw new Error(error.message);
-  return ((data ?? []) as Row[]).map((row) => ({
+  const supabase = getSupabase();
+  const [saved, used] = await Promise.all([
+    supabase.from("places").select("id, map_id, lat, lng, tags, google_place_id").in("map_id", mapIds).order("id"),
+    supabase.from("trip_places").select("map_id, place_id").in("map_id", mapIds),
+  ]);
+  if (saved.error) throw new Error(saved.error.message);
+  const byId = new Map(
+    ((saved.data ?? []) as Row[]).map((row) => [
+      String(row.id),
+      {
+        mapId: String(row.map_id),
+        lat: Number(row.lat),
+        lng: Number(row.lng),
+        tags: Array.isArray(row.tags) ? row.tags.map(String) : [],
+        googleId: text(row.google_place_id),
+      },
+    ]),
+  );
+  // A server that can't link places yet has nothing to add to the counts.
+  const linked = ((used.data ?? []) as Row[]).map((row) => ({
+    ...(byId.get(String(row.place_id)) ?? { lat: 0, lng: 0 }),
     mapId: String(row.map_id),
-    lat: Number(row.lat),
-    lng: Number(row.lng),
-    tags: Array.isArray(row.tags) ? row.tags.map(String) : [],
+    linked: true,
   }));
+  return [...byId.values(), ...linked];
+}
+
+const PAGE = 1000;
+
+/** Every matching row. One request returns at most a page of them. */
+async function allRows(page: (from: number, to: number) => PromiseLike<{ data: unknown; error: { message: string } | null }>): Promise<Row[]> {
+  const rows: Row[] = [];
+  for (;;) {
+    const { data, error } = await page(rows.length, rows.length + PAGE - 1);
+    if (error) throw new Error(error.message);
+    const next = (data ?? []) as Row[];
+    rows.push(...next);
+    if (next.length < PAGE) return rows;
+  }
+}
+
+/** Adds the places on all your other maps to the Everywhere map. */
+async function withEveryPlace(everywhere: AtlasSnapshot, ownerId: string): Promise<AtlasSnapshot> {
+  const supabase = getSupabase();
+  const { data, error } = await supabase.from("maps").select("*").eq("owner_id", ownerId).eq("is_everywhere", false);
+  if (error) throw new Error(error.message);
+  const maps = ((data ?? []) as Row[]).map((row) => mapFromRow(row));
+  const ids = maps.map((map) => map.id);
+  if (ids.length === 0) return everywhere;
+  const [personNotes, lists, places, sources, noteRows, linkRows] = await Promise.all([
+    loadPersonNotes(ids),
+    allRows((from, to) => supabase.from("lists").select("*").in("map_id", ids).order("id").range(from, to)),
+    allRows((from, to) => supabase.from("places").select("*").in("map_id", ids).order("id").range(from, to)),
+    allRows((from, to) => supabase.from("place_sources").select("*").in("map_id", ids).order("id").range(from, to)),
+    allRows((from, to) => supabase.from("place_notes").select("*, places!inner(map_id)").in("places.map_id", ids).order("id").range(from, to)),
+    allRows((from, to) =>
+      supabase.from("note_sources").select("*, place_notes!inner(places!inner(map_id))").in("place_notes.places.map_id", ids).order("note_id").order("source_id").range(from, to),
+    ),
+  ]);
+  const notes = noteRows.map(noteFromRow);
+  const on = <T extends { mapId: string }>(items: T[], id: string) => items.filter((item) => item.mapId === id);
+  const allPlaces = withPersonNotes(places.map(placeFromRow), personNotes);
+  const mapOf = new Map(allPlaces.map((place) => [place.id, place.mapId]));
+  return gatherEverywhere(
+    everywhere,
+    maps.map((map, index) => ({
+      map,
+      lists: on(lists.map(listFromRow), map.id),
+      places: on(allPlaces, map.id),
+      sources: on(sources.map(sourceFromRow), map.id),
+      notes: notes.filter((note) => mapOf.get(note.placeId) === map.id),
+      noteLinks: index === 0 ? linkRows.map((row) => ({ noteId: String(row.note_id), sourceId: String(row.source_id) })) : [],
+    })),
+  );
 }
 
 const PROPOSAL_KINDS: ProposalKind[] = ["generate", "regenerate", "swap"];
@@ -353,10 +428,18 @@ export async function loadSearchEvents(mapId: string, userId: string): Promise<S
   }));
 }
 
+/** Your notes on these maps, and ones shown to you. Empty on a server that keeps notes on the place, or when signed out. */
+async function loadPersonNotes(mapIds: string[]): Promise<PersonNote[]> {
+  const { data, error } = await getSupabase().rpc("place_notes_seen", { p_map_ids: mapIds });
+  if (error?.code === "PGRST202" || error?.code === "42501") return [];
+  if (error) throw new Error(error.message);
+  return ((data ?? []) as Row[]).map(personNoteFromRow);
+}
+
 /** Everything on a map, asked for all at once so it opens after one wait rather than six. */
 export async function loadAtlasSnapshot(mapId: string): Promise<AtlasSnapshot> {
   const supabase = getSupabase();
-  const [mapRes, listsRes, placesRes, daysRes, stopsRes, sourcesRes, notesRes, linksRes, proposalRes] = await Promise.all([
+  const [mapRes, listsRes, placesRes, daysRes, stopsRes, sourcesRes, notesRes, linksRes, proposalRes, linkedRes, personNotes] = await Promise.all([
     supabase.from("maps").select("*").eq("id", mapId).maybeSingle(),
     supabase.from("lists").select("*").eq("map_id", mapId),
     supabase.from("places").select("*").eq("map_id", mapId),
@@ -376,6 +459,8 @@ export async function loadAtlasSnapshot(mapId: string): Promise<AtlasSnapshot> {
       .order("created_at", { ascending: false })
       .limit(1)
       .maybeSingle(),
+    supabase.rpc("linked_trip_places", { p_map_id: mapId }),
+    loadPersonNotes([mapId]),
   ]);
   if (mapRes.error) throw new Error(mapRes.error.message);
   if (!mapRes.data) {
@@ -390,7 +475,7 @@ export async function loadAtlasSnapshot(mapId: string): Promise<AtlasSnapshot> {
 
   const clientMap = mapFromRow(mapRes.data as Row);
   const lists = ((listsRes.data ?? []) as Row[]).map(listFromRow).sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name));
-  const places = ((placesRes.data ?? []) as Row[]).map(placeFromRow);
+  const places = withPersonNotes(((placesRes.data ?? []) as Row[]).map(placeFromRow), personNotes);
   const days = ((daysRes.data ?? []) as Row[]).map(dayFromRow).sort((a, b) => a.dayNumber - b.dayNumber);
   const sources = ((sourcesRes.data ?? []) as Row[]).map(sourceFromRow);
 
@@ -410,7 +495,7 @@ export async function loadAtlasSnapshot(mapId: string): Promise<AtlasSnapshot> {
   }
   const pendingProposal = proposalRes.data ? proposalFromRow(proposalRes.data as Row) : null;
 
-  return {
+  const snapshot: AtlasSnapshot = {
     map: clientMap,
     lists,
     places,
@@ -422,6 +507,67 @@ export async function loadAtlasSnapshot(mapId: string): Promise<AtlasSnapshot> {
     legs: [],
     pendingProposal,
   };
+  if (clientMap.isEverywhere) return withEveryPlace(snapshot, String((mapRes.data as Row).owner_id));
+  if (clientMap.kind !== "trip") return snapshot;
+  // The first code is a server that can't link places yet, the second a signed-out visitor.
+  if (linkedRes.error?.code === "PGRST202" || linkedRes.error?.code === "42501") return snapshot;
+  if (linkedRes.error) throw new Error(linkedRes.error.message);
+  const linked = ((linkedRes.data ?? []) as Row[]).map((row) => ({
+    place: placeFromRow(row.place as Row),
+    list: row.list as LinkedTripPlace["list"],
+    mine: bool(row.mine),
+    shareNotes: bool(row.share_notes),
+  }));
+  const mine = await loadProvenance(linked.filter((item) => item.mine).map((item) => item.place.id));
+  return withTripPlaces(
+    { ...snapshot, sources: [...sources, ...mine.sources], notes: [...notes, ...mine.notes], noteLinks: [...noteLinks, ...mine.noteLinks] },
+    linked,
+  );
+}
+
+/** The links and notes saved with your own places, which stay with them in your city. */
+async function loadProvenance(placeIds: string[]): Promise<Pick<AtlasSnapshot, "sources" | "notes" | "noteLinks">> {
+  if (placeIds.length === 0) return { sources: [], notes: [], noteLinks: [] };
+  const supabase = getSupabase();
+  const [sources, notes, links] = await Promise.all([
+    supabase.from("place_sources").select("*").in("place_id", placeIds),
+    supabase.from("place_notes").select("*").in("place_id", placeIds),
+    supabase.from("note_sources").select("note_id, source_id, place_notes!inner(place_id)").in("place_notes.place_id", placeIds),
+  ]);
+  for (const { error } of [sources, notes, links]) if (error) throw new Error(error.message);
+  return {
+    sources: ((sources.data ?? []) as Row[]).map(sourceFromRow),
+    notes: ((notes.data ?? []) as Row[]).map(noteFromRow),
+    noteLinks: ((links.data ?? []) as Row[]).map((row) => ({ noteId: String(row.note_id), sourceId: String(row.source_id) })),
+  };
+}
+
+/** A trip's title for each use of this place, or of any place on this map. Empty if it can't be checked. */
+export async function tripsUsing(target: { placeId: string } | { mapId: string }): Promise<string[]> {
+  const uses = getSupabase().from("trip_places").select("maps(title), places!inner(map_id)");
+  const { data, error } = await ("placeId" in target ? uses.eq("place_id", target.placeId) : uses.eq("places.map_id", target.mapId));
+  if (error) return [];
+  return ((data ?? []) as unknown as { maps: { title: string } | null }[]).flatMap((row) => (row.maps ? [row.maps.title] : []));
+}
+
+/** Your saved places near a trip that it doesn't use yet. */
+export async function loadSavedNearby(userId: string, trip: AtlasSnapshot): Promise<SavedPlace[]> {
+  const cities = (await listOwnedMaps(userId)).filter((map) => map.kind === "hometown" && (map.accessRole ?? "owner") === "owner");
+  const ids = cities.map((map) => map.id);
+  if (ids.length === 0) return [];
+  const supabase = getSupabase();
+  const [lists, places] = await Promise.all([
+    allRows((from, to) => supabase.from("lists").select("*").in("map_id", ids).order("id").range(from, to)),
+    allRows((from, to) => supabase.from("places").select("*").in("map_id", ids).order("id").range(from, to)),
+  ]);
+  return savedNearTrip(
+    trip,
+    cities.map((map) => ({
+      map,
+      lists: lists.filter((row) => row.map_id === map.id).map(listFromRow),
+      places: places.filter((row) => row.map_id === map.id).map(placeFromRow),
+    })),
+  );
 }
 
 export function statsForSnapshot(snapshot: AtlasSnapshot, mapCount: number): OwnerStats {

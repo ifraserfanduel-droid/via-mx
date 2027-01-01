@@ -1,5 +1,6 @@
+import { ownLists } from "@via-mx/shared/domain/trip-places";
 import type { AtlasSnapshot, ListRecord, PlaceRecord, PlaceSearchResult } from "@via-mx/shared/domain/types";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useMemo } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 
 import { AppModal } from "@/components/ui/AppModal";
@@ -40,7 +41,8 @@ export function AddFromMapSheet({
   }) => void;
 }) {
   const theme = useTheme();
-  const [listId, setListId] = useState(snapshot.lists[0]?.id ?? "new");
+  const lists = useMemo(() => ownLists(snapshot.lists), [snapshot.lists]);
+  const [listId, setListId] = useState(lists[0]?.id ?? "new");
   const [newListName, setNewListName] = useState("");
   const [notes, setNotes] = useState("");
   const [heard, setHeard] = useState(emptyHeard);
@@ -50,7 +52,7 @@ export function AddFromMapSheet({
   useEffect(() => {
     if (!visible) return;
     const timer = setTimeout(() => {
-      setListId(snapshot.lists[0]?.id ?? "new");
+      setListId(lists[0]?.id ?? "new");
       setNewListName("");
       setNotes("");
       setHeard(emptyHeard);
@@ -58,7 +60,7 @@ export function AddFromMapSheet({
       setError(null);
     }, 0);
     return () => clearTimeout(timer);
-  }, [visible, snapshot.lists]);
+  }, [visible, lists]);
 
   const saved: PlaceRecord | null =
     pick?.status === "ready"
@@ -136,7 +138,7 @@ export function AddFromMapSheet({
             ) : null}
             <Text style={[styles.label, { color: theme.lilac }]}>List</Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.listRow}>
-              {snapshot.lists.map((list: ListRecord) => (
+              {lists.map((list: ListRecord) => (
                 <Pressable
                   key={list.id}
                   onPress={() => setListId(list.id)}

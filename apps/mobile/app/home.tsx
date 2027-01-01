@@ -1,3 +1,4 @@
+import { canKeep, ownLists } from "@via-mx/shared/domain/trip-places";
 import { suggestShareTitle, type MapShare, type ShareDraft } from "@via-mx/shared/domain/shares";
 import BottomSheet, { BottomSheetScrollView } from "@gorhom/bottom-sheet";
 import { LIST_COLORS } from "@/lib/demo/list-colors";
@@ -39,6 +40,7 @@ import { PersonCard } from "@/components/atlas/PersonCard";
 import { PlaceCard } from "@/components/atlas/PlaceCard";
 import { PlacesTab } from "@/components/atlas/PlacesTab";
 import { MyShares } from "@/components/atlas/MyShares";
+import { SavedNearby, SavedPlacesSheet, useSavedNearby } from "@/components/atlas/SavedPlaces";
 import { ShareSheet } from "@/components/atlas/ShareSheet";
 import { VisitedTab } from "@/components/atlas/VisitedTab";
 import { ConnectAiSheet } from "@/components/connect/ConnectAiSheet";
@@ -68,7 +70,8 @@ import { geocodeQuery } from "@/lib/geocode";
 import { cityNameAt, readCurrentPlace } from "@/lib/maps/current-place";
 import { nameCities, placeClusters, type PlacePoint, type SavedCity } from "@/lib/maps/saved-cities";
 import { menuPrompt } from "@/lib/sources/place-menu";
-import { coarsePoint, kmBetween, localMapAt, pickMapId, SAME_CITY_KM, type CurrentPlace } from "@/lib/maps/local-map";
+import { EVERYWHERE, isCity, kmBetween, SAME_CITY_KM } from "@via-mx/shared/domain/filing";
+import { coarsePoint, localMapAt, pickMapId, type CurrentPlace } from "@/lib/maps/local-map";
 import { readDeclinedCity, readLastLocalMap, saveDeclinedCity, saveLastLocalMap } from "@/lib/maps/local-memory";
 import { useAuth } from "@/providers/AuthProvider";
 import { useTheme } from "@/providers/ThemeProvider";
@@ -186,6 +189,22 @@ export default function HomeScreen() {
   const mapId = snapshot?.map.id ?? activeMapId;
   const collab = useTripCollab(mapId, user);
   const canEdit = collab.role === "owner" || collab.role === "editor";
+
+  const userId = user?.id ?? null;
+  const savedNearby = useSavedNearby(userId, snapshot, canEdit);
+  const [savedOpen, setSavedOpen] = useState(false);
+  /** The trip just made, until its saved places have been offered once. */
+  const [newTripId, setNewTripId] = useState<string | null>(null);
+  const offerSaved = newTripId !== null && newTripId === snapshot?.map.id && savedNearby.length > 0;
+  useEffect(() => {
+    if (!offerSaved) return;
+    // iPhones drop a pop-up opened while the trip form is still sliding away.
+    const timer = setTimeout(() => {
+      setSavedOpen(true);
+      setNewTripId(null);
+    }, 700);
+    return () => clearTimeout(timer);
+  }, [offerSaved]);
 
   const mutations = useMemo(
     () => (user ? createAtlasMutations(user.id, () => snapshot) : null),
@@ -374,7 +393,8 @@ export default function HomeScreen() {
     void (async () => {
       try {
         await loadMap(id, maps.length);
-        setView("discover");
+        const own = maps.find((map) => map.id === id);
+        setView(own ? (own.kind === "trip" ? "trips" : "local") : "discover");
         snapSheet(1);
         // A trip just joined is not in the list yet.
         setMaps(await listOwnedMaps(user.id));
@@ -385,10 +405,10 @@ export default function HomeScreen() {
   }, [openMapId, user, dataLoading, loadMap, maps.length]);
 
   useEffect(() => {
-    if (!user || snapshot?.map.kind !== "hometown" || !maps.some((map) => map.id === snapshot.map.id)) return;
+    if (!user || snapshot?.map.kind !== "hometown" || snapshot.map.isEverywhere || !maps.some((map) => map.id === snapshot.map.id)) return;
     lastLocalRef.current = snapshot.map.id;
     saveLastLocalMap(user.id, snapshot.map.id);
-  }, [user, snapshot?.map.id, snapshot?.map.kind, maps]);
+  }, [user, snapshot?.map.id, snapshot?.map.kind, snapshot?.map.isEverywhere, maps]);
 
   const selectMap = useCallback(
     async (id: string, list: ClientMap[]) => {
@@ -441,6 +461,25 @@ export default function HomeScreen() {
       stale = true;
     };
   }, [mapsKey, mapListOpen]);
+
+  async function openEverywhere() {
+    if (!user || !mutations) return;
+    setOpenCity(null);
+    setOpeningId(EVERYWHERE);
+    openingRef.current = EVERYWHERE;
+    const result = await mutations.openEverywhere();
+    if (openingRef.current !== EVERYWHERE) return;
+    setOpeningId(null);
+    if (!result.ok) {
+      setMutationError(result.error);
+      return;
+    }
+    setSelectedId(null);
+    setView("local");
+    showMap(result.data, maps.length);
+    setMapListOpen(false);
+    setMaps(await listOwnedMaps(user.id).catch(() => maps));
+  }
 
   async function startLocalMap(city: string, center: { lat: number; lng: number }, region = "") {
     if (!user || !mutations) return;
@@ -769,6 +808,8 @@ export default function HomeScreen() {
   const showMapChrome = Boolean(snapshot);
 
   async function startMapPick(coordinate: { latitude: number; longitude: number }) {
+    // The world map has no one city to add to. Share or an open city does that.
+    if (snapshot?.map.isEverywhere) return;
     setDraftPin(coordinate);
     const loading: MapPick = { status: "loading", label: "Add this spot", point: { lat: coordinate.latitude, lng: coordinate.longitude } };
     setMapPick(loading);
@@ -789,6 +830,9 @@ export default function HomeScreen() {
   const tripMaps = maps.filter((map) => map.kind === "trip");
   const visitingMap = !!snapshot && !maps.some((map) => map.id === snapshot.map.id);
   const selectedPlace = snapshot?.places.find((place) => place.id === selectedId) ?? null;
+  /** From a friend's city: it can be planned with, but only they can change it. */
+  const theirs = selectedPlace?.linked?.mine === false;
+  const keepable = !!snapshot && !!selectedPlace && canKeep(snapshot, selectedPlace, userId);
   const selectedList = snapshot?.lists.find((list) => list.id === selectedPlace?.listId);
   const selectedPerson = collab.pins.find((pin) => pin.userId === selectedPersonId) ?? null;
   const journalOptions: { id: JournalTab; label: string }[] =
@@ -837,7 +881,7 @@ export default function HomeScreen() {
         onPeople={() => setPeopleOpen(true)}
         onShowList={() => openMenu(snapshot.map.kind === "trip" ? "trips" : "local")}
         onDeleteMap={
-          collab.role === "owner"
+          collab.role === "owner" && !snapshot.map.isEverywhere
             ? () => {
                 if (!mutations || !user) return;
                 void applyMutation(mutations.deleteMap(snapshot.map.id));
@@ -944,7 +988,7 @@ export default function HomeScreen() {
                   >
                     <Text style={{ color: theme.text, fontFamily: "PixelifySans_600SemiBold", fontSize: 13 }}>{displayInitials()}</Text>
                   </Pressable>
-                  <PeopleButton floating members={collab.members} onPress={() => setPeopleOpen(true)} />
+                  {snapshot?.map.isEverywhere ? null : <PeopleButton floating members={collab.members} onPress={() => setPeopleOpen(true)} />}
                 </View>
               </View>
             </SafeAreaView>
@@ -1077,6 +1121,7 @@ export default function HomeScreen() {
                   setOpenCity(null);
                   void selectMap(id, maps);
                 }}
+                onOpenEverywhere={() => void openEverywhere()}
                 onUseLocation={() => void openCurrentLocation()}
                 onAddCity={({ name, region, lat, lng }) => void startLocalMap(name, { lat, lng }, region)}
                 onNewTrip={() => setTripOpen(true)}
@@ -1101,7 +1146,7 @@ export default function HomeScreen() {
                   busy={mutating}
                   onBack={() => setSelectedId(null)}
                   onShowOnMap={() => showOnMap(selectedPlace.id)}
-                  onToggleVisited={() =>
+                  onToggleVisited={theirs ? undefined : () =>
                     void applyMutation(
                       mutations!.markVisited(selectedPlace.id, {
                         visited: !selectedPlace.visited,
@@ -1111,7 +1156,7 @@ export default function HomeScreen() {
                       }),
                     )
                   }
-                  onToggleFavorite={() =>
+                  onToggleFavorite={theirs ? undefined : () =>
                     void applyMutation(
                       mutations!.markVisited(selectedPlace.id, {
                         visited: selectedPlace.visited,
@@ -1120,7 +1165,7 @@ export default function HomeScreen() {
                       }),
                     )
                   }
-                  onSavePlace={(patch) =>
+                  onSavePlace={theirs ? undefined : (patch) =>
                     void applyMutation(
                       mutations!.updatePlace(selectedPlace.id, {
                         personalNotes: patch.personalNotes,
@@ -1131,13 +1176,13 @@ export default function HomeScreen() {
                       }),
                     )
                   }
-                  onSaveComposition={(composition) =>
+                  onSaveComposition={theirs ? undefined : (composition) =>
                     void applyMutation(mutations!.updatePlace(selectedPlace.id, { composition }))
                   }
                   snapshot={snapshot!}
-                  onPasteCommitted={() => void reloadSnapshot()}
+                  onPasteCommitted={selectedPlace.linked ? undefined : () => void reloadSnapshot()}
                   onFindMenu={
-                    canEdit
+                    canEdit && !selectedPlace.linked
                       ? () =>
                           void askAi({
                             pendingLaunch: {
@@ -1147,6 +1192,13 @@ export default function HomeScreen() {
                             },
                           })
                       : undefined
+                  }
+                  canKeep={keepable}
+                  onShareMyNote={
+                    canEdit && selectedPlace.sharesNotes !== undefined ? (share) => void applyMutation(mutations!.shareMyNote(selectedPlace.id, share)) : undefined
+                  }
+                  onShareNotes={
+                    canEdit && selectedPlace.linked?.mine ? (share) => void applyMutation(mutations!.shareNotesOnTrip(selectedPlace.id, share)) : undefined
                   }
                   onDeletePlace={() => {
                     void (async () => {
@@ -1171,6 +1223,7 @@ export default function HomeScreen() {
                   onSelect={selectPlace}
                   onChoose={openPlaceFromSearch}
                   onActive={setSearching}
+                  savedOnly={snapshot!.map.isEverywhere}
                 />
                 <PlacesTab
                   key={snapshot!.map.id}
@@ -1199,9 +1252,10 @@ export default function HomeScreen() {
                       pendingLaunch: { provider, prompt, summary },
                     });
                   }}
-                  onShare={collab.role === "owner" ? startShare : undefined}
+                  onShare={collab.role === "owner" && !snapshot?.map.isEverywhere ? startShare : undefined}
+                  savedNearby={<SavedNearby count={savedNearby.length} onOpen={() => setSavedOpen(true)} />}
                   shared={
-                    collab.role === "owner" ? (
+                    collab.role === "owner" && !snapshot?.map.isEverywhere ? (
                       <MyShares key={sharesKey} mapId={snapshot!.map.id} mapTitle={snapshot!.map.title} onEdit={editShare} />
                     ) : null
                   }
@@ -1221,6 +1275,7 @@ export default function HomeScreen() {
                   onSelect={selectPlace}
                   onChoose={openPlaceFromSearch}
                   onActive={setSearching}
+                  savedOnly={snapshot!.map.isEverywhere}
                 />
                 {journalTab === "days" ? (
                   <DaysTab
@@ -1257,6 +1312,7 @@ export default function HomeScreen() {
                     }
                   />
                 ) : null}
+                {journalTab === "plan" ? <SavedNearby count={savedNearby.length} onOpen={() => setSavedOpen(true)} /> : null}
                 {journalTab === "plan" && snapshot!.map.kind === "trip" ? (
                   <PlanTab
                     snapshot={snapshot!}
@@ -1376,20 +1432,29 @@ export default function HomeScreen() {
             <PasteLinkSheet
               visible={pasteLinkOpen}
               snapshot={snapshot}
-              busy={mutating}
               onClose={() => setPasteLinkOpen(false)}
               onCommitted={() => void reloadSnapshot()}
             />
           </>
         ) : null}
 
+        {savedOpen && mutations && savedNearby.length > 0 ? (
+          <SavedPlacesSheet
+            places={savedNearby}
+            onClose={() => setSavedOpen(false)}
+            onAdd={(ids) => {
+              setSavedOpen(false);
+              void applyMutation(mutations.addSavedPlaces(ids));
+            }}
+          />
+        ) : null}
         {sharing && snapshot?.map.id === sharing.draft.mapId ? (
           <ShareSheet
             key={sharing.draft.id ?? "new"}
             start={sharing.draft}
             updatedAt={sharing.updatedAt}
-            places={snapshot.places}
-            lists={snapshot.lists}
+            places={snapshot.places.filter((place) => !place.linked)}
+            lists={ownLists(snapshot.lists)}
             onClose={() => setSharing(null)}
             onChanged={() => setSharesKey((key) => key + 1)}
           />
@@ -1424,7 +1489,7 @@ export default function HomeScreen() {
             <TasteSurvey
               visible={tasteOpen}
               userId={user.id}
-              initialCity={maps.find((map) => map.kind === "hometown")?.destination ?? ""}
+              initialCity={maps.find(isCity)?.destination ?? ""}
               profile={profile ?? emptyProfile()}
               onSignOut={() => void signOut()}
               onClose={() => setTasteOpen(false)}
@@ -1446,6 +1511,7 @@ export default function HomeScreen() {
                   setActiveMapId(next.map.id);
                   setStats(statsForSnapshot(next, loadedMaps.length));
                   setTab("plan");
+                  setNewTripId(next.map.id);
                 })();
               }}
             />

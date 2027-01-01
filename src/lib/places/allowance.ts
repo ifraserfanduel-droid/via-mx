@@ -1,4 +1,5 @@
 import { DomainError } from "@/lib/domain/errors";
+import { MONTHLY_IMPORT_LOOKUPS } from "@/lib/import/google-lists";
 
 export const FREE_MONTHLY_SEARCHES = 50;
 
@@ -6,7 +7,7 @@ export const FREE_MONTHLY_SEARCHES = 50;
 const BACKGROUND_CEILINGS = { autocomplete: 1000, suggestion: 50, enrich: 200, refresh: 200 } as const;
 
 type BackgroundKind = keyof typeof BACKGROUND_CEILINGS;
-type CallKind = "search" | BackgroundKind;
+type CallKind = "search" | "import" | BackgroundKind;
 type ConsumeSearch = (userId: string, limit: number, kind: CallKind) => Promise<boolean>;
 
 async function consumeInDatabase(userId: string, limit: number, kind: CallKind): Promise<boolean> {
@@ -43,4 +44,9 @@ export async function allowBackgroundCall(
   consume: ConsumeSearch = consumeInDatabase,
 ): Promise<boolean> {
   return consume(userId, BACKGROUND_CEILINGS[kind], kind);
+}
+
+/** False once this month's imported places are used up. */
+export async function allowImportLookup(userId: string, consume: ConsumeSearch = consumeInDatabase): Promise<boolean> {
+  return consume(userId, MONTHLY_IMPORT_LOOKUPS, "import");
 }

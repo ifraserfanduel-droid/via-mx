@@ -1,9 +1,9 @@
 import type { ClientMap } from "@via-mx/shared/domain/types";
 
-import { kmBetween, SAME_CITY_KM } from "./local-map";
+import { isCity, kmBetween, SAME_CITY_KM } from "@via-mx/shared/domain/filing";
 
 type Point = { lat: number; lng: number };
-type NamedMap = Pick<ClientMap, "id" | "kind" | "title" | "destination" | "centerLat" | "centerLng">;
+type NamedMap = Pick<ClientMap, "id" | "kind" | "title" | "destination" | "centerLat" | "centerLng" | "isEverywhere">;
 
 /** A city picked from the search, such as Chester in "England, UK". */
 export type CityChoice = Point & { name: string; region: string };
@@ -29,7 +29,7 @@ function sameName(value: string | null, city: string): boolean {
 /** Your map for a city. Two cities can share a name, so a known position has to match as well. */
 export function findCityMap<T extends NamedMap>(maps: readonly T[], city: string, center?: Point): T | undefined {
   return maps.find((map) => {
-    if (map.kind !== "hometown" || !(sameName(map.destination, city) || sameName(map.title, city))) return false;
+    if (!isCity(map) || !(sameName(map.destination, city) || sameName(map.title, city))) return false;
     if (!center || (!map.centerLat && !map.centerLng)) return true;
     return kmBetween(center, { lat: map.centerLat, lng: map.centerLng }) <= SAME_CITY_KM;
   });

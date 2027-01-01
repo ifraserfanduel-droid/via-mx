@@ -36,6 +36,11 @@ import {
   insertMap,
   insertPlace,
   insertStop,
+  linkPlaceRows,
+  unlinkPlaceRow,
+  fileTripPlaceRows,
+  saveMyNote,
+  shareTripNotes,
   patchDay,
   patchList,
   patchMap,
@@ -73,8 +78,41 @@ function placeOnMap(snapshot: AtlasSnapshot, placeId: string): PlaceRecord {
   return place;
 }
 
+/** Your note is saved apart from the place, so only you can read it unless you show it. */
+async function patchPlaceAndNote(place: PlaceRecord, patch: Partial<PlaceRecord>): Promise<void> {
+  const { personalNotes, ...rest } = patch;
+  const changed = personalNotes !== undefined && (personalNotes ?? "") !== (place.personalNotes ?? "");
+  const kept = !changed || (await saveMyNote(place.id, personalNotes));
+  await patchPlace(place.id, kept ? rest : patch);
+}
+
 export function createAtlasMutations(ownerId: string, getSnapshot: () => AtlasSnapshot | null) {
+  /** Editing a place from the world map keeps the world map open. */
+  const stay = (mapId: string) => {
+    const open = getSnapshot()?.map;
+    return reload(open?.isEverywhere ? open.id : mapId);
+  };
+
   return {
+    /** The world map of everything saved, made the first time it is opened. */
+    async openEverywhere() {
+      return wrap(async () => {
+        const find = async () => (await listOwnedMaps(ownerId)).find((map) => map.isEverywhere)?.id;
+        const existing = await find();
+        if (existing) return reload(existing);
+        const id = Crypto.randomUUID();
+        try {
+          await insertMap({ ...buildNewMap(ownerId, id, { title: "Everywhere", kind: "hometown", coverEmoji: "map" }), isEverywhere: true });
+        } catch (error) {
+          // The website may have made it at the same moment. There is only ever one.
+          const other = await find();
+          if (!other) throw error;
+          return reload(other);
+        }
+        return reload(id);
+      });
+    },
+
     async createMap(input: CreateMapInput) {
       return wrap(async () => {
         const id = Crypto.randomUUID();
@@ -88,7 +126,7 @@ export function createAtlasMutations(ownerId: string, getSnapshot: () => AtlasSn
       return wrap(async () => {
         await deleteMap(ownerId, mapId);
         const maps = await listOwnedMaps(ownerId);
-        const nextId = maps[0]?.id;
+        const nextId = (maps.find((map) => !map.isEverywhere) ?? maps[0])?.id;
         if (!nextId) throw new DomainError("NOT_FOUND", "No maps left.");
         return reload(nextId);
       });
@@ -123,7 +161,7 @@ export function createAtlasMutations(ownerId: string, getSnapshot: () => AtlasSn
         const list = listOnMap(snapshot, listId);
         await patchList(listId, patch);
         await touchMapUpdated(list.mapId, ownerId);
-        return reload(list.mapId);
+        return stay(list.mapId);
       });
     },
 
@@ -144,6 +182,7 @@ export function createAtlasMutations(ownerId: string, getSnapshot: () => AtlasSn
         } else {
           await touchMapUpdated(snapshot.map.id, ownerId);
         }
+        if (snapshot.map.kind === "trip") await fileTripPlaceRows(snapshot.map.id, [place.id]);
         return reload(snapshot.map.id);
       });
     },
@@ -160,13 +199,15 @@ export function createAtlasMutations(ownerId: string, getSnapshot: () => AtlasSn
           nextListId = list.id;
         }
         const patch = buildPlacePatch(place, input, nextListId);
+        // On a trip it shows under one of the trip's lists. Its own list is in its city.
+        if (place.linked) delete patch.listId;
         if (input.priceLevel !== undefined) {
           patch.priceLevel = input.priceLevel == null ? null : toPriceLevel(input.priceLevel);
         }
         if (input.visitedOn !== undefined) {
           patch.visitedOn = input.visitedOn;
         }
-        await patchPlace(placeId, patch);
+        await patchPlaceAndNote(place, patch);
         await touchMapUpdated(snapshot.map.id, ownerId);
         return reload(snapshot.map.id);
       });
@@ -183,8 +224,36 @@ export function createAtlasMutations(ownerId: string, getSnapshot: () => AtlasSn
       return wrap(async () => {
         const snapshot = getSnapshot();
         if (!snapshot) throw new DomainError("NOT_FOUND", "Map not loaded.");
-        placeOnMap(snapshot, placeId);
-        await deletePlaceRow(placeId);
+        if (placeOnMap(snapshot, placeId).linked) await unlinkPlaceRow(snapshot.map.id, placeId);
+        else await deletePlaceRow(placeId);
+        await touchMapUpdated(snapshot.map.id, ownerId);
+        return reload(snapshot.map.id);
+      });
+    },
+
+    async shareNotesOnTrip(placeId: string, share: boolean) {
+      return wrap(async () => {
+        const snapshot = getSnapshot();
+        if (!snapshot) throw new DomainError("NOT_FOUND", "Map not loaded.");
+        await shareTripNotes(snapshot.map.id, placeId, share);
+        return reload(snapshot.map.id);
+      });
+    },
+
+    async shareMyNote(placeId: string, share: boolean) {
+      return wrap(async () => {
+        const snapshot = getSnapshot();
+        if (!snapshot) throw new DomainError("NOT_FOUND", "Map not loaded.");
+        await saveMyNote(placeId, placeOnMap(snapshot, placeId).personalNotes, share);
+        return reload(snapshot.map.id);
+      });
+    },
+
+    async addSavedPlaces(placeIds: string[]) {
+      return wrap(async () => {
+        const snapshot = getSnapshot();
+        if (!snapshot) throw new DomainError("NOT_FOUND", "Map not loaded.");
+        await linkPlaceRows(snapshot.map.id, placeIds);
         await touchMapUpdated(snapshot.map.id, ownerId);
         return reload(snapshot.map.id);
       });
@@ -195,8 +264,7 @@ export function createAtlasMutations(ownerId: string, getSnapshot: () => AtlasSn
         const snapshot = getSnapshot();
         if (!snapshot) throw new DomainError("NOT_FOUND", "Map not loaded.");
         const place = placeOnMap(snapshot, placeId);
-        const patch = buildVisitedPatch(place, input);
-        await patchPlace(placeId, patch);
+        await patchPlaceAndNote(place, buildVisitedPatch(place, input));
         await touchMapUpdated(snapshot.map.id, ownerId);
         return reload(snapshot.map.id);
       });

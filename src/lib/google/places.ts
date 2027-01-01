@@ -34,6 +34,7 @@ interface GooglePlace {
   googleMapsUri?: string;
   types?: string[];
   primaryType?: string;
+  addressComponents?: { longText?: string; types?: string[] }[];
   servesBeer?: boolean;
   servesWine?: boolean;
   servesBreakfast?: boolean;
@@ -85,6 +86,13 @@ const SEARCH_MASK = [
   "places.nationalPhoneNumber",
 ].join(",");
 
+/** The fields an imported place needs. Leaving out meals and drinks keeps each lookup at half the price. */
+const IMPORT_MASK = SEARCH_MASK.replaceAll("places.", "")
+  .split(",")
+  .filter((field) => !field.startsWith("serves"))
+  .concat("addressComponents")
+  .join(",");
+
 const DETAIL_MASK = `${SEARCH_MASK.replaceAll("places.", "")},photos`;
 
 function placesReferer(): string {
@@ -118,13 +126,39 @@ export async function searchPlaces(input: PlaceSearchInput): Promise<{
   return { results, source: "google" };
 }
 
-export async function lookupExternalPlace(googlePlaceId: string): Promise<PlaceSearchResult | null> {
+/** Google place ids for a name, best match first. Google does not charge when only ids are asked for. */
+export async function findPlaceIds(input: { query: string; lat?: number; lng?: number; maxResults: number }): Promise<string[]> {
+  const key = placesApiKey();
+  if (!key) return searchDemoCatalog(input).map((place) => place.googlePlaceId);
+  const body: Record<string, unknown> = { textQuery: input.query, pageSize: input.maxResults };
+  if (input.lat != null && input.lng != null) {
+    body.locationBias = { circle: { center: { latitude: input.lat, longitude: input.lng }, radius: 8000 } };
+  }
+  const response = await fetch("https://places.googleapis.com/v1/places:searchText", {
+    method: "POST",
+    headers: placesHeaders(key, "places.id", true),
+    body: JSON.stringify(body),
+  });
+  if (!response.ok) {
+    const detail = await response.text();
+    throw new Error(`Google Places returned ${response.status}: ${detail.slice(0, 240)}`);
+  }
+  const payload = (await response.json()) as { places?: { id?: string }[] };
+  return (payload.places ?? []).flatMap((place) => (place.id ? [place.id] : []));
+}
+
+/** Details for one place being imported, without the dearer meal and drink fields. */
+export async function lookupImportedPlace(googlePlaceId: string): Promise<PlaceSearchResult | null> {
+  return lookupExternalPlace(googlePlaceId, IMPORT_MASK);
+}
+
+export async function lookupExternalPlace(googlePlaceId: string, fieldMask: string = DETAIL_MASK): Promise<PlaceSearchResult | null> {
   const demo = findDemoPlace(googlePlaceId);
   if (demo) return toSearchResult(demo);
   const key = placesApiKey();
   if (!key) return null;
   const response = await fetch(`https://places.googleapis.com/v1/places/${encodeURIComponent(googlePlaceId)}`, {
-    headers: placesHeaders(key, DETAIL_MASK),
+    headers: placesHeaders(key, fieldMask),
   });
   if (response.status === 404) return null;
   if (!response.ok) {
@@ -435,6 +469,10 @@ async function geocodeWithNominatim(query: string): Promise<{ lat: number; lng: 
   }
 }
 
+function addressPart(place: GooglePlace, type: string): string | null {
+  return place.addressComponents?.find((part) => part.types?.includes(type))?.longText?.trim() || null;
+}
+
 function mapGooglePlace(place: GooglePlace): PlaceSearchResult | null {
   const lat = place.location?.latitude;
   const lng = place.location?.longitude;
@@ -458,6 +496,8 @@ function mapGooglePlace(place: GooglePlace): PlaceSearchResult | null {
     googleMapsUrl: place.googleMapsUri ?? null,
     types: place.types ?? [],
     primaryType: place.primaryType ?? null,
+    city: addressPart(place, "locality") ?? addressPart(place, "postal_town") ?? addressPart(place, "administrative_area_level_2"),
+    country: addressPart(place, "country"),
     servesBeer: place.servesBeer || undefined,
     servesWine: place.servesWine || undefined,
     servesBreakfast: place.servesBreakfast || undefined,

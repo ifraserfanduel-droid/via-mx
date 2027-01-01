@@ -1,5 +1,6 @@
 "use client";
 
+import { ownLists } from "@via-mx/shared/domain/trip-places";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { PasteLink } from "@/components/atlas/paste-link";
@@ -168,7 +169,7 @@ export function PlanPanel({
         <p className="text-sm text-muted">You can follow this plan. Editing stays with the host and editors.</p>
       )}
       {pasting && canEdit ? (
-        <PasteLink mapId={snapshot.map.id} lists={snapshot.lists} pending={pending} onCommit={onCommit} onClose={() => setPasting(false)} />
+        <PasteLink mapId={snapshot.map.id} lists={ownLists(snapshot.lists)} pending={pending} onCommit={onCommit} onClose={() => setPasting(false)} />
       ) : null}
     </div>
   );

@@ -118,6 +118,48 @@ export function createMemoryRepository(db: DemoDb): AtlasRepository {
       db.places = db.places.filter((item) => item.id !== placeId);
       return true;
     },
+    async linkedPlaces() {
+      return null;
+    },
+    async linkPlaces() {
+      throw new Error("The demo can't use saved places on a trip.");
+    },
+    async unlinkPlace() {
+      return false;
+    },
+    async fileTripPlaces() {
+      return {};
+    },
+    async keepTripPlace() {
+      throw new Error("The demo can't keep places from a trip.");
+    },
+    async shareTripNotes() {
+      return false;
+    },
+    async canLinkPlaces() {
+      return false;
+    },
+    async placeOnSharedTrip() {
+      return null;
+    },
+    async tripsUsingPlaces() {
+      return [];
+    },
+    async tripsUsing() {
+      return [];
+    },
+    async tripPlacePhotos() {
+      return null;
+    },
+    async personNotes() {
+      return [];
+    },
+    async setPersonNote() {
+      return false;
+    },
+    async provenanceForPlaces() {
+      return { sources: [], notes: [], noteLinks: [] };
+    },
     async daysForMap(mapId) {
       return db.days.filter((day) => day.mapId === mapId);
     },

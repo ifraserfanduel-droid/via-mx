@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 import type { AtlasRepository } from "@/lib/domain/repository";
+import { placesToPlan } from "@/lib/domain/trip-places";
 import { DomainError } from "@/lib/domain/errors";
 import type { MapRecord, PlanSettings, TripDayRecord } from "@/lib/domain/types";
 
@@ -38,7 +39,7 @@ export async function applyPlanSetup(
   const settings = normalizePlanSettings({ ...map.planSettings, ...input.settings });
   const must = settings.mustSeePlaceIds ?? [];
   if (must.length > 0) {
-    const places = await repo.placesForMap(map.id);
+    const places = await placesToPlan(repo, map);
     const known = new Set(places.map((place) => place.id));
     const missing = must.filter((id) => !known.has(id));
     if (missing.length > 0) throw new DomainError("INVALID", "Must-sees have to be places saved on this map.");

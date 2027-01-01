@@ -100,7 +100,7 @@ export async function actorFromBearer(token: string): Promise<{ userId: string; 
       if (!oauth) return null;
       return {
         userId: oauth.userId,
-        repo: createSupabaseRepository(createAdminClient()),
+        repo: createSupabaseRepository(createAdminClient(), oauth.userId),
         provider: providerFromClient(oauth.clientName),
       };
     } catch (error) {
@@ -123,9 +123,10 @@ export async function actorFromApiKey(token: string): Promise<{ userId: string; 
     return { userId: found.ownerId, repo };
   }
   if (!isServiceRoleConfigured()) return null;
-  const repo = createSupabaseRepository(createAdminClient());
-  const found = await repo.findActiveKeyByHash(hash);
+  const admin = createAdminClient();
+  const keys = createSupabaseRepository(admin);
+  const found = await keys.findActiveKeyByHash(hash);
   if (!found) return null;
-  await repo.touchApiKey(found.id, new Date().toISOString());
-  return { userId: found.ownerId, repo };
+  await keys.touchApiKey(found.id, new Date().toISOString());
+  return { userId: found.ownerId, repo: createSupabaseRepository(admin, found.ownerId) };
 }

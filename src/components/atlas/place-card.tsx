@@ -11,7 +11,9 @@ import { Button, controlClass } from "@/components/ui";
 import { SourceChips } from "@/components/atlas/source-chips";
 import { HeardFrom, emptyHeard, heardSource, type HeardFromValue } from "@/components/atlas/heard-from";
 import { PasteLink } from "@/components/atlas/paste-link";
-import { addPlaceSourceAction, addStopAction, deletePlaceAction, markVisitedAction, updatePlaceAction, type ActionResult } from "@/lib/actions/atlas";
+import { addPlaceSourceAction, addStopAction, deletePlaceAction, keepPlaceAction, markVisitedAction, shareMyNoteAction, shareNotesOnTripAction, takePlaceOffTripAction, tripsUsingAction, updatePlaceAction, type ActionResult } from "@/lib/actions/atlas";
+import { notesTitle } from "@via-mx/shared/domain/place-notes";
+import { keptText, usedOnTripsText } from "@via-mx/shared/domain/trip-places";
 import { formatReviewCount, hoursForToday, priceLabel, todayIso } from "@/lib/domain/text";
 import type { AtlasBundle, ItineraryStopRecord, ListRecord, NoteSourceLink, PlaceNoteRecord, PlaceRecord, PlaceSourceRecord, TripDayRecord } from "@/lib/domain/types";
 import { notesForPlace } from "@/lib/sources/present";
@@ -23,7 +25,7 @@ export function PlaceCard({
   place,
   list,
   map,
-  readOnly,
+  readOnly: cardReadOnly,
   pending,
   onBack,
   onCommit,
@@ -37,6 +39,7 @@ export function PlaceCard({
   stops = [],
   lists = [],
   publicMap = false,
+  canKeep = false,
 }: {
   place: PlaceRecord;
   list: ListRecord | undefined;
@@ -55,7 +58,10 @@ export function PlaceCard({
   stops?: ItineraryStopRecord[];
   lists?: ListRecord[];
   publicMap?: boolean;
+  canKeep?: boolean;
 }) {
+  // A place from someone else's city can be planned with, but only they can change it.
+  const readOnly = cardReadOnly || place.linked?.mine === false;
   const [notes, setNotes] = useState(place.personalNotes ?? "");
   const [visitedOn, setVisitedOn] = useState(place.visitedOn ?? todayIso());
   const [icon, setIcon] = useState(place.icon);
@@ -64,6 +70,7 @@ export function PlaceCard({
   const [heard, setHeard] = useState<HeardFromValue>(emptyHeard);
   const [noteBody, setNoteBody] = useState("");
   const [pasting, setPasting] = useState(false);
+  const [kept, setKept] = useState<string | null>(null);
   const [dayId, setDayId] = useState(days[0]?.id ?? "");
   const placeSources = sources.filter((source) => source.placeId === place.id);
   const recorded = notesForPlace(place.id, placeNotes, sources, noteLinks);
@@ -169,7 +176,7 @@ export function PlaceCard({
           </div>
         ) : null}
       </section>
-      {!readOnly && onCommit ? (
+      {!cardReadOnly && onCommit ? (
         <div className="space-y-3">
           {days.length > 0 ? (
             <div className="flex gap-2">
@@ -195,7 +202,7 @@ export function PlaceCard({
               </Button>
             </div>
           ) : null}
-          <form
+          {place.linked?.mine === false ? null : <form
             className="space-y-2"
             onSubmit={(event) => {
               event.preventDefault();
@@ -220,10 +227,10 @@ export function PlaceCard({
             <Button type="submit" variant="solid" className="min-h-11" disabled={pending}>
               Save note
             </Button>
-          </form>
-          <Button variant="ghost" className="min-h-11" onClick={() => setPasting((value) => !value)}>
+          </form>}
+          {place.linked ? null : <Button variant="ghost" className="min-h-11" onClick={() => setPasting((value) => !value)}>
             Paste a link
-          </Button>
+          </Button>}
           {pasting ? (
             <PasteLink mapId={place.mapId} lists={lists} placeId={place.id} pending={Boolean(pending)} onCommit={onCommit} onClose={() => setPasting(false)} />
           ) : null}
@@ -232,7 +239,7 @@ export function PlaceCard({
       {readOnly ? (
         place.personalNotes ? (
           <section>
-            <h3 className="text-xs font-semibold uppercase tracking-wide text-muted">Notes</h3>
+            <h3 className="text-xs font-semibold uppercase tracking-wide text-muted">{place.linked ? "Their notes" : "Your notes"}</h3>
             <p className="mt-1 text-sm leading-6">{place.personalNotes}</p>
           </section>
         ) : null
@@ -265,18 +272,79 @@ export function PlaceCard({
           >
             Save place
           </Button>
-          <Button
+          {place.linked ? null : <Button
             variant="danger"
             disabled={pending}
-            onClick={() => {
-              if (!window.confirm(`Remove ${place.name} from this map?`)) return;
+            onClick={async () => {
+              const trips = await tripsUsingAction({ placeId: place.id });
+              const warning = trips.ok ? usedOnTripsText(trips.data, "place") : null;
+              const question = [`Remove ${place.name} from this map?`, warning, "You can put it back for 30 days: open Places, then ···, then Recently deleted."];
+              if (!window.confirm(question.filter(Boolean).join(" "))) return;
               onCommit?.(deletePlaceAction(place.mapId, place.id));
             }}
           >
             Remove place
-          </Button>
+          </Button>}
         </div>
       )}
+      {(place.othersNotes ?? []).map((note) => (
+        <section key={`${note.by}:${note.body}`} data-others-note>
+          <h3 className="text-xs font-semibold uppercase tracking-wide text-muted">{notesTitle(note.by)}</h3>
+          <p className="mt-1 whitespace-pre-line text-sm leading-6">{note.body}</p>
+        </section>
+      ))}
+      {place.sharesNotes !== undefined && !cardReadOnly && onCommit ? (
+        <label className="flex min-h-11 items-center gap-3 text-sm">
+          <input
+            type="checkbox"
+            className="size-5"
+            data-share-my-note
+            checked={place.sharesNotes}
+            disabled={pending}
+            onChange={(event) => onCommit(shareMyNoteAction(place.mapId, place.id, event.target.checked))}
+          />
+          Show your notes to people on this map
+        </label>
+      ) : null}
+      {place.linked?.mine && !cardReadOnly && onCommit ? (
+        <label className="flex min-h-11 items-center gap-3 text-sm">
+          <input
+            type="checkbox"
+            className="size-5"
+            data-share-notes
+            checked={place.linked.shareNotes}
+            disabled={pending}
+            onChange={(event) => onCommit(shareNotesOnTripAction(place.mapId, place.id, event.target.checked))}
+          />
+          Show your notes to people on this trip
+        </label>
+      ) : null}
+      {canKeep ? (
+        <div className="space-y-1">
+          <Button
+            variant="line"
+            data-keep-place
+            disabled={pending}
+            onClick={async () => {
+              const result = await keepPlaceAction(place.mapId, place.id);
+              setKept(result.ok ? keptText(place.name, result.data) : result.error);
+            }}
+          >
+            Keep in my city
+          </Button>
+          {kept ? <p role="status" className="text-sm">{kept}</p> : null}
+        </div>
+      ) : null}
+      {place.linked && !cardReadOnly && onCommit ? (
+        <div className="space-y-1">
+          <Button variant="danger" data-off-trip disabled={pending} onClick={() => onCommit(takePlaceOffTripAction(place.mapId, place.id))}>
+            Remove from trip
+          </Button>
+          <p className="text-xs text-muted">
+            {place.linked.mine ? "It also comes out of the day plan, but stays in your city." : "It also comes out of the day plan, but stays in its owner's city."}
+          </p>
+        </div>
+      ) : null}
     </article>
   );
 }

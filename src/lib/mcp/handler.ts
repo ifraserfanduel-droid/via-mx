@@ -54,8 +54,11 @@ export async function handleMcp(request: Request): Promise<Response> {
   if (!actor) return jsonError(401, "Invalid or revoked access token.");
 
   const server = new McpServer({ name: "via-mx", version: "0.1.0" }, { instructions: VIA_MX_INSTRUCTIONS });
-  const retired = registerViaMxTools(server, actor);
-  if (await asksForToolList(request)) for (const tool of retired) tool.disable();
+  const { retired, needsLinks } = registerViaMxTools(server, actor);
+  if (await asksForToolList(request)) {
+    for (const tool of retired) tool.disable();
+    if (!(await actor.repo.canLinkPlaces())) needsLinks.disable();
+  }
   registerViaMxPrompts(server);
   registerViaMxResources(server);
   const transport = new WebStandardStreamableHTTPServerTransport({

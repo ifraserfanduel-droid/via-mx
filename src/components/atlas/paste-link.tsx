@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { PostPlaces } from "@/components/atlas/post-places";
 import { Button, controlClass } from "@/components/ui";
 import { previewLinkAction, saveImportedLinkAction, type ActionResult } from "@/lib/actions/atlas";
 import type { AtlasBundle, ListRecord, PlaceSearchResult, SourceDraft, SourceType } from "@/lib/domain/types";
@@ -78,6 +79,8 @@ export function PasteLink({
     );
     onClose();
   }
+
+  if (!placeId) return <PostPlaces mapId={mapId} lists={lists} pending={pending} onCommit={onCommit} onClose={onClose} />;
 
   return (
     <form

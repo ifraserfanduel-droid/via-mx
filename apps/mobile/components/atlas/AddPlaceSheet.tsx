@@ -1,5 +1,6 @@
+import { ownLists } from "@via-mx/shared/domain/trip-places";
 import type { AtlasSnapshot } from "@via-mx/shared/domain/types";
-import { useCallback, useState } from "react";
+import { useCallback, useState, useMemo } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 
 import { AppModal } from "@/components/ui/AppModal";
@@ -36,7 +37,8 @@ export function AddPlaceSheet({
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<Awaited<ReturnType<typeof searchPlaces>>>([]);
   const [searching, setSearching] = useState(false);
-  const [listId, setListId] = useState(snapshot.lists[0]?.id ?? "");
+  const lists = useMemo(() => ownLists(snapshot.lists), [snapshot.lists]);
+  const [listId, setListId] = useState(lists[0]?.id ?? "");
   const [error, setError] = useState<string | null>(null);
 
   const runSearch = useCallback(async () => {
@@ -106,7 +108,7 @@ export function AddPlaceSheet({
         ) : null}
         <Text style={[styles.label, { color: theme.lilac, fontFamily: "PixelifySans_600SemiBold" }]}>List</Text>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.listRow}>
-          {snapshot.lists.map((list) => (
+          {lists.map((list) => (
             <Pressable
               key={list.id}
               onPress={() => setListId(list.id)}

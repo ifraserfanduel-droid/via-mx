@@ -146,6 +146,8 @@ export interface MapRecord {
   countryCode: string | null;
   tripBrief: TripBrief;
   planSettings: PlanSettings;
+  /** The one map that holds places you have no city for yet. */
+  isEverywhere?: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -159,6 +161,10 @@ export interface ListRecord {
   id: string;
   mapId: string;
   name: string;
+  /** Set when a trip shows it only for places used from a city. Nothing new can go in it. */
+  linked?: boolean;
+  /** The map it is from, set only when Everywhere shows it beside lists from other maps. */
+  onMap?: string;
   emoji: string;
   color: string;
   description: string | null;
@@ -209,6 +215,12 @@ export interface PlaceRecord {
   /** Parsed from weekdayHours. Null until Plan has read the text. */
   openingPeriods: unknown | null;
   hoursFetchedAt: string | null;
+  /** Set on a trip when the place lives in someone's city. Only its owner can edit it. */
+  linked?: { mine: boolean; shareNotes: boolean };
+  /** Whether people on this map can read your note. Set only when there is a note and someone to show it to. */
+  sharesNotes?: boolean;
+  /** Notes other people on this map chose to show. */
+  othersNotes?: { by: string | null; body: string }[];
   createdAt: string;
   updatedAt: string;
 }
@@ -399,6 +411,8 @@ export interface AtlasSnapshot {
   noteLinks: NoteSourceLink[];
   legs: RouteLegRecord[];
   pendingProposal: PlanProposalRecord | null;
+  /** This trip can use places saved in your cities. */
+  linksPlaces?: boolean;
 }
 
 export interface OwnerStats {
@@ -448,6 +462,9 @@ export interface PlaceSearchResult {
   googleMapsUrl: string | null;
   types: string[];
   primaryType?: string | null;
+  /** The town or city it is in, and its country, when they were asked for. */
+  city?: string | null;
+  country?: string | null;
   servesBeer?: boolean;
   servesWine?: boolean;
   servesBreakfast?: boolean;

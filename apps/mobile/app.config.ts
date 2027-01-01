@@ -35,6 +35,20 @@ const plugins: ExpoConfig["plugins"] = [
       speechRecognitionPermission: "Via-MX turns what you say into text when you dictate a search, a question or a trip.",
     },
   ],
+  [
+    "expo-sharing",
+    {
+      ios: {
+        enabled: true,
+        extensionBundleIdentifier: "com.inactra.viamx.share",
+        appGroupId: "group.com.inactra.viamx",
+        activationRule: { supportsText: true, supportsWebUrlWithMaxCount: 1, supportsImageWithMaxCount: 3 },
+      },
+      android: { enabled: true, singleShareMimeTypes: ["text/plain", "image/*"], multipleShareMimeTypes: ["image/*"] },
+    },
+  ],
+  "./plugins/withShareExtensionName",
+  "./plugins/withAndroidTextReader",
   "./plugins/withAndroidReleaseKeepRules",
   "./plugins/withAndroidUploadSigning",
   [

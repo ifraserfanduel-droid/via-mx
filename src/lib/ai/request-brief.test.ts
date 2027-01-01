@@ -7,7 +7,7 @@ import type { ClientMap } from "@/lib/domain/types";
 import { VIA_MX_AI_GUIDE_MD } from "./guide";
 import { BOOKING_RULE, HOURS_RULE, MENU_RULE, PLACE_NOTE_RULE, REQUEST_RULE, SOURCES_RULE, VEGAN_RULE } from "./planning-rules";
 import { renderPlaybook } from "./playbooks";
-import { pickMap, rulesFor, stillNeeded } from "./request-brief";
+import { mapDigest, pickMap, rulesFor, stillNeeded } from "./request-brief";
 
 const edinburgh = { id: "1", title: "Edinburgh", destination: null };
 const rome = { id: "2", title: "Summer", destination: "Rome" };
@@ -57,4 +57,19 @@ test("a save lists only what is missing", () => {
   assert.deepEqual(stillNeeded(done), []);
   assert.equal(stillNeeded({ ...done, tags: ["restaurant"] }).length, 1);
   assert.equal(stillNeeded({ googlePlaceId: null, icon: null, priceLevel: null, researchNotes: null, tags: ["restaurant"] }).length, 5);
+});
+
+test("saved places come first only when a trip has some nearby", () => {
+  assert.ok(!rulesFor({ ...base, kind: "find" }).includes("use_saved_places"));
+  assert.ok(rulesFor({ ...base, kind: "plan", savedNearby: true }).includes("use_saved_places"));
+});
+
+test("the map summary says which places come from a city, and hides lists nothing can be added to", () => {
+  const item = (id: string, listId: string, extra: object = {}) => ({ id, listId, name: id, googlePlaceId: null, tags: [], visited: false, isFavorite: false, ...extra });
+  const digest = mapDigest({
+    lists: [{ id: "a", name: "Food" }, { id: "linked:bars", name: "Bars" }],
+    places: [item("own", "a"), item("mine", "a", { linked: { mine: true } }), item("theirs", "linked:bars", { linked: { mine: false } })],
+  } as unknown as Parameters<typeof mapDigest>[0]);
+  assert.deepEqual(digest.lists.map((list) => list.list_id), ["a", null]);
+  assert.deepEqual(digest.places.map((place) => place.from_city_of), [undefined, "traveler", "someone else on the trip"]);
 });

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { placeBreakdown, nameCities, placeClusters } from "./saved-cities.ts";
+import { everyPlace, placeBreakdown, nameCities, placeClusters } from "./saved-cities.ts";
 
 const edinburgh = { id: "edi", kind: "hometown" as const, title: "Edinburgh", destination: "Edinburgh", centerLat: 55.95, centerLng: -3.19, tripBrief: {} };
 const italy = {
@@ -40,4 +40,10 @@ test("a map's breakdown counts each place once and leaves out empty kinds", () =
   assert.equal(placeBreakdown([point("restaurant", "bar"), point("restaurant"), point("pub"), point("museum")]), "2 restaurants, 1 bar, 1 other");
   assert.equal(placeBreakdown([point("museum")]), "");
   assert.equal(placeBreakdown([]), "");
+});
+
+test("a city's place used on a trip is not one more saved place, or a new city", () => {
+  const points = [at("edi", 55.95, -3.19), { ...at("ita", 0, 0), linked: true }];
+  assert.equal(everyPlace(points, new Set(["edi", "ita"])).length, 1);
+  assert.deepEqual(placeClusters(maps, points), []);
 });

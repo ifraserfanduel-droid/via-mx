@@ -1,3 +1,4 @@
+import { EVERYWHERE, isCity } from "@via-mx/shared/domain/filing";
 import type { ClientMap } from "@via-mx/shared/domain/types";
 import { BottomSheetScrollView } from "@gorhom/bottom-sheet";
 import { useState } from "react";
@@ -9,7 +10,7 @@ import { todayIso } from "@via-mx/shared/domain/text";
 
 import { regionOf, type CityChoice } from "@/lib/maps/city-choice";
 import { sortTrips, tripStatus, type TripStatus } from "@/lib/maps/map-groups";
-import { placeBreakdown, type PlacePoint, type SavedCity } from "@/lib/maps/saved-cities";
+import { everyPlace, placeBreakdown, type PlacePoint, type SavedCity } from "@/lib/maps/saved-cities";
 import { pixelPress } from "@/lib/ui/pixel-press";
 import { useTheme } from "@/providers/ThemeProvider";
 
@@ -30,6 +31,7 @@ export function MapList({
   savedCities = [],
   onSelectCity,
   onSelect,
+  onOpenEverywhere,
   onUseLocation,
   onAddCity,
   onNewTrip,
@@ -47,6 +49,7 @@ export function MapList({
   savedCities?: SavedCity[];
   onSelectCity: (city: SavedCity) => void;
   onSelect: (mapId: string) => void;
+  onOpenEverywhere: () => void;
   onUseLocation: () => void;
   onAddCity: (city: CityChoice) => void;
   onNewTrip: () => void;
@@ -60,8 +63,9 @@ export function MapList({
   };
   const pointsOn = (mapId: string) => points?.filter((point) => point.mapId === mapId) ?? null;
   const today = todayIso();
+  const ownIds = new Set(maps.filter((map) => (map.accessRole ?? "owner") === "owner").map((map) => map.id));
   const cities = maps
-    .filter((map) => map.kind === "hometown")
+    .filter(isCity)
     .sort((a, b) => Number(b.id === hereId) - Number(a.id === hereId));
   const trips = sortTrips(maps.filter((map) => map.kind === "trip"), today);
 
@@ -69,6 +73,15 @@ export function MapList({
     <View key="cities" style={styles.group}>
       {/* First in the list, so the choices stay above the keyboard. */}
       <CitySearchBox label="Add a city or town" onChoose={onAddCity} />
+      <ListRow
+        icon="map"
+        title="Everywhere"
+        detail="Every place you've saved, on one map"
+        count={points ? everyPlace(points, ownIds).length : null}
+        current={openingId === null && maps.some((map) => map.id === currentId && map.isEverywhere)}
+        opening={isOpening(EVERYWHERE)}
+        onPress={pick(EVERYWHERE, onOpenEverywhere)}
+      />
       {cities.map((map) => (
         <MapRow
           key={map.id}

@@ -1,5 +1,6 @@
+import { ownLists } from "@via-mx/shared/domain/trip-places";
 import type { AtlasSnapshot, PlaceSearchResult } from "@via-mx/shared/domain/types";
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { ScrollView as SwipeRow } from "react-native-gesture-handler";
 
@@ -30,7 +31,8 @@ export function PasteLinkPanel({
   const theme = useTheme();
   const [url, setUrl] = useState("");
   const [note, setNote] = useState("");
-  const [listId, setListId] = useState(snapshot.lists[0]?.id ?? "");
+  const lists = useMemo(() => ownLists(snapshot.lists), [snapshot.lists]);
+  const [listId, setListId] = useState(lists[0]?.id ?? "");
   const [preview, setPreview] = useState<LinkPreview | null>(null);
   const [matches, setMatches] = useState<PlaceSearchResult[]>([]);
   const [reading, setReading] = useState(false);
@@ -136,7 +138,7 @@ export function PasteLinkPanel({
           ) : (
             <>
               <SwipeRow horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.listRow}>
-                {snapshot.lists.map((list) => (
+                {lists.map((list) => (
                   <Pressable
                     key={list.id}
                     onPress={() => setListId(list.id)}

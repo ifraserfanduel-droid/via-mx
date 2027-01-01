@@ -20,6 +20,11 @@ import {
   listVisitedPlaces,
   loadSnapshot,
   markVisited,
+  notesOnPlace,
+  takePlaceOffTrip,
+  savedPlacesForTrip,
+  fileAddedPlaces,
+  addSavedPlacesToTrip,
   removeItineraryStop,
   reorderItineraryStops,
   setMapSharing,
@@ -33,6 +38,7 @@ import {
   upsertTripDay,
   type AddPlaceInput,
 } from "@/lib/domain/service";
+import { linkedPlaces } from "@/lib/domain/trip-places";
 import type { AtlasRepository } from "@/lib/domain/repository";
 import type { ClientMap, PlaceNoteRecord, PlaceRecord, PlaceSearchResult, PlaceSourceRecord, SourceDraft, TasteProfile, TravelMode } from "@/lib/domain/types";
 import { defaultComposition, effectiveComposition } from "@/lib/places/composition";
@@ -93,8 +99,11 @@ function presentPlace(
   const context = mapEmojiContext(map);
   const composition = effectiveComposition(place);
   const pin = localizeComposition(composition, place, context);
+  // Another person's note is never handed over as the traveler's own.
+  const theirs = place.linked && !place.linked.mine;
   return {
     ...place,
+    ...(theirs ? { personalNotes: null, ownersNotes: place.personalNotes } : {}),
     composition: composition
       ? { slices: composition.slices, source: composition.source, note: composition.note ?? null }
       : null,
@@ -168,8 +177,16 @@ async function run(work: () => Promise<unknown>) {
   }
 }
 
+const SAVED_NEARBY_LIMIT = 60;
+
+type SavedPlaceResult = { place: PlaceRecord; isNew: boolean; message?: string };
+
+function usedOnTrips(trips: string[], hint: string) {
+  return { deleted: false, used_on_trips: trips, message: `Nothing was deleted, because these trips use it. Tell the traveler which, and call again with also_from_trips true only if they agree. ${hint}` };
+}
+
 /** Returns the retired tools. They stay callable for assistants that remember an older list, but are left off new lists. */
-export function registerViaMxTools(server: McpServer, actor: ToolActor): RegisteredTool[] {
+export function registerViaMxTools(server: McpServer, actor: ToolActor): { retired: RegisteredTool[]; needsLinks: RegisteredTool } {
   const { repo, userId, provider } = actor;
   const retired: RegisteredTool[] = [];
 
@@ -204,20 +221,26 @@ export function registerViaMxTools(server: McpServer, actor: ToolActor): Registe
   }
 
   /** Saves a place, or adds the new source and note to it when the map already has it. */
-  async function savePlace(input: AddPlaceInput & { sources: SourceDraft[] }) {
+  async function savePlace(input: AddPlaceInput & { sources: SourceDraft[] }): Promise<SavedPlaceResult> {
     const list = input.googlePlaceId ? await repo.getList(input.listId) : null;
-    const saved = list
-      ? (await repo.placesForMap(list.mapId)).find((place) => place.googlePlaceId === input.googlePlaceId)
-      : undefined;
-    if (!saved) return { place: await addPlace(repo, userId, input), isNew: true };
+    const map = list ? await repo.getMapById(list.mapId) : null;
+    const linked = map ? ((await linkedPlaces(repo, map)) ?? []).find((item) => item.place.googlePlaceId === input.googlePlaceId) : undefined;
+    const saved = linked?.place ?? (list ? (await repo.placesForMap(list.mapId)).find((place) => place.googlePlaceId === input.googlePlaceId) : undefined);
+    if (linked && !linked.mine) return { place: linked.place, isNew: false, message: "Someone else on the trip already added this place, so nothing was changed." };
+    if (!saved) {
+      const place = await addPlace(repo, userId, input);
+      const id = (await fileAddedPlaces(repo, userId, place.mapId, [place.id]))[place.id] ?? place.id;
+      if (id === place.id) return { place, isNew: true };
+      return { place: { ...place, id }, isNew: false, message: "The traveler had already saved this place in their city, so the trip now uses that one and your source and note were added to it." };
+    }
     const text = input.researchNotes?.trim();
     await addPlaceSource(repo, userId, saved.id, input.sources, text ? { kind: "research", body: text } : null);
     return { place: saved, isNew: false };
   }
 
-  function presentSaved({ place, isNew }: Awaited<ReturnType<typeof savePlace>>, pinProblem: string | null | undefined) {
+  function presentSaved({ place, isNew, message }: SavedPlaceResult, pinProblem: string | null | undefined) {
     if (!isNew) {
-      return { ...place, already_on_map: true, message: "This place was already on the map, so your source and note were added to it. Nothing was duplicated." };
+      return { ...place, already_on_map: true, message: message ?? "This place was already on the map, so your source and note were added to it. Nothing was duplicated." };
     }
     return { ...place, ...(pinProblem ? { pin_mix_problem: pinProblem } : {}), still_needed: stillNeeded(place) };
   }
@@ -257,6 +280,8 @@ export function registerViaMxTools(server: McpServer, actor: ToolActor): Registe
           input.kind === "find" || input.kind === "log_visit"
             ? suggestTaste((await repo.placesForOwner(userId, { visitedOnly: true })).filter((place) => own.has(place.mapId)), profile.tasteProfile)
             : [];
+        const wantsPlaces = input.kind === "find" || input.kind === "plan";
+        const savedNearby = wantsPlaces && map?.kind === "trip" && map.accessRole !== "viewer" ? await savedPlacesForTrip(repo, userId, map.id) : [];
         const rules = rulesFor({
           kind: input.kind,
           request: input.request,
@@ -265,6 +290,7 @@ export function registerViaMxTools(server: McpServer, actor: ToolActor): Registe
           canEdit: map?.accessRole !== "viewer",
           dietary,
           suggestsTaste: tasteSuggestions.length > 0,
+          savedNearby: savedNearby.length > 0,
         });
         const keptBack = detailsToKeepBack(input.kind, input.request);
         const context = {
@@ -277,6 +303,12 @@ export function registerViaMxTools(server: McpServer, actor: ToolActor): Registe
                   : "They did not say which map. Use the one the request clearly fits, or ask.",
                 maps: maps.map((item) => ({ map_id: item.id, title: item.title, destination: item.destination, kind: item.kind })),
               }),
+          ...(savedNearby.length > 0
+            ? {
+                saved_nearby: savedNearby.slice(0, SAVED_NEARBY_LIMIT).map((place) => ({ place_id: place.id, name: place.name, city: place.city, list: place.list, tags: place.tags, visited: place.visited })),
+                saved_nearby_left_out: Math.max(0, savedNearby.length - SAVED_NEARBY_LIMIT),
+              }
+            : {}),
           home_city: profile.homeCity,
           dietary,
           taste_profile: withoutDetails(profile.tasteProfile, keptBack),
@@ -683,11 +715,18 @@ export function registerViaMxTools(server: McpServer, actor: ToolActor): Registe
     {
       title: "Delete list",
       description: "Delete a list and the places on it, including any itinerary stops that used those places.",
-      inputSchema: { list_id: z.string() },
+      inputSchema: {
+        list_id: z.string(),
+        also_from_trips: z.boolean().optional().describe("Set true only after the traveler agreed to delete city places that their trips use."),
+      },
       annotations: { readOnlyHint: false, destructiveHint: true },
     },
-    async ({ list_id }) =>
+    async ({ list_id, also_from_trips }) =>
       run(async () => {
+        const list = also_from_trips ? null : await repo.getList(list_id);
+        const onList = list ? (await repo.placesForMap(list.mapId)).filter((place) => place.listId === list_id) : [];
+        const trips = await repo.tripsUsingPlaces(onList.map((place) => place.id));
+        if (trips.length > 0) return usedOnTrips(trips, "Some places on this list are in use.");
         await deleteOwnedList(repo, userId, list_id);
         return { deleted: true, list_id };
       }),
@@ -746,9 +785,8 @@ export function registerViaMxTools(server: McpServer, actor: ToolActor): Registe
           throw new Error("Provide place_id or google_place_id.");
         }
         if (input.place_id) {
-          const place = await getOwnedPlace(repo, userId, input.place_id);
-          const map = await repo.getMapById(place.mapId);
-          const [sources, notes] = await Promise.all([repo.sourcesForMap(place.mapId), repo.notesForMap(place.mapId)]);
+          const saved = await getOwnedPlace(repo, userId, input.place_id);
+          const [map, sources, { place, notes }] = await Promise.all([repo.getMapById(saved.mapId), repo.sourcesForMap(saved.mapId), notesOnPlace(repo, userId, saved)]);
           return presentPlace(place, map ?? { centerLat: place.lat, centerLng: place.lng, countryCode: null }, { sources, notes });
         }
         await spendPlaceSearch(userId);
@@ -790,7 +828,8 @@ export function registerViaMxTools(server: McpServer, actor: ToolActor): Registe
         const map = (await listOwnedMaps(repo, userId)).find((item) => item.id === map_id);
         if (!map) throw new Error("Map not found.");
         if (map.accessRole === "viewer") throw new Error("You can view this trip, not edit it.");
-        const outcome = await refreshPlaces(repo, await repo.placesForMap(map_id), {
+        const linked = ((await linkedPlaces(repo, map)) ?? []).filter((item) => item.mine).map((item) => item.place);
+        const outcome = await refreshPlaces(repo, [...(await repo.placesForMap(map_id)), ...linked], {
           limit: 20,
           maxAgeDays: 7,
           lookup: lookupExternalPlace,
@@ -1056,8 +1095,8 @@ export function registerViaMxTools(server: McpServer, actor: ToolActor): Registe
         }
         await note("update_place", place.mapId, `Updated ${place.name}`, { place_id: place.id });
         const map = await repo.getMapById(place.mapId);
-        const [placeSources, placeNotes] = await Promise.all([repo.sourcesForMap(place.mapId), repo.notesForMap(place.mapId)]);
-        return presentPlace(place, map ?? { centerLat: place.lat, centerLng: place.lng, countryCode: null }, { sources: placeSources, notes: placeNotes });
+        const [placeSources, { place: latest, notes: placeNotes }] = await Promise.all([repo.sourcesForMap(place.mapId), notesOnPlace(repo, userId, place)]);
+        return presentPlace(latest, map ?? { centerLat: place.lat, centerLng: place.lng, countryCode: null }, { sources: placeSources, notes: placeNotes });
       }),
   );
 
@@ -1089,17 +1128,56 @@ export function registerViaMxTools(server: McpServer, actor: ToolActor): Registe
       }),
   );
 
+  const useSaved = server.registerTool(
+    "use_saved_places",
+    {
+      title: "Use saved places on a trip",
+      description:
+        "Put places the traveler already saved in their cities onto one of their trips, using the place_id values in saved_nearby from start_request. Nothing is copied: the trip shows the same place, with its notes and visits, and it can go in the day plan.",
+      inputSchema: {
+        map_id: z.string().describe("The trip."),
+        place_ids: z.array(z.string()).min(1).max(50),
+        search_title: searchTitleInput,
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false },
+    },
+    async (input) =>
+      run(async () => {
+        await addSavedPlacesToTrip(repo, userId, input.map_id, input.place_ids);
+        const places = (await loadSnapshot(repo, userId, input.map_id)).places.filter((place) => input.place_ids.includes(place.id));
+        const searchTitle = cleanSearchTitle(input.search_title);
+        // Logged like a search that found saved places, which is what the apps' search filters read.
+        await note("bulk_add_places", input.map_id, `Added ${places.length} saved ${places.length === 1 ? "place" : "places"} to the trip`, {
+          place_ids: [],
+          ...(searchTitle ? { search_title: searchTitle, found_ids: places.map((place) => place.id) } : {}),
+        });
+        return { added: places.map((place) => ({ place_id: place.id, name: place.name })) };
+      }),
+  );
+
   server.registerTool(
     "delete_place",
     {
       title: "Delete place",
-      description: "Remove a saved place and any itinerary stops that reference it.",
-      inputSchema: { place_id: z.string() },
+      description:
+        "Remove a saved place and any itinerary stops that reference it. To take a place off one trip, always pass that trip's map_id: a place that comes from a city then stays saved there.",
+      inputSchema: {
+        place_id: z.string(),
+        map_id: z.string().optional().describe("The trip to take it off."),
+        also_from_trips: z.boolean().optional().describe("Set true only after the traveler agreed to delete a city place that their trips use."),
+      },
       annotations: { readOnlyHint: false, destructiveHint: true },
     },
-    async ({ place_id }) =>
+    async ({ place_id, map_id, also_from_trips }) =>
       run(async () => {
         const place = await getOwnedPlace(repo, userId, place_id);
+        if (map_id && (place.linked || place.mapId !== map_id)) {
+          await takePlaceOffTrip(repo, userId, map_id, place_id);
+          await note("delete_place", map_id, `Took ${place.name} off the trip`, { place_id });
+          return { deleted: false, taken_off_trip: true, place_id, message: "It is off this trip and its day plan. It is still saved in the city it came from." };
+        }
+        const trips = also_from_trips ? [] : await repo.tripsUsingPlaces([place_id]);
+        if (trips.length > 0) return usedOnTrips(trips, "Pass map_id to take it off one trip only.");
         await deleteOwnedPlace(repo, userId, place_id);
         await note("delete_place", place.mapId, `Removed ${place.name}`, { place_id });
         return { deleted: true, place_id };
@@ -1372,16 +1450,16 @@ export function registerViaMxTools(server: McpServer, actor: ToolActor): Registe
     async ({ place_id }) =>
       run(async () => {
         const place = await getOwnedPlace(repo, userId, place_id);
-        const [sources, notes, links] = await Promise.all([
+        const [sources, { notes }, links] = await Promise.all([
           repo.sourcesForMap(place.mapId),
-          repo.notesForMap(place.mapId),
+          notesOnPlace(repo, userId, place),
           repo.noteLinksForMap(place.mapId),
         ]);
         return {
           place_id: place.id,
           sources: sources.filter((source) => source.placeId === place.id),
-          notes: notes.filter((item) => item.placeId === place.id),
-          note_links: links,
+          notes,
+          note_links: links.filter((link) => notes.some((item) => item.id === link.noteId)),
         };
       }),
   ));
@@ -1590,5 +1668,5 @@ export function registerViaMxTools(server: McpServer, actor: ToolActor): Registe
       }),
   ));
 
-  return retired;
+  return { retired, needsLinks: useSaved };
 }

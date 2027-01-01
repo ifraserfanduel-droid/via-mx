@@ -1,3 +1,4 @@
+import { listLabel } from "@via-mx/shared/domain/filing";
 import { type PreferredAi } from "@via-mx/shared/ai/launch";
 import { activeFilterCount, visiblePlaces, type MapFilters, type FilterContext } from "@via-mx/shared/domain/filters";
 import type { AtlasSnapshot, PlaceRecord } from "@via-mx/shared/domain/types";
@@ -48,6 +49,7 @@ export function PlacesTab({
   onAskAi,
   onShare,
   shared,
+  savedNearby,
 }: {
   snapshot: AtlasSnapshot & FilterContext;
   filters: MapFilters;
@@ -62,6 +64,8 @@ export function PlacesTab({
   onShare?: (placeIds: string[], listId?: string) => void;
   /** The versions already shared from this map. */
   shared?: ReactNode;
+  /** Saved places this trip could use. */
+  savedNearby?: ReactNode;
 }) {
   const theme = useTheme();
   const Scroll = BottomSheetScrollView;
@@ -75,6 +79,7 @@ export function PlacesTab({
   const [overrides, setOverrides] = useState<Record<string, boolean>>({});
 
   const shown = visiblePlaces(snapshot, filters);
+  const shareable = shown.filter((place) => !place.linked);
   const filtering = activeFilterCount(filters) > 0;
   const filterSig = filtering
     ? `${filters.listId ?? ""}|${filters.visit}|${filters.dayId ?? ""}|${filters.price ?? ""}|${filters.query}|${filters.onlyNew}|${filters.searches.join(",")}|${filters.tags.join(",")}`
@@ -130,11 +135,12 @@ export function PlacesTab({
         <EmptyFilterAsk mapName={snapshot.map.title} filters={filters} preferredAi={preferredAi ?? null} onAskAi={onAskAi} />
       ) : null}
 
+      {savedNearby}
       <View style={styles.listsHead}>
-        {onShare && shown.length > 0 ? (
-          <Pressable onPress={() => onShare(shown.map((place) => place.id))} accessibilityRole="button" style={[styles.shareButton, { backgroundColor: theme.accent }]}>
+        {onShare && shareable.length > 0 ? (
+          <Pressable onPress={() => onShare(shareable.map((place) => place.id))} accessibilityRole="button" style={[styles.shareButton, { backgroundColor: theme.accent }]}>
             <MenuIcon name="share" color={theme.accentInk} />
-            <Text style={{ color: theme.accentInk, fontFamily: "PixelifySans_600SemiBold", fontSize: 15 }}>{shareLabel(filtering, shown.length)}</Text>
+            <Text style={{ color: theme.accentInk, fontFamily: "PixelifySans_600SemiBold", fontSize: 15 }}>{shareLabel(filtering, shareable.length)}</Text>
           </Pressable>
         ) : (
             <View />
@@ -219,6 +225,7 @@ export function PlacesTab({
       {snapshot.lists.map((list) => {
         const places = shown.filter((place) => place.listId === list.id);
         const total = snapshot.places.filter((place) => place.listId === list.id).length;
+        const ownPlaces = places.filter((place) => !place.linked);
         const open = isOpen(list.id, places.length);
         const dimmed = filtering && places.length === 0;
         return (
@@ -228,12 +235,12 @@ export function PlacesTab({
                 <View style={[styles.colorBar, { backgroundColor: list.color }]} />
                 <StoredIcon value={list.emoji} size={22} />
                 <Text style={{ color: theme.text, fontFamily: "PixelifySans_600SemiBold", flex: 1 }} numberOfLines={1}>
-                  {list.name}
+                  {listLabel(list)}
                 </Text>
                 <Text style={{ color: theme.muted, fontSize: 13 }}>{filtering ? `${places.length}/${total}` : total}</Text>
                 <Text style={{ color: theme.muted, marginLeft: 4 }}>{open ? "▾" : "▸"}</Text>
               </Pressable>
-              {canEdit ? (
+              {canEdit && !list.linked ? (
                 <Pressable onPress={() => setEditingListId(editingListId === list.id ? null : list.id)}>
                   <Text style={{ color: theme.accent, fontSize: 12, fontFamily: "PixelifySans_600SemiBold" }}>Icon</Text>
                 </Pressable>
@@ -249,9 +256,9 @@ export function PlacesTab({
             ) : null}
             {open ? (
               <View style={styles.placeList}>
-                {onShare && places.length > 0 ? (
+                {onShare && ownPlaces.length > 0 ? (
                   <Pressable
-                    onPress={() => onShare(places.map((place) => place.id), list.id)}
+                    onPress={() => onShare(ownPlaces.map((place) => place.id), list.id)}
                     accessibilityRole="button"
                     accessibilityLabel={`Share ${list.name}`}
                     style={styles.headAction}

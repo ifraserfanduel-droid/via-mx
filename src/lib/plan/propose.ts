@@ -6,6 +6,7 @@ import { memberRole } from "@/lib/collab/service";
 import { DEMO_USER_ID } from "@/lib/demo/constants";
 import { DomainError } from "@/lib/domain/errors";
 import type { AtlasRepository } from "@/lib/domain/repository";
+import { fileOnTrip, placesToPlan } from "@/lib/domain/trip-places";
 import type {
   MapRecord,
   PlaceRecord,
@@ -249,13 +250,13 @@ async function saveSuggestion(
   map: MapRecord,
   suggestion: ProposalSuggestion,
 ): Promise<string> {
-  const places = await repo.placesForMap(map.id);
+  const places = await placesToPlan(repo, map);
   const existing = places.find((place) => place.googlePlaceId === suggestion.googlePlaceId);
   if (existing) return existing.id;
-  const { addPlace } = await import("@/lib/domain/service");
+  const { addPlace, createList } = await import("@/lib/domain/service");
   const lists = await repo.listsForMap(map.id);
-  const listId = lists[0]?.id;
-  if (!listId) throw new DomainError("INVALID", "Add a list before accepting a suggested place.");
+  // A trip that only uses places from your cities has no list of its own yet.
+  const listId = lists[0]?.id ?? (await createList(repo, userId, { mapId: map.id, name: "Ideas", emoji: "star", color: "#0F766E" })).id;
   const saved = await addPlace(repo, userId, {
     listId,
     googlePlaceId: suggestion.googlePlaceId,
@@ -271,7 +272,8 @@ async function saveSuggestion(
     primaryType: suggestion.primaryType,
     sources: [{ type: "google", addedVia: "app", title: "Suggested while planning" }],
   });
-  return saved.id;
+  const filed = await fileOnTrip(repo, map, [saved.id]);
+  return filed[saved.id] ?? saved.id;
 }
 
 async function saveProposal(
@@ -329,7 +331,7 @@ interface PlanningBundle {
 
 async function loadPlanning(repo: AtlasRepository, map: MapRecord): Promise<PlanningBundle> {
   const [places, days, stops, lists, sources, people] = await Promise.all([
-    repo.placesForMap(map.id),
+    placesToPlan(repo, map),
     repo.daysForMap(map.id),
     repo.stopsForMap(map.id),
     repo.listsForMap(map.id),

@@ -1,5 +1,5 @@
 import type { AiEventJson, PreferredAi } from "@via-mx/shared/ai/launch";
-import type { PlanProposalRecord, PlanSettings } from "@via-mx/shared/domain/types";
+import type { PlaceSearchResult, PlanProposalRecord, PlanSettings } from "@via-mx/shared/domain/types";
 
 import { webAppOrigin } from "@/lib/env-web";
 import { getSupabase } from "@/lib/supabase";
@@ -47,6 +47,31 @@ export async function commitImportedLink(
   return apiJson<{ ok: boolean }>(`/api/maps/${mapId}/sources/commit`, {
     method: "POST",
     body: JSON.stringify(input),
+  });
+}
+
+export interface FoundPlace {
+  asked: string;
+  place: PlaceSearchResult;
+  sure: boolean;
+  /** A map's id, Everywhere, or a city to start. */
+  saveTo: string;
+}
+
+export async function findPostPlaces(mapId: string | null, text: string) {
+  return apiJson<{ link: string | null; places: FoundPlace[]; choices: { id: string; title: string }[]; note: string | null }>("/api/sources/post", {
+    method: "POST",
+    body: JSON.stringify({ mapId, text }),
+  });
+}
+
+export async function savePostPlaces(
+  mapId: string | null,
+  input: { places: (PlaceSearchResult & { saveTo: string })[]; link: string | null; listId: string | null },
+) {
+  return apiJson<{ saved: number; placeIds: string[]; openMapId: string }>("/api/sources/post", {
+    method: "POST",
+    body: JSON.stringify({ mapId, ...input }),
   });
 }
 

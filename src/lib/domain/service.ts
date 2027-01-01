@@ -1,10 +1,15 @@
 import "server-only";
 
+import { withPersonNotes } from "@via-mx/shared/domain/place-notes";
+import { isLinkedList, savedNearTrip, withTripPlaces, type KeptPlace, type SavedPlace } from "@via-mx/shared/domain/trip-places";
+import { gatherEverywhere } from "@via-mx/shared/domain/filing";
+
 import { randomUUID } from "node:crypto";
 
 import { generateApiKey } from "@/lib/auth/api-key";
 import { collaboratorCounts, memberRole, sharedMapIds, touchSharedMap, writeSharedMap } from "@/lib/collab/service";
 import { DomainError } from "@/lib/domain/errors";
+import { fileOnTrip, linkedPlaces, placesToPlan } from "@/lib/domain/trip-places";
 import type { AtlasRepository, MapPatch } from "@/lib/domain/repository";
 import {
   assertCoord,
@@ -47,6 +52,7 @@ import type {
   MapRecord,
   OwnerStats,
   PlacePhotoRef,
+  PlaceNoteRecord,
   PlaceRecord,
   PlaceSearchResult,
   PublicAtlas,
@@ -70,6 +76,7 @@ export interface CreateMapInput {
   centerLng?: number | null;
   coverEmoji?: string | null;
   tripBrief?: TripBrief | null;
+  isEverywhere?: boolean;
 }
 
 export interface UpdateMapInput {
@@ -154,10 +161,13 @@ function toClientMap(map: MapRecord): ClientMap {
     countryCode: map.countryCode,
     tripBrief: map.tripBrief ?? {},
     planSettings: map.planSettings ?? {},
+    isEverywhere: map.isEverywhere ?? false,
     createdAt: map.createdAt,
     updatedAt: map.updatedAt,
   };
 }
+
+const MOST_LINKED = 200;
 
 type MapAccess = "read" | "edit" | "owner";
 
@@ -181,6 +191,7 @@ async function requireMap(
 }
 
 async function requireList(repo: AtlasRepository, ownerId: string, listId: string, access: MapAccess = "read") {
+  if (isLinkedList(listId)) throw new DomainError("INVALID", "This list only shows places from a city. Create a list with that name on the trip, then use its id.");
   const list = await repo.getList(listId);
   if (!list) throw new DomainError("NOT_FOUND", "List not found.");
   const map = await requireMap(repo, ownerId, list.mapId, access);
@@ -190,8 +201,18 @@ async function requireList(repo: AtlasRepository, ownerId: string, listId: strin
 async function requirePlace(repo: AtlasRepository, ownerId: string, placeId: string, access: MapAccess = "read") {
   const place = await repo.getPlace(placeId);
   if (!place) throw new DomainError("NOT_FOUND", "Place not found.");
-  const map = await requireMap(repo, ownerId, place.mapId, access);
-  return { place, map };
+  try {
+    return { place, map: await requireMap(repo, ownerId, place.mapId, access) };
+  } catch (error) {
+    // Someone else's city stays closed, but one of their places can be on a trip this person is on.
+    const shared = await repo.placeOnSharedTrip(placeId);
+    const map = shared && (await repo.getMapById(shared.place.mapId));
+    if (!shared || !map) throw error;
+    if (access !== "read") {
+      throw new DomainError("FORBIDDEN", "This place belongs to someone else on the trip, so only they can change or delete it. It can be taken off the trip.");
+    }
+    return { place: { ...shared.place, linked: { mine: false, shareNotes: shared.shareNotes } }, map };
+  }
 }
 
 async function requireDay(repo: AtlasRepository, ownerId: string, dayId: string, access: MapAccess = "read") {
@@ -254,7 +275,7 @@ export async function listOwnedMaps(repo: AtlasRepository, ownerId: string): Pro
 }
 
 export async function loadOwnerStats(repo: AtlasRepository, ownerId: string): Promise<OwnerStats> {
-  const maps = await repo.listMaps(ownerId);
+  const maps = (await repo.listMaps(ownerId)).filter((map) => !map.isEverywhere);
   const places = await repo.placesForOwner(ownerId);
   const cities = new Set(
     maps.map((map) => (map.destination?.trim() || map.title.trim()).toLowerCase()).filter(Boolean),
@@ -274,7 +295,31 @@ export async function loadSnapshot(
   mapId: string,
 ): Promise<AtlasSnapshot> {
   const map = await requireMap(repo, ownerId, mapId);
-  return snapshotFor(repo, map);
+  return snapshotFor(repo, map, ownerId);
+}
+
+/** Recorded notes this person may read: research is for everyone, personal is for its writer. */
+function notesFor(notes: PlaceNoteRecord[], userId: string, ownerId: string): PlaceNoteRecord[] {
+  return notes.filter((note) => note.kind === "research" || (note.addedBy ?? ownerId) === userId);
+}
+
+/** What a person sees when they open a map. Everywhere also shows the places on all their other maps. */
+export async function loadView(repo: AtlasRepository, ownerId: string, mapId: string): Promise<AtlasSnapshot> {
+  const snapshot = await loadSnapshot(repo, ownerId, mapId);
+  if (!snapshot.map.isEverywhere) return snapshot;
+  const others = (await repo.listMaps(ownerId)).filter((map) => map.id !== mapId);
+  const personNotes = await repo.personNotes(others.map((map) => map.id), ownerId);
+  const contents = others.map(async (map) => {
+    const [lists, places, sources, notes, noteLinks] = await Promise.all([
+      repo.listsForMap(map.id),
+      repo.placesForMap(map.id),
+      repo.sourcesForMap(map.id),
+      repo.notesForMap(map.id),
+      repo.noteLinksForMap(map.id),
+    ]);
+    return { map: toClientMap(map), lists, places: withPersonNotes(places, personNotes), sources, notes: notesFor(notes, ownerId, map.ownerId), noteLinks };
+  });
+  return gatherEverywhere(snapshot, await Promise.all(contents));
 }
 
 export async function loadBundle(
@@ -283,20 +328,95 @@ export async function loadBundle(
   mapId: string,
 ): Promise<AtlasBundle> {
   const [snapshot, maps, stats] = await Promise.all([
-    loadSnapshot(repo, ownerId, mapId),
+    loadView(repo, ownerId, mapId),
     listOwnedMaps(repo, ownerId),
     loadOwnerStats(repo, ownerId),
   ]);
   return { snapshot, maps, stats };
 }
 
-async function snapshotFor(repo: AtlasRepository, map: MapRecord): Promise<AtlasSnapshot> {
-  const [content, legs, pendingProposal] = await Promise.all([
+async function snapshotFor(repo: AtlasRepository, map: MapRecord, userId: string): Promise<AtlasSnapshot> {
+  const [all, personNotes, legs, pendingProposal, linked] = await Promise.all([
     mapContent(repo, map),
+    repo.personNotes([map.id], userId),
     repo.legsForMap(map.id),
     repo.pendingProposal(map.id),
+    linkedPlaces(repo, map),
   ]);
-  return { ...content, legs, pendingProposal };
+  const content = { ...all, places: withPersonNotes(all.places, personNotes), notes: notesFor(all.notes, userId, map.ownerId) };
+  // Your own linked places keep the links and notes saved with them in your city.
+  const mine = await repo.provenanceForPlaces((linked ?? []).filter((item) => item.mine).map((item) => item.place.id));
+  const sources = [...content.sources, ...mine.sources];
+  // The city is theirs, but someone else who can edit it may have written a note of their own there.
+  const notes = [...content.notes, ...notesFor(mine.notes, userId, userId)];
+  const seen = new Set(notes.map((note) => note.id));
+  const noteLinks = [...content.noteLinks, ...mine.noteLinks].filter((link) => seen.has(link.noteId));
+  return withTripPlaces({ ...content, sources, notes, noteLinks, legs, pendingProposal }, linked);
+}
+
+/** Your saved places near a trip that it doesn't use yet. */
+export async function savedPlacesForTrip(repo: AtlasRepository, ownerId: string, mapId: string): Promise<SavedPlace[]> {
+  const trip = await loadSnapshot(repo, ownerId, mapId);
+  if (!trip.linksPlaces) return [];
+  const cities = (await repo.listMaps(ownerId)).filter((map) => map.kind === "hometown");
+  const contents = cities.map(async (map) => {
+    const [lists, places] = await Promise.all([repo.listsForMap(map.id), repo.placesForMap(map.id)]);
+    return { map: toClientMap(map), lists, places };
+  });
+  return savedNearTrip(trip, await Promise.all(contents));
+}
+
+export async function addSavedPlacesToTrip(repo: AtlasRepository, ownerId: string, mapId: string, placeIds: string[]): Promise<void> {
+  const map = await requireMap(repo, ownerId, mapId, "edit");
+  if (map.kind !== "trip") throw new DomainError("INVALID", "Saved places can only be added to a trip.");
+  const chosen = [...new Set(placeIds)];
+  if (chosen.length === 0 || chosen.length > MOST_LINKED) throw new DomainError("INVALID", `Choose between 1 and ${MOST_LINKED} places.`);
+  await repo.linkPlaces(map.id, chosen);
+  await touchMap(repo, ownerId, map.id);
+}
+
+export async function takePlaceOffTrip(repo: AtlasRepository, ownerId: string, mapId: string, placeId: string): Promise<void> {
+  const map = await requireMap(repo, ownerId, mapId, "edit");
+  if (!(await repo.unlinkPlace(map.id, placeId))) throw new DomainError("NOT_FOUND", "That place is no longer on this trip.");
+  await touchMap(repo, ownerId, map.id);
+}
+
+/** Files places just added to a map, when that map is the person's own trip. */
+export async function fileAddedPlaces(repo: AtlasRepository, ownerId: string, mapId: string, placeIds: string[]) {
+  return fileOnTrip(repo, await requireMap(repo, ownerId, mapId), placeIds);
+}
+
+/** Saves someone else's place from a trip to your own city, or Everywhere if you have none there. */
+export async function keepPlaceFromTrip(repo: AtlasRepository, ownerId: string, mapId: string, placeId: string): Promise<KeptPlace> {
+  const map = await requireMap(repo, ownerId, mapId);
+  return repo.keepTripPlace(map.id, placeId);
+}
+
+export async function shareNotesOnTrip(repo: AtlasRepository, ownerId: string, mapId: string, placeId: string, share: boolean): Promise<void> {
+  const map = await requireMap(repo, ownerId, mapId);
+  if (!(await repo.shareTripNotes(map.id, placeId, share))) throw new DomainError("NOT_FOUND", "That place is no longer on this trip.");
+}
+
+/** Shows or hides your own note to the other people on a map. */
+export async function shareMyNote(repo: AtlasRepository, userId: string, placeId: string, share: boolean): Promise<void> {
+  const { place } = await requirePlace(repo, userId, placeId);
+  const mine = (await repo.personNotes([place.mapId], userId)).find((note) => note.mine && note.placeId === placeId);
+  if (!mine) throw new DomainError("NOT_FOUND", "Write a note first, then you can show it.");
+  await repo.setPersonNote(placeId, userId, mine.body, share);
+}
+
+/** One place with the reader's own note, and the recorded notes they may see. */
+export async function notesOnPlace(repo: AtlasRepository, userId: string, place: PlaceRecord): Promise<{ place: PlaceRecord; notes: PlaceNoteRecord[] }> {
+  const [map, personNotes, notes] = await Promise.all([repo.getMapById(place.mapId), repo.personNotes([place.mapId], userId), repo.notesForMap(place.mapId)]);
+  const seen = notesFor(notes, userId, map?.ownerId ?? userId).filter((note) => note.placeId === place.id);
+  return { place: withPersonNotes([place], personNotes)[0], notes: seen };
+}
+
+/** Saves your note where only you can read it. Gives what still has to be saved on the place by an older database. */
+async function saveOwnNote(repo: AtlasRepository, userId: string, placeId: string, raw: string | null | undefined): Promise<Pick<PlaceRecord, "personalNotes"> | object> {
+  if (raw === undefined) return {};
+  const body = cleanOptionalText(raw, 4000, "Personal notes");
+  return (await repo.setPersonNote(placeId, userId, body)) ? {} : { personalNotes: body };
 }
 
 /** Everything but route legs and the draft plan, which signed-out visitors may not read. */
@@ -328,9 +448,10 @@ async function mapContent(
 export async function loadPublicAtlas(repo: AtlasRepository, slug: string): Promise<PublicAtlas | null> {
   const map = await repo.getMapBySlug(slug);
   if (!map?.isPublic) return null;
-  const snapshot = await mapContent(repo, map);
-  const places =
-    map.shareScope === "visited" ? snapshot.places.filter((place) => place.visited) : snapshot.places;
+  const [content, linked] = await Promise.all([mapContent(repo, map), linkedPlaces(repo, map)]);
+  const snapshot = withTripPlaces(content, linked);
+  const shown = map.shareScope === "visited" ? snapshot.places.filter((place) => place.visited) : snapshot.places;
+  const places = shown.map((place) => ({ ...place, personalNotes: null }));
   const visibleIds = new Set(places.map((place) => place.id));
   const listIds = new Set(places.map((place) => place.listId));
   return {
@@ -354,7 +475,7 @@ export async function loadPublicAtlas(repo: AtlasRepository, slug: string): Prom
             }
           : source,
       ),
-    notes: snapshot.notes.filter((note) => visibleIds.has(note.placeId)),
+    notes: snapshot.notes.filter((note) => note.kind === "research" && visibleIds.has(note.placeId)),
     noteLinks: snapshot.noteLinks,
   };
 }
@@ -400,6 +521,7 @@ export async function createMap(
     countryCode: countryFromLatLng(lat, lng),
     tripBrief: input.tripBrief ?? {},
     planSettings: {},
+    isEverywhere: input.isEverywhere ?? false,
     createdAt: stamp,
     updatedAt: stamp,
   };
@@ -661,7 +783,7 @@ export async function addPlace(
       },
     );
   }
-  if (map.centerLat === 0 && map.centerLng === 0) {
+  if (!map.isEverywhere && map.centerLat === 0 && map.centerLng === 0) {
     const moved = await repo.patchMap(ownerId, map.id, {
       centerLat: lat,
       centerLng: lng,
@@ -708,10 +830,11 @@ export async function addSuggestedPlaces(
   }
   const existing = await repo.placesForMap(map.id);
   const saved = new Set(existing.map((place) => place.name.toLowerCase()));
+  const added: string[] = [];
   for (const item of items) {
     const name = item.name.trim();
     if (!name || saved.has(name.toLowerCase())) continue;
-    await addPlace(repo, ownerId, {
+    const place = await addPlace(repo, ownerId, {
       listId: sights.id,
       name,
       lat: item.lat,
@@ -724,8 +847,10 @@ export async function addSuggestedPlaces(
       icon: item.icon,
       tags: item.tags,
     });
+    added.push(place.id);
     saved.add(name.toLowerCase());
   }
+  await fileOnTrip(repo, map, added);
 }
 
 export async function updatePlace(
@@ -747,17 +872,19 @@ export async function updatePlace(
     input.researchNotes === undefined
       ? place.researchNotes
       : cleanOptionalText(input.researchNotes, 4000, "Research notes");
+  const before = input.personalNotes === undefined ? place.personalNotes : (await notesOnPlace(repo, ownerId, place)).place.personalNotes;
   const personalNotes =
     input.personalNotes === undefined
       ? place.personalNotes
       : cleanOptionalText(input.personalNotes, 4000, "Personal notes");
+  const savedNote = await saveOwnNote(repo, ownerId, placeId, input.personalNotes);
   const submitted = input.tags === undefined ? place.tags : input.tags;
   const updated = await repo.patchPlace(placeId, {
     listId,
     name: input.name == null ? place.name : requireText(input.name, 120, "Place name"),
     address: input.address === undefined ? place.address : cleanOptionalText(input.address, 200, "Address"),
     researchNotes,
-    personalNotes,
+    ...savedNote,
     icon: input.icon === undefined ? place.icon : normalizeIcon(input.icon),
     tags: mergePlaceTags(
       [
@@ -792,9 +919,9 @@ export async function updatePlace(
   });
   if (!updated) throw new DomainError("NOT_FOUND", "Place not found.");
   await syncColumnNote(repo, place, ownerId, "research", place.researchNotes, researchNotes);
-  await syncColumnNote(repo, place, ownerId, "personal", place.personalNotes, personalNotes);
+  await syncColumnNote(repo, place, ownerId, "personal", before, personalNotes);
   await touchMap(repo, ownerId, place.mapId);
-  return updated;
+  return { ...updated, personalNotes };
 }
 
 async function syncColumnNote(
@@ -930,10 +1057,7 @@ export async function markVisited(
   const updated = await repo.patchPlace(place.id, {
     visited: input.visited,
     visitedOn,
-    personalNotes:
-      input.personalNotes === undefined
-        ? place.personalNotes
-        : cleanOptionalText(input.personalNotes, 4000, "Personal notes"),
+    ...(await saveOwnNote(repo, ownerId, place.id, input.personalNotes)),
     isFavorite: input.isFavorite === undefined ? place.isFavorite : input.isFavorite,
     updatedAt: nowIso(),
   });
@@ -1075,8 +1199,8 @@ export async function addItineraryStop(
   },
 ) {
   const { day, map } = await requireDay(repo, ownerId, input.dayId, "edit");
-  const { place } = await requirePlace(repo, ownerId, input.placeId);
-  if (place.mapId !== map.id) throw new DomainError("INVALID", "That place is not on this map.");
+  const place = (await placesToPlan(repo, map)).find((item) => item.id === input.placeId);
+  if (!place) throw new DomainError("INVALID", "That place is not on this map.");
   const stops = (await repo.stopsForMap(map.id))
     .filter((stop) => stop.dayId === day.id)
     .sort((a, b) => a.sortOrder - b.sortOrder);
@@ -1226,7 +1350,8 @@ export async function saveImportedLink(
   },
 ) {
   const map = await requireMap(repo, ownerId, input.mapId, "edit");
-  const places = await repo.placesForMap(map.id);
+  const linked = (await linkedPlaces(repo, map)) ?? [];
+  const places = [...(await repo.placesForMap(map.id)), ...linked.filter((item) => item.mine).map((item) => item.place)];
   const named = input.name?.trim() ?? "";
   const existing =
     (input.placeId ? places.find((place) => place.id === input.placeId) : null) ??
@@ -1252,7 +1377,8 @@ export async function saveImportedLink(
     sources: [input.source],
     personalNotes: note?.body,
   });
-  return { place, addedSource: false as const };
+  const filed = await fileOnTrip(repo, map, [place.id]);
+  return { place: { ...place, id: filed[place.id] ?? place.id }, addedSource: false as const };
 }
 
 export async function getDayRouteUrl(

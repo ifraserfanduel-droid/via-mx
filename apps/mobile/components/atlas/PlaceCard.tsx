@@ -1,4 +1,6 @@
+import { notesTitle } from "@via-mx/shared/domain/place-notes";
 import { formatReviewCount, googlePlaceUrl, hoursForToday, priceLabel, todayIso } from "@via-mx/shared/domain/text";
+import { keptText, usedOnTripsText } from "@via-mx/shared/domain/trip-places";
 import type {
   AtlasSnapshot,
   ItineraryStopRecord,
@@ -12,7 +14,7 @@ import type {
 import { mapEmojiContext } from "@via-mx/shared/places/locale";
 import { tagLabel } from "@via-mx/shared/places/taxonomy";
 import { useState } from "react";
-import { Alert, Linking, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Alert, Linking, Pressable, StyleSheet, Switch, Text, TextInput, View } from "react-native";
 import { ScrollView } from "react-native-gesture-handler";
 
 import { CompositionEditor } from "@/components/atlas/CompositionEditor";
@@ -22,6 +24,8 @@ import { PinIconPicker, PricePicker, TagPicker } from "@/components/atlas/PlaceA
 import { PlacePhotos } from "@/components/atlas/PlacePhotos";
 import { PlaceMenu } from "@/components/atlas/PlaceMenu";
 import { PlacePin } from "@/components/atlas/PlacePin";
+import { tripsUsing } from "@/lib/atlas/load-atlas";
+import { keepTripPlace } from "@/lib/atlas/writes";
 import { notesForPlace } from "@/lib/sources/notes-for-place";
 import { isBookingSource, linksForPlace } from "@/lib/sources/place-links";
 import { isMenuNote, isMenuSource, menuForPlace, servesFood } from "@/lib/sources/place-menu";
@@ -49,6 +53,9 @@ export function PlaceCard({
   onSaveNote,
   onPasteCommitted,
   onFindMenu,
+  onShareNotes,
+  onShareMyNote,
+  canKeep = false,
   snapshot,
 }: {
   place: PlaceRecord;
@@ -75,6 +82,11 @@ export function PlaceCard({
   onDeletePlace?: () => void;
   onPasteCommitted?: () => void;
   onFindMenu?: () => void;
+  onShareNotes?: (share: boolean) => void;
+  /** Set when other people are on this map and you have a note they could read. */
+  onShareMyNote?: (share: boolean) => void;
+  /** Someone else's place on a trip, which this person could save to their own city. */
+  canKeep?: boolean;
   snapshot?: AtlasSnapshot;
   onAddToDay?: (dayId: string) => void;
   onSaveNote?: (body: string) => void;
@@ -90,6 +102,8 @@ export function PlaceCard({
   const [dayId, setDayId] = useState(days[0]?.id ?? "");
   const [pickersOpen, setPickersOpen] = useState(false);
   const [pasting, setPasting] = useState(false);
+  const [kept, setKept] = useState<string | null>(null);
+  const [keeping, setKeeping] = useState(false);
   const [tab, setTab] = useState<"details" | "menu">("details");
 
   const hours = hoursForToday(place.weekdayHours);
@@ -114,6 +128,25 @@ export function PlaceCard({
     Alert.alert("Add again?", "That place is already on this day. Add it again?", [
       { text: "Cancel", style: "cancel" },
       { text: "Add", onPress: () => onAddToDay?.(day) },
+    ]);
+  }
+
+  async function keep() {
+    setKeeping(true);
+    try {
+      setKept(keptText(place.name, await keepTripPlace(place.mapId, place.id)));
+    } catch (error) {
+      setKept(error instanceof Error ? error.message : "Could not keep this place.");
+    } finally {
+      setKeeping(false);
+    }
+  }
+
+  async function confirmRemove() {
+    const warning = place.linked ? null : usedOnTripsText(await tripsUsing({ placeId: place.id }), "place");
+    Alert.alert(place.linked ? "Remove from trip?" : "Remove place?", [removeText(place), warning].filter(Boolean).join(" "), [
+      { text: "Cancel", style: "cancel" },
+      { text: "Remove", style: "destructive", onPress: onDeletePlace },
     ]);
   }
 
@@ -375,24 +408,73 @@ export function PlaceCard({
       {onSaveComposition ? (
         <CompositionEditor place={place} map={map} busy={busy} onSave={onSaveComposition} />
       ) : null}
+      {place.linked?.mine === false && place.personalNotes ? (
+        <View style={styles.section}>
+          <Text style={[styles.sectionLabel, { color: theme.text, fontFamily: "PixelifySans_600SemiBold" }]}>Their notes</Text>
+          <Text style={{ color: theme.text, fontFamily: "System", fontSize: 14, lineHeight: 20 }}>{place.personalNotes}</Text>
+        </View>
+      ) : null}
+      {(place.othersNotes ?? []).map((note) => (
+        <View key={`${note.by}:${note.body}`} style={styles.section}>
+          <Text style={[styles.sectionLabel, { color: theme.text, fontFamily: "PixelifySans_600SemiBold" }]}>{notesTitle(note.by)}</Text>
+          <Text style={{ color: theme.text, fontFamily: "System", fontSize: 14, lineHeight: 20 }}>{note.body}</Text>
+        </View>
+      ))}
+      {onShareMyNote ? (
+        <View style={styles.shareNotes}>
+          <Text style={{ color: theme.text, flex: 1, fontFamily: "System", fontSize: 14 }}>Show your notes to people on this map</Text>
+          <Switch
+            value={place.sharesNotes ?? false}
+            onValueChange={onShareMyNote}
+            disabled={busy}
+            trackColor={{ true: theme.accent }}
+            accessibilityLabel="Show your notes to people on this map"
+          />
+        </View>
+      ) : null}
+      {onShareNotes ? (
+        <View style={styles.shareNotes}>
+          <Text style={{ color: theme.text, flex: 1, fontFamily: "System", fontSize: 14 }}>Show your notes to people on this trip</Text>
+          <Switch
+            value={place.linked?.shareNotes ?? false}
+            onValueChange={onShareNotes}
+            disabled={busy}
+            trackColor={{ true: theme.accent }}
+            accessibilityLabel="Show your notes to people on this trip"
+          />
+        </View>
+      ) : null}
+      {canKeep ? (
+        <View style={styles.section}>
+          <Pressable
+            disabled={busy || keeping}
+            onPress={() => void keep()}
+            style={[styles.actionBtn, { borderColor: theme.accent, opacity: busy || keeping ? 0.5 : 1 }]}
+            accessibilityRole="button"
+          >
+            <Text style={{ color: theme.text, fontFamily: "PixelifySans_600SemiBold" }}>Keep in my city</Text>
+          </Pressable>
+          {kept ? <Text accessibilityLiveRegion="polite" style={{ color: theme.text, fontFamily: "System", fontSize: 14 }}>{kept}</Text> : null}
+        </View>
+      ) : null}
       {onDeletePlace ? (
         <Pressable
           disabled={busy}
-          onPress={() =>
-            Alert.alert("Remove place?", `Remove ${place.name} from this map?`, [
-              { text: "Cancel", style: "cancel" },
-              { text: "Remove", style: "destructive", onPress: onDeletePlace },
-            ])
-          }
+          onPress={() => void confirmRemove()}
           style={{ marginTop: 8, opacity: busy ? 0.5 : 1 }}
         >
-          <Text style={{ color: theme.rose, fontFamily: "PixelifySans_600SemiBold" }}>Remove place</Text>
+          <Text style={{ color: theme.rose, fontFamily: "PixelifySans_600SemiBold" }}>{place.linked ? "Remove from trip" : "Remove place"}</Text>
         </Pressable>
       ) : null}
       </>
       )}
     </View>
   );
+}
+
+function removeText(place: PlaceRecord): string {
+  if (!place.linked) return `Remove ${place.name} from this map?`;
+  return `${place.name} also comes out of the day plan, but stays in ${place.linked.mine ? "your" : "its owner's"} city.`;
 }
 
 /** One of the row of links under the rating. They share one line, so text shrinks before it wraps. */
@@ -450,6 +532,7 @@ const styles = StyleSheet.create({
   noteCard: { borderRadius: 2, paddingHorizontal: 12, paddingVertical: 8 },
   section: { gap: 8, marginTop: 4 },
   sectionLabel: { fontSize: 14 },
+  shareNotes: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 44 },
   notesInput: { borderWidth: 2, borderRadius: 2, padding: 12, minHeight: 72, fontFamily: "System", textAlignVertical: "top" },
   dateInput: { borderWidth: 2, borderRadius: 2, paddingHorizontal: 12, paddingVertical: 10, fontFamily: "System" },
   dayRow: { gap: 8 },

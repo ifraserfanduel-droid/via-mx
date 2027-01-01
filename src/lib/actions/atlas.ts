@@ -1,5 +1,6 @@
 "use server";
 
+import type { KeptPlace, SavedPlace } from "@via-mx/shared/domain/trip-places";
 import { redirect } from "next/navigation";
 
 import { acceptedTerms } from "@via-mx/shared/profile/setup";
@@ -29,6 +30,14 @@ import {
   loadBundle,
   loadOwnerStats,
   loadSnapshot,
+  loadView,
+  addSavedPlacesToTrip,
+  savedPlacesForTrip,
+  takePlaceOffTrip,
+  fileAddedPlaces,
+  keepPlaceFromTrip,
+  shareMyNote,
+  shareNotesOnTrip,
   markVisited,
   removeItineraryStop,
   reorderItineraryStops,
@@ -42,6 +51,8 @@ import {
   type CreateMapInput,
 } from "@/lib/domain/service";
 import type { AtlasBundle, AtlasSnapshot, PlanSettings, SourceDraft, TravelMode } from "@/lib/domain/types";
+import type { PlaceToSave } from "@/lib/sources/post";
+import { listDeletedPlaces, restorePlace, type DeletedPlace } from "@/lib/deleted/service";
 import { allowBackgroundCall, spendPlaceSearch } from "@/lib/places/allowance";
 import { loadProfile, preferredMapId } from "@/lib/profile/service";
 import { googleMapId, mapsBrowserKey, missingEnv } from "@/lib/env";
@@ -85,7 +96,7 @@ export async function loadBoot(): Promise<BootPayload> {
   const stats = await loadOwnerStats(actor.repo, actor.userId);
   const profile = await loadProfile(actor);
   const openingId = preferredMapId(maps);
-  const snapshot = openingId ? await loadSnapshot(actor.repo, actor.userId, openingId) : null;
+  const snapshot = openingId ? await loadView(actor.repo, actor.userId, openingId) : null;
   return {
     mode: actor.mode,
     email: actor.email,
@@ -103,7 +114,7 @@ export async function loadBoot(): Promise<BootPayload> {
 }
 
 export async function loadMapAction(mapId: string): Promise<ActionResult<AtlasSnapshot>> {
-  return act((actor) => loadSnapshot(actor.repo, actor.userId, mapId));
+  return act((actor) => loadView(actor.repo, actor.userId, mapId));
 }
 
 export async function createMapAction(input: CreateMapInput): Promise<ActionResult<AtlasBundle>> {
@@ -139,8 +150,9 @@ export async function deleteMapAction(mapId: string): Promise<ActionResult<Atlas
     await deleteOwnedMap(actor.repo, actor.userId, mapId);
     const maps = await listOwnedMaps(actor.repo, actor.userId);
     const stats = await loadOwnerStats(actor.repo, actor.userId);
-    if (!maps[0]) return null;
-    const snapshot = await loadSnapshot(actor.repo, actor.userId, maps[0].id);
+    const next = preferredMapId(maps);
+    if (!next) return null;
+    const snapshot = await loadView(actor.repo, actor.userId, next);
     return { snapshot, maps, stats };
   });
 }
@@ -207,7 +219,8 @@ export async function autocompletePlacesAction(input: { input: string; lat?: num
 
 export async function addPlaceAction(mapId: string, input: AddPlaceInput): Promise<ActionResult<AtlasBundle>> {
   return act(async (actor) => {
-    await addPlace(actor.repo, actor.userId, input);
+    const place = await addPlace(actor.repo, actor.userId, input);
+    await fileAddedPlaces(actor.repo, actor.userId, mapId, [place.id]);
     return bundle(actor, mapId);
   });
 }
@@ -236,6 +249,58 @@ export async function updatePlaceAction(
 export async function deletePlaceAction(mapId: string, placeId: string): Promise<ActionResult<AtlasBundle>> {
   return act(async (actor) => {
     await deleteOwnedPlace(actor.repo, actor.userId, placeId);
+    return bundle(actor, mapId);
+  });
+}
+
+export async function savedPlacesForTripAction(mapId: string): Promise<ActionResult<SavedPlace[]>> {
+  return act((actor) => savedPlacesForTrip(actor.repo, actor.userId, mapId));
+}
+
+export async function addSavedPlacesAction(mapId: string, placeIds: string[]): Promise<ActionResult<AtlasBundle>> {
+  return act(async (actor) => {
+    await addSavedPlacesToTrip(actor.repo, actor.userId, mapId, placeIds);
+    return bundle(actor, mapId);
+  });
+}
+
+export async function takePlaceOffTripAction(mapId: string, placeId: string): Promise<ActionResult<AtlasBundle>> {
+  return act(async (actor) => {
+    await takePlaceOffTrip(actor.repo, actor.userId, mapId, placeId);
+    return bundle(actor, mapId);
+  });
+}
+
+export async function keepPlaceAction(mapId: string, placeId: string): Promise<ActionResult<KeptPlace>> {
+  return act((actor) => keepPlaceFromTrip(actor.repo, actor.userId, mapId, placeId));
+}
+
+export async function shareNotesOnTripAction(mapId: string, placeId: string, share: boolean): Promise<ActionResult<AtlasBundle>> {
+  return act(async (actor) => {
+    await shareNotesOnTrip(actor.repo, actor.userId, mapId, placeId, share);
+    return bundle(actor, mapId);
+  });
+}
+
+export async function shareMyNoteAction(mapId: string, placeId: string, share: boolean): Promise<ActionResult<AtlasBundle>> {
+  return act(async (actor) => {
+    await shareMyNote(actor.repo, actor.userId, placeId, share);
+    return bundle(actor, mapId);
+  });
+}
+
+/** Which trips would lose something if this place, or this whole map, were deleted. */
+export async function tripsUsingAction(target: { placeId: string } | { mapId: string }): Promise<ActionResult<string[]>> {
+  return act((actor) => actor.repo.tripsUsing(target));
+}
+
+export async function listDeletedPlacesAction(mapId: string): Promise<ActionResult<DeletedPlace[]>> {
+  return act((actor) => listDeletedPlaces(actor, mapId));
+}
+
+export async function restorePlaceAction(mapId: string, placeId: string): Promise<ActionResult<AtlasBundle>> {
+  return act(async (actor) => {
+    await restorePlace(actor, placeId);
     return bundle(actor, mapId);
   });
 }
@@ -397,6 +462,29 @@ export async function previewLinkAction(url: string) {
   return act(async (actor) => {
     const { previewImportedLink } = await import("@/lib/sources/import");
     return previewImportedLink(url, actor.userId);
+  });
+}
+
+/** Opens the world map of everything saved, making it the first time. */
+export async function openEverywhereAction(): Promise<ActionResult<AtlasBundle>> {
+  return act(async (actor) => {
+    const { ensureEverywhere } = await import("@/lib/everywhere/service");
+    return bundle(actor, await ensureEverywhere(actor));
+  });
+}
+
+export async function findPostPlacesAction(mapId: string, text: string) {
+  return act(async (actor) => {
+    const { findPostPlaces } = await import("@/lib/sources/post");
+    return findPostPlaces(actor, mapId, text.slice(0, 8000));
+  });
+}
+
+export async function savePostPlacesAction(mapId: string, input: { places: PlaceToSave[]; link: string | null; listId: string | null }) {
+  return act(async (actor) => {
+    const { savePostPlaces } = await import("@/lib/sources/post");
+    const saved = await savePostPlaces(actor, mapId, input);
+    return bundle(actor, saved.openMapId);
   });
 }
 

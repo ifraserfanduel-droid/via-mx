@@ -26,16 +26,25 @@ const EMPTY: {
   note?: string | null;
 } = { title: null, authorName: null, thumbnailUrl: null, snippet: null, siteName: null };
 
+const POST_NOT_READ = "The link is saved, but the post is not read. Paste its caption, or type the place name.";
+
 export async function previewLink(raw: string): Promise<LinkPreview> {
   const canonical = canonicalSourceUrl(raw);
   if (!canonical) {
     throw new Error("Paste a link that starts with http:// or https://.");
   }
+  const given = classifyLink(canonical);
+  // Their terms do not allow apps to read posts automatically, so only the link is kept.
+  if (given === "tiktok" || given === "instagram") {
+    return { ...EMPTY, url: canonical, finalUrl: canonical, type: given, note: POST_NOT_READ };
+  }
   const landed = await follow(canonical);
   const type = classifyLink(landed.finalUrl);
   const meta =
-    type === "youtube" || type === "tiktok" || type === "instagram"
-      ? await oembed(type, landed.finalUrl)
+    type === "youtube"
+      ? await oembed(landed.finalUrl)
+      : type === "tiktok" || type === "instagram"
+        ? { ...EMPTY, note: POST_NOT_READ }
       : type === "x" || type === "reddit" || type === "google"
         ? { ...EMPTY, note: "The link is saved. The post text is not read." }
         : await pageMeta(landed.html, landed.finalUrl);
@@ -58,16 +67,8 @@ async function follow(url: string): Promise<{ finalUrl: string; html: string }> 
   return { finalUrl: canonicalSourceUrl(page.url) ?? url, html: page.body.slice(0, 80_000) };
 }
 
-async function oembed(
-  type: "youtube" | "tiktok" | "instagram",
-  url: string,
-): Promise<typeof EMPTY & { note?: string | null }> {
-  const endpoint =
-    type === "youtube"
-      ? `https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(url)}`
-      : type === "tiktok"
-        ? `https://www.tiktok.com/oembed?url=${encodeURIComponent(url)}`
-        : `https://graph.facebook.com/v21.0/instagram_oembed?omitscript=true&url=${encodeURIComponent(url)}`;
+async function oembed(url: string): Promise<typeof EMPTY & { note?: string | null }> {
+  const endpoint = `https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(url)}`;
   try {
     const response = await fetch(endpoint, { signal: AbortSignal.timeout(5000) });
     if (!response.ok) {

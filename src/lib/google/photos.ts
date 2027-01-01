@@ -10,7 +10,9 @@ import { createSupabaseRepository } from "@/lib/supabase/repository";
 const PHOTO_WIDTH = 800;
 const memory = new Map<string, PlacePhotoRef[]>();
 
-export async function placePhotos(repo: AtlasRepository, place: PlaceRecord): Promise<PlacePhotoRef[]> {
+export type PhotoPlace = Pick<PlaceRecord, "id" | "photoRefs" | "googlePlaceId">;
+
+export async function placePhotos(repo: AtlasRepository, place: PhotoPlace): Promise<PlacePhotoRef[]> {
   if (Array.isArray(place.photoRefs)) return place.photoRefs.slice(0, 5);
   const cached = memory.get(place.id);
   if (cached) return cached;

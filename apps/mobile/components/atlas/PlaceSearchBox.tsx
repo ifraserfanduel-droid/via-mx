@@ -16,6 +16,7 @@ export function PlaceSearchBox({
   onSelect,
   onChoose,
   onActive,
+  savedOnly = false,
 }: {
   center: { lat: number; lng: number };
   places: readonly PlaceRecord[];
@@ -24,7 +25,10 @@ export function PlaceSearchBox({
   onChoose: (placeId: string) => void;
   /** On while someone is searching, so the page can make room above the keyboard. */
   onActive: (active: boolean) => void;
+  /** On for Everywhere, where new places are filed by city instead of added here. */
+  savedOnly?: boolean;
 }) {
+  const label = savedOnly ? "Search your places" : "Search or add a place";
   const theme = useTheme();
   const [query, setQuery] = useState("");
   const [hits, setHits] = useState<Awaited<ReturnType<typeof autocompletePlaces>>>([]);
@@ -52,7 +56,7 @@ export function PlaceSearchBox({
 
   useEffect(() => {
     const text = query.trim();
-    if (text.length < 2) return;
+    if (savedOnly || text.length < 2) return;
     let cancel = false;
     const timer = setTimeout(() => {
       void autocompletePlaces({ input: text, lat: center.lat || undefined, lng: center.lng || undefined })
@@ -71,7 +75,7 @@ export function PlaceSearchBox({
       cancel = true;
       clearTimeout(timer);
     };
-  }, [query, center.lat, center.lng]);
+  }, [query, center.lat, center.lng, savedOnly]);
 
   return (
     <View style={styles.wrap}>
@@ -85,9 +89,9 @@ export function PlaceSearchBox({
             setError(null);
           }
         }}
-        placeholder="Search or add a place"
+        placeholder={label}
         placeholderTextColor={theme.muted}
-        accessibilityLabel="Search or add a place"
+        accessibilityLabel={label}
         onFocus={open}
         style={[styles.input, { color: theme.text, borderColor: theme.hairline, fontFamily: "System" }]}
       />

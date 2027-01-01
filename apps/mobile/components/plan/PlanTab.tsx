@@ -1,3 +1,4 @@
+import { ownLists } from "@via-mx/shared/domain/trip-places";
 import type {
   AtlasSnapshot,
   ItineraryStopRecord,
@@ -22,7 +23,7 @@ import {
 // Sideways rows need this one: the plain ScrollView loses their swipes to the bottom sheet on Android.
 import { ScrollView as SwipeRow } from "react-native-gesture-handler";
 
-import { PasteLinkPanel } from "@/components/atlas/PasteLinkPanel";
+import { PostPlaces } from "@/components/atlas/PostPlaces";
 import { modeLabel } from "@/lib/plan/estimate";
 import { legFor } from "@/lib/plan/leg";
 import { scheduleDay } from "@/lib/plan/schedule";
@@ -252,7 +253,7 @@ export function PlanTab({
       )}
 
       {pasting && canEdit ? (
-        <PasteLinkPanel snapshot={snapshot} busy={busy || planBusy} onDone={() => { setPasting(false); onReload(); }} />
+        <PostPlaces mapId={snapshot.map.id} lists={ownLists(snapshot.lists)} onSaved={() => { setPasting(false); onReload(); }} />
       ) : null}
 
       {planBusy ? <ActivityIndicator color={theme.accent} /> : null}

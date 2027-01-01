@@ -5,9 +5,13 @@
   "exports": {
     ".": "./src/index.ts",
     "./profile/setup": "./src/profile/setup.ts",
+    "./sources/post-places": "./src/sources/post-places.ts",
     "./domain/types": "./src/domain/types.ts",
     "./domain/filters": "./src/domain/filters.ts",
     "./domain/searches": "./src/domain/searches.ts",
+    "./domain/filing": "./src/domain/filing.ts",
+    "./domain/place-notes": "./src/domain/place-notes.ts",
+    "./domain/trip-places": "./src/domain/trip-places.ts",
     "./domain/shares": "./src/domain/shares.ts",
     "./domain/wheel": "./src/domain/wheel.ts",
     "./domain/new-places": "./src/domain/new-places.ts",

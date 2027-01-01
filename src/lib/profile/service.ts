@@ -2,11 +2,13 @@ import "server-only";
 
 import { randomUUID } from "node:crypto";
 
+import { isCity } from "@via-mx/shared/domain/filing";
+
 import type { Actor } from "@/lib/auth/context";
 import { readDemoProfile, withDemoDb, writeDemoProfile } from "@/lib/demo/file-repo";
 import { DomainError } from "@/lib/domain/errors";
 import { addPlace, createList, createMap, loadBundle, saveMapRoute } from "@/lib/domain/service";
-import type { AtlasBundle, DiscoverMap, MapRecord, TasteProfile, TripBrief, TripPoint, TripStop, TripType, UserProfile } from "@/lib/domain/types";
+import type { AtlasBundle, ClientMap, DiscoverMap, MapRecord, TasteProfile, TripBrief, TripPoint, TripStop, TripType, UserProfile } from "@/lib/domain/types";
 import { geocodeQuery } from "@/lib/google/places";
 import { isSupabaseConfigured } from "@/lib/env";
 import { emptyProfile, normalizeProfile, normalizeTaste, normalizeTripBrief, TRIP_TYPES } from "@/lib/profile/model";
@@ -190,7 +192,7 @@ function sameCity(value: string | null, city: string): boolean {
 async function ensureHometown(actor: Actor, city: string): Promise<string> {
   const maps = await actor.repo.listMaps(actor.userId);
   const existing = maps.find(
-    (map) => map.kind === "hometown" && (sameCity(map.destination, city) || sameCity(map.title, city)),
+    (map) => isCity(map) && (sameCity(map.destination, city) || sameCity(map.title, city)),
   );
   if (existing) return existing.id;
   const created = await createMap(actor.repo, actor.userId, {
@@ -479,6 +481,6 @@ export async function mergeUserTaste(userId: string, patch: Partial<TasteProfile
   return saveProfileForUser(userId, next);
 }
 
-export function preferredMapId(maps: { id: string; kind: string }[]): string | null {
-  return maps.find((map) => map.kind === "hometown")?.id ?? maps[0]?.id ?? null;
+export function preferredMapId(maps: (Pick<ClientMap, "id" | "kind"> & { isEverywhere?: boolean })[]): string | null {
+  return (maps.find(isCity) ?? maps.find((map) => !map.isEverywhere) ?? maps[0])?.id ?? null;
 }

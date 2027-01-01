@@ -25,3 +25,5 @@ export const PLACE_NOTE_RULE = `In research_notes, say why the place fits, what 
 export const REFRESH_RULE = `When the traveler asks whether saved places are still open or up to date, call \`check_saved_places\`. Report closures and changed hours, and offer to remove a closed place. Never remove it without being asked.`;
 
 export const TASTE_SUGGESTION_RULE = `After you have answered, offer the taste_suggestions in one short sentence, such as "You have been to three pubs you liked. Shall I add pubs to your taste profile?" Call update_user_profile with if_yes only after they agree, or with if_no when they say no. If they ignore it, do nothing.`;
+
+export const SAVED_FIRST_RULE = `\`saved_nearby\` lists places the traveler already saved in their own cities near this trip, and the trip does not use them yet. Check them before you search. If any fit the request, put those on the trip with \`use_saved_places\`, then search only for what is still missing, and say which picks they had already saved. Leave out ones that do not fit, and ones tagged permanently-closed.`;

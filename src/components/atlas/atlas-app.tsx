@@ -1,6 +1,8 @@
 "use client";
 
+import { canKeep, ownLists, usedOnTripsText } from "@via-mx/shared/domain/trip-places";
 import { suggestShareTitle, type MapShare, type ShareDraft } from "@via-mx/shared/domain/shares";
+import { EVERYWHERE, isCity } from "@via-mx/shared/domain/filing";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 
 import { AskAi } from "@/components/atlas/ask-ai";
@@ -18,11 +20,15 @@ import { PersonCard } from "@/components/map/person-pin";
 import { initials } from "@/lib/collab/model";
 import { AddFromMap, type MapPick } from "@/components/atlas/add-from-map";
 import { PlaceCard } from "@/components/atlas/place-card";
+import { DeletedDialog } from "@/components/atlas/deleted-dialog";
+import { ImportDialog } from "@/components/atlas/import-dialog";
+import { PostPlaces } from "@/components/atlas/post-places";
 import { PlaceSearchBox } from "@/components/atlas/place-search-box";
 import { MyShares } from "@/components/atlas/my-shares";
 import { PlacesPanel } from "@/components/atlas/places-panel";
 import { ShareDialog } from "@/components/atlas/share-dialog";
 import { PlanPanel } from "@/components/atlas/plan-panel";
+import { SavedNearby, SavedPlacesDialog, useSavedNearby } from "@/components/atlas/saved-places";
 import { TodayPanel } from "@/components/atlas/today-panel";
 import { TasteSurvey } from "@/components/atlas/taste-survey";
 import { EditRoute, TripSurvey } from "@/components/atlas/trip-survey";
@@ -40,7 +46,9 @@ import {
   addPlaceSourceAction,
   createListAction,
   createMapAction,
+  openEverywhereAction,
   deleteMapAction,
+  tripsUsingAction,
   loadMapAction,
   lookupPlaceAction,
   nearbyPlaceAction,
@@ -63,9 +71,12 @@ import { suggestedIcon } from "@/lib/places/composition";
 import type { MapPlaceFocus } from "@/lib/maps/focus";
 import { hasTripRoute, routable, routePoints, type MapRoute } from "@/lib/trips/route";
 
-type Dialog = "share" | "connect" | "account" | "new" | null;
+type Dialog = "share" | "connect" | "account" | "new" | "post" | "import" | "deleted" | "saved" | null;
 type Tab = "places" | "days" | "plan" | "today" | "visited";
 type AtlasView = "local" | "trips" | "discover";
+
+/** Off until the import has been tried with a real Google Takeout file. */
+const SHOWS_IMPORT = false;
 
 export function AtlasApp({
   boot,
@@ -124,6 +135,7 @@ export function AtlasApp({
   const [activityTick, setActivityTick] = useState(0);
   const [askOpen, setAskOpen] = useState(false);
   const activeMapId = snapshot?.map.id ?? null;
+  const everywhereOpen = snapshot?.map.isEverywhere ?? false;
   const collab = useTripCollab(activeMapId);
   const [personId, setPersonId] = useState<string | null>(null);
   const authors = Object.fromEntries(collab.members.map((member) => [member.userId, member.displayName]));
@@ -160,7 +172,8 @@ export function AtlasApp({
     };
     window.addEventListener("focus", onFocus);
     document.addEventListener("visibilitychange", onVisible);
-    const timer = window.setInterval(() => void refreshMap(), 15000);
+    // Everywhere reads every map you have, so it waits until you come back to the page.
+    const timer = everywhereOpen ? undefined : window.setInterval(() => void refreshMap(), 15000);
     const stop = subscribeMapChanges(activeMapId, () => void refreshMap());
     return () => {
       cancel = true;
@@ -169,7 +182,7 @@ export function AtlasApp({
       window.removeEventListener("focus", onFocus);
       document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [activeMapId]);
+  }, [activeMapId, everywhereOpen]);
 
   function apply(data: AtlasBundle, selectId?: string) {
     setSnapshot(data.snapshot);
@@ -199,7 +212,17 @@ export function AtlasApp({
     });
   }
 
+  function openEverywhere() {
+    setFilters(emptyFilters);
+    setTab("places");
+    setSelectedId(null);
+    setView("local");
+    commit(openEverywhereAction());
+  }
+
   function openMap(mapId: string) {
+    if (mapId === EVERYWHERE) return openEverywhere();
+    setDialog((open) => (open === "saved" ? null : open));
     setRouteFocus("all");
     setIdeasOpen(false);
     setHandoffMapId(null);
@@ -394,7 +417,10 @@ export function AtlasApp({
     });
   }
 
-  const canAdd = snapshot != null && snapshot.map.accessRole !== "viewer";
+  const canEdit = snapshot != null && snapshot.map.accessRole !== "viewer";
+  // On the world map a place is added from a post or an import, which put it on the right city.
+  const canAdd = canEdit && !snapshot.map.isEverywhere;
+  const nearby = useSavedNearby(snapshot, canAdd);
   const savedPick =
     snapshot && pick?.status === "ready" ? matchSavedPlace(snapshot.places, pick.place) : null;
   const mapPois = useMemo(() => {
@@ -522,7 +548,7 @@ export function AtlasApp({
             onView={(next) => {
               setView(next);
               if (next === "local") {
-                const home = maps.find((map) => map.kind === "hometown");
+                const home = maps.find(isCity);
                 if (home && snapshot?.map.id !== home.id) openMap(home.id);
               }
             }}
@@ -542,9 +568,10 @@ export function AtlasApp({
             onOpenMap={openMap}
             onCommit={commit}
             onDialog={setDialog}
-            onShare={collab.role === "owner" ? startShare : undefined}
+            onShare={collab.role === "owner" && !everywhereOpen ? startShare : undefined}
             onEditShare={editShare}
             sharesKey={sharesKey}
+            nearbyCount={nearby?.places.length ?? 0}
             onEditRoute={() => setRouteOpen(true)}
             onShowOnMap={showOnMap}
             viewer={viewer}
@@ -614,7 +641,7 @@ export function AtlasApp({
               >
                 {initials(boot.displayName || "You")}
               </button>
-              {snapshot ? <PeopleButton floating members={collab.members} onClick={() => setDialog("share")} /> : null}
+              {snapshot && !everywhereOpen ? <PeopleButton floating members={collab.members} onClick={() => setDialog("share")} /> : null}
             </div>
           </div>
           {snapshot && tripRoute && view !== "discover" ? (
@@ -649,7 +676,7 @@ export function AtlasApp({
                     <div data-sheet-title className="border-b border-line px-4 pb-2">
                       {snapshot ? (
                         <p className="text-xs font-semibold uppercase tracking-wide text-lilac">
-                          {snapshot.map.kind === "trip" ? "Trip" : "City guide"}
+                          {snapshot.map.isEverywhere ? "All your maps" : snapshot.map.kind === "trip" ? "Trip" : "City guide"}
                           {snapshot.map.destination ? ` · ${snapshot.map.destination}` : ""}
                         </p>
                       ) : null}
@@ -685,7 +712,7 @@ export function AtlasApp({
                 onView={(next) => {
                   setView(next);
                   if (next === "local") {
-                    const home = maps.find((map) => map.kind === "hometown");
+                    const home = maps.find(isCity);
                     if (home && snapshot?.map.id !== home.id) openMap(home.id);
                   }
                 }}
@@ -705,9 +732,10 @@ export function AtlasApp({
                 onOpenMap={openMap}
                 onCommit={commit}
                 onDialog={setDialog}
-                onShare={collab.role === "owner" ? startShare : undefined}
+                onShare={collab.role === "owner" && !everywhereOpen ? startShare : undefined}
                 onEditShare={editShare}
                 sharesKey={sharesKey}
+            nearbyCount={nearby?.places.length ?? 0}
                 onEditRoute={() => setRouteOpen(true)}
                 onShowOnMap={showOnMap}
                 viewer={viewer}
@@ -756,8 +784,8 @@ export function AtlasApp({
           key={sharing.draft.id ?? "new"}
           start={sharing.draft}
           updatedAt={sharing.updatedAt}
-          places={snapshot.places}
-          lists={snapshot.lists}
+          places={snapshot.places.filter((place) => !place.linked)}
+          lists={ownLists(snapshot.lists)}
           onClose={() => setSharing(null)}
           onChanged={() => setSharesKey((key) => key + 1)}
         />
@@ -783,6 +811,18 @@ export function AtlasApp({
           onCommit={commit}
         />
       ) : null}
+      {dialog === "post" && snapshot ? (
+        <Modal title="Add from a post" onClose={() => setDialog(null)}>
+          <PostPlaces inDialog mapId={snapshot.map.id} lists={ownLists(snapshot.lists)} pending={pending} onCommit={commit} onClose={() => setDialog(null)} />
+        </Modal>
+      ) : null}
+      {dialog === "import" && snapshot ? (
+        <ImportDialog maps={maps.filter((map) => map.accessRole !== "viewer")} openMapId={snapshot.map.id} onChanged={openMap} onClose={() => setDialog(null)} />
+      ) : null}
+      {dialog === "saved" && nearby && nearby.places.length > 0 && !tripOpen ? (
+        <SavedPlacesDialog key={nearby.tripId} tripId={nearby.tripId} places={nearby.places} pending={pending} onCommit={commit} onClose={() => setDialog(null)} />
+      ) : null}
+      {dialog === "deleted" && snapshot ? <DeletedDialog mapId={snapshot.map.id} onCommit={commit} onClose={() => setDialog(null)} /> : null}
       {dialog === "connect" ? (
         <ConnectDialog
           demoKey={boot.demoKey}
@@ -797,7 +837,7 @@ export function AtlasApp({
       ) : null}
       {tasteOpen ? (
         <TasteSurvey
-          initialCity={maps.find((map) => map.kind === "hometown")?.destination || maps.find((map) => map.kind === "hometown")?.title || ""}
+          initialCity={maps.find(isCity)?.destination || maps.find(isCity)?.title || ""}
           profile={profile}
           mode={tasteMode}
           accountMode={boot.mode}
@@ -823,6 +863,7 @@ export function AtlasApp({
             setIdeasOpen(false);
             setHandoffMapId(bundle.snapshot.map.id);
             setTripOpen(false);
+            setDialog("saved");
           }}
         />
       ) : null}
@@ -916,6 +957,7 @@ function Journal({
   onShare,
   onEditShare,
   sharesKey,
+  nearbyCount,
   onEditRoute,
   onShowOnMap,
   viewer,
@@ -957,6 +999,8 @@ function Journal({
   onShare?: (placeIds: string[], listId?: string) => void;
   onEditShare: (share: MapShare) => void;
   sharesKey: number;
+  /** How many saved places this trip could use. */
+  nearbyCount: number;
   onEditRoute: () => void;
   onShowOnMap: (placeId: string) => void;
   viewer: { lat: number; lng: number } | null;
@@ -1006,7 +1050,7 @@ function Journal({
           <div className="min-w-0 flex-1">
             {compact ? null : snapshot ? (
               <p className="text-xs font-semibold uppercase tracking-wide text-lilac">
-                {snapshot.map.kind === "trip" ? "Trip" : "City guide"}
+                {snapshot.map.isEverywhere ? "All your maps" : snapshot.map.kind === "trip" ? "Trip" : "City guide"}
                 {snapshot.map.destination ? ` · ${snapshot.map.destination}` : ""}
               </p>
             ) : null}
@@ -1035,21 +1079,22 @@ function Journal({
                       Edit route
                     </button>
                   ) : null}
-                  <button
-                    type="button"
-                    className="text-sm text-danger"
-                    onClick={() => {
-                      if (!window.confirm(`Delete ${snapshot.map.title}?`)) return;
-                      onCommit(deleteMapAction(snapshot.map.id));
-                    }}
-                  >
-                    Delete map
-                  </button>
+                  {snapshot.map.isEverywhere ? null : (
+                    <button
+                      type="button"
+                      className="text-sm text-danger"
+                      onClick={() => {
+                        void confirmDeleteMap(snapshot.map).then((sure) => sure && onCommit(deleteMapAction(snapshot.map.id)));
+                      }}
+                    >
+                      Delete map
+                    </button>
+                  )}
                 </div>
               </>
             ) : null}
           </div>
-          {compact || !snapshot ? null : <PeopleButton members={members} className="h-11" onClick={() => onDialog("share")} />}
+          {compact || !snapshot || snapshot.map.isEverywhere ? null : <PeopleButton members={members} className="h-11" onClick={() => onDialog("share")} />}
         </div>
       </header>
       {canAdd && snapshot && view !== "discover" && onChoosePlace && !pick ? (
@@ -1097,7 +1142,7 @@ function Journal({
         <AddFromMap
           key={pick.status === "ready" ? pick.place.googlePlaceId : pick.status}
           pick={pick}
-          lists={snapshot.lists}
+          lists={ownLists(snapshot.lists)}
           saved={savedPick}
           canAdd={canAdd}
           pending={pending}
@@ -1123,6 +1168,7 @@ function Journal({
             days={snapshot.days}
             stops={snapshot.stops}
             lists={snapshot.lists}
+            canKeep={canKeep(snapshot, selected, members.find((member) => member.isYou)?.userId ?? null)}
           />
         </div>
       ) : (
@@ -1141,6 +1187,7 @@ function Journal({
             <TabButton active={tab === "visited"} onClick={() => onTab("visited")}>Visited</TabButton>
           </div>
           <div ref={scroller} className={compact ? "" : "min-h-0 flex-1 overflow-y-auto"}>
+            {nearbyCount > 0 && (tab === "places" || tab === "plan") ? <SavedNearby count={nearbyCount} onOpen={() => onDialog("saved")} /> : null}
             {tab === "places" ? (
               <PlacesPanel
                 snapshot={snapshot}
@@ -1150,6 +1197,9 @@ function Journal({
                 onSelect={onSelect}
                 onCommit={onCommit}
                 onShare={onShare}
+                onAddPost={canAdd || snapshot.map.isEverywhere ? () => onDialog("post") : undefined}
+                onImport={SHOWS_IMPORT && (canAdd || snapshot.map.isEverywhere) ? () => onDialog("import") : undefined}
+                onDeleted={canAdd || snapshot.map.isEverywhere ? () => onDialog("deleted") : undefined}
                 shared={onShare ? <MyShares key={sharesKey} mapId={snapshot.map.id} mapTitle={snapshot.map.title} onEdit={onEditShare} /> : null}
                 authors={authors}
               />
@@ -1195,7 +1245,7 @@ function MapSwitcher({
   onNewTrip: () => void;
 }) {
   const [open, setOpen] = useState(false);
-  const guides = maps.filter((map) => map.kind !== "trip");
+  const guides = maps.filter(isCity);
   const trips = maps.filter((map) => map.kind === "trip");
 
   function pick(id: string) {
@@ -1241,6 +1291,13 @@ function MapSwitcher({
                 Close
               </button>
             </div>
+            <button type="button" data-everywhere className="flex w-full items-center gap-2 rounded-xl px-2 py-2.5 text-left hover:bg-paper" onClick={() => pick(EVERYWHERE)}>
+              <StoredIcon value="map" size={18} />
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-medium">Everywhere</span>
+                <span className="block text-xs text-muted">Every place you&apos;ve saved, on one map</span>
+              </span>
+            </button>
             <MapSwitchGroup label="Maps" maps={guides} currentId={currentId} onPick={pick} />
             <MapSwitchGroup label="Trips" maps={trips} currentId={currentId} onPick={pick} />
             <div className="mt-3 grid grid-cols-2 gap-2 border-t border-line pt-3">
@@ -1400,6 +1457,12 @@ function matchSavedPlace(places: PlaceRecord[], place: PlaceSearchResult): Place
     if (byId) return byId;
   }
   return places.find((item) => item.name === place.name && metersBetween(item, place) < 40) ?? null;
+}
+
+async function confirmDeleteMap(map: { id: string; title: string }): Promise<boolean> {
+  const trips = await tripsUsingAction({ mapId: map.id });
+  const warning = trips.ok ? usedOnTripsText(trips.data, "map") : null;
+  return window.confirm([`Delete ${map.title}?`, warning].filter(Boolean).join(" "));
 }
 
 function newestMatch(places: PlaceRecord[], place: PlaceSearchResult, googlePlaceId: string | null): PlaceRecord | null {

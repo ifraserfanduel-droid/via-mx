@@ -640,6 +640,7 @@ export function toSearchResult(place: DemoPlace): PlaceSearchResult {
     phone: null,
     googleMapsUrl: null,
     types: place.tags,
+    city: place.city.charAt(0).toUpperCase() + place.city.slice(1),
     source: "demo",
   };
 }

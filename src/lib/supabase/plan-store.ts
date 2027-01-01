@@ -28,7 +28,7 @@ function text(value: unknown): string | null {
 const SOURCE_TYPES: SourceType[] = ["google", "x", "reddit", "instagram", "tiktok", "youtube", "blog", "friend", "ai_client"];
 const VIAS: SourceVia[] = ["app", "paste_link", "mcp", "discovery", "import"];
 
-function sourceFromRow(row: Row): PlaceSourceRecord {
+export function sourceFromRow(row: Row): PlaceSourceRecord {
   const type = text(row.source_type);
   const via = text(row.added_via);
   return {
@@ -53,7 +53,7 @@ function sourceFromRow(row: Row): PlaceSourceRecord {
   };
 }
 
-function noteFromRow(row: Row): PlaceNoteRecord {
+export function noteFromRow(row: Row): PlaceNoteRecord {
   return {
     id: String(row.id),
     placeId: String(row.place_id),

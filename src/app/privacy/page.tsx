@@ -31,6 +31,10 @@ export default function Page() {
         </li>
         <li>The version of the terms you agreed to and when.</li>
         <li>
+          Sharing a post: when you share a screenshot with Via-MX, your phone reads the words in it. The picture stays on
+          your phone. Only the words are sent to us, to find the places, and we do not keep them.
+        </li>
+        <li>
           Dictation: if you use the microphone button in the app, Apple or Google turns your speech into text. Via-MX gets
           the text only, never the recording.
         </li>
@@ -70,7 +74,8 @@ export default function Page() {
         We keep your data while you have an account. You can delete your account in the app or on the website, under your
         profile. This removes your account, profile and every map you host, including for people you shared them with.
         Places you added to someone else&apos;s trip stay on that trip without your name attached. Copies in routine
-        backups expire on their normal schedule.
+        backups expire on their normal schedule. A single place you delete is kept for 30 days so it can be put back,
+        then removed.
       </p>
 
       <h2>Your rights</h2>

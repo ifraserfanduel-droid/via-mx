@@ -1,3 +1,4 @@
+import { listLabel } from "@via-mx/shared/domain/filing";
 import React, { useState, type ReactNode } from "react";
 import { matchIconKey } from "@via-mx/shared/icons/catalog";
 import { FILTER_TAGS, TAG_GROUPS, type TagGroup } from "@via-mx/shared/places/filter-tags";
@@ -80,7 +81,7 @@ export function FilterSheet({
                     active={filters.listId === list.id}
                     onPress={() => onChange({ ...filters, listId: filters.listId === list.id ? null : list.id })}
                   >
-                    <StoredIcon value={list.emoji} size={16} /> {list.name}
+                    <StoredIcon value={list.emoji} size={16} /> {listLabel(list)}
                   </TagLink>
                 ))}
               </Section>

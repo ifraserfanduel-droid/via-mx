@@ -1,4 +1,7 @@
+import type { PersonNote } from "@via-mx/shared/domain/place-notes";
+import type { KeptPlace, LinkedTripPlace } from "@via-mx/shared/domain/trip-places";
 import type {
+  AtlasSnapshot,
   ApiKeyPublic,
   ItineraryStopRecord,
   ListRecord,
@@ -44,6 +47,30 @@ export interface AtlasRepository {
   insertPlace(place: PlaceRecord): Promise<void>;
   patchPlace(placeId: string, patch: PlacePatch): Promise<PlaceRecord | null>;
   deletePlace(placeId: string): Promise<boolean>;
+
+  /** Places a trip uses from people's cities. Null when the database can't link places yet. */
+  linkedPlaces(mapId: string): Promise<LinkedTripPlace[] | null>;
+  linkPlaces(mapId: string, placeIds: string[]): Promise<void>;
+  unlinkPlace(mapId: string, placeId: string): Promise<boolean>;
+  /** Files places the trip's owner just added in their city. Gives each place's id afterwards. */
+  fileTripPlaces(mapId: string, placeIds: string[]): Promise<Record<string, string>>;
+  keepTripPlace(mapId: string, placeId: string): Promise<KeptPlace>;
+  shareTripNotes(mapId: string, placeId: string, share: boolean): Promise<boolean>;
+  /** The title of a trip for each use of a place, or of any place on a map. */
+  /** Whether this server can put city places on trips. */
+  canLinkPlaces(): Promise<boolean>;
+  /** A place from someone's city, as the reader sees it on a trip they share. Only needed where the database rules don't apply. */
+  placeOnSharedTrip(placeId: string): Promise<LinkedTripPlace | null>;
+  /** Titles of the trips that use any of your own places. */
+  tripsUsingPlaces(placeIds: string[]): Promise<string[]>;
+  tripsUsing(target: { placeId: string } | { mapId: string }): Promise<string[]>;
+  /** What is needed to show photos of a place seen on a trip. */
+  tripPlacePhotos(placeId: string): Promise<Pick<PlaceRecord, "googlePlaceId" | "photoRefs"> | null>;
+  /** Your notes on these maps, and ones shown to you. Empty when the database still keeps notes on the place. */
+  personNotes(mapIds: string[], userId: string): Promise<PersonNote[]>;
+  /** Saves your own note. False when the database still keeps notes on the place. */
+  setPersonNote(placeId: string, userId: string, body: string | null, shared?: boolean): Promise<boolean>;
+  provenanceForPlaces(placeIds: string[]): Promise<Pick<AtlasSnapshot, "sources" | "notes" | "noteLinks">>;
 
   daysForMap(mapId: string): Promise<TripDayRecord[]>;
   getDay(dayId: string): Promise<TripDayRecord | null>;

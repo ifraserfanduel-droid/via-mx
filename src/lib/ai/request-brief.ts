@@ -1,3 +1,4 @@
+import { isLinkedList } from "@via-mx/shared/domain/trip-places";
 import { inferSourceGuidedIntent, INTENT_SPECS, normalizeCityHintKey, sourceGuidanceFor } from "@via-mx/shared/ai/source-guided-ask";
 import { servesFood } from "@via-mx/shared/places/serves-food";
 
@@ -11,6 +12,7 @@ import {
   PLACE_NOTE_RULE,
   REFRESH_RULE,
   REQUEST_RULE,
+  SAVED_FIRST_RULE,
   SEARCH_TITLE_RULE,
   SOURCES_RULE,
   TASTE_SUGGESTION_RULE,
@@ -26,13 +28,14 @@ export type RequestKind = (typeof REQUEST_KINDS)[number];
 
 const PLACE_LIMIT = 200;
 
-type MapName = Pick<ClientMap, "id" | "title" | "destination">;
+type MapName = Pick<ClientMap, "id" | "title" | "destination"> & { isEverywhere?: boolean };
 
 /** The map a request is about. A name that matches nothing is never swapped for another map. */
 export function pickMap<T extends MapName>(maps: readonly T[], wanted: { id?: string; name?: string }): T | null {
   if (wanted.id) return maps.find((map) => map.id === wanted.id) ?? null;
   const name = wanted.name?.trim().toLowerCase();
-  if (!name) return maps.length === 1 ? maps[0] : null;
+  const usual = maps.filter((map) => !map.isEverywhere);
+  if (!name) return usual.length === 1 ? usual[0] : null;
   const titled = maps.filter((map) => map.title.trim().toLowerCase() === name);
   const found = titled.length > 0 ? titled : maps.filter((map) => map.destination?.trim().toLowerCase() === name);
   return found.length === 1 ? found[0] : null;
@@ -55,6 +58,7 @@ export function rulesFor(input: {
   canEdit: boolean;
   dietary: readonly string[];
   suggestsTaste?: boolean;
+  savedNearby?: boolean;
 }): string {
   const adds = input.kind === "find" || input.kind === "plan" || input.kind === "edit";
   const rules = [
@@ -74,6 +78,7 @@ export function rulesFor(input: {
       `If one of these playbooks matches the request, call get_playbook with its slug and follow it: ${listPlaybookSummaries().map((item) => `${item.slug} (${item.title})`).join(", ")}.`,
     );
   }
+  if (input.savedNearby) rules.push(SAVED_FIRST_RULE);
   if (adds || input.kind === "log_visit") {
     rules.push(
       "Call search_places before you add a place, and pass its googlePlaceId. Use an existing list when one fits. Every place and note needs sources, or provenance own_knowledge or friend_tip. If you found nothing better, the place's googleMapsUrl counts as a source of type google; say in the note that only Google backs it. When a save returns still_needed, finish those items before you reply.",
@@ -102,7 +107,7 @@ export function mapDigest(snapshot: Pick<AtlasSnapshot, "lists" | "places">) {
   const listNames = new Map(snapshot.lists.map((list) => [list.id, list.name]));
   return {
     lists: snapshot.lists.map((list) => ({
-      list_id: list.id,
+      list_id: isLinkedList(list.id) ? null : list.id,
       name: list.name,
       places: snapshot.places.filter((place) => place.listId === list.id).length,
     })),
@@ -116,6 +121,7 @@ export function mapDigest(snapshot: Pick<AtlasSnapshot, "lists" | "places">) {
       tags: place.tags,
       visited: place.visited,
       favorite: place.isFavorite,
+      ...(place.linked ? { from_city_of: place.linked.mine ? "traveler" : "someone else on the trip" } : {}),
     })),
   };
 }

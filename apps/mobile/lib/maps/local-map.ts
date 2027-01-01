@@ -1,13 +1,11 @@
+import { isCity, kmBetween, SAME_CITY_KM, type Point } from "@via-mx/shared/domain/filing";
 import type { ClientMap } from "@via-mx/shared/domain/types";
 
 import { sortTrips } from "./map-groups";
 
 export type CurrentPlace = { lat: number; lng: number; city: string | null };
-type PickableMap = Pick<ClientMap, "id" | "kind" | "title" | "destination" | "centerLat" | "centerLng"> &
+type PickableMap = Pick<ClientMap, "id" | "kind" | "title" | "destination" | "centerLat" | "centerLng" | "isEverywhere"> &
   Partial<Pick<ClientMap, "startDate" | "endDate">>;
-
-export const SAME_CITY_KM = 30;
-const EARTH_RADIUS_KM = 6371;
 
 /** PostgREST filter: the database also lets everyone read public maps, which are not yours. */
 export function ownMapsFilter(userId: string, sharedMapIds: string[]): string {
@@ -21,16 +19,6 @@ export function coarsePoint(here: CurrentPlace): { lat: number; lng: number } {
   return { lat: round(here.lat), lng: round(here.lng) };
 }
 
-type Point = { lat: number; lng: number };
-
-export function kmBetween(from: Point, to: Point): number {
-  const rad = (degrees: number) => (degrees * Math.PI) / 180;
-  const a =
-    Math.sin(rad(to.lat - from.lat) / 2) ** 2 +
-    Math.cos(rad(from.lat)) * Math.cos(rad(to.lat)) * Math.sin(rad(to.lng - from.lng) / 2) ** 2;
-  return 2 * EARTH_RADIUS_KM * Math.asin(Math.sqrt(a));
-}
-
 function distanceKm(from: Point, map: PickableMap): number {
   if (!map.centerLat && !map.centerLng) return Number.POSITIVE_INFINITY;
   return kmBetween(from, { lat: map.centerLat, lng: map.centerLng });
@@ -38,7 +26,7 @@ function distanceKm(from: Point, map: PickableMap): number {
 
 /** The local map for where the person is standing, if they have one. */
 export function localMapAt(maps: PickableMap[], here: CurrentPlace): string | null {
-  const local = maps.filter((map) => map.kind === "hometown");
+  const local = maps.filter(isCity);
   const nearest = [...local].sort((a, b) => distanceKm(here, a) - distanceKm(here, b))[0];
   if (nearest && distanceKm(here, nearest) <= SAME_CITY_KM) return nearest.id;
   const city = here.city?.trim().toLowerCase();
@@ -47,7 +35,7 @@ export function localMapAt(maps: PickableMap[], here: CurrentPlace): string | nu
 }
 
 export function pickLocalMapId(maps: PickableMap[], here: CurrentPlace | null, lastId: string | null): string | null {
-  const local = maps.filter((map) => map.kind === "hometown");
+  const local = maps.filter(isCity);
   const found = here ? localMapAt(local, here) : null;
   return found ?? local.find((map) => map.id === lastId)?.id ?? local[0]?.id ?? null;
 }

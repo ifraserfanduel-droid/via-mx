@@ -175,18 +175,22 @@ export function Onboarding({
         ) : null}
 
         {error ? <p className="text-sm text-danger" role="alert">{error}</p> : null}
-        <button type="submit" disabled={pending || locating || !city.trim() || !agreed} className="h-12 w-full bg-accent font-semibold text-accent-ink disabled:cursor-not-allowed disabled:opacity-50">
-          {pending ? "One moment…" : last ? "Open my map" : "Next"}
-        </button>
-        <div className="flex justify-between">
+        <div className="sticky bottom-0 flex gap-3 bg-card py-3">
+          {step > 0 && !last ? (
+            <button type="button" data-open-map-now disabled={pending} onClick={() => void next(true)} className="h-12 flex-1 border border-accent font-semibold text-accent disabled:cursor-not-allowed disabled:opacity-50">
+              Open my map now
+            </button>
+          ) : null}
+          <button type="submit" disabled={pending || locating || !city.trim() || !agreed} className="h-12 flex-1 bg-accent font-semibold text-accent-ink disabled:cursor-not-allowed disabled:opacity-50">
+            {pending ? "One moment…" : last ? "Open my map" : "Next"}
+          </button>
+        </div>
+        <div>
           {step === 0 ? (
             <Button variant="ghost" disabled={pending} onClick={() => void signOutAction()}>Sign out</Button>
           ) : (
             <Button variant="ghost" disabled={pending} onClick={() => setStep(step - 1)}>Back</Button>
           )}
-          {step > 0 && !last ? (
-            <Button variant="ghost" disabled={pending} onClick={() => void next(true)}>Skip to my map</Button>
-          ) : null}
         </div>
       </form>
     </main>

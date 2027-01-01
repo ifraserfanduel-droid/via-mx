@@ -37,6 +37,7 @@ function Navigation() {
       <Stack.Screen name="auth/callback" options={{ headerShown: false }} />
       <Stack.Screen name="home" options={{ title: "Via-MX", headerShown: false }} />
       <Stack.Screen name="join/[token]" options={{ title: "Join trip" }} />
+      <Stack.Screen name="share" options={{ headerShown: false }} />
       <Stack.Screen name="route-editor" options={{ title: "Edit route" }} />
       <Stack.Screen name="m/[slug]" options={{ title: "Public map" }} />
     </Stack>

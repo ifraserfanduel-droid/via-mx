@@ -1,3 +1,4 @@
+import { usedOnTripsText } from "@via-mx/shared/domain/trip-places";
 import type { AtlasSnapshot } from "@via-mx/shared/domain/types";
 import { useRouter } from "expo-router";
 import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
@@ -5,6 +6,7 @@ import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
 import { PeopleButton } from "@/components/atlas/PeopleSheet";
 import { UnderlineTabs } from "@/components/atlas/UnderlineTabs";
 import type { CollabMember } from "@via-mx/shared/collab/model";
+import { tripsUsing } from "@/lib/atlas/load-atlas";
 import { useTheme } from "@/providers/ThemeProvider";
 
 type JournalTab = "places" | "days" | "plan" | "today" | "visited";
@@ -35,8 +37,9 @@ export function SheetBodyHeader({
   const theme = useTheme();
   const router = useRouter();
 
-  function confirmDelete() {
-    Alert.alert(`Delete ${snapshot.map.title}?`, "This removes the map and all of its places for you.", [
+  async function confirmDelete() {
+    const warning = usedOnTripsText(await tripsUsing({ mapId: snapshot.map.id }), "map");
+    Alert.alert(`Delete ${snapshot.map.title}?`, ["This removes the map and all of its places for you.", warning].filter(Boolean).join(" "), [
       { text: "Cancel", style: "cancel" },
       { text: "Delete", style: "destructive", onPress: onDeleteMap },
     ]);
@@ -48,7 +51,7 @@ export function SheetBodyHeader({
             <View style={{ flex: 1, minWidth: 0 }}>
               {sheetFull ? (
                 <Text style={[styles.eyebrow, { color: theme.lilac, fontFamily: "PixelifySans_600SemiBold" }]}>
-                  {snapshot.map.kind === "trip" ? "Trip" : "City"}
+                  {snapshot.map.isEverywhere ? "All your maps" : snapshot.map.kind === "trip" ? "Trip" : "City"}
                   {snapshot.map.destination ? ` · ${snapshot.map.destination}` : ""}
                 </Text>
               ) : null}
@@ -78,13 +81,13 @@ export function SheetBodyHeader({
                   </Pressable>
                 ) : null}
                 {onDeleteMap ? (
-                  <Pressable disabled={deleting} onPress={confirmDelete}>
+                  <Pressable disabled={deleting} onPress={() => void confirmDelete()}>
                     <Text style={{ color: theme.accent, fontFamily: "System", fontSize: 14 }}>Delete map</Text>
                   </Pressable>
                 ) : null}
               </View>
             </View>
-            <PeopleButton members={members} onPress={onPeople} />
+            {snapshot.map.isEverywhere ? null : <PeopleButton members={members} onPress={onPeople} />}
           </View>
           <UnderlineTabs value={journalTab} options={journalOptions} onChange={(id) => onJournalTab(id as JournalTab)} />
     </View>

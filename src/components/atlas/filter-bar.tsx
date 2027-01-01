@@ -1,5 +1,6 @@
 "use client";
 
+import { listLabel } from "@via-mx/shared/domain/filing";
 import { useState, type ReactNode } from "react";
 
 import { IconWheel } from "@/components/atlas/icon-wheel";
@@ -199,7 +200,7 @@ export function FilterBar({
                       active={filters.listId === list.id}
                       onClick={() => onChange({ ...filters, listId: filters.listId === list.id ? null : list.id })}
                     >
-                      <StoredIcon value={list.emoji} size={16} /> {list.name}
+                      <StoredIcon value={list.emoji} size={16} /> {listLabel(list)}
                     </TagButton>
                   ))}
                 </div>

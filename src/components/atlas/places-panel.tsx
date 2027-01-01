@@ -1,5 +1,6 @@
 "use client";
 
+import { listLabel } from "@via-mx/shared/domain/filing";
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 
 import { EmptyFilterAsk } from "@/components/atlas/empty-filter-ask";
@@ -27,6 +28,9 @@ export function PlacesPanel({
   onSelect,
   onCommit,
   onShare,
+  onAddPost,
+  onImport,
+  onDeleted,
   shared,
   authors = {},
 }: {
@@ -38,6 +42,11 @@ export function PlacesPanel({
   onCommit: (result: Promise<ActionResult<AtlasBundle>>) => void;
   /** Set for the map's owner: starts a shared version from the places on show. */
   onShare?: (placeIds: string[], listId?: string) => void;
+  /** Set for people who can add places: brings in lists saved in Google Maps. */
+  onAddPost?: () => void;
+  onImport?: () => void;
+  /** Set for people who can edit: opens the places removed lately. */
+  onDeleted?: () => void;
   /** The versions already shared from this map. */
   shared?: ReactNode;
   authors?: Record<string, string>;
@@ -49,6 +58,7 @@ export function PlacesPanel({
   const [color, setColor] = useState<string>(LIST_COLORS[0].value);
   const [editingListId, setEditingListId] = useState<string | null>(null);
   const shown = visiblePlaces(snapshot, filters);
+  const shareable = shown.filter((place) => !place.linked);
   const filtering = activeFilterCount(filters) > 0;
   const filterSig = filtering
     ? `${filters.listId ?? ""}|${filters.visit}|${filters.dayId ?? ""}|${filters.price ?? ""}|${filters.query}|${filters.onlyNew}|${filters.searches.join(",")}|${filters.tags.join(",")}`
@@ -104,9 +114,9 @@ export function PlacesPanel({
         <EmptyFilterAsk mapId={snapshot.map.id} mapName={snapshot.map.title} filters={filters} preferredAi={preferredAi} />
       ) : null}
       <div className="flex items-center justify-between gap-3">
-        {onShare && shown.length > 0 ? (
-          <Button variant="solid" data-share-places onClick={() => onShare(shown.map((place) => place.id))}>
-            {!filtering ? "Share full map" : shown.length === 1 ? "Share this place" : `Share these ${shown.length} places`}
+        {onShare && shareable.length > 0 ? (
+          <Button variant="solid" data-share-places onClick={() => onShare(shareable.map((place) => place.id))}>
+            {!filtering ? "Share full map" : shareable.length === 1 ? "Share this place" : `Share these ${shareable.length} places`}
           </Button>
         ) : (
             <span />
@@ -145,6 +155,42 @@ export function PlacesPanel({
           >
             {creating ? "Cancel new list" : "New list"}
           </Button>
+          {onAddPost ? (
+            <Button
+              variant="solid"
+              data-add-post
+              onClick={() => {
+                setMenuOpen(false);
+                onAddPost();
+              }}
+            >
+              Add from a post
+            </Button>
+          ) : null}
+          {onImport ? (
+            <Button
+              variant="solid"
+              data-import
+              onClick={() => {
+                setMenuOpen(false);
+                onImport();
+              }}
+            >
+              Import from Google Maps
+            </Button>
+          ) : null}
+          {onDeleted ? (
+            <Button
+              variant="solid"
+              data-open-deleted
+              onClick={() => {
+                setMenuOpen(false);
+                onDeleted();
+              }}
+            >
+              Recently deleted
+            </Button>
+          ) : null}
         </div>
       ) : null}
       {shared}
@@ -180,6 +226,7 @@ export function PlacesPanel({
       {snapshot.lists.map((list) => {
         const places = shown.filter((place) => place.listId === list.id);
         const total = snapshot.places.filter((place) => place.listId === list.id).length;
+        const ownPlaces = places.filter((place) => !place.linked);
         const open = isOpen(list.id, places.length);
         const dimmed = filtering && places.length === 0;
         const panelId = `list-places-${list.id}`;
@@ -196,13 +243,13 @@ export function PlacesPanel({
               >
                 <span className="h-8 w-1.5 rounded-full" style={{ background: list.color }} />
                 <StoredIcon value={list.emoji} size={22} />
-                <span className="truncate font-medium">{list.name}</span>
+                <span className="truncate font-medium">{listLabel(list)}</span>
                 <span className="text-sm text-muted" data-list-count>
                   {filtering ? `${places.length}/${total}` : total}
                 </span>
                 <Chevron open={open} />
               </button>
-              <button
+              {list.linked ? null : <button
                 type="button"
                 data-list-icon={list.id}
                 className="link-btn shrink-0 text-xs text-rose"
@@ -212,7 +259,7 @@ export function PlacesPanel({
                 }}
               >
                 Icon
-              </button>
+              </button>}
             </div>
             {editingListId === list.id ? (
               <div className="mt-2 rounded-2xl bg-paper p-2">
@@ -228,8 +275,8 @@ export function PlacesPanel({
               style={{ gridTemplateRows: open ? "1fr" : "0fr" }}
             >
               <div className="overflow-hidden" inert={open ? undefined : true}>
-                {onShare && places.length > 0 ? (
-                  <Button data-share-list={list.name} aria-label={`Share ${list.name}`} className="text-sm" onClick={() => onShare(places.map((place) => place.id), list.id)}>
+                {onShare && ownPlaces.length > 0 ? (
+                  <Button data-share-list={list.name} aria-label={`Share ${list.name}`} className="text-sm" onClick={() => onShare(ownPlaces.map((place) => place.id), list.id)}>
                     Share this list
                   </Button>
                 ) : null}

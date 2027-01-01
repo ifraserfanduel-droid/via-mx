@@ -27,6 +27,7 @@ export function mapToRow(map: MapRecord | (Partial<MapRecord> & { id: string }))
     ...(map.countryCode !== undefined ? { country_code: map.countryCode } : {}),
     ...(map.tripBrief !== undefined ? { trip_brief: map.tripBrief } : {}),
     ...(map.planSettings !== undefined ? { plan_settings: map.planSettings } : {}),
+    ...(map.isEverywhere ? { is_everywhere: true } : {}),
     ...(map.createdAt !== undefined ? { created_at: map.createdAt } : {}),
     ...(map.updatedAt !== undefined ? { updated_at: map.updatedAt } : {}),
   };

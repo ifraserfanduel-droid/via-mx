@@ -6,8 +6,9 @@ const KEEP_RULES = [
   "# Keep Room and WorkManager constructors that R8 would otherwise strip.",
   "-keep class * extends androidx.room.RoomDatabase { <init>(); }",
   "-keep class * extends androidx.work.InputMerger { <init>(); }",
-  "",
-].join("\n");
+  "# Google's text reader is found by name, so R8 cannot see that it is used.",
+  "-keep class * implements com.google.firebase.components.ComponentRegistrar { <init>(); }",
+];
 
 function withAndroidReleaseKeepRules(config) {
   return withDangerousMod(config, [
@@ -19,8 +20,9 @@ function withAndroidReleaseKeepRules(config) {
         "proguard-rules.pro",
       );
       const contents = await fs.promises.readFile(proguardRulesFile, "utf8");
-      if (!contents.includes("androidx.room.RoomDatabase")) {
-        const nextContents = `${contents.trimEnd()}\n\n${KEEP_RULES}`;
+      const missing = KEEP_RULES.filter((rule) => !contents.includes(rule));
+      if (missing.length > 0) {
+        const nextContents = `${contents.trimEnd()}\n\n${missing.join("\n")}\n`;
         await fs.promises.writeFile(proguardRulesFile, nextContents);
       }
       return config;

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { allowBackgroundCall, FREE_MONTHLY_SEARCHES, spendPlaceSearch } from "./allowance";
+import { allowBackgroundCall, allowImportLookup, FREE_MONTHLY_SEARCHES, spendPlaceSearch } from "./allowance";
 
 test("the free allowance is 50 searches a month", () => {
   assert.equal(FREE_MONTHLY_SEARCHES, 50);
@@ -33,4 +33,14 @@ test("background calls have their own ceilings and report when they are used up"
     assert.equal(await allowBackgroundCall("user-1", kind, consume), false);
   }
   assert.deepEqual(calls, [[1000, "autocomplete"], [50, "suggestion"], [200, "enrich"], [200, "refresh"]]);
+});
+
+test("imported places have their own monthly limit", async () => {
+  const calls: [number, string][] = [];
+  const allowed = await allowImportLookup("user-1", async (_userId, limit, kind) => {
+    calls.push([limit, kind]);
+    return false;
+  });
+  assert.equal(allowed, false);
+  assert.deepEqual(calls, [[200, "import"]]);
 });

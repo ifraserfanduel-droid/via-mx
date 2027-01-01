@@ -3,6 +3,7 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 
 import type { AtlasRepository } from "@/lib/domain/repository";
+import { placesToPlan } from "@/lib/domain/trip-places";
 import type { MapRecord, PlanTravelMode, RouteLegRecord } from "@/lib/domain/types";
 import { computeGoogleRoute } from "@/lib/google/routes";
 
@@ -19,7 +20,7 @@ export async function refreshPlanLegs(repo: AtlasRepository, map: MapRecord, day
   const transport = settings.transport ?? "walk_taxi";
   const days = (await repo.daysForMap(map.id)).filter((day) => !dayId || day.id === dayId);
   const stops = await repo.stopsForMap(map.id);
-  const places = await repo.placesForMap(map.id);
+  const places = await placesToPlan(repo, map);
   const placeById = new Map(places.map((place) => [place.id, place]));
   const cached = await repo.legsForMap(map.id);
   let googleDisabled = !process.env.GOOGLE_PLACES_API_KEY && !process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;

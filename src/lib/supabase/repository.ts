@@ -1,5 +1,8 @@
 import "server-only";
 
+import { personNoteFromRow } from "@via-mx/shared/domain/place-notes";
+
+import type { KeptPlace, LinkedTripPlace } from "@via-mx/shared/domain/trip-places";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { DomainError } from "@/lib/domain/errors";
@@ -14,7 +17,7 @@ import type {
 import { photoRefsFromJson } from "@/lib/google/photo-refs";
 import { dayFromParts, readPlanSettings, stopFromParts } from "@/lib/plan/records";
 import { parseComposition } from "@/lib/places/composition";
-import { supabasePlanStore } from "@/lib/supabase/plan-store";
+import { supabasePlanStore, noteFromRow, sourceFromRow } from "@/lib/supabase/plan-store";
 import { normalizeIcon, normalizeTags, toPriceLevel } from "@/lib/places/taxonomy";
 import { normalizeTripBrief } from "@/lib/profile/model";
 import type {
@@ -68,6 +71,7 @@ export function mapFromRow(row: Row): MapRecord {
     countryCode: text(row.country_code),
     tripBrief: normalizeTripBrief(row.trip_brief),
     planSettings: readPlanSettings(row.plan_settings),
+    isEverywhere: bool(row.is_everywhere),
     createdAt: String(row.created_at),
     updatedAt: String(row.updated_at),
   };
@@ -174,6 +178,7 @@ function mapToRow(map: MapRecord): Row {
     center_lng: map.centerLng,
     trip_brief: map.tripBrief ?? {},
     plan_settings: map.planSettings ?? {},
+    ...(map.isEverywhere ? { is_everywhere: true } : {}),
     created_at: map.createdAt,
     updated_at: map.updatedAt,
   };
@@ -183,7 +188,25 @@ function assign(row: Row, key: string, value: unknown, present: boolean) {
   if (present) row[key] = value;
 }
 
-export function createSupabaseRepository(client: SupabaseClient): AtlasRepository {
+function linkedFromRow(row: Row): LinkedTripPlace {
+  return {
+    // Which list it is on belongs to the city, so the trip finds one by name instead.
+    place: { ...placeFromRow(row.place as Row), listId: "" },
+    list: row.list as LinkedTripPlace["list"],
+    mine: Boolean(row.mine),
+    shareNotes: Boolean(row.share_notes),
+  };
+}
+
+/** `actingFor` is the person an admin client works for. Their trips then follow the same rules as in the apps. */
+export function createSupabaseRepository(client: SupabaseClient, actingFor?: string): AtlasRepository {
+  /** Null when this server can't link places yet. */
+  async function asPerson(action: string, mapId: string | null, placeIds: string[] = []): Promise<unknown> {
+    const { data, error } = await client.rpc("trip_places_for", { p_user: actingFor, p_action: action, p_map_id: mapId, p_place_ids: placeIds });
+    if (error?.code === "PGRST202") return null;
+    fail(error);
+    return data;
+  }
   return {
     async listMaps(ownerId) {
       const { data, error } = await client.from("maps").select("*").eq("owner_id", ownerId);
@@ -329,6 +352,100 @@ export function createSupabaseRepository(client: SupabaseClient): AtlasRepositor
       const { data, error } = await client.from("places").delete().eq("id", placeId).select("id");
       fail(error);
       return Array.isArray(data) && data.length > 0;
+    },
+    async linkedPlaces(mapId) {
+      if (actingFor) return ((await asPerson("list", mapId)) as Row[] | null)?.map(linkedFromRow) ?? null;
+      const { data, error } = await client.rpc("linked_trip_places", { p_map_id: mapId });
+      // The first code is a server that can't link places yet, the second a signed-out visitor to one.
+      if (error?.code === "PGRST202" || error?.code === "42501") return null;
+      fail(error);
+      return ((data ?? []) as Row[]).map(linkedFromRow);
+    },
+    async canLinkPlaces() {
+      return actingFor ? (await asPerson("ready", null)) === true : false;
+    },
+    async placeOnSharedTrip(placeId) {
+      const row = actingFor ? ((await asPerson("find", null, [placeId])) as Row | null) : null;
+      return row ? linkedFromRow(row) : null;
+    },
+    async tripsUsingPlaces(placeIds) {
+      return actingFor && placeIds.length > 0 ? (((await asPerson("uses", null, placeIds)) as string[] | null) ?? []) : [];
+    },
+    async linkPlaces(mapId, placeIds) {
+      if (actingFor) {
+        if ((await asPerson("link", mapId, placeIds)) === null) throw new DomainError("INVALID", "Saved places can't be used on trips yet.");
+        return;
+      }
+      const { error } = await client
+        .from("trip_places")
+        .upsert(placeIds.map((placeId) => ({ map_id: mapId, place_id: placeId })), { onConflict: "map_id,place_id", ignoreDuplicates: true });
+      fail(error);
+    },
+    async unlinkPlace(mapId, placeId) {
+      if (actingFor) return Number(await asPerson("unlink", mapId, [placeId])) > 0;
+      const { data, error } = await client.from("trip_places").delete().eq("map_id", mapId).eq("place_id", placeId).select("place_id");
+      fail(error);
+      return Array.isArray(data) && data.length > 0;
+    },
+    async fileTripPlaces(mapId, placeIds) {
+      if (actingFor) return ((await asPerson("file", mapId, placeIds)) ?? {}) as Record<string, string>;
+      const { data, error } = await client.rpc("file_trip_places", { p_map_id: mapId, p_place_ids: placeIds });
+      if (error?.code === "PGRST202") return {};
+      fail(error);
+      return (data ?? {}) as Record<string, string>;
+    },
+    async keepTripPlace(mapId, placeId) {
+      const { data, error } = await client.rpc("keep_trip_place", { p_map_id: mapId, p_place_id: placeId });
+      fail(error);
+      return data as KeptPlace;
+    },
+    async shareTripNotes(mapId, placeId, share) {
+      const { data, error } = await client.from("trip_places").update({ share_notes: share }).eq("map_id", mapId).eq("place_id", placeId).select("place_id");
+      fail(error);
+      return Array.isArray(data) && data.length > 0;
+    },
+    async tripsUsing(target) {
+      const uses = client.from("trip_places").select("maps(title), places!inner(map_id)");
+      const { data, error } = await ("placeId" in target ? uses.eq("place_id", target.placeId) : uses.eq("places.map_id", target.mapId));
+      // The table is missing until this server can link places.
+      if (error?.code === "PGRST205") return [];
+      fail(error);
+      return ((data ?? []) as unknown as { maps: { title: string } | null }[]).flatMap((row) => (row.maps ? [row.maps.title] : []));
+    },
+    async tripPlacePhotos(placeId) {
+      const { data, error } = await client.rpc("trip_place_photos", { p_place_id: placeId });
+      if (error?.code === "PGRST202") return null;
+      fail(error);
+      if (!data) return null;
+      const row = data as Row;
+      return { googlePlaceId: row.google_place_id == null ? null : String(row.google_place_id), photoRefs: photoRefsFromJson(row.photo_refs) };
+    },
+    async personNotes(mapIds, userId) {
+      if (mapIds.length === 0) return [];
+      const { data, error } = await client.rpc("place_notes_seen", { p_map_ids: mapIds, p_user: userId });
+      if (error?.code === "PGRST202") return [];
+      fail(error);
+      return ((data ?? []) as Row[]).map(personNoteFromRow);
+    },
+    async setPersonNote(placeId, userId, body, shared) {
+      const { error } = await client.rpc("set_my_place_note", { p_place_id: placeId, p_body: body, p_shared: shared ?? null, p_user: userId });
+      if (error?.code === "PGRST202") return false;
+      fail(error);
+      return true;
+    },
+    async provenanceForPlaces(placeIds) {
+      if (placeIds.length === 0) return { sources: [], notes: [], noteLinks: [] };
+      const [sources, notes, links] = await Promise.all([
+        client.from("place_sources").select("*").in("place_id", placeIds),
+        client.from("place_notes").select("*").in("place_id", placeIds),
+        client.from("note_sources").select("note_id, source_id, place_notes!inner(place_id)").in("place_notes.place_id", placeIds),
+      ]);
+      for (const { error } of [sources, notes, links]) fail(error);
+      return {
+        sources: ((sources.data ?? []) as Row[]).map(sourceFromRow),
+        notes: ((notes.data ?? []) as Row[]).map(noteFromRow),
+        noteLinks: ((links.data ?? []) as Row[]).map((row) => ({ noteId: String(row.note_id), sourceId: String(row.source_id) })),
+      };
     },
     async daysForMap(mapId) {
       const { data, error } = await client.from("trip_days").select("*").eq("map_id", mapId);
