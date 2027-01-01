@@ -41,6 +41,7 @@ $$;
 -- Moves places the trip's owner has just added into their city and links them back to the trip.
 -- Returns each place's id after the move: it changes only when the city already had that place.
 -- Places a friend adds are left on the trip, so nothing happens for anyone but the owner.
+-- They also stay on the trip when the city is shared, so a private trip never shows up there.
 create function public.file_trip_places(p_map_id uuid, p_place_ids uuid[]) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare
@@ -57,6 +58,8 @@ begin
   end if;
   for item in select * from public.places p where p.map_id = p_map_id and p.id = any (p_place_ids) and p.added_by = me for update loop
     home := private.home_for_place(me, item.lat, item.lng);
+    -- Other people can see that city, so the place stays on the trip, where you put it.
+    continue when private.others_can_see(home);
     twin := null;
     if item.google_place_id is not null then
       select p.id into twin from public.places p where p.map_id = home and p.google_place_id = item.google_place_id order by p.created_at limit 1;
@@ -128,7 +131,9 @@ begin
     item.map_id := home;
     item.list_id := private.list_named(home, item_list);
     item.personal_notes := null;
-    item.composition := item.composition - 'rationale';
+    item.composition := item.composition - 'note';
+    -- Why it was added was written for the trip, so it isn't shown to people who share your city.
+    if private.others_can_see(home) then item.research_notes := null; end if;
     item.visited := false;
     item.visited_on := null;
     item.is_favorite := false;
@@ -158,7 +163,7 @@ language sql stable security definer set search_path = '' as $$
       || jsonb_build_object(
         'map_id', t.map_id,
         'added_by', case when who.on_trip then t.added_by end,
-        'composition', case when who.mine then p.composition else p.composition - 'rationale' end,
+        'composition', case when who.mine then p.composition else p.composition - 'note' end,
         -- The public never sees notes written for a city that isn't public itself.
         'research_notes', case when who.on_trip then p.research_notes end,
         'personal_notes', case when who.mine or (who.on_trip and t.share_notes) then coalesce((select n.body from public.my_place_notes n where n.place_id = p.id and n.user_id = home.owner_id), p.personal_notes) end,

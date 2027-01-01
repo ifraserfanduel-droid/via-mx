@@ -53,7 +53,7 @@ language sql stable security definer set search_path = '' as $$
       || jsonb_build_object(
         'map_id', t.map_id,
         'added_by', t.added_by,
-        'composition', case when mine.yes then p.composition else p.composition - 'rationale' end,
+        'composition', case when mine.yes then p.composition else p.composition - 'note' end,
         'personal_notes', case when mine.yes or t.share_notes then coalesce((select n.body from public.my_place_notes n where n.place_id = p.id and n.user_id = home.owner_id), p.personal_notes) end,
         'is_favorite', mine.yes and p.is_favorite,
         'visited_on', case when mine.yes then p.visited_on end
@@ -144,7 +144,7 @@ begin
     'trips', (select coalesce(jsonb_agg(to_jsonb(t)), '[]') from public.trip_places t where t.place_id = old.id),
     'base_days', (select coalesce(jsonb_agg(d.id), '[]') from public.trip_days d where d.base_place_id = old.id)
   ))
-  on conflict (place_id) do update set name = excluded.name, list_name = excluded.list_name, data = excluded.data, deleted_at = now();
+  on conflict (place_id) do update set name = excluded.name, list_name = excluded.list_name, data = excluded.data, map_id = excluded.map_id, deleted_at = now();
   return old;
 end;
 $function$;
@@ -168,6 +168,7 @@ begin
     raise exception 'That place can no longer be put back.' using errcode = 'P0002';
   end if;
   place := jsonb_populate_record(null::public.places, kept.data -> 'place');
+  place.map_id := kept.map_id;
   if place.google_place_id is not null and exists (
     select 1 from public.places p where p.map_id = kept.map_id and p.google_place_id = place.google_place_id
   ) then

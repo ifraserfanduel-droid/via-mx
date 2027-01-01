@@ -984,9 +984,11 @@ export async function backfillDietarySignals(
   ownerId: string,
   mapId: string,
 ): Promise<PlaceRecord[]> {
+  await requireMap(repo, ownerId, mapId, "edit");
   const snapshot = await loadSnapshot(repo, ownerId, mapId);
   const changed: PlaceRecord[] = [];
   for (const place of snapshot.places) {
+    if (place.linked && !place.linked.mine) continue;
     const extra = derivedDietaryTags(place).filter((tag) => !place.tags.includes(tag));
     if (extra.length === 0) continue;
     const updated = await repo.patchPlace(place.id, {
