@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState, type FormEvent } from "react";
 
 import { OAuthProviderButtons } from "@/components/auth/oauth-provider-buttons";
@@ -75,6 +76,11 @@ export function LoginForm({ nextPath = "/", initialError = null }: { nextPath?: 
             <Field label="Password">
               <input className={controlClass} type="password" autoComplete={mode === "signin" ? "current-password" : "new-password"} value={password} onChange={(event) => setPassword(event.target.value)} required />
             </Field>
+            {mode === "signin" ? (
+              <Link href="/forgot-password" className="inline-block text-sm text-muted underline">
+                Forgot password?
+              </Link>
+            ) : null}
             {error ? <p className="text-sm text-danger">{error}</p> : null}
             <Button type="submit" className="w-full" disabled={pending}>
               {mode === "signin" ? "Sign in" : "Create account"}
@@ -130,6 +136,15 @@ function MailNoticeDialog({ notice, onClose }: { notice: MailNotice; onClose: ()
             ? "Open that message and tap the link to activate your account. Then come back here and sign in."
             : "Open that message and tap the link to finish signing in."}
         </p>
+        {notice.kind === "signup" ? (
+          <p className="mt-2 text-sm leading-6 text-ink">
+            Already have an account with this email? Then no message will come. Sign in instead, or{" "}
+            <Link href="/forgot-password" className="underline">
+              choose a new password
+            </Link>
+            .
+          </p>
+        ) : null}
         <Button className="mt-5 w-full" onClick={onClose}>
           {notice.kind === "signup" ? "Back to sign in" : "Done"}
         </Button>

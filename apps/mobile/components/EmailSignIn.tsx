@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Linking, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 
+import { webAppOrigin } from "@/lib/env-web";
 import { getSupabase } from "@/lib/supabase";
 import { useTheme } from "@/providers/ThemeProvider";
 
@@ -70,6 +71,9 @@ export function EmailSignIn({ onError }: { onError: (message: string | null) => 
         ) : (
           <Text style={[styles.buttonLabel, { color: theme.accentInk }]}>Sign in</Text>
         )}
+      </Pressable>
+      <Pressable accessibilityRole="link" onPress={() => void Linking.openURL(`${webAppOrigin()}/forgot-password`)}>
+        <Text style={[styles.toggle, { color: theme.muted }]}>Forgot password?</Text>
       </Pressable>
     </View>
   );
