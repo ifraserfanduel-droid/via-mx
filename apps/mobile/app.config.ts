@@ -48,6 +48,7 @@ const plugins: ExpoConfig["plugins"] = [
     },
   ],
   "./plugins/withShareExtensionName",
+  "./plugins/withShareExtensionPrivacy",
   "./plugins/withAndroidTextReader",
   "./plugins/withAndroidReleaseKeepRules",
   "./plugins/withAndroidUploadSigning",
@@ -90,6 +91,10 @@ const config: ExpoConfig = {
     },
     privacyManifests: {
       NSPrivacyTracking: false,
+      NSPrivacyAccessedAPITypes: [
+        // 1C8F.1: what the share button hands over is kept in the app group.
+        { NSPrivacyAccessedAPIType: "NSPrivacyAccessedAPICategoryUserDefaults", NSPrivacyAccessedAPITypeReasons: ["CA92.1", "1C8F.1"] },
+      ],
       NSPrivacyCollectedDataTypes: [
         "NSPrivacyCollectedDataTypeName",
         "NSPrivacyCollectedDataTypeEmailAddress",
