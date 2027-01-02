@@ -42,6 +42,7 @@ import { fullCityName, type CityChoice } from "@/lib/maps/city-choice";
 import { readCurrentPlace } from "@/lib/maps/current-place";
 import type { CurrentPlace } from "@/lib/maps/local-map";
 import { useRevealFocusedField } from "@/lib/use-reveal-focused-field";
+import { recordUsage } from "@/lib/usage";
 import { useTheme } from "@/providers/ThemeProvider";
 
 export type SetupAnswers = {
@@ -60,6 +61,7 @@ const ENTER = FadeInRight.duration(260).reduceMotion(ReduceMotion.System);
 
 /** Lets the sign-in screen finish closing before the phone asks about location. */
 const ASK_DELAY_MS = 700;
+const STEP_EVENTS = ["setup_step_2", "setup_step_3", "setup_step_4"] as const;
 
 /** Fills the whole screen until a new account has a city, so nobody lands on an empty map. */
 export function Onboarding({
@@ -101,7 +103,10 @@ export function Onboarding({
     setError(null);
     const found = await readCurrentPlace("always");
     setLocating(false);
-    if (!found?.city) return;
+    if (!found?.city) {
+      recordUsage("setup_no_location");
+      return;
+    }
     setHere(found);
     setCity(found.city);
   }, []);
@@ -113,6 +118,11 @@ export function Onboarding({
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ y: 0, animated: false });
+  }, [step]);
+
+  useEffect(() => {
+    const reached = STEP_EVENTS[step - 1];
+    if (reached) recordUsage(reached);
   }, [step]);
 
   useEffect(() => {
@@ -270,6 +280,11 @@ export function Onboarding({
                     </Text>
                   </View>
                 ) : null}
+                {cityOnly ? null : (
+                  <Text style={[styles.hintText, { color: theme.muted }]}>
+                    We count the steps you reach to improve Via-MX. You can turn this off in Profile.
+                  </Text>
+                )}
               </>
             ) : null}
 

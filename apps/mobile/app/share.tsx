@@ -8,6 +8,7 @@ import { CloseHitTarget } from "@/components/ui/CloseHitTarget";
 import { ModalScreen } from "@/components/ui/ModalScreen";
 import { useHardwareBack } from "@/hooks/useHardwareBack";
 import { takeIncomingShare, type IncomingShare } from "@/lib/share/incoming";
+import { recordUsage } from "@/lib/usage";
 import { useAuth } from "@/providers/AuthProvider";
 import { useTheme } from "@/providers/ThemeProvider";
 
@@ -60,7 +61,10 @@ export default function ShareScreen() {
             initialText={share?.text}
             fromPicture={share?.fromPicture}
             unreadable={share?.unreadable}
-            onSaved={(openMapId) => router.replace({ pathname: "/home", params: { openMapId } })}
+            onSaved={(openMapId) => {
+              recordUsage("post_shared");
+              router.replace({ pathname: "/home", params: { openMapId } });
+            }}
           />
         ) : (
           <ActivityIndicator color={theme.accent} />

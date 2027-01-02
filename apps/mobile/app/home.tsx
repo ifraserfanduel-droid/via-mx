@@ -5,6 +5,7 @@ import { LIST_COLORS } from "@/lib/demo/list-colors";
 import { type PreferredAi } from "@via-mx/shared/ai/launch";
 import { fetchConnections } from "@/lib/ai/connection-status";
 import { openAiHubForMap } from "@/lib/ai/open-ai-hub";
+import { recordUsage } from "@/lib/usage";
 import { emptyFilters, visiblePlaces, type MapFilters } from "@via-mx/shared/domain/filters";
 import type { ClientMap, PlaceRecord, UserProfile } from "@via-mx/shared/domain/types";
 import { emptyProfile } from "@via-mx/shared/profile/model";
@@ -347,12 +348,17 @@ export default function HomeScreen() {
     }
   }, [mapId]);
 
+  useEffect(() => {
+    if (userId) recordUsage("app_opened");
+  }, [userId]);
+
   // Changes made while the app was in the background were never announced to it.
   useEffect(() => {
     const listener = AppState.addEventListener("change", (state) => {
       if (state === "background") leftAtRef.current = Date.now();
       if (state !== "active") return;
       void catchUp();
+      if (leftAtRef.current !== null && Date.now() - leftAtRef.current > AWAY_MS) recordUsage("app_opened");
       if (leftAtRef.current !== null && Date.now() - leftAtRef.current > AWAY_MS && !selectedId) {
         locatedRef.current = false;
         setVisit((count) => count + 1);
@@ -377,6 +383,7 @@ export default function HomeScreen() {
   async function askAi(options: Omit<NonNullable<Parameters<typeof openAiHubForMap>[1]>, "onPreferredAi">) {
     if (!snapshot) return;
     const before = new Set(snapshot.places.map((place) => place.id));
+    recordUsage("ask_ai_opened");
     await openAiHubForMap(snapshot.map, { ...options, onPreferredAi: applyPreferredAi });
     setAiClosedAt(Date.now());
     const loaded = await catchUp();
@@ -759,6 +766,7 @@ export default function HomeScreen() {
     await loadMap(id, loadedMaps.length);
     setMaps(loadedMaps);
     setProfile(saved);
+    if (!profile.onboardingCompleted) recordUsage("setup_finished");
     const connections = await fetchConnections().catch(() => null);
     if (Object.keys(connections ?? {}).length === 0) setConnectOpen(true);
   }

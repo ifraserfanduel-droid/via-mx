@@ -38,10 +38,17 @@ export default function Page() {
           Dictation: if you use the microphone button in the app, Apple or Google turns your speech into text. Via-MX gets
           the text only, never the recording.
         </li>
+        <li>
+          App use: in the iPhone and Android apps, we count which steps you reach, such as opening the app, finishing
+          setup or connecting an AI, with the date, the type of phone and the app version. For connecting an AI we keep
+          which one, how far you got and how it ended. This never includes your questions, your places, your location or
+          anything on the AI&apos;s own page. It stays with Via-MX, is kept for up to 12 months, and you can turn it off
+          under your profile in the app, which also deletes what was counted.
+        </li>
         <li>AI history: the prompts you send from Via-MX, saved conversation links and the AI apps you connect.</li>
         <li>Reports you make and people you block.</li>
       </ul>
-      <p>We use this only to run Via-MX. There is no advertising, no tracking across other apps and no sale of data.</p>
+      <p>We use this only to run and improve Via-MX. There is no advertising, no tracking across other apps and no sale of data.</p>
 
       <h2>Who can see your content</h2>
       <ul>

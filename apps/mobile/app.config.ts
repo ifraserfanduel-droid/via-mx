@@ -107,7 +107,12 @@ const config: ExpoConfig = {
         NSPrivacyCollectedDataTypeLinked: true,
         NSPrivacyCollectedDataTypeTracking: false,
         NSPrivacyCollectedDataTypePurposes: ["NSPrivacyCollectedDataTypePurposeAppFunctionality"],
-      })),
+      })).concat({
+        NSPrivacyCollectedDataType: "NSPrivacyCollectedDataTypeProductInteraction",
+        NSPrivacyCollectedDataTypeLinked: true,
+        NSPrivacyCollectedDataTypeTracking: false,
+        NSPrivacyCollectedDataTypePurposes: ["NSPrivacyCollectedDataTypePurposeAnalytics"],
+      }),
     },
   },
   android: {

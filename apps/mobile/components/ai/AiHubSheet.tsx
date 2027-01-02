@@ -1,4 +1,5 @@
 import BottomSheet, { BottomSheetHandle } from "@gorhom/bottom-sheet";
+import * as Crypto from "expo-crypto";
 import { connectorStarter, firstQuestion, prefilledChatUrl, PREFERRED_AIS, type PreferredAi } from "@via-mx/shared/ai/launch";
 import { withSearchLabel } from "@via-mx/shared/ai/via-mx-ask";
 import { forVisitedMap } from "@via-mx/shared/ai/visited-map";
@@ -36,7 +37,9 @@ import { resolveConversationUrl } from "@/lib/ai/resolve-conversation-url";
 import { launchRoute, SETUP_URL, type SetupStep } from "@/lib/ai/page-assistant";
 import type { Connections } from "@/lib/ai/connected-clients";
 import { fetchConnections } from "@/lib/ai/connection-status";
+import { createSetupTracker } from "@/lib/ai/setup-attempt";
 import { useKeyboardHeight } from "@/lib/use-keyboard-height";
+import { recordAiSetup } from "@/lib/usage";
 import { postAiPromptLaunch } from "@/lib/web-api";
 import { useTheme } from "@/providers/ThemeProvider";
 
@@ -393,6 +396,20 @@ export function AiHubSheet({
     openedSetupRef.current = activeProvider;
     loadInProvider(activeProvider, SETUP_URL[activeProvider]);
   }, [activeProvider, guiding, loadInProvider, setupStep]);
+
+  const [setupTracker] = useState(() => createSetupTracker(recordAiSetup, () => Crypto.randomUUID()));
+  useEffect(() => {
+    setupTracker.update({
+      visit: request,
+      provider: activeProvider,
+      connected: connected === null ? null : isConnected,
+      guided: guidingProvider != null,
+      skipped: activeProvider != null && skipped[activeProvider] === true,
+      step: activeProvider ? setupStep[activeProvider] : undefined,
+      failed: activeProvider != null && providerLoad[activeProvider].error !== null,
+    });
+  }, [activeProvider, connected, guidingProvider, isConnected, providerLoad, request, setupStep, setupTracker, skipped]);
+  useEffect(() => () => setupTracker.end(), [setupTracker]);
 
   const activeGuiding = guidingProvider != null;
   const showSetup =

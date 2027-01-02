@@ -23,6 +23,7 @@ import { ModalScreen } from "@/components/ui/ModalScreen";
 
 import { ChoiceChips } from "@/components/profile/ChoiceChips";
 import { DeleteAccountButton } from "@/components/profile/DeleteAccountButton";
+import { UsageSharingSwitch } from "@/components/profile/UsageSharingSwitch";
 import { LegalLinks } from "@/components/LegalLinks";
 import { saveIconMode, saveTasteProfile } from "@/lib/profile/profile-store";
 import { IconTile } from "@/components/icons/ViaIcon";
@@ -284,6 +285,7 @@ export function TasteSurvey({
             ) : null}
             <DeleteAccountButton />
             <LegalLinks />
+            <UsageSharingSwitch />
             <Text style={{ color: theme.muted, textAlign: "center", fontSize: 12, marginTop: 12 }}>{appVersionLabel()}</Text>
           </View>
         </ScrollView>
