@@ -18,7 +18,7 @@ export interface ThemeTokens {
   lilac: string;
   /** Errors and destructive actions. */
   rose: string;
-  /** Brand pink. Ask AI only: other controls use accent so they follow the theme. */
+  /** Brand pink. Ask AI and the arrow back to you only: other controls use accent so they follow the theme. */
   brand: string;
   /** Links, primary buttons and selected chips. The colour that sets each theme apart. */
   accent: string;

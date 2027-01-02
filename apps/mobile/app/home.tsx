@@ -16,6 +16,7 @@ import { Alert, ActivityIndicator, AppState, Pressable, ScrollView, StyleSheet, 
 import { useHardwareBack } from "@/hooks/useHardwareBack";
 import { closeAndroidAiInAppBrowser } from "@/lib/ai/android-ai-browser-portal";
 import { legendPanelScrollMaxHeight, legendSlotBottom } from "@/lib/map/legend-scroll";
+import type { WayBack } from "@/lib/map/way-back";
 import { planHomeBackPress } from "@/lib/navigation/home-back";
 import { useAndroidAiBrowserOpen } from "@/providers/AiBrowserProvider";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
@@ -35,7 +36,7 @@ import { RouteBar } from "@/components/atlas/RouteBar";
 import { TodayTab } from "@/components/atlas/TodayTab";
 import { DaysTab } from "@/components/atlas/DaysTab";
 import { FilterBar } from "@/components/atlas/FilterBar";
-import { PeopleButton, PeopleSheet } from "@/components/atlas/PeopleSheet";
+import { PeopleSheet } from "@/components/atlas/PeopleSheet";
 import { PersonCard } from "@/components/atlas/PersonCard";
 import { PlaceCard } from "@/components/atlas/PlaceCard";
 import { PlacesTab } from "@/components/atlas/PlacesTab";
@@ -46,7 +47,7 @@ import { VisitedTab } from "@/components/atlas/VisitedTab";
 import { ConnectAiSheet } from "@/components/connect/ConnectAiSheet";
 import { DiscoverPanel } from "@/components/discover/DiscoverPanel";
 import { MapLegend } from "@/components/map/MapLegend";
-import { RecenterButton } from "@/components/map/RecenterButton";
+import { MapMenu, MapMenuButton } from "@/components/map/MapMenu";
 import { Onboarding, type SetupAnswers } from "@/components/onboarding/Onboarding";
 import { PlanTab } from "@/components/plan/PlanTab";
 import { TasteSurvey } from "@/components/profile/TasteSurvey";
@@ -116,6 +117,8 @@ export default function HomeScreen() {
   const [filters, setFilters] = useState<MapFilters>(emptyFilters);
   const [legendCaptured, setLegendCaptured] = useState(false);
   const [legendOpen, setLegendOpen] = useState(false);
+  const [mapMenuOpen, setMapMenuOpen] = useState(false);
+  const [way, setWay] = useState<WayBack>(null);
   const [tab, setTab] = useState<JournalTab>("places");
   const [planDayId, setPlanDayId] = useState("all");
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -144,15 +147,13 @@ export default function HomeScreen() {
   const [screenHeight, setScreenHeight] = useState(0);
   // The open sheet stops below the status bar and the wordmark, which always stays visible.
   const snapPoints = useMemo(
-    () => [120, screenHeight > 0 ? screenHeight - insets.top - WORDMARK_ROW_HEIGHT : "100%"],
+    () => [CLOSED_SHEET_HEIGHT, screenHeight > 0 ? screenHeight - insets.top - WORDMARK_ROW_HEIGHT : "100%"],
     [insets.top, screenHeight],
   );
   const mapRailStyle = useAnimatedStyle(() => ({
     position: "absolute",
-    left: 0,
-    right: 0,
-    paddingRight: 12,
-    alignItems: "flex-end",
+    left: MAP_KEY_WIDTH,
+    right: 12,
     bottom: Math.max(12 + insets.bottom, windowHeight - animatedPosition.value + 12),
   }));
   const mapLegendStyle = useAnimatedStyle(() => ({
@@ -556,6 +557,8 @@ export default function HomeScreen() {
       tripOpen,
       mapListOpen,
       filterSheetOpen,
+      mapMenuOpen: mapMenuOpen && sheetIndex < 1,
+      mapKeyOpen: legendOpen && sheetIndex < 1,
       selectedPlaceId: selectedId,
       sheetIndex,
     });
@@ -596,6 +599,12 @@ export default function HomeScreen() {
       case "closeFilterSheet":
         setFilterSheetOpen(false);
         break;
+      case "closeMapMenu":
+        setMapMenuOpen(false);
+        break;
+      case "closeMapKey":
+        closeLegend();
+        break;
       case "closePlaceCard":
         setSelectedId(null);
         break;
@@ -616,6 +625,8 @@ export default function HomeScreen() {
     tripOpen,
     mapListOpen,
     filterSheetOpen,
+    mapMenuOpen,
+    legendOpen,
     selectedId,
     sheetIndex,
   ]);
@@ -639,6 +650,11 @@ export default function HomeScreen() {
   function closeLegend() {
     setLegendOpen(false);
     setLegendCaptured(false);
+  }
+
+  function fromMapMenu(action: () => void) {
+    setMapMenuOpen(false);
+    action();
   }
 
   function openProfile() {
@@ -700,16 +716,6 @@ export default function HomeScreen() {
         });
       }
     })();
-  }
-
-  function displayInitials(): string {
-    const name = user?.email?.split("@")[0] || "You";
-    const parts = name.split(/\s+/).filter((part: string) => Boolean(part));
-    return parts
-      .map((part) => part[0])
-      .join("")
-      .slice(0, 2)
-      .toUpperCase();
   }
 
   function showOnMap(placeId: string) {
@@ -956,6 +962,9 @@ export default function HomeScreen() {
               tripDays={snapshot!.days}
               tripStops={snapshot!.stops}
               interactionEnabled={!legendCaptured}
+              coveredTop={insets.top + WORDMARK_ROW_HEIGHT}
+              coveredBottom={CLOSED_SHEET_HEIGHT}
+              onWayBack={setWay}
               onSelect={selectPlace}
               onSelectPerson={(userId) => {
                 setSelectedId(null);
@@ -980,29 +989,32 @@ export default function HomeScreen() {
                   <ViaMxLogo variant="horizontal" height={28} />
                 </View>
                 <View style={[styles.mapOverlayActions, sheetIndex >= 1 && styles.hidden]}>
-                  <Pressable
-                    onPress={openProfile}
-                    accessibilityRole="button"
-                    accessibilityLabel="Profile"
-                    style={[styles.profileOrb, { backgroundColor: theme.bg }]}
-                  >
-                    <Text style={{ color: theme.text, fontFamily: "PixelifySans_600SemiBold", fontSize: 13 }}>{displayInitials()}</Text>
-                  </Pressable>
-                  {snapshot?.map.isEverywhere ? null : <PeopleButton floating members={collab.members} onPress={() => setPeopleOpen(true)} />}
+                  <MapMenuButton open={mapMenuOpen} live={collab.mode !== "off"} onPress={() => setMapMenuOpen(true)} />
                 </View>
               </View>
             </SafeAreaView>
-            <View style={[styles.recenterTop, { top: 12 + insets.top + WORDMARK_ROW_HEIGHT }]} pointerEvents="box-none">
-              <RecenterButton onFit={() => mapRef.current?.fitAll()} onLocate={() => mapRef.current?.locateUser()} />
-            </View>
-            {legendOpen && sheetIndex < 1 ? (
+            {(legendOpen || mapMenuOpen) && sheetIndex < 1 ? (
               <Pressable
                 style={[StyleSheet.absoluteFill, styles.legendBackdrop]}
-                onPressIn={closeLegend}
-                onPress={closeLegend}
+                onPressIn={legendOpen ? closeLegend : undefined}
+                onPress={legendOpen ? closeLegend : () => setMapMenuOpen(false)}
                 accessibilityRole="button"
-                accessibilityLabel="Close map key"
+                accessibilityLabel={legendOpen ? "Close map key" : "Close map menu"}
               />
+            ) : null}
+            {mapMenuOpen && sheetIndex < 1 ? (
+              <View style={[styles.mapMenu, { top: insets.top + WORDMARK_ROW_HEIGHT }]}>
+                <MapMenu
+                  members={snapshot!.map.isEverywhere ? null : collab.members}
+                  canInvite={collab.role === "owner"}
+                  shared={sharedMap}
+                  mode={collab.mode}
+                  pingBusy={collab.busy}
+                  onPeople={() => fromMapMenu(() => setPeopleOpen(true))}
+                  onPing={() => fromMapMenu(() => void collab.ping())}
+                  onShowAll={() => fromMapMenu(() => mapRef.current?.fitAll())}
+                />
+              </View>
             ) : null}
             <Animated.View style={[styles.legendSlot, mapLegendStyle, sheetIndex >= 1 && styles.hidden]} pointerEvents="box-none">
               <MapLegend
@@ -1026,10 +1038,8 @@ export default function HomeScreen() {
                   if (!snapshot?.map) return;
                   void askAi({ visiting: visitingMap });
                 }}
-                showPing={sharedMap}
-                pingBusy={collab.busy}
-                onPing={() => void collab.ping()}
-                onShareLocation={sharedMap ? () => setPeopleOpen(true) : undefined}
+                way={way}
+                onLocate={() => mapRef.current?.locateUser()}
               />
             </Animated.View>
           </View>
@@ -1533,6 +1543,9 @@ export default function HomeScreen() {
 }
 
 const WORDMARK_ROW_HEIGHT = 52;
+const CLOSED_SHEET_HEIGHT = 120;
+/** The map key button and the space around it. */
+const MAP_KEY_WIDTH = 64;
 const NO_PLACES: PlaceRecord[] = [];
 /** How long, and how often, the map is checked for new places after Ask AI closes. */
 const AI_CATCH_UP_MS = 5 * 60 * 1000;
@@ -1558,21 +1571,9 @@ const styles = StyleSheet.create({
     elevation: 0,
   },
   mapOverlayActions: { flexDirection: "row", alignItems: "center", gap: 8 },
-  profileOrb: {
-    width: 40,
-    height: 40,
-    borderRadius: 2,
-    alignItems: "center",
-    justifyContent: "center",
-    shadowColor: "#000",
-    shadowOpacity: 0.45,
-    shadowRadius: 0,
-    shadowOffset: { width: 2, height: 2 },
-    elevation: 0,
-  },
-  recenterTop: { position: "absolute", right: 12, zIndex: 25 },
   /** Over the map and its buttons, under the open key: a touch outside the key only closes it. */
   legendBackdrop: { zIndex: 45 },
+  mapMenu: { position: "absolute", right: 12, zIndex: 46, elevation: 6 },
   legendSlot: { position: "absolute", left: 12, zIndex: 46, elevation: 6, maxWidth: "72%" },
   sheetCloseRow: { alignItems: "flex-end", paddingHorizontal: 12, paddingTop: 4, zIndex: 2 },
   sheet: { flex: 1 },

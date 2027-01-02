@@ -21,7 +21,7 @@ const WINDOWS: { id: ShareWindow; label: string }[] = [
   { id: "off", label: "Off" },
 ];
 
-export function PeopleButton({ members, onPress, floating }: { members: CollabMember[]; onPress: () => void; floating?: boolean }) {
+export function PeopleButton({ members, onPress }: { members: CollabMember[]; onPress: () => void }) {
   const theme = useTheme();
   const shared = members.length > 1;
   const face = shared ? (
@@ -42,9 +42,8 @@ export function PeopleButton({ members, onPress, floating }: { members: CollabMe
       accessibilityRole="button"
       accessibilityLabel="People"
       style={[
-        floating ? styles.peopleFloating : styles.peopleButton,
-        { backgroundColor: floating ? theme.bg : `${theme.bg}f2`, borderColor: theme.hairline },
-        shared && floating ? { paddingHorizontal: 6, width: undefined } : null,
+        styles.peopleButton,
+        { backgroundColor: `${theme.bg}f2`, borderColor: theme.hairline },
       ]}
     >
       {face}
@@ -475,19 +474,6 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     alignItems: "center",
     justifyContent: "center",
-  },
-  peopleFloating: {
-    height: 40,
-    width: 40,
-    borderRadius: 2,
-    borderWidth: 2,
-    alignItems: "center",
-    justifyContent: "center",
-    shadowColor: "#000",
-    shadowOpacity: 0.45,
-    shadowRadius: 0,
-    shadowOffset: { width: 2, height: 2 },
-    elevation: 0,
   },
   avatarStack: { flexDirection: "row", alignItems: "center" },
   tinyAvatar: {

@@ -6,17 +6,22 @@ import type { ListRecord, PlaceRecord } from "@via-mx/shared/domain/types";
 import { mapStyleForPalette } from "@via-mx/shared/maps/style";
 import { Component, forwardRef, useImperativeHandle, type ErrorInfo, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as Location from "expo-location";
-import { Alert, Linking, Platform, StyleSheet, Text, useWindowDimensions, View } from "react-native";
-import MapView, { Marker, PROVIDER_GOOGLE, type MapPressEvent, type Region } from "react-native-maps";
+import { Alert, AppState, Linking, Platform, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import MapView, { Marker, PROVIDER_GOOGLE, type MapPressEvent, type Region, type UserLocationChangeEvent } from "react-native-maps";
 
 import { ClusterList } from "@/components/atlas/ClusterList";
 import { PersonPinMarker } from "@/components/atlas/PersonPinMarker";
 import { ClusterBubble, PlacePin } from "@/components/atlas/PlacePin";
 import { groupPins } from "@/lib/map/group-pins";
+import { sameWayBack, wayBack, type Point, type WayBack } from "@/lib/map/way-back";
 import { tripStopNumbers } from "@/lib/maps/trip-stops";
 import { googleMapsApiKey } from "@/lib/env";
 
 const CITY_DELTA = 0.12;
+/** An older position than this could be from another city. */
+const RECENT_MS = 10 * 60 * 1000;
+/** How long to wait for a first position before offering to look for you. */
+const FIRST_FIX_MS = 10 * 1000;
 const cityRegion = ({ lat, lng }: { lat: number; lng: number }): Region => ({
   latitude: lat,
   longitude: lng,
@@ -112,6 +117,9 @@ export const AtlasMap = forwardRef(function AtlasMap({
   tripDays,
   tripStops,
   interactionEnabled = true,
+  coveredTop = 0,
+  coveredBottom = 0,
+  onWayBack,
 }: {
   places: PlaceRecord[];
   /** Places to mark as new. */
@@ -137,6 +145,11 @@ export const AtlasMap = forwardRef(function AtlasMap({
   tripStops?: readonly { dayId: string; placeId: string; sortOrder: number }[];
   /** False while a finger is on the map key, so that touch cannot pan or select the map. */
   interactionEnabled?: boolean;
+  /** How much of the map is behind the header and the closed sheet, in points. */
+  coveredTop?: number;
+  coveredBottom?: number;
+  /** What the location button should offer as the map or the person moves. */
+  onWayBack?: (way: WayBack) => void;
 }, ref) {
   const theme = useTheme();
   const { palette } = useUiTheme();
@@ -190,12 +203,53 @@ export const AtlasMap = forwardRef(function AtlasMap({
     if (startAt) mapRef.current?.animateToRegion(cityRegion(startAt), 400);
   }, [startAt]);
 
-  const [showsUser, setShowsUser] = useState(false);
+  /** Null until the phone has said whether the app may see where you are. */
+  const [showsUser, setShowsUser] = useState<boolean | null>(null);
   useEffect(() => {
-    void Location.getForegroundPermissionsAsync()
-      .then((permission) => setShowsUser(permission.granted))
-      .catch(() => undefined);
+    const check = () =>
+      void Location.getForegroundPermissionsAsync()
+        .then((permission) => setShowsUser(permission.granted))
+        .catch(() => undefined);
+    check();
+    // Location may have been switched on or off in the phone's settings.
+    const returned = AppState.addEventListener("change", (state) => {
+      if (state === "active") check();
+    });
+    return () => returned.remove();
   }, [startAt]);
+
+  /** Where the map's own blue dot is, so the location button always agrees with it. */
+  const [me, setMe] = useState<Point | null>(null);
+  const [noFix, setNoFix] = useState(false);
+  const [heading, setHeading] = useState(0);
+  useEffect(() => {
+    if (!showsUser || me) return;
+    const timer = setTimeout(() => setNoFix(true), FIRST_FIX_MS);
+    return () => clearTimeout(timer);
+  }, [showsUser, me]);
+
+  function dotMoved({ nativeEvent: { coordinate } }: UserLocationChangeEvent) {
+    // iPhones send 0, 0 when the position is lost.
+    if (!coordinate || (coordinate.latitude === 0 && coordinate.longitude === 0)) return;
+    const next = { lat: Number(coordinate.latitude.toFixed(4)), lng: Number(coordinate.longitude.toFixed(4)) };
+    setMe((current) => (current?.lat === next.lat && current.lng === next.lng ? current : next));
+  }
+
+  /** Undefined at first, so each new map replaces what the last one reported. */
+  const reported = useRef<WayBack | undefined>(undefined);
+  useEffect(() => {
+    let way: WayBack = null;
+    if (showsUser && me) way = wayBack(me, region, { top: coveredTop / mapSize.height, bottom: coveredBottom / mapSize.height }, heading);
+    else if (showsUser === false || noFix) way = { kind: "find" };
+    if (reported.current !== undefined && sameWayBack(reported.current, way)) return;
+    reported.current = way;
+    onWayBack?.(way);
+  }, [showsUser, me, noFix, region, heading, mapSize.height, coveredTop, coveredBottom, onWayBack]);
+
+  function mapMoved(next: Region) {
+    setRegion(next);
+    void mapRef.current?.getCamera().then((camera) => setHeading(camera.heading)).catch(() => undefined);
+  }
 
   // Trip stops never fold into a cluster, so the whole route stays readable.
   const stick = useMemo(
@@ -238,11 +292,15 @@ export const AtlasMap = forwardRef(function AtlasMap({
   const fitAll = useCallback(() => fitPlaces(allPlaces ?? places), [fitPlaces, allPlaces, places]);
 
   const recenterUser = useCallback(async () => {
-    const goTo = ({ coords }: Location.LocationObject) =>
-      mapRef.current?.animateToRegion(
-        { latitude: coords.latitude, longitude: coords.longitude, latitudeDelta: 0.03, longitudeDelta: 0.03 },
-        400,
-      );
+    const goTo = ({ lat, lng }: Point) => {
+      setMe({ lat, lng });
+      mapRef.current?.animateToRegion({ latitude: lat, longitude: lng, latitudeDelta: 0.03, longitudeDelta: 0.03 }, 400);
+    };
+    if (showsUser && me) {
+      goTo(me);
+      return;
+    }
+    const pointOf = ({ coords }: Location.LocationObject): Point => ({ lat: coords.latitude, lng: coords.longitude });
     let moved = false;
     try {
       const permission = await Location.requestForegroundPermissionsAsync();
@@ -255,19 +313,21 @@ export const AtlasMap = forwardRef(function AtlasMap({
         return;
       }
       // A recent position moves the map straight away while a fresh one is found.
-      const recent = await Location.getLastKnownPositionAsync({ maxAge: 10 * 60 * 1000 });
+      const recent = await Location.getLastKnownPositionAsync({ maxAge: RECENT_MS });
       if (recent) {
-        goTo(recent);
+        goTo(pointOf(recent));
         moved = true;
       }
       // Android's accuracy prompt is only worth showing when there is no position at all.
       goTo(
-        await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced, mayShowUserSettingsDialog: !moved }),
+        pointOf(
+          await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced, mayShowUserSettingsDialog: !moved }),
+        ),
       );
     } catch {
       if (!moved) Alert.alert("Couldn't find you", "Check that location is turned on for your phone, then try again.");
     }
-  }, []);
+  }, [showsUser, me]);
 
   useImperativeHandle(ref, () => ({ fitAll, fitPlaces, focusOn, locateUser: () => void recenterUser() }), [fitAll, fitPlaces, focusOn, recenterUser]);
 
@@ -304,9 +364,10 @@ export const AtlasMap = forwardRef(function AtlasMap({
           provider={useGoogleMaps ? PROVIDER_GOOGLE : undefined}
           customMapStyle={useGoogleMaps ? customMapStyle : undefined}
           initialRegion={region}
-          showsUserLocation={showsUser}
+          showsUserLocation={showsUser === true}
+          onUserLocationChange={dotMoved}
           showsMyLocationButton={false}
-          onRegionChangeComplete={setRegion}
+          onRegionChangeComplete={mapMoved}
           onPress={(event: MapPressEvent) => {
             if (event.nativeEvent.action !== "marker-press") {
               setPreviewId(null);
