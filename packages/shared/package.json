@@ -4,6 +4,7 @@
   "private": true,
   "exports": {
     ".": "./src/index.ts",
+    "./auth/mail-error": "./src/auth/mail-error.ts",
     "./profile/setup": "./src/profile/setup.ts",
     "./sources/post-places": "./src/sources/post-places.ts",
     "./domain/types": "./src/domain/types.ts",

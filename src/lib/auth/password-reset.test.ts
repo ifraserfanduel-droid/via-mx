@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { mailErrorMessage } from "./mail-error";
+import { mailErrorMessage } from "../../../packages/shared/src/auth/mail-error";
 import { readRecoveryLink } from "./recovery-link";
 
 test("a reset link gives back its session", () => {

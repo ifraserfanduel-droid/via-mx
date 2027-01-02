@@ -73,8 +73,11 @@ export function ResetPasswordForm() {
     return (
       <AuthCard title="Password changed">
         <p className="text-sm leading-6" role="status">
-          Go back to the Via-MX app, tap Sign in with email, and use your new password.
+          Sign in with your email and new password.
         </p>
+        <a href="viamx://login" className="grid h-11 place-items-center border-2 border-ink text-sm font-medium">
+          Open the Via-MX app
+        </a>
         <Link href="/login" className="block text-sm underline">
           Or sign in on the website
         </Link>

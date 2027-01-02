@@ -1,10 +1,10 @@
 "use server";
 
 import { createClient as createPlainClient } from "@supabase/supabase-js";
+import { mailErrorMessage } from "@via-mx/shared/auth/mail-error";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
-import { mailErrorMessage } from "@/lib/auth/mail-error";
 import { safeNext } from "@/lib/auth/safe-next";
 import { isSupabaseConfigured } from "@/lib/env";
 import { createClient } from "@/lib/supabase/server";
