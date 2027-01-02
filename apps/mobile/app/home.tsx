@@ -502,7 +502,7 @@ export default function HomeScreen() {
   }
 
   function offerLocalMap(city: string, here: CurrentPlace) {
-    Alert.alert(`You're in ${city}`, `Start a ${city} map?`, [
+    Alert.alert(`You're in ${city}`, `Start a map for ${city}?`, [
       { text: "Not now", style: "cancel", onPress: () => user && saveDeclinedCity(user.id, city) },
       { text: "Start map", onPress: () => void startLocalMap(city, coarsePoint(here)) },
     ]);
@@ -1085,6 +1085,8 @@ export default function HomeScreen() {
         ) : null}
 
         <BottomSheet
+          // Grouped by default, which hides every button inside from VoiceOver.
+          accessible={false}
           containerStyle={styles.sheetLayer}
           ref={bottomSheetRef}
           index={0}

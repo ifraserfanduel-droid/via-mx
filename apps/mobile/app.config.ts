@@ -76,13 +76,13 @@ const config: ExpoConfig = {
   name: "Via-MX",
   slug: "via-mx",
   scheme: "viamx",
-  version: "1.0.2",
+  version: "1.0.3",
   orientation: "portrait",
   userInterfaceStyle: "automatic",
   icon: "./assets/icon.png",
   ios: {
     supportsTablet: false,
-    buildNumber: "36",
+    buildNumber: "37",
     bundleIdentifier: "com.inactra.viamx",
     usesAppleSignIn: true,
     infoPlist: {
@@ -117,7 +117,7 @@ const config: ExpoConfig = {
   },
   android: {
     package: "com.inactra.viamx",
-    versionCode: 36,
+    versionCode: 37,
     blockedPermissions: [
       "android.permission.SYSTEM_ALERT_WINDOW",
       "android.permission.READ_EXTERNAL_STORAGE",

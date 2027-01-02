@@ -456,6 +456,7 @@ export function AiHubSheet({
       >
         <BottomSheetHandle
           {...props}
+          accessible={false}
           indicatorStyle={{ backgroundColor: theme.hairline }}
         >
           <View style={[styles.chrome, { borderBottomColor: theme.hairline }]}>
@@ -534,6 +535,8 @@ export function AiHubSheet({
         <Pressable style={styles.backdrop} accessibilityLabel="Close AI hub" onPress={beginDismiss} />
         {request ? (
           <BottomSheet
+            // Grouped by default, which hides every button inside from VoiceOver.
+            accessible={false}
             ref={sheetRef}
             index={AI_HUB_DEFAULT_SNAP_INDEX}
             snapPoints={snapPoints}

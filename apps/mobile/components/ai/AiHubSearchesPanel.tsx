@@ -1,3 +1,4 @@
+import { askPlaceholder } from "@via-mx/shared/ai/ask-placeholder";
 import { MOBILE_EXPERT_PRESETS } from "@via-mx/shared/ai/expert-presets";
 import {
   customAsk,
@@ -15,11 +16,10 @@ import { useCallback, useEffect, useRef, useState, type ComponentRef } from "rea
 import { Platform, Pressable, StyleSheet, Text, View, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
 import { ScrollView } from "react-native-gesture-handler";
 
-import { AiBrandLogos } from "@/components/icons/AiBrandLogos";
+import { AskComposer } from "@/components/ai/AskComposer";
 import { IconTile } from "@/components/icons/ViaIcon";
 import { ChoiceChips } from "@/components/profile/ChoiceChips";
 import { fetchAiEvents } from "@/lib/web-api";
-import { DictationInput } from "@/components/ui/DictationInput";
 import { useRevealFocusedField } from "@/lib/use-reveal-focused-field";
 import { useTheme } from "@/providers/ThemeProvider";
 
@@ -77,9 +77,11 @@ export function AiHubSearchesPanel({
   const pullArmedRef = useRef(false);
   const scrollAtTopRef = useRef(true);
   const touchStartPageYRef = useRef(0);
+  /** Dragging inside the question box moves its text, and must not pull the panel closed. */
+  const inComposerRef = useRef(false);
 
   const onScrollBeginDrag = useCallback(() => {
-    pullArmedRef.current = scrollAtTopRef.current;
+    pullArmedRef.current = scrollAtTopRef.current && !inComposerRef.current;
   }, []);
 
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
@@ -110,7 +112,7 @@ export function AiHubSearchesPanel({
 
   const onTouchEnd = useCallback(
     (event: { nativeEvent: { pageY: number } }) => {
-      if (!onPullDownAtTop || !scrollAtTopRef.current) return;
+      if (!onPullDownAtTop || !scrollAtTopRef.current || inComposerRef.current) return;
       const delta = event.nativeEvent.pageY - touchStartPageYRef.current;
       if (delta > 56) onPullDownAtTop();
     },
@@ -118,7 +120,14 @@ export function AiHubSearchesPanel({
   );
 
   return (
-    <View style={styles.scrollWrap} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
+    <View
+      style={styles.scrollWrap}
+      onTouchStartCapture={() => {
+        inComposerRef.current = false;
+      }}
+      onTouchStart={onTouchStart}
+      onTouchEnd={onTouchEnd}
+    >
     <ScrollView
       ref={scrollRef}
       style={styles.scroll}
@@ -131,15 +140,23 @@ export function AiHubSearchesPanel({
       onScroll={onScroll}
       onScrollEndDrag={onScrollEndDrag}
     >
-      <View style={styles.leadRow} accessibilityLiveRegion="polite">
-        <Text style={[styles.lead, { color: theme.muted, fontFamily: "System", flex: 1 }]}>
-          Sends a prefilled chat to {PROVIDER_LABELS[launchTargetProvider]}.
-        </Text>
-        <AiBrandLogos provider={launchTargetProvider} size={18} color={theme.text} />
-      </View>
-      <Text style={[styles.leadHint, { color: theme.muted, fontFamily: "System" }]}>
-        Open the Claude, ChatGPT, or Grok tab above to change where searches go.
-      </Text>
+      <AskComposer
+        value={custom}
+        onChangeText={setCustom}
+        onFocus={reveal}
+        onTouch={() => {
+          inComposerRef.current = true;
+        }}
+        placeholder={askPlaceholder(map, new Date())}
+        provider={launchTargetProvider}
+        providerName={PROVIDER_LABELS[launchTargetProvider]}
+        onSend={() => {
+          const prompt = customAsk(map, custom);
+          // Trip history is visible to every member, so iPhone does not record typed questions.
+          onLaunch(prompt, Platform.OS === "ios" ? "" : custom.trim().slice(0, 80) || "Custom ask", true);
+          setCustom("");
+        }}
+      />
       <ChoiceChips
         label="Who's coming this time?"
         options={COMING_THIS_TIME}
@@ -161,7 +178,7 @@ export function AiHubSearchesPanel({
       </View>
       <Pressable
         onPress={() => onLaunch(influencer.prompt, influencer.label)}
-        style={[styles.featureRow, { borderColor: theme.brand, backgroundColor: theme.map }]}
+        style={[styles.featureRow, { borderColor: theme.hairline, backgroundColor: theme.map }]}
         accessibilityRole="button"
         accessibilityLabel={influencer.label}
       >
@@ -169,27 +186,6 @@ export function AiHubSearchesPanel({
         <Text style={{ color: theme.muted, fontSize: 13, fontFamily: "System", marginTop: 4 }}>
           Local recommendations from TikTok, Instagram, YouTube, X & Reddit
         </Text>
-      </Pressable>
-      <DictationInput
-        multiline
-        value={custom}
-        onChangeText={setCustom}
-        onFocus={reveal}
-        placeholder={`Ask about ${map.destination || map.title}`}
-        placeholderTextColor={theme.muted}
-        style={[styles.input, { color: theme.text, borderColor: theme.hairline, fontFamily: "System" }]}
-      />
-      <Pressable
-        disabled={custom.trim().length === 0}
-        onPress={() => {
-          const prompt = customAsk(map, custom);
-          // Trip history is visible to every member, so iPhone does not record typed questions.
-          onLaunch(prompt, Platform.OS === "ios" ? "" : custom.trim().slice(0, 80) || "Custom ask", true);
-          setCustom("");
-        }}
-        style={[styles.primary, { backgroundColor: theme.brand, opacity: custom.trim() ? 1 : 0.5 }]}
-      >
-        <Text style={{ color: "#fff", fontFamily: "PixelifySans_600SemiBold" }}>Launch</Text>
       </Pressable>
       {moreAsks.map((ask) => (
         <Pressable key={ask.label} onPress={() => onLaunch(ask.prompt, ask.label)} style={[styles.linkRow, { borderColor: theme.hairline }]}>
@@ -238,9 +234,6 @@ const styles = StyleSheet.create({
   scrollWrap: { flex: 1 },
   scroll: { flex: 1 },
   body: { padding: 16, gap: 10, paddingBottom: 28 },
-  leadRow: { flexDirection: "row", alignItems: "center", gap: 10 },
-  lead: { fontSize: 14, lineHeight: 20 },
-  leadHint: { fontSize: 12, lineHeight: 17, marginTop: -4 },
   intentGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   intentTile: {
     width: "48%",
@@ -253,8 +246,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   featureRow: { borderWidth: 2, borderRadius: 2, padding: 14 },
-  input: { borderWidth: 2, borderRadius: 2, paddingHorizontal: 12, paddingVertical: 10, fontSize: 16 },
-  primary: { borderRadius: 2, paddingVertical: 12, alignItems: "center" },
   linkRow: { borderBottomWidth: StyleSheet.hairlineWidth, paddingVertical: 12 },
   presetRow: { flexDirection: "row", alignItems: "center", gap: 12, borderBottomWidth: StyleSheet.hairlineWidth, paddingVertical: 10 },
 });

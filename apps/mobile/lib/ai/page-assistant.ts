@@ -251,7 +251,8 @@ const INSTALL_SCRIPT = `
     if (!root) build();
     if (!el) { root.style.display = "none"; return; }
     var r = el.getBoundingClientRect();
-    if (scrolledTo !== el && (r.top < 0 || r.bottom > innerHeight)) {
+    // Room above the target keeps the label off the button that usually sits below it.
+    if (scrolledTo !== el && (r.top < 110 || r.bottom > innerHeight)) {
       scrolledTo = el;
       el.scrollIntoView({ block: "center" });
       r = el.getBoundingClientRect();
