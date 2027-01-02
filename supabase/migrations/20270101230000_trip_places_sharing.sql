@@ -64,9 +64,12 @@ begin
     if item.google_place_id is not null then
       select p.id into twin from public.places p where p.map_id = home and p.google_place_id = item.google_place_id order by p.created_at limit 1;
     end if;
-    -- A city place in a public version would show what was just written, so the trip keeps its own.
+    -- A city place in a public version, or on another trip people can see, would show what was just written,
+    -- so the trip keeps its own.
     continue when exists (
       select 1 from public.map_share_places sp join public.map_shares s on s.id = sp.share_id where sp.place_id = twin and s.is_public
+    ) or exists (
+      select 1 from public.trip_places t where t.place_id = twin and t.map_id <> p_map_id and private.others_can_see(t.map_id)
     );
     if twin is null then
       select * into item_list from public.lists l where l.id = item.list_id;

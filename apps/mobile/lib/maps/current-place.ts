@@ -22,9 +22,16 @@ export async function readCurrentPlace(ask: "always" | "if-new"): Promise<Curren
     const mayAsk = ask === "always" || current.status === Location.PermissionStatus.UNDETERMINED;
     const permission = current.granted || !mayAsk ? current : await Location.requestForegroundPermissionsAsync();
     if (!permission.granted) return null;
+    const recent = await Location.getLastKnownPositionAsync({ maxAge: 10 * 60 * 1000 });
+    // Android offers to turn location on when a position is asked for: only when the person asked to be found.
+    if (!recent && ask === "if-new" && !(await Location.hasServicesEnabledAsync())) return null;
     const position =
-      (await Location.getLastKnownPositionAsync({ maxAge: 10 * 60 * 1000 })) ??
-      (await withTimeout(Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }), FIND_MS, null));
+      recent ??
+      (await withTimeout(
+        Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced, mayShowUserSettingsDialog: ask === "always" }),
+        FIND_MS,
+        null,
+      ));
     if (!position) return null;
     const { latitude: lat, longitude: lng } = position.coords;
     return { lat, lng, city: await cityNameAt(lat, lng) };
